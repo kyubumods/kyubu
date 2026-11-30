@@ -1,0 +1,100 @@
+# W7 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): a ridden and flown Dragon pet seen by another player on
+# Server.exe. The client rides its level 50 pet (-1), walks, takes off and climbs; the watcher logs the pet's flight clips with the pet's
+# height and its rider's. Then the ride ends in the air (`ride off`, the mode the game leaves a ride with when the rider eats or opens
+# the glider): the server drops the pet from where it is, and the watcher sees it come down. The 15-block rule (add-dragon-pet 7.7) is
+# not built, so the part of W7 where a slime and the boss drop the rider above 15 blocks waits for it. W7b swaps the roles. The S twin
+# is server-dragon-ride-0720.
+id = "watch-dragon-ride-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto",
+    "both players 60 blocks north; the client equips a level 50 black Dragon pet and rides it; W; Space for 3 s (a climb in place); `ride off` in the air",
+]
+observations = [
+    "run 2 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-ride-0720-run2): the watcher played the client's pet's climb (pet z 91.5, rider 91.1) and hover (108.7, 108.3) and read it in the air at z 110.9 under its rider at 110.5 (`dragon pets`); `ride off` at 109.3 ended the flight in the air, the server dropped the pet from 109.6 to the ground at 89.0 and logged it down; the watcher then read it at z 90.5, its rider at 90.1, clip idle",
+    "run 1 (2026-11-27) passed, before the record read the pet's height on the watcher (evidence/dragon-mp-2026-11-25/watch-dragon-ride-0720-run1): the server saw its owner ride it (walk, then the flight clips climb and hover); the watcher played climb with the pet at z 91.5 and its rider at 91.1, then hover at 108.6 and 108.2; `ride off` at z 109.3 ended the flight in the air on the client, the server saw its owner get off after 6.7 s and walked the pet on from the ground at 89.0. The record's wait for that walk matched the first one, before the ride, so the fall and the watcher's view of it are now read: `falls from`, `is down from its drop` and `dragon pets` on the watcher",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "2 calls: the client and the watcher"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+seconds = 480
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until watch-dragon-ride-0720: both in",
+    "until client draconix: player in the world",
+    "until watcher draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console watcher draconix:dragon tp 0 60",
+    "until watcher player moved by 0.0 60.0",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 101 50 0 1",
+    "console pet_build_proto:ride skill 1",
+    "until client black pet body on dragon pet -1 (#1",
+    "until watcher black pet body on dragon pet -1 (#1",
+    "console pet_build_proto:state s1",
+    "until client pbp: s1 done",
+    "console pet_build_proto:ride on r1",
+    "until client ride r1: on",
+    "until its owner rides it",
+    "shot watcher 01-the-rider",
+    "hold w 2",
+    "until ridden: gait walk",
+    "hold space 3",
+    "until client the dragon takes off: flight 1",
+    "until watcher dragon pet -1 plays climb",
+    "until watcher dragon pet -1 plays hover",
+    "console watcher draconix:dragon pets air",
+    "until watcher pets air: 1 dragon pet(s)",
+    "shot watcher 02-flying",
+    "console pet_build_proto:ride off air",
+    "until client ride off air: mode 0",
+    "until client the flight ended in the air",
+    "until its owner got off",
+    "until dragon pet -1 falls from",
+    "until dragon pet -1 is down from its drop",
+    "console watcher draconix:dragon pets down",
+    "until watcher pets down: 1 dragon pet(s)",
+    "shot watcher 03-fallen",
+]
+log_expect = { latest = [
+    "its owner rides it",
+    "ridden: gait walk",
+    "ridden: flight clip climb",
+    "its owner got off",
+    "dragon pet -1 falls from",
+    "dragon pet -1 is down from its drop",
+], client = [
+    "ride r1: on",
+    "the dragon takes off: flight 1",
+    "ride off air: mode 0",
+    "the flight ended in the air",
+], watcher = [
+    "black pet body on dragon pet -1 (#1",
+    "dragon pet -1 plays climb",
+    "dragon pet -1 plays hover",
+    "pets air: dragon pet -1 of",
+    "pets down: dragon pet -1 of",
+] }
+log_reject = { latest = ["ERROR", "pet_combat is unavailable", "cannot be made"], client = ["ERROR", "cannot be made", "item_define"], watcher = ["ERROR", "cannot be made", "item_define"] }
+script = """
+log watch-dragon-ride-0720: W7 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 300 until calls @0x4257BC >= 2
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 2
+log watch-dragon-ride-0720: both in
+"""

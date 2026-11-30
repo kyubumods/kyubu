@@ -1,8 +1,8 @@
-// The bounded expression of an `expr` track (openspec add-ability-animation, design D11 "Procedural tracks").
+// The bounded expression of an `expr` track.
 // Text in, a program out; a program and its inputs in, a number out. No game, no hooks, no Lua, no windows.h: the validator
 // (animation_load.cpp), the evaluator (animation_eval.cpp), `kanim` and the Animator all link this one source, so they agree.
 //
-// What an expression is (the rules the design leaves open; recorded in the notes of 8.2):
+// What an expression is (the rules):
 //  - Numbers, the names below, `+ - * /`, unary `-`, parentheses and the calls of the whitelist. Nothing else: there is no loop, no
 //    assignment, no user function, so no recursion either. A `for`, `while` or `if` is an unknown name or function.
 //  - Names: `u` (the clip's time as 0..1), `t` (the clip's time in ms, from the start of the lap), and the three signals `charge`
@@ -24,8 +24,8 @@ constexpr int kMaxExprNodes = 64;
 constexpr int kMaxExprBytes = 256;
 constexpr int kMaxExprDepth = 32;   // parser levels: a parenthesis or a call argument costs two
 
-// What the game tells a clip at draw time besides the time (design D11): the signals whose fields are verified in the mapping
-// (`cube::CreatureData.charged_mp`, `.velocity`; the rank is the ranks file of add-ability-api).
+// What the game tells a clip at draw time besides the time: the signals whose fields are verified in the mapping
+// (`cube::CreatureData.charged_mp`, `.velocity`; the rank is the ability ranks file).
 struct Signals {
     float charge = 0;   // the creature's charged_mp
     float speed = 0;    // the length of the creature's velocity on the ground plane, voxels per second

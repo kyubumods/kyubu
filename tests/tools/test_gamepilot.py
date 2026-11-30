@@ -1,5 +1,5 @@
 """scripts/gamepilot.py: the native backend writes the loader's inbox files; the xdo backend still makes the same xdotool calls
-(add-native-replay 3.1)."""
+."""
 import importlib
 import os
 import sys

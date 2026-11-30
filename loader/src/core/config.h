@@ -11,6 +11,9 @@ namespace kyubu {
 //               skill_tree = true    (the skill tree teaches the fourth ability, whose rank is the character's skills[9]; false: rank 1 from the start, from the ranks file)
 //   [crash]   on_mod_crash = "ask" | "disable" | "ignore"
 //   [mods.<id>] enabled = true
+//   [dev]     zone_capture = ""   (a folder, under kyubu/ unless absolute: write each generated zone there, before the mods'
+//                                  structures; empty: off), zone_capture_structures = ["draconix:den"] (only zones these may
+//                                  touch, with a zone's margin round them; []: every zone)
 struct Config {
     bool dev_mode = false;
     bool asset_trace = false;
@@ -20,6 +23,8 @@ struct Config {
     bool ability_placeholder = true;
     bool ability_skill_tree = true;
     std::map<std::string, bool> mod_enabled;   // explicit entries only
+    std::string zone_capture;                  // [dev]
+    std::vector<std::string> zone_capture_structures{"draconix:den"};
     std::vector<std::string> errors;           // parse problems, logged at boot
 
     bool is_enabled(const std::string& id) const {

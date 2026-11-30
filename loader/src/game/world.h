@@ -1,5 +1,5 @@
 // The World of each side, the game thread, the World's lock and the safe points around each World step
-// (openspec add-game-api, design D2 and D4).
+//.
 #pragma once
 #include "common.h"
 
@@ -8,7 +8,7 @@
 
 namespace kyubu::game {
 
-// The World a side uses now (D2): single-player Cube.exe gives both sides the game controller's World, a joined
+// The World a side uses now: single-player Cube.exe gives both sides the game controller's World, a joined
 // client only its client side, Server.exe only its server side, the World cube::World::update steps. Null, with
 // KY_E_PHASE (no world is loaded, or it has not stepped yet) or KY_E_SIDE (this host has no such side) in `r` and
 // the reason in `why`, when there is none.
@@ -20,7 +20,7 @@ bool on_game_thread();
 // Whether a World step (the original cube::World::update) is running now.
 bool in_step();
 
-// Safe points (D4): fn runs on the game thread before the next World step, or after it returns. Anything that
+// Safe points: fn runs on the game thread before the next World step, or after it returns. Anything that
 // changes the creature map uses after_step, because the step iterates the map and mod code can run inside it.
 void before_step(std::function<void()> fn);
 void after_step(std::function<void()> fn);
@@ -52,9 +52,10 @@ private:
     KyubuResult r_ = KY_OK;
     std::string why_;
     cube_World* world_ = nullptr;
+    bool locked_ = false;   // the worldgen calls take no lock
 };
 
-// The `game` console command's report (design D7): each side's World, the game thread and the lock, and each
+// The `game` console command's report: each side's World, the game thread and the lock, and each
 // primitive's availability. Server.exe logs it when it captures its World.
 std::vector<std::string> report();
 

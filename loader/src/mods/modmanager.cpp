@@ -109,7 +109,7 @@ void ModManager::discover_and_resolve() {
     KINFO("Load order: %s", ord.empty() ? "(no mods)" : ord.c_str());
 }
 
-void ModManager::load_native() {
+void ModManager::load_native(const std::function<void(Mod*)>& opened) {
     Loader& l = L();
     for (Mod* m : ordered()) {
         m->pkg = Package::open(m->path);
@@ -134,6 +134,7 @@ void ModManager::load_native() {
             for (auto& e : errors) Log::get().write(KY_LOG_ERROR, m->id, KY_SIDE_NONE, "symbol map: " + e);
             if (n) Log::get().write(KY_LOG_INFO, m->id, KY_SIDE_NONE, fmt("loaded %d symbol(s) from %s", n, rel.c_str()));
         }
+        if (opened) opened(m);
         // native entry points: common (all present sides), client, server
         for (const char* key : {"common", "client", "server"}) {
             auto it = m->manifest.native.find(key);

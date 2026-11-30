@@ -1,0 +1,50 @@
+# Task 6.5 of add-ascent-rebalance: the world list and world creation sites. No replay: read from a game the user played with
+# the build of 2026-11-26 15:35, the look is the user's own verdict, not a capture.
+id = "ascent-world-menu-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-26"
+steps = [
+    "ascent 0.3.0 in the play install; the user deleted worlds, opened the creation screen's settings window and created three worlds",
+]
+observations = [
+    "passed (evidence/ascent-world-menu-2026-11-26): the list was rebuilt 11 times with its cards decorated and the added widgets freed; the difficulty row and the settings window were made",
+    "three worlds created: each got Save/world_<name>.ascent with the picked difficulty (normal, hard, treacherous) and was entered with it; all three switches were off in all three",
+    "the user's verdict on the same day, asked about the screens, the sky and the stars: everything is good",
+]
+
+[[confirms]]
+entry = "cube::GameController::updateWorldListEndSite"
+observed = "reached at each list build, also with no worlds left (0 cards)"
+
+[[confirms]]
+entry = "cube::WorldPreviewWidget::draw"
+observed = "the first of the mod's card widgets, placed beside the preview, was drawn on the list"
+
+[[confirms]]
+entry = "create_world"
+observed = "the mid hook at 0x482925 in it ran once per Create World, with the new world at the controller's selected index (its name logged)"
+
+[[confirms]]
+entry = "cube::World::lighting"
+observed = "the creation screen's sky per picked difficulty, accepted by the user"
+
+[[confirms]]
+entry = "cube::GameController::render"
+observed = "the Treacherous stars drawn from its hook, accepted by the user"
+
+[[confirms]]
+entry = "cube::GameController::worldCreatedSite"
+observed = "the same hook at 0x482925, once per Create World"
+
+[[confirms]]
+entry = "cube::GameController.worlds"
+observed = "the new world was read from this list and its name logged"
+
+[[confirms]]
+entry = "cube::GameController.selected_world"
+observed = "the index of the new world at the hook"
+
+[[confirms]]
+entry = "cube::WorldInfo.name"
+observed = "the names of the three new worlds, as their Save files"

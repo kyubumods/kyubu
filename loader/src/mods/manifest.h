@@ -22,6 +22,7 @@ struct Manifest {
     std::string description;
     std::vector<Dependency> dependencies;
     std::vector<Dependency> incompatible;
+    std::vector<std::string> replaces;   // ids this mod was published as before (docs/mods.md)
     std::vector<std::string> load_after, load_before;
     bool requires_server = false;
     std::map<std::string, std::string> native;    // client/server/common -> relative path
@@ -29,7 +30,7 @@ struct Manifest {
     std::string assets = "assets";
     std::string symbols = "symbols";
     std::string trust = "full";
-    bool gate = false;                   // a gate mod: its id and version feed the join gate (add-skills-unleashed-multiplayer D4)
+    bool gate = false;                   // a gate mod: its id and version feed the join gate
     bool manage_mods = false;            // 1.2: may call the mod-management members (API 1.2), full trust also required
 
     // Parses mod.toml text. On failure returns nullopt and appends "key: message" errors.

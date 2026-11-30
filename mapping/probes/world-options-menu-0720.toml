@@ -1,0 +1,36 @@
+# add-world-options: in the title menu there is no world, so the console refuses to set a world option.
+id = "world-options-menu-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = [
+    "native replay that stays in the title menu: the console shows and tries to set Armorer's world option",
+]
+observations = [
+    "run 2026-11-26 (passed): both commands answered that no world is loaded; nothing was written",
+]
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "carries no hook in the title menu: no world is entered (the record's checks are the log lines)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 120
+mods = ["mods-gameplay/armorer"]
+input = [
+    "console config armorer enemy_res_altered true",
+    "console config armorer",
+    "until no world is loaded",
+]
+log_expect = { latest = [
+    "enemy_res_altered belongs to a world: load one first",
+    "(world option, default false; no world is loaded)",
+] }
+log_reject = { latest = ["world entered", "FAULTED and disabled"] }
+script = """
+log world options in the menu: script up
+wait 5
+expect cube::World::getBlock hooks == 0
+"""

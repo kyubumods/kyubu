@@ -3,8 +3,23 @@
 
 [Game reference](../README.md) › [ui](../ui.md) › `plasma::TextShape`
 
-- **Kind:** class (RTTI)
-- **Status:** verified (source: RTTI)
+- **Kind:** class
+- **Status:** verified (source: kyubu)
+- **Builds:** Cube.exe only
+- **C:** `plasma_TextShape` in `cubeworld/types.h`
+- **Lua:** `cubeworld.cast("plasma_TextShape", address)`
+- **Evidence:** `rtti:plasma::TextShape`, `probe:ui-calls-0720`
+- **Confirmed by:** [ui-calls-0720](../probes.md#ui-calls-0720)
+
+a text shape
+
+## Fields
+
+| Offset | Name | Type | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|
+| 0x1BC | `pixel_size` | `float` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | a scalable font's size in pixels |
+| 0x1C0 | `stroke` | `float` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | the outline's radius in pixels |
+| 0x1EC | `flags` | `int32_t` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | bit 0 centres the text on its x |
 
 ## Methods
 

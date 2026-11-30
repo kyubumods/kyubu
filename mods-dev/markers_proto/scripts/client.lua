@@ -1,4 +1,4 @@
--- markers_proto, client side (task 7.8 of add-ability-animation, probe anim-markers). One ability on the warrior's slot 4 whose clip
+-- markers_proto, client side (probe anim-markers). One ability on the warrior's slot 4 whose clip
 -- has four markers. Every callback that is told a marker logs the names, in the order ctx:marker() gave them, with the step's mode time.
 local function names(ctx)
   return table.concat(ctx:marker(), ",")

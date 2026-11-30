@@ -1,0 +1,90 @@
+# The demo's second structure: the same cellar (pieces in cellar/), placed in the game's own dungeon sites instead of beside them.
+# It takes the sites of the ordinary dungeons (castles, ruins, catacombs...; never the large palaces), so its skeletons and chest
+# get the site's level and +N, and the world map and the place banner call the site "<name> Cellar".
+kinds = ["door", "shaft"]
+pieces = ["cellar"]
+start = "entrance"
+grid = 8
+
+[growth]
+budget = 16
+depth = 8
+branch = 0.8
+layout_tries = 24
+reach = 64
+height = [-24, 12]
+
+[growth.cap]
+door = "door_cap"
+shaft = "shaft_cap"
+
+[growth.follow]
+entrance = ["stairs"]
+stairs = ["corridor"]
+corridor = ["corridor", "room"]
+room = ["corridor"]
+
+[[growth.require]]
+piece = "crypt"
+min_depth = 3
+
+[[growth.require]]
+piece = "storeroom"
+min_depth = 3
+
+[terrain]
+rule = "surface"
+clear = 3       # air 3 columns round the hut, above its floor: no tree or bank of earth in front of the door
+
+[placement]
+mode = "vanilla_dungeon"
+biomes = ["normal", "snow"]   # the dungeon pools it joins; weight (default 1) is its size in them
+title = "@ Cellar"    # '@' is the game's random name for the site, as in "@ Castle"
+
+[[marker]]
+color = [255, 255, 0]
+prop = "torch"
+
+[[marker]]
+color = [255, 127, 0]
+prop = "chest"
+
+[[marker]]
+color = [0, 127, 127]
+prop = "skeleton"
+
+[[marker]]
+color = [255, 0, 0]
+prop = "door"
+
+[[marker]]
+color = [127, 0, 0]
+prop = "barrel"
+
+[[marker]]
+color = [0, 0, 127]
+prop = "table"
+
+[props.torch]
+becomes = "light"
+params = { light = "torch" }
+
+[props.chest]
+becomes = "object"
+params = { object = "chest" }
+
+[props.door]
+becomes = "object"
+params = { object = "door", state = "1" }
+
+[props.barrel]
+becomes = "object"
+params = { object = "barrel" }
+
+[props.table]
+becomes = "object"
+params = { object = "table" }
+
+[props.skeleton]
+becomes = "spawn"
+params = { entity = "17", hostile = "1", radius = "8" }

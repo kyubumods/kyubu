@@ -1,0 +1,10 @@
+# A test piece for structgen: the start of the code-built tower, a 5 x 5 x 4 room with a hatch in its roof.
+tags = ["entrance"]
+weight = 0
+max = 1
+
+[[connector]]
+name = "up"
+kind = "hatch"
+facing = "+z"
+at = [2, 2, 3]

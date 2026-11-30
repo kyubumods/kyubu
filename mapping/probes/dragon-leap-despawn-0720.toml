@@ -1,0 +1,55 @@
+# The boss vanishing when it leaps with no aggro and the player far off (the game's despawn, 220 blocks; the hang is about 192 blocks up). Native replay
+# (fast_replay.sh) with mods-dev/auto_enter, Draconix and mods-dev/pet_build_proto (`flag unseen`: the server side erases the player from every threat map).
+id = "dragon-leap-despawn-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-30"
+steps = [
+    "native replay: Tester enters testworld, hp raised; a red level 20 dragon is spawned, told to only leap, and wakes",
+    "at the start of the first leap the player is made unseen (no threat entry is left) and moved 150 blocks off, then the leap is let run to its slam",
+]
+observations = [
+    "without the flag (evidence/dragon-leap-despawn-2026-11-30/before): the dragon was gone 2.5 s after the player was made unseen and moved off, in the middle of its first leap",
+    "with the flag (evidence/dragon-leap-despawn-2026-11-30/after): the same steps, the dragon stayed, came down 144 blocks from home and slammed",
+    "not probed: Server.exe (the field is at the same offset there: constructor and despawn loop, read statically)",
+]
+
+[[confirms]]
+entry = "cube::World::creatureDespawnSite"
+observed = "the despawn the dragon is spared from in the hang"
+
+[[confirms]]
+entry = "cube::Creature.despawn_distance"
+observed = "raised out of reach while the dragon was in the air, it was not deleted past 220 blocks"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dld: A", "console draconix:dragon spawn red 20",
+    "until body on dragon",
+    "console draconix:dragon only leap",
+    "console draconix:dragon tp 0 25",
+    "until attack leap 1 of",
+    "console pet_build_proto:flag unseen 1 uon",
+    "console draconix:dragon tp 0 150",
+    "until slam of",
+    "shot 01-slam",
+    "console pet_build_proto:owner 77",
+]
+log_expect = { latest = ["pbpr: unseen uon: true -> true", "attack leap 1 of", "slam of"] }
+log_reject = { latest = ["FAULTED", "dragon gone"] }
+script = """
+log dld: draconix leap despawn
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dld: A
+wait 150 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+"""

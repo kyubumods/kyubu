@@ -1,5 +1,5 @@
-"""The LuaLS type stubs describe the Lua API well enough that the example mods check cleanly (task 8.6), and every
-game-API function has its `kyubu.game` binding and stub (openspec add-game-api, task 4.1).
+"""The LuaLS type stubs describe the Lua API well enough that the example mods check cleanly, and every
+game-API function has its `kyubu.game` binding and stub.
 
 The LuaLS runs need lua-language-server on PATH or KYUBU_LUALS pointing at it; they are skipped otherwise.
 """
@@ -27,6 +27,11 @@ def read(path):
     return open(path, encoding='utf-8').read()
 
 
+# Members for native mods only: they take C callbacks or draw from native code, so Lua has no binding for them.
+NATIVE_ONLY = {'worldgen_plants_remove', 'render_draw_register', 'render_draw_register_at', 'render_draw_unregister',
+               'render_model_draw', 'render_model_draw_look', 'creature_body_fill', 'creature_max_hp_rule'}
+
+
 def game_lua_problems(header, prelude, stub):
     """Every game-API member (after the game marker in kyubu_api.h) has a key in the `api.game` table of prelude.lua,
     named like the member without a leading `game_`; every key has a stub `function game.<key>(...)` in kyubu.lua,
@@ -37,7 +42,7 @@ def game_lua_problems(header, prelude, stub):
     out = []
     for m in game_members(header) or []:
         name = m[len('game_'):] if m.startswith('game_') else m
-        if name not in keys:
+        if name not in keys and m not in NATIVE_ONLY:
             out.append(f'game-API member {m}: no key {name} in the api.game table of prelude.lua')
     out += [f'kyubu.game.{k}: no stub (function game.{k}) in sdk/lua/kyubu.lua' for k in sorted(keys - stubs)]
     out += [f'kyubu.game.{k}: stubbed in sdk/lua/kyubu.lua but not in the api.game table of prelude.lua'

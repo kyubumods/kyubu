@@ -6,7 +6,7 @@ Two backends behind the same functions, chosen by `os.name` (or by `configure`):
   native  Windows: files in the sandbox's kyubu/inbox/ for a game started with `--kyubu-dev --kyubu-headless`
           (docs/dev-tools.md, "Headless mode"); `settle` reads kyubu/headless/frame.
 Coordinates are for a 1024x768 client area (the xdo backend has the window at the top-left of the X screen).
-Used by the Kyubu smoke tests until the in-game test harness (add-feature-testing) exists.
+Used by the Kyubu smoke tests until the in-game test harness exists.
 """
 import hashlib
 import os

@@ -26,7 +26,7 @@ observed = "the controller's selected index (+0x800A04) is 0 while the delete bu
 host = "Cube.exe"
 setup = "menu"
 seconds = 150
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = [
     "click 511 457", "wait 10", "move 512 119", "wait 3", "click 781 70", "wait 6", "shot 01-confirm", "click 930 73", "wait 6", "shot 02-after", "wait 10", "shot 03-final",
 ]

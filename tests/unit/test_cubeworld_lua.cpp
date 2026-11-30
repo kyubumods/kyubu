@@ -8,7 +8,6 @@ using namespace kyubu;
 // The generated FFI module (loader/lua/cubeworld.lua, kmap export) in the loader's own LuaJIT, found the way
 // full-trust mods find it in kyubu/lua/.
 TEST_CASE("mapping-exports: the cubeworld FFI module agrees with the mapping") {
-    // covers: mapping-exports/Offsets agree
     lua_State* L = luaL_newstate();
     luaL_openlibs(L);
     add_module_dir(L, KYUBU_SOURCE_DIR "/loader/lua");

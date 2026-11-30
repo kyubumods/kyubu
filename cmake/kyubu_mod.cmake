@@ -18,8 +18,8 @@ function(kyubu_native_mod root src id)
     target_link_options(${id} PRIVATE -static -static-libgcc -static-libstdc++)
   endif()
   # Native mods do their float math with SSE2, not the i686 default x87 (MSVC's x86 default is SSE2 already). Direct3D 9
-  # puts the x87 unit in single precision, which made a timer step in sixteenths of a second (title_plus, 2026-10-25),
-  # and each x87 float-to-int conversion switches the rounding mode (EMTweaks was 4 to 7 times slower, 2026-10-19).
+  # puts the x87 unit in single precision, which made a timer step in sixteenths of a second (title_plus),
+  # and each x87 float-to-int conversion switches the rounding mode (EMTweaks was 4 to 7 times slower).
   # MinGW's i686 target assumes 4-byte stack alignment on entry and realigns where SSE needs 16, so the game can call in.
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     target_compile_options(${id} PRIVATE -msse2 -mfpmath=sse)

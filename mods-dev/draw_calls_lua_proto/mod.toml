@@ -1,0 +1,9 @@
+id = "draw_calls_lua_proto"
+name = "drawing calls Lua probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+description = "Development only (probe draw-calls-lua-0720): the Lua forms of the 1.6 creature visuals, render.lighting and particle.push."
+
+[scripts]
+client = "scripts/client.lua"

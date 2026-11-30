@@ -1,4 +1,4 @@
-// The dev-mode file inbox of the capture mod (openspec add-ability-animation, task 7.6; design decision 7). A request file is a text file
+// The dev-mode file inbox of the capture mod (design decision 7). A request file is a text file
 // in <game>/kyubu/inbox/ whose first line is one console line; the mod runs it as if the author typed it. Pure: no game and no loader, so
 // a unit test builds it (tests/unit/test_anim_inbox.cpp).
 //

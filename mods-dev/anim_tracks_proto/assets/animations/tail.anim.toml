@@ -1,4 +1,4 @@
-# Task 5.2 of add-ability-animation: a hand track and a tail track. The human warrior has no tail (its model slot is 0), so the tail
+#: a hand track and a tail track. The human warrior has no tail (its model slot is 0), so the tail
 # track is skipped and logged once per mode; the hand track still applies.
 duration = 800
 

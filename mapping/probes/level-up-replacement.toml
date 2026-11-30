@@ -57,22 +57,22 @@ observed = "352.9 (the max HP of level 15) after the award from 1 HP, 2042.2 (th
 host = "Cube.exe"
 setup = "new-world"
 seconds = 900
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = [
     "until lur: A ready",
-    "console config level_rework dev_commands true",
-    "console level_rework:levels xp 1000",
+    "console config ascent dev_commands true",
+    "console ascent:levels xp 1000",
     "until lur: A shot",
     "shot 01-award",
     "until lur: B3 shot",
     "shot 02-kill-to-100",
     "until lur: D ready",
-    "console level_rework:levels xp 5000",
+    "console ascent:levels xp 5000",
     "until lur: D shot",
     "shot 03-cap",
 ]
 script = """
-log level-up replacement of level_rework (task 4.1 of add-level-rework): the table, the cap and the XP bar
+log level-up replacement of ascent (task 4.1 of add-level-rework): the table, the cap and the XP bar
 wait world
 wait 15
 inspect player [@0x7691C8]

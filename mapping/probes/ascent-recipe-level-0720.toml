@@ -1,0 +1,63 @@
+# Task 5.4 of add-ascent-rebalance: a recipe makes items of the level it was learnt at. Run it with FROM=seed-ascent-normal (a marked
+# level-1 character and the world testworld) through kyubu-mapping/tmp/fast_replay.sh. 135 XP takes level 1 to 5 (a life potion
+# recipe), 326 more to 10 and 1287 more to 20. The level assertions are on the newest recipe, the class weapon.
+id = "ascent-recipe-level-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-26"
+steps = [
+    "Built ascent and auto_enter; native replay: XP to levels 5, 10 and 20, recipes listed and crafted with mods-dev/recipe_probe",
+]
+observations = [
+    "passed (evidence/ascent-craft-level-2026-11-26/fix): newest recipe words 2005, 2010 and 2020 at levels 5, 10 and 20; material and level-1 recipes unchanged",
+    "craft_item made a potion of level 5 and weapons of level 10 and 20 (item_power), can_equip_item true; a weapon recipe written back to 20 was converted again",
+]
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "5, 10 and 20 after the XP"
+
+[[confirms]]
+entry = "level_up_teach_formulas"
+observed = "the newest recipe's level word, converted by ascent: 2005, 2010, 2020"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent", "mods-dev/recipe_probe"]
+input = [
+    "until ascent recipe: world entered",
+    "console config ascent dev_commands true",
+    "console ascent:levels xp 135",
+    "until ascent recipe: level 5 read",
+    "console recipe_probe:craft 1",
+    "console ascent:levels xp 326",
+    "until ascent recipe: level 10 read",
+    "console recipe_probe:craft 3",
+    "console ascent:levels xp 1287",
+    "until ascent recipe: level 20 read",
+    "console recipe_probe:craft 3",
+    "console recipe_probe:raw",
+    "console recipe_probe:dump",
+]
+script = """
+log ascent recipe: script up
+wait world
+wait 3
+log ascent recipe: world entered
+wait 60 until value i16 == 2005 [[[[[@0x76B1C8] + 0x8006D0] + 0x1D28] + 0x14] + 4] + 0x18
+expect level_up_teach_formulas value i16 == 2005 [[[[[@0x76B1C8] + 0x8006D0] + 0x1D28] + 0x14] + 4] + 0x18
+log ascent recipe: level 5 read
+wait 60 until value i16 == 2010 [[[[[@0x76B1C8] + 0x8006D0] + 0x1D28] + 0x14] + 4] + 0x18
+expect cube::CreatureData.level value i32 == 10 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect level_up_teach_formulas value i16 == 2010 [[[[[@0x76B1C8] + 0x8006D0] + 0x1D28] + 0x14] + 4] + 0x18
+log ascent recipe: level 10 read
+wait 60 until value i16 == 2020 [[[[[@0x76B1C8] + 0x8006D0] + 0x1D28] + 0x14] + 4] + 0x18
+expect cube::CreatureData.level value i32 == 20 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect level_up_teach_formulas value i16 == 2020 [[[[[@0x76B1C8] + 0x8006D0] + 0x1D28] + 0x14] + 4] + 0x18
+log ascent recipe: level 20 read
+wait 25
+expect level_up_teach_formulas value i16 == 2020 [[[[[@0x76B1C8] + 0x8006D0] + 0x1D28] + 0x14] + 4] + 0x18
+wait 3
+"""

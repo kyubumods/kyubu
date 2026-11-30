@@ -1,5 +1,5 @@
 // The shockwave effect without the game: validating a definition, ageing and fading it, and building the ring's triangles.
-// Nothing here touches Direct3D or the game, so tests/ builds it on its own (mods-gameplay/tests/emtweaks).
+// Nothing here touches Direct3D or the game, so the unit tests build it on its own (test_shockwave.cpp).
 #pragma once
 #include <algorithm>
 #include <cmath>

@@ -1,4 +1,4 @@
-// The game API's base layer (openspec add-game-api): the entry list checked against the running build,
+// The game API's base layer: the entry list checked against the running build,
 // availability per primitive, and the public queries game_available and game_enum. What the API uses is listed in
 // entries.inc.
 #pragma once
@@ -42,7 +42,7 @@ void force_primitive_for_test(Prim p, int state);
 // Whether a primitive is available on this build, and why not.
 bool available(Prim p, std::string* why = nullptr);
 
-// The fourth ability slot (openspec add-ability-api, D11; the spec's "All or nothing"): true when ability_state,
+// The fourth ability slot (the spec's "All or nothing"): true when ability_state,
 // ability_step, ability_bar, ability_stats and ability_icons are all available. Otherwise `why` names the first
 // blocking primitive and its entry; on Server.exe it says "not applicable" (that build has no skill bar, which is not
 // an error). ability_stun and ability_ranks are not part of the set: check them with available().
@@ -54,12 +54,20 @@ void fill_table(KyubuApi& a);
 void fill_entity_state(KyubuApi& a);
 void fill_spawn(KyubuApi& a);
 void fill_items(KyubuApi& a);
+void fill_mod_items(KyubuApi& a);   // mod_items.cpp: item_define, item_on_use
 void fill_particles(KyubuApi& a);      // particles.cpp: particle_spawn
+void fill_ambient(KyubuApi& a);        // ambient.cpp: sound_play(_game), game_option_get, world_time_get/set, camera_get
 void fill_creature_flags(KyubuApi& a);  // creature_flags.cpp: creature_set_flags
 void fill_creature_body(KyubuApi& a);   // creature_body.cpp: body_define ... creature_body_point
 void fill_terrain(KyubuApi& a);       // terrain.cpp: world_block
+void fill_worldgen(KyubuApi& a);      // worldgen_blocks.cpp: worldgen_block_get/set, worldgen_fill, worldgen_stamp
+void fill_worldgen_lists(KyubuApi& a);   // worldgen_lists.cpp: worldgen_object_add, worldgen_light_add, worldgen_spawn_add
+void fill_worldgen_terrain(KyubuApi& a);   // worldgen_terrain.cpp: worldgen_ground_height, worldgen_site
+void fill_structures(KyubuApi& a);   // structures.cpp: structure_register, the structure_builder_ calls, structure_find, structure_layout
 void fill_world_step(KyubuApi& a);    // world_step.cpp: creature_hit
 void fill_lights(KyubuApi& a);         // lights.cpp: light_spawn, light_set, light_remove
+void fill_creature_visuals(KyubuApi& a);   // creature_visuals.cpp: tint, marker, frozen pose, copy, part transform
+void fill_render_draw(KyubuApi& a);    // render_draw.cpp: render_draw_register, render_draw_unregister, render_model_draw
 void fill_ui(KyubuApi& a);             // ui.cpp: ui_node_find, ui_node_get, ui_node_child, render_get
 void fill_animation_api(KyubuApi& a);   // animation_api.cpp: animation_define_from_text, animation_preview, animation_preview_clear
 void fill_ability_api(KyubuApi& a);   // ability_api.cpp: ability_get, ability_cooldown, ability_cooldown_set, ability_start, ability_end, ability_rank_get, ability_rank_set

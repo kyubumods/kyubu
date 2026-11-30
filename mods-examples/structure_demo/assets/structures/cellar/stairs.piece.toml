@@ -1,0 +1,18 @@
+# Steps down from the hut's well to a door on +y, ten blocks lower.
+tags = ["stairs"]
+weight = 1
+max = 1
+
+[[connector]]
+name = "well"
+kind = "shaft"
+facing = "+z"
+at = [2, 2, 9]
+size = [4, 4, 1]
+
+[[connector]]
+name = "bottom"
+kind = "door"
+facing = "+y"
+at = [3, 15, 1]
+size = [2, 1, 3]

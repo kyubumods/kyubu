@@ -1,4 +1,4 @@
-// size_box_proto: probe appearance-size-hit (task 2.4 of add-dragon-boss, M4). Question: is appearance.size (Creature+0x80, three floats,
+// size_box_proto: probe appearance-size-hit (M4). Question: is appearance.size (Creature+0x80, three floats,
 // blocks) the box the game's melee test uses, so that a creature with a wide size is hit from farther away than one with the default?
 //  - draw_creature_end_site: the creature with hp >= 10000 is the player (the script boosts it). The first two other hostile creatures with
 //    0 < hp < 10000 are the targets: 0 gets size (big, big, tall) written every frame, 1 keeps its own size. Both are parked at the same

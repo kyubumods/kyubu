@@ -156,11 +156,11 @@ Expected: `zlib parity: ok (zlib 1.2.3, 21 cases)` and `exit=0`.
 ## 4. Install
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "$Rel\install\kyubu_install.ps1" -Action install -GameDir $Game
+powershell -NoProfile -ExecutionPolicy Bypass -File "$Rel\install\kyubu_install.ps1" -Action install -GameDir $Game -LargeAddress
 powershell -NoProfile -ExecutionPolicy Bypass -File "$Rel\install\kyubu_install.ps1" -Action status -GameDir $Game
 ```
 
-Expected: the install prints `Kyubu installed.`; status shows `"state": "installed"`; `$Game\zlib1_vanilla.dll`, `$Game\kyubu\symbols\cube-0x51EA955E.toml`, `$Game\kyubu\config.toml` and `$Game\mods\` exist.
+Expected: the install prints `Kyubu installed.`; status shows `"state": "installed"` and `large_address` true for each executable; `$Game\zlib1_vanilla.dll`, `$Game\kyubu\symbols\cube-0x51EA955E.toml`, `$Game\kyubu\config.toml` and `$Game\mods\` exist.
 
 If Python is installed, also run `py -3 "$Rel\install\kyubu_install.py" status "$Game"`: it must also report `installed`.
 

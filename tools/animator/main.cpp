@@ -1,8 +1,8 @@
-// kyubu-animator: the Animator (openspec add-ability-animation, section 6). A standalone program: no game, no loader.
+// kyubu-animator: the Animator (section 6). A standalone program: no game, no loader.
 //   kyubu-animator [clip.anim.toml] [--rig <file.rig.toml>] [--models <folder>] [--library <folder>]
 //                               opens the window, with the clip shown on the rig (the stand-in rig unless --rig names another)
 //   kyubu-animator --sheet <clip> --out <png> [--t 0,0.5,1] [--ability-ms N] [--rig ..] [--models ..] [--library ..]
-//                               writes the labelled two-view sheet of the mimic and exits, with no window (task 6.9)
+//                               writes the labelled two-view sheet of the mimic and exits, with no window
 //   kyubu-animator --video <clip> --out <mp4> [--title T] [--size 1280x720] [--fps 30] [--yaw 35] [--pitch 15] [--zoom 1]
 //                  [--follow] [--frame-ms A-B,C-D] [--hold-ms 500] [--clock] [--no-sound] [--volume 1] [--frames <folder>]
 //                  [--ffmpeg <exe>] [--rig ..] [--models ..] [--library ..]
@@ -11,7 +11,7 @@
 //   kyubu-animator --parity <capture> [--parity <capture> ...] --rig <file.rig.toml> [--models ..] [--tolerance-pos N]
 //                               [--tolerance-angle N] [--mark]
 //                               compares the rig with the game's part matrices of one or more captures and exits, with no window
-//                               (task 7.5, the mimic gate); --mark writes `approximate` into the rig file
+//                               (the mimic gate); --mark writes `approximate` into the rig file
 //   kyubu-animator --version    prints the version and exits with no window (for CI)
 // Exit codes: 0 done, 1 the window could not be created or the sheet or the parity could not be written, 2 a usage error,
 // 3 the parity report is written and a node is outside the tolerance.

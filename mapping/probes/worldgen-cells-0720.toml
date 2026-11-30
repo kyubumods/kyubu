@@ -1,0 +1,66 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-15 for task 2.8 of add-structure-generation: list a region's dungeon cells and match them against the zones' copies
+id = "worldgen-cells-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter; worldgen_cells_proto hooks cube::World::dungeonCellSite and zoneGeneratedSite (server side)",
+    "the console runs teleport:tp dungeons 1, then teleport:tp dungeon 1 (the nearest level 1 dungeon)",
+    "the mod lists each region's dungeon cells from cube::Region.cells when the region is first met, and checks the generated zones' copies",
+]
+observations = [
+    "run 1 (evidence/worldgen-cells-2026-11-15/run1), passed: testworld's region 512 512 lists 16 dungeon cells (kind 3), 0 palaces, 5 portals and 4 city quarters from cube::Region.cells (the boot world's region before it: 16, 0, 5, 0); styles 0 to 3, levels 1 to 621, rarity 0 to 4",
+    "teleport:tp dungeon 1 went to the level 1 castle 1,280 blocks away: zone 32803 32796, cell 2268 = (32803 % 64) * 64 + 32796 % 64; the zone's copy (tile_kind 3, tile_style 0, tile_seed 4058, level 1, power_base 0) equals the listed cell, and all 16 bytes equal the array's at the site",
+    "the built castle zone: 1,235,431 stored blocks, 103 objects, 48 spawns, 42 of them with appearance flag 0x1000; generateDungeon called once (zone, the region 23F8B168, x and y the zone's first block plus 0x20, large 0)",
+    "region_generate traced 269 calls; dungeonCellSite 30 calls, 0 bad",
+]
+
+[[confirms]]
+entry = "region_generate"
+observed = "filled testworld's cells: 16 dungeon cells per region, each with a style, seed, level and rarity that generateZone copies"
+
+[[confirms]]
+entry = "cube::Region.cells"
+observed = "the array at +0x18, index (x % 64) * 64 + y % 64, held the cell each generated zone copied (30 zones, 0 bad)"
+
+[[confirms]]
+entry = "cube::RegionCell"
+observed = "0x10 bytes: kind +0, style +1, seed +4, level +8, rarity +0xC, matching the zone's copy of a level 1 castle"
+
+[[confirms]]
+entry = "cube::Zone.tile_seed"
+observed = "4058, the castle cell's seed"
+
+[[confirms]]
+entry = "cube::World::dungeonCellSite"
+observed = "ECX the region, EAX 0x10 * cell index, EDI the zone with its copy made, on every generated zone (30)"
+
+[[confirms]]
+entry = "cube::World::generateDungeon"
+observed = "called once, for the castle cell's zone, with large 0"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_cells_proto", "mods-dev/teleport"]
+input = ["until worldgen_cells: server: hooks", "until worldgen-cells: world entered", "console teleport:tp dungeons 1", "console teleport:tp dungeon 1", "until worldgen_cells: server: dungeon zone done", "shot 01-dungeon"]
+log_expect = { latest = ["worldgen_cells: server: hooks", "dungeon cells, ", "worldgen_cells: server: dungeon cell at zone", ": match", "worldgen_cells: server: dungeon zone done"] }
+log_reject = { latest = ["ERROR", "worldgen_cells: server: error", "MISMATCH", "BAD cell", "MORE THAN 16"] }
+script = """
+log worldgen-cells: script up
+trace add region_generate
+trace add cube::World::generateDungeon
+trace add cube::World::dungeonCellSite
+trace start
+wait world
+log worldgen-cells: world entered
+wait 240 until calls cube::World::dungeonCellSite >= 30
+trace stop
+trace report
+expect region_generate calls region_generate >= 1
+expect cube::World::dungeonCellSite calls cube::World::dungeonCellSite >= 30
+expect cube::World::generateDungeon calls cube::World::generateDungeon >= 1
+log worldgen-cells: done
+"""

@@ -1,8 +1,9 @@
-"""pytest suite for tools/kcat (add-mod-manager, D12), with a throwaway key."""
+"""pytest suite for tools/kcat, with a throwaway key."""
 import hashlib
 import json
 import os
 import sys
+import tomllib
 import zipfile
 
 import pytest
@@ -269,7 +270,7 @@ def find_alpha(idx):
     return kcat.find_mod(idx, 'cat_alpha')
 
 
-# ---------------------------------------------------------------- kcat build (D16)
+# ---------------------------------------------------------------- kcat build
 class FakeRun:
     """Stands in for subprocess.run: ninja writes the DLL, strip copies its first 4 bytes."""
     def __init__(self, build_dir, root='gameplay-mods'):
@@ -380,7 +381,7 @@ def test_build_lua_mod_and_game_file(tmp_path):
         kcat.cmd_build(src, str(tmp_path / 'o2'), runner=None, say=quiet)
 
 
-# ---------------------------------------------------------------- kcat verify and the hook (D16)
+# ---------------------------------------------------------------- kcat verify and the hook
 KEYS_H = '''#pragma once
 inline std::vector<Key> trusted() {
     std::vector<Key> k;
@@ -466,7 +467,7 @@ def shutil_which(name):
     return shutil.which(name)
 
 
-# ---------------------------------------------------------------- kcat release and tag (D16)
+# ---------------------------------------------------------------- kcat release and tag
 class GitRunner:
     """subprocess.run, except `gh`, which is recorded (gh_rc 0 = ok, None = not installed)."""
     def __init__(self, gh_rc=0, fail_gh_create=False):
@@ -526,6 +527,15 @@ def rel(env, monkeypatch):
     return env
 
 
+def message(repo):
+    """The whole message of the last commit: subject and body."""
+    return git(repo, 'log', '-1', '--format=%B').strip()
+
+
+def branches(repo):
+    return sorted(git(repo, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split())
+
+
 def release(rel, **kw):
     args = dict(bump=None, changes='', push=True, runner=GitRunner(), say=lambda s: None)
     args.update(kw)
@@ -539,12 +549,16 @@ def test_release_bump_publishes_tags_and_makes_the_release(rel):
     v = kcat.find_version(kcat.find_mod(idx, 'luam'), '1.1.0')
     assert v and v['changes'] == 'Faster.'
     assert kcat.cmd_verify(rel['cat'], rel['kh']) == []
-    assert 'luam 1.1.0' in git(rel['cat_remote'], 'log', '--all', '--format=%s')
+    assert message(rel['cat'].folder) == '1.1.0'
+    assert message(rel['mod']) == '1.1.0'
     assert 'version = "1.1.0"' in open(os.path.join(rel['mod'], 'mod.toml')).read()
     assert 'v1.1.0' in git(rel['mod_remote'], 'tag')
     assert git(rel['mod'], 'status', '--porcelain').strip() == ''
     create = [c for c in gh.gh if c[1:3] == ['release', 'create']][0]
     assert create[3] == 'v1.1.0' and create[4].endswith('luam-1.1.0.zip') and os.path.exists(create[4])
+    assert create[5:] == ['--title', '1.1.0', '--notes', '']      # the patch note stays in the catalog
+    assert branches(rel['mod_remote']) == branches(rel['mod'])    # a first release keeps no old version
+    assert len(branches(rel['mod'])) == 1
 
 
 def test_release_refuses_a_published_version_and_a_dirty_repository(rel):
@@ -604,7 +618,7 @@ def test_release_gh_failure_leaves_the_catalog_published_and_tag_retries(rel):
     said = []
     release(rel, bump='minor', runner=GitRunner(fail_gh_create=True), say=said.append)
     assert any('Retry with: kcat tag' in s for s in said)
-    assert 'luam 1.1.0' in git(rel['cat'].folder, 'log', '--format=%s')
+    assert message(rel['cat'].folder) == '1.1.0'
     gh = GitRunner()
     kcat.cmd_tag(rel['cat'], rel['mod'], runner=gh, say=lambda s: None)
     assert [c[3] for c in gh.gh if c[1:3] == ['release', 'create']] == ['v1.1.0']
@@ -678,14 +692,15 @@ def test_source_release_commits_tags_and_releases_in_the_source_repository(src):
     open(os.path.join(src['mod'], 'scripts', 'main.lua'), 'a').write('-- new\n')   # not committed: the dev tree
     gh = GitRunner()
     release(src, bump='minor', changes='New.', runner=gh)
-    assert git(src['src'], 'log', '--format=%s').split('\n')[:2] == ['luam 1.1.0', 'start']
+    assert git(src['src'], 'log', '--format=%s').split('\n')[:2] == ['1.1.0', 'start']
+    assert message(src['src']) == '1.1.0'
     assert 'version = "1.1.0"' in open(os.path.join(src['src'], 'luam', 'mod.toml')).read()
     assert '-- new' in open(os.path.join(src['src'], 'luam', 'scripts', 'main.lua')).read()
     assert git(src['src'], 'status', '--porcelain').strip() == ''
     assert 'v1.1.0' in git(src['src_remote'], 'tag')
-    assert 'luam 1.1.0' in git(src['src_remote'], 'log', '--all', '--format=%s')
+    assert '1.1.0' in git(src['src_remote'], 'log', '--all', '--format=%s').split('\n')
     assert git(src['mod_remote'], 'tag').strip() == ''                 # nothing in the mod folder's own repository
-    assert 'luam 1.1.0' in git(src['cat_remote'], 'log', '--all', '--format=%s')
+    assert message(src['cat'].folder) == '1.1.0'
     assert [c[3] for c in gh.gh if c[1:3] == ['release', 'create']] == ['v1.1.0']
 
 
@@ -734,3 +749,71 @@ def test_source_release_needs_a_clone(src):
     os.rename(os.path.join(src['src'], '.git'), os.path.join(src['src'], 'git-off'))   # git's objects are read-only
     with pytest.raises(kcat.KcatError, match='not a git clone'):
         release(src, bump='minor')
+
+
+# ---------------------------------------------------------------- the branch that keeps the old version's code
+def version_in(repo, rev, path='mod.toml'):
+    return tomllib.loads(git(repo, 'show', '%s:%s' % (rev, path)))['version']
+
+
+def test_release_keeps_the_old_version_in_a_branch(rel):
+    release(rel)                       # 1.0.0, the first release
+    release(rel, bump='minor')         # 1.1.0
+    assert '1.0.0' in branches(rel['mod_remote'])
+    assert version_in(rel['mod_remote'], 'refs/heads/1.0.0') == '1.0.0'
+    release(rel, bump='patch')         # 1.1.1
+    assert version_in(rel['mod_remote'], 'refs/heads/1.1.0') == '1.1.0'
+    assert version_in(rel['mod_remote'], 'v1.1.1') == '1.1.1'
+
+
+def test_tag_after_no_push_makes_the_branch_before_it_commits(rel):
+    release(rel)
+    release(rel, bump='minor', push=False)
+    assert '1.0.0' not in branches(rel['mod'])
+    kcat.cmd_tag(rel['cat'], rel['mod'], runner=GitRunner(), say=lambda s: None)
+    assert message(rel['mod']) == '1.1.0'
+    assert version_in(rel['mod_remote'], 'refs/heads/1.0.0') == '1.0.0'
+
+
+def test_source_release_keeps_the_old_version_at_its_last_commit(src):
+    release(src, bump='minor')                                        # 1.1.0, the first release
+    assert len(branches(src['src_remote'])) == 1
+    open(os.path.join(src['src'], 'README.md'), 'a').write('a fix after 1.1.0\n')
+    git(src['src'], 'commit', '-q', '-am', 'readme')
+    last = git(src['src'], 'rev-parse', 'HEAD')
+    release(src, bump='minor')                                        # 1.2.0
+    assert git(src['src_remote'], 'rev-parse', 'refs/heads/1.1.0') == last
+    assert version_in(src['src_remote'], 'refs/heads/1.1.0', 'luam/mod.toml') == '1.1.0'
+    assert version_in(src['src_remote'], 'v1.2.0', 'luam/mod.toml') == '1.2.0'
+
+
+def test_source_release_that_fails_keeps_no_branch(src):
+    release(src, bump='minor')
+    text = open(os.path.join(src['mod'], 'mod.toml')).read()
+    write_source_config(src, sync=[sys.executable.replace('\\', '/'), '-c', 'raise SystemExit(3)'])
+    with pytest.raises(kcat.KcatError, match='failed'):
+        release(src, bump='minor')
+    assert '1.1.0' not in branches(src['src']) + branches(src['src_remote'])
+    assert open(os.path.join(src['mod'], 'mod.toml')).read() == text
+
+
+def test_source_release_stops_when_the_new_version_is_committed_already(src):
+    release(src, bump='minor')                                        # 1.1.0
+    path = os.path.join(src['src'], 'luam', 'mod.toml')
+    text = open(path).read().replace('1.1.0', '1.2.0')
+    open(path, 'w').write(text)
+    git(src['src'], 'commit', '-q', '-am', 'early')
+    with pytest.raises(kcat.KcatError, match='already holds luam 1.2.0'):
+        release(src, bump='minor')
+    assert kcat.find_version(kcat.find_mod(src['cat'].load(), 'luam'), '1.2.0') is None
+    git(src['src'], 'branch', '1.1.0', 'HEAD~1')                      # made by hand, as the message says
+    release(src, bump='minor')
+    assert version_in(src['src_remote'], 'refs/heads/1.1.0', 'luam/mod.toml') == '1.1.0'
+
+
+def test_release_never_moves_a_branch_that_holds_something_else(src):
+    release(src, bump='minor')
+    git(src['src'], 'branch', '1.1.0', 'HEAD~1')                      # the commit before 1.1.0
+    with pytest.raises(kcat.KcatError, match='does not hold luam 1.1.0'):
+        release(src, bump='minor')
+    assert version_in(src['src'], 'HEAD', 'luam/mod.toml') == '1.1.0'

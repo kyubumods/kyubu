@@ -1,0 +1,105 @@
+# S7 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): a Dragon pet on Server.exe. The client puts
+# a black level 1 Dragon pet item in its pet slot; the server builds the companion (creature.pet_built, mapped by 8.1), roots it
+# and walks it after its owner with draconix's own mover, and the client puts the black pet body on it. The owner is moved 20 blocks
+# (the pet gallops after it and stands), then 250 (beyond 200, too far: it is put down beside the owner at once; the 40 of the single-player twin is an older rule). On the server the pet is hurt to 10 hp
+# (pet_build_proto `root hurthit`: a hit there, which owns it) and regenerates, then killed (`root killhit`) and comes back 20 s later
+# with its body again. Then levels 10, 50 and 100: the server sets the box per tier and the client the scale. Last, a swap to
+# another pet (sub type 7) and back to the dragon. The single-player twins: dragon-pet-follow, dragon-pet-grow, pet-equip-0720.
+id = "server-dragon-pet-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto",
+    "the client: `dragon tp 0 60` (onto grass: the start is at a lake, where the pet flies), `equip 101 1 0 1`, `far tp` 20 and 250 blocks, `root hurthit 10`, `root killhit`, `equip` at 10, 50, 100, `equip 7 1` and back",
+]
+observations = [
+    "run 4 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/server-dragon-pet-0720-run4): the server built dragon pet -1 for player 1 and the client put the black pet body on it; it galloped after its owner 20 blocks off and stood 3.4 off; from 233.1 blocks it was put down beside its owner; `root hurthit 10` took it to 10 hp on the server and it regenerated to 200 in 9.5 s; `root killhit` killed it and 20 s later it was back with its body (#2); levels 10, 50, 100 gave tiers 1, 5, 10 on the server (boxes 1.60, 3.20, 5.20) and the client's scales 0.0211, 0.0421, 0.0685; a swap to sub type 7 and back to the dragon (shots 06, 07)",
+    "run 1: a wrong wait (the client logs 'black pet body on'); run 2: the start is at a lake, so the pet took off over water and flew (no gait lines); the record now starts 60 blocks north, on grass (as server-dragon-egg-drop-0720)",
+    "run 3: walk, gallop (20.0 blocks off) and stand (3.4) on the server; at 43 blocks it galloped back, as the rule of now is: put down at once beyond 200 (kLostBeyond), else after 20 s of no gain; the jump is now 250 blocks",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before it equipped the pet"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 480
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-pet-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console pet_build_proto:owner 100",
+    "console pet_build_proto:equip 101 1 0 1",
+    "until built for",
+    "until client black pet body on dragon pet",
+    "shot 01-pet",
+    "console pet_build_proto:far tp 20 300 t20",
+    "until gait gallop",
+    "until gait stand",
+    "until client pbp: far tp t20 done",
+    "console pet_build_proto:far tp 250 300 t250",
+    "until put down beside its owner",
+    "until client pbp: far tp t250 done",
+    "shot 02-put-down",
+    "console pet_build_proto:root hurthit 10 h1",
+    "until pbpr: h1 done",
+    "until regenerates",
+    "until regeneration done",
+    "console pet_build_proto:root killhit k1",
+    "until pbpr: k1 done",
+    "until client (#2",
+    "shot 03-back-after-death",
+    "console pet_build_proto:equip 101 10 0 1",
+    "until client level 10, tier 1, scale",
+    "console pet_build_proto:equip 101 50 0 1",
+    "until client level 50, tier 5, scale",
+    "shot 04-level-50",
+    "console pet_build_proto:equip 101 100 0 1",
+    "until client level 100, tier 10, scale",
+    "shot 05-level-100",
+    "console pet_build_proto:equip 7 1",
+    "console pet_build_proto:state sw1",
+    "until client pbp: sw1 done",
+    "shot 06-swapped",
+    "console pet_build_proto:equip 101 100 0 1",
+    "console pet_build_proto:state sw2",
+    "until client pbp: sw2 done",
+    "shot 07-dragon-again",
+]
+log_expect = { latest = [
+    "built for",
+    "rooted",
+    "gait gallop",
+    "gait stand",
+    "put down beside its owner",
+    "regenerates",
+    "regeneration done",
+    "level 10: tier 1",
+    "level 50: tier 5",
+    "level 100: tier 10",
+], client = [
+    "black pet body on dragon pet",
+    "(#2",
+    "level 10, tier 1, scale",
+    "level 50, tier 5, scale",
+    "level 100, tier 10, scale",
+] }
+log_reject = { latest = ["ERROR", "pet_combat is unavailable", "cannot be made"], client = ["ERROR", "cannot be made", "item_define"] }
+script = """
+log server-dragon-pet-0720: S7 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-pet-0720: joined
+"""

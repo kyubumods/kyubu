@@ -132,8 +132,8 @@ address = 0x4160C5
 convention = "cdecl"
 kind = "site"
 subsystem = "network"
-status = "candidate"
-evidence = ["xref:creature_update_read", "manual:the call at 0x4160C0 reads data+0x180", "correlated:server-0x51D2CE9B:creature_update_level_site"]
+status = "verified"
+evidence = ["xref:creature_update_read", "manual:the call at 0x4160C0 reads data+0x180", "correlated:server-0x51D2CE9B:creature_update_level_site", "probe:progression-calls-server-0720"]
 source = "kyubu"
 notes = "in creature_update_read: the call at 0x4160C0 reads the level (data+0x180) into the copy of the player's data, ESI. This is the next instruction: the level check (D7) goes here. Corrected 2026-10-04 (task 8.3) from 0x416107, which follows the read of a different field (+0x190)."
 

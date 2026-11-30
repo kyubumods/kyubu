@@ -1,0 +1,10 @@
+# Rubble that closes a passage.
+tags = ["cap"]
+weight = 0
+
+[[connector]]
+name = "door"
+kind = "door"
+facing = "-y"
+at = [3, 0, 1]
+size = [2, 1, 3]

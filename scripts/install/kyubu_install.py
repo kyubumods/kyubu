@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Kyubu installer for Cube World Alpha (v0.1.1).
 
-    python kyubu_install.py install   <game_dir> [--force] [--no-mod-manager]
+    python kyubu_install.py install   <game_dir> [--force] [--no-mod-manager] [--4gb | --no-4gb]
     python kyubu_install.py uninstall <game_dir> [--purge] [--force]
     python kyubu_install.py status    <game_dir>
 
@@ -13,10 +13,15 @@ install   renames zlib1.dll to zlib1_vanilla.dll, copies the Kyubu proxy in as z
           Running it again upgrades the proxy, the symbol maps and ModManager in place, keeping a player's
           config files. It refuses if Cube.exe/Server.exe or zlib1.dll are not the known v0.1.1 files
           (--force skips the executable check; the loader then runs in passthrough mode on an unknown build).
+          Then it offers the 4 GB option (recommended): the 32-bit game may use 2 GB of memory unless its executable
+          is marked large-address-aware, which raises that to 4 GB on 64-bit Windows. It sets that one header flag
+          in Cube.exe/Server.exe and keeps the originals in kyubu/backup/. --4gb / --no-4gb answer without asking;
+          with neither and no console to ask on, the executables are left alone.
 uninstall deletes the proxy and renames zlib1_vanilla.dll back to zlib1.dll. kyubu/ and mods/ are
-          left in place (they do nothing without the proxy); --purge also deletes kyubu/.
+          left in place (they do nothing without the proxy); --purge also deletes kyubu/. Executables the 4 GB
+          option changed are put back.
 
-No other game file is written, renamed or deleted. The script needs only the Python standard library.
+No other game file is written, renamed or deleted (the executables only by the 4 GB option). The script needs only the Python standard library.
 """
 import argparse
 import datetime
@@ -26,6 +31,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import sys
 import urllib.request
 import zipfile
@@ -44,7 +50,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # KYUBU_INSTALL_CATALOG (a URL or a folder) and KYUBU_INSTALL_CATALOG_KEY (hex) replace the two for tests.
 CATALOG_URL = 'https://kyubumods.github.io/catalog/'
 CATALOG_KEY = 'e58fd9207ab9e11b754c87850bdb5f239138a485c7b9805444a7fb821572047e'
-LOADER_API = (1, 4)
+LOADER_API = (1, 6)
 MOD_MANAGER = 'mod_manager'
 
 
@@ -58,6 +64,119 @@ def sha256(path):
         for chunk in iter(lambda: f.read(1 << 20), b''):
             h.update(chunk)
     return h.hexdigest()
+
+
+# ---- The 4 GB option ---------------------------------------------------------------------------------------------------
+LARGE_ADDRESS_AWARE = 0x0020   # IMAGE_FILE_HEADER.Characteristics
+
+
+def _pe_header(data):
+    """Offset of the PE signature, or None when `data` is not a PE image."""
+    if len(data) < 0x40 or data[:2] != b'MZ':
+        return None
+    pe = struct.unpack_from('<I', data, 0x3c)[0]
+    if pe + 24 + 68 > len(data) or data[pe:pe + 4] != b'PE\0\0':
+        return None
+    return pe
+
+
+def is_large_address_aware(path):
+    with open(path, 'rb') as f:
+        data = f.read()
+    pe = _pe_header(data)
+    return pe is not None and bool(struct.unpack_from('<H', data, pe + 22)[0] & LARGE_ADDRESS_AWARE)
+
+
+def stock_sha256(path):
+    """The file's SHA-256 with the large-address flag and the header checksum (0 in the game's files) cleared, so an
+    executable unlocked by this installer or by another 4 GB tool is still recognised."""
+    with open(path, 'rb') as f:
+        data = bytearray(f.read())
+    pe = _pe_header(data)
+    if pe is not None:
+        flags = struct.unpack_from('<H', data, pe + 22)[0]
+        if flags & LARGE_ADDRESS_AWARE:
+            struct.pack_into('<H', data, pe + 22, flags & ~LARGE_ADDRESS_AWARE)
+            struct.pack_into('<I', data, pe + 24 + 64, 0)
+    return hashlib.sha256(data).hexdigest()
+
+
+def set_large_address_aware(game, name):
+    """Sets the flag in game/name, keeping the original in kyubu/backup/."""
+    path = os.path.join(game, name)
+    backup = os.path.join(game, 'kyubu', 'backup', name)
+    os.makedirs(os.path.dirname(backup), exist_ok=True)
+    shutil.copy2(path, backup)
+    with open(path, 'rb') as f:
+        data = bytearray(f.read())
+    pe = _pe_header(data)
+    struct.pack_into('<H', data, pe + 22, struct.unpack_from('<H', data, pe + 22)[0] | LARGE_ADDRESS_AWARE)
+    with open(path + '.new', 'wb') as f:
+        f.write(data)
+    os.replace(path + '.new', path)
+
+
+def ask_large_address():
+    """The player's answer, or None when there is nobody to ask. Enter means yes."""
+    if not (sys.stdin and sys.stdin.isatty()):
+        return None
+    print()
+    print('Recommended: unlock 4 GB of memory for the game.')
+    print('The 32-bit game can only use 2 GB; with this it can use 4 GB (on 64-bit Windows), which helps against')
+    print('out-of-memory crashes with mods. It changes one flag in the executable; uninstalling puts it back.')
+    try:
+        answer = input('Unlock 4 GB? [Y/n] ')
+    except (EOFError, KeyboardInterrupt):
+        return None
+    return answer.strip().lower() in ('', 'y', 'yes')
+
+
+def unlock_4gb(game, choice, log=print):
+    """Offers or applies the 4 GB option to the known executables in `game`. choice: True, False, or None to ask."""
+    locked = []
+    for name in KNOWN_HOSTS:
+        path = os.path.join(game, name)
+        if not os.path.isfile(path) or stock_sha256(path) != KNOWN_HOSTS[name]:
+            continue   # absent, or a build this installer does not know: never written
+        if is_large_address_aware(path):
+            log(f'4 GB: {name} is already unlocked')
+        else:
+            locked.append(name)
+    if not locked:
+        return
+    if choice is None:
+        choice = ask_large_address()
+    if choice is None:
+        log('4 GB option not applied; run the installer with --4gb to unlock it (recommended)')
+        return
+    if not choice:
+        log('4 GB option skipped')
+        return
+    for name in locked:
+        try:
+            set_large_address_aware(game, name)
+        except OSError as e:
+            log(f'warning: could not unlock 4 GB for {name} ({e}); close the game and run the installer again')
+            continue
+        log(f'4 GB: unlocked {name} (the original is kept in kyubu/backup/)')
+
+
+def restore_executables(game, log=print):
+    """Puts back the executables the 4 GB option changed."""
+    for name in KNOWN_HOSTS:
+        path = os.path.join(game, name)
+        backup = os.path.join(game, 'kyubu', 'backup', name)
+        if not os.path.isfile(backup):
+            continue
+        if os.path.isfile(path) and sha256(path) != sha256(backup):
+            if not is_large_address_aware(path) or stock_sha256(path) != stock_sha256(backup):
+                log(f'warning: {name} was changed by something else and is left as it is; '
+                    f'the original is in kyubu/backup/{name}')
+                continue
+            shutil.copy2(backup, path + '.new')
+            os.replace(path + '.new', path)
+            log(f'restored the original {name}')
+        os.remove(backup)
 
 
 def is_kyubu_proxy(path):
@@ -80,6 +199,7 @@ def state(game):
     van = os.path.join(game, 'zlib1_vanilla.dll')
     s = {
         'hosts': hosts,
+        'large_address': {n: is_large_address_aware(os.path.join(game, n)) for n in hosts},
         'zlib1': sha256(zlib) if os.path.isfile(zlib) else None,
         'zlib1_is_proxy': os.path.isfile(zlib) and is_kyubu_proxy(zlib),
         'zlib1_vanilla': sha256(van) if os.path.isfile(van) else None,
@@ -264,13 +384,13 @@ def install_mod_manager(game, log=print, catalog=None, key=None):
     return best['version']
 
 
-def install(game, force=False, log=print, mod_manager=True):
+def install(game, force=False, log=print, mod_manager=True, large_address=None):
     src = payload_dir()
     s = state(game)
     if not s['hosts']:
         raise InstallError(f'{game} contains neither Cube.exe nor Server.exe')
     for name, h in s['hosts'].items():
-        if h != KNOWN_HOSTS[name]:
+        if h != KNOWN_HOSTS[name] and stock_sha256(os.path.join(game, name)) != KNOWN_HOSTS[name]:
             msg = f'{name} is not the Cube World Alpha v0.1.1 file Kyubu supports (sha256 {h[:16]}...)'
             if not force:
                 raise InstallError(msg + '; use --force to install anyway (Kyubu will stay inactive on that build)')
@@ -307,6 +427,8 @@ def install(game, force=False, log=print, mod_manager=True):
         except InstallError as e:
             missing = str(e)
 
+    unlock_4gb(game, large_address, log)
+
     after = state(game)
     if after['state'] != 'installed':
         raise InstallError('verification failed after install: ' + json.dumps(after))
@@ -336,6 +458,7 @@ def uninstall(game, purge=False, force=False, log=print):
         backup = os.path.join(game, 'kyubu', 'backup', 'zlib1.dll')
         hint = f' A copy of the original is in {backup}.' if os.path.exists(backup) else ''
         raise InstallError('cannot uninstall: zlib1.dll / zlib1_vanilla.dll are not in the state Kyubu left them.' + hint)
+    restore_executables(game, log)
     if purge and os.path.isdir(os.path.join(game, 'kyubu')):
         shutil.rmtree(os.path.join(game, 'kyubu'))
         log('deleted kyubu/ (mods/ was kept)')
@@ -355,13 +478,18 @@ def main(argv=None):
             sp.add_argument('--force', action='store_true')
         if name == 'install':
             sp.add_argument('--no-mod-manager', action='store_true', help='do not download ModManager from the catalog')
+            g = sp.add_mutually_exclusive_group()
+            g.add_argument('--4gb', dest='large_address', action='store_const', const=True,
+                           help='unlock 4 GB of memory for the game without asking (recommended)')
+            g.add_argument('--no-4gb', dest='large_address', action='store_const', const=False,
+                           help='leave the executables as they are, without asking')
         if name == 'uninstall':
             sp.add_argument('--purge', action='store_true', help='also delete kyubu/ (logs, config, mod data)')
     a = p.parse_args(argv)
     game = os.path.abspath(a.game_dir)
     try:
         if a.cmd == 'install':
-            install(game, a.force, mod_manager=not a.no_mod_manager)
+            install(game, a.force, mod_manager=not a.no_mod_manager, large_address=a.large_address)
         elif a.cmd == 'uninstall':
             uninstall(game, a.purge, a.force)
         else:

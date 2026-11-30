@@ -148,8 +148,8 @@ name = "cube::Creature::primaryAttack"
 address = 0x445410
 convention = "thiscall"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::GameController::update", "xref:cube::CombatBehavior::update", "correlated:cube-0x51D2CE9C:cube::Creature::primaryAttack"]
+status = "verified"
+evidence = ["xref:cube::GameController::update", "xref:cube::CombatBehavior::update", "correlated:cube-0x51D2CE9C:cube::Creature::primaryAttack", "probe:pet-ride-0720"]
 source = "kyubu"
 notes = "slot 0 (the primary attack) and the AI: once the current attack has run its time, sets current_mode to nextAttackMode() and the mode time to 0; returns false in mode 48 or while +0x128 is set"
 
@@ -285,6 +285,7 @@ notes = "ret 4: one stack argument, the buff record (kind byte +0, a float +4, t
 name = "cube::World::applyHit"
 address = 0x595A60
 convention = "thiscall"
+prototype = "void __thiscall cube::World::applyHit(cube::World* this, const cube::Hit* hit, void* step_out, void* changed_zones)"
 subsystem = "combat"
 status = "verified"
 evidence = ["xref:cube::World::update", "manual:finds target (hit+8) and attacker (hit+0); target hp -= hit+0x10", "correlated:cube-0x51D2CE9C:cube::World::applyHit"]
@@ -319,8 +320,8 @@ address = 0x596CA0
 convention = "stdcall"
 prototype = "bool __stdcall creatures_are_enemies(cube::Creature* a, cube::Creature* b)"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::CombatBehavior::update", "xref:cube::World::alertAllies", "manual:from both hostile_types and flags +0x124", "manual:not run", "correlated:cube-0x51D2CE9C:creatures_are_enemies"]
+status = "verified"
+evidence = ["xref:cube::CombatBehavior::update", "xref:cube::World::alertAllies", "manual:from both hostile_types and flags +0x124", "manual:not run", "correlated:cube-0x51D2CE9C:creatures_are_enemies", "probe:creature-calls-client-0720"]
 source = "kyubu"
 notes = "ret 8. False for a pet (type 5) against a player or when either is type 6; type 1 against another type is true, 1 against 1 compares 0x444680; else true only with flag 0x20 at +0x124. The combat AI's scan uses it; a creature already in the threat map skips it"
 
@@ -343,6 +344,17 @@ status = "candidate"
 evidence = ["xref:cube::World::update", "manual:a switch on mode - 5 (0x43ED10/0x43ECF0) returning a float", "correlated:cube-0x51D2CE9C:cube::Creature::modeDamageFactor"]
 source = "kyubu"
 notes = "(int mode) -> float, this unused: 2 for 37, 43, 57, 58, 68; 0.6 for 31, 33; 0.5 for 5, 26; 0.4 for 30, 32; 0.25 for 55; 0.1 for 21, 72; 1 otherwise. The melee damage (0x614561) is this * 0x43DC60() * (5 * spent_mp^2 + a base) * a random 0.75 to 1.25, times 2 on a critical hit"
+
+[[function]]
+name = "cube::World::hitDefenseSite"
+address = 0x597535
+convention = "cdecl"
+kind = "site"
+subsystem = "combat"
+status = "verified"
+evidence = ["xref:cube::World::hitCreature", "manual:the one subtraction after the cube::Creature::armor / resistance calls", "probe:combat-events-client-0720"]
+source = "kyubu"
+notes = "in hitCreature, the one subtraction of armor (resistance if magic) from the damage, only with an attacker: XMM0 damage, XMM1 what is taken off (after piercing), [EBP+8] target, [EBP+0xC] attacker, [EBP+0x30] magic, [ESP+0x34] World. The result is clamped at 0"
 
 [[function]]
 name = "cube::World::hitDamageSite"
@@ -433,6 +445,17 @@ source = "kyubu"
 notes = "in cube::World::applyHit: EBX is the cube::Hit. Only a World without a local player (the server's) gets here; the hit is queued for the player's client, which applies it"
 
 [[function]]
+name = "cube::GameController::receivedHitSite"
+address = 0x48FF3D
+convention = "cdecl"
+kind = "site"
+subsystem = "combat"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:after the local-player test, before the type is handled", "probe:combat-events-joined-0720"]
+source = "kyubu"
+notes = "in cube::GameController::update, the loop over the hits the server sent: once per hit on the local player of a joined client, blocked and shielded hits too. ESI the cube::Hit"
+
+[[function]]
 name = "cube::GameController::receivedHitDamageSite"
 address = 0x49029B
 convention = "cdecl"
@@ -447,9 +470,10 @@ notes = "the joined client's side of a monster's hit: the server forwards it (hi
 name = "cube::Creature::armor"
 address = 0x43CFF0
 convention = "thiscall"
+prototype = "float __thiscall cube::Creature::armor(cube::Creature* this)"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::World::hitCreature", "string:\"ARMOR\"", "manual:the character sheet (0x434E30) shows it; grows with data.level", "correlated:cube-0x51D2CE9C:cube::Creature::armor"]
+status = "verified"
+evidence = ["xref:cube::World::hitCreature", "string:\"ARMOR\"", "manual:the character sheet (0x434E30) shows it; grows with data.level", "correlated:cube-0x51D2CE9C:cube::Creature::armor", "probe:creature-calls-client-0720"]
 source = "kyubu"
 notes = "() -> float. cube::World::hitCreature subtracts it, times a factor, from a physical hit's damage and clamps at 0, so a weak attacker's hits carry no damage (probe hit-damage, phase 2a)"
 
@@ -457,9 +481,10 @@ notes = "() -> float. cube::World::hitCreature subtracts it, times a factor, fro
 name = "cube::Creature::resistance"
 address = 0x4467A0
 convention = "thiscall"
+prototype = "float __thiscall cube::Creature::resistance(cube::Creature* this)"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::World::hitCreature", "string:\"RESI\"", "manual:the character sheet (0x434E30) shows it after armor", "correlated:cube-0x51D2CE9C:cube::Creature::resistance"]
+status = "verified"
+evidence = ["xref:cube::World::hitCreature", "string:\"RESI\"", "manual:the character sheet (0x434E30) shows it after armor", "correlated:cube-0x51D2CE9C:cube::Creature::resistance", "probe:creature-calls-client-0720"]
 source = "kyubu"
 notes = "() -> float, the armor of spells: hitCreature subtracts it instead of cube::Creature::armor when its caller flags the hit as magic (the vortex modes 30-33)"
 
@@ -522,8 +547,8 @@ address = 0x447B00
 convention = "thiscall"
 prototype = "void __thiscall creature_level_up(cube::Creature* this, cube::World* world)"
 subsystem = "combat"
-status = "candidate"
-evidence = ["manual:while xp >= int(f(level)*1000 + 50): xp -= that, level += 1, hp = max hp", "xref:cube::Creature::maxHp", "correlated:cube-0x51D2CE9C:creature_level_up"]
+status = "verified"
+evidence = ["manual:while xp >= int(f(level)*1000 + 50): xp -= that, level += 1, hp = max hp", "xref:cube::Creature::maxHp", "correlated:cube-0x51D2CE9C:creature_level_up", "probe:creature-calls-client-0720"]
 source = "kyubu"
 notes = "level-up loop (level_curve inlined): XP to next 50 at level 1, no cap. ECX = creature, ONE stack argument popped by `ret 4` (0x447C1D): the World, never read; all 3 callers push it (0x5A0CF2, 0x5A0D41, 0x48F913). Not 0 arguments, as creature-level-up first read it"
 
@@ -533,8 +558,8 @@ address = 0x5A0BF0
 convention = "thiscall"
 prototype = "void __thiscall kill_record_apply(cube::World* this, void* record)"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::World::applyHit", "manual:adds the record's XP (+0x14) to the local player, then levels up", "correlated:cube-0x51D2CE9C:kill_record_apply"]
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "manual:adds the record's XP (+0x14) to the local player, then levels up", "correlated:cube-0x51D2CE9C:kill_record_apply", "probe:pet-rooted-0720"]
 source = "kyubu"
 notes = "record: killer id, victim id, ..., XP at +0x14. The local player gains it when it is the killer and the victim is HOSTILE; outside a joined client, the killer's pet (Creature+0x11C8, hp above 0) gains it too and the pet item (+0x1024 XP, +0x1030 level) is updated. Multiplayer unverified"
 
@@ -544,10 +569,10 @@ address = 0x59638D
 convention = "cdecl"
 kind = "site"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::World::applyHit", "manual:20*f(level+power_base), min 1, x20 giant, x10 flag 0x200, 0 flag 0x800", "correlated:cube-0x51D2CE9C:cube::World::killXpSite"]
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "manual:20*f(level+power_base), min 1, x20 giant, x10 flag 0x200, 0 flag 0x800", "correlated:cube-0x51D2CE9C:cube::World::killXpSite", "probe:progression-calls-0720"]
 source = "kyubu"
-notes = "in cube::World::applyHit's death branch, right after the kill XP is computed (once per death): EBX is the victim, the XP is the float at [EBP-0x2F8]. A mod writes its own value there (level_rework does). No branch enters 0x596300-0x59638D from outside"
+notes = "in cube::World::applyHit's death branch, right after the kill XP is computed (once per death): EBX is the victim, the XP is the float at [EBP-0x2F8]. A mod writes its own value there (ascent does). No branch enters 0x596300-0x59638D from outside"
 
 [[function]]
 name = "cube::World::killRecordXpSite"
@@ -566,10 +591,10 @@ address = 0x48F900
 convention = "cdecl"
 kind = "site"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::GameController::update", "manual:item type 13 adds 10 * quantity XP, then runs creature_level_up", "correlated:cube-0x51D2CE9C:cube::GameController::itemXpSite", "manual:placed in 07-20 by aligned instructions; the code nearby changed"]
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:item type 13 adds 10 * quantity XP, then runs creature_level_up", "correlated:cube-0x51D2CE9C:cube::GameController::itemXpSite", "manual:placed in 07-20 by aligned instructions; the code nearby changed", "probe:progression-calls-0720"]
 source = "kyubu"
-notes = "in cube::GameController::update's loop over received items: a type 13 item adds 10 * its quantity (the item's level word) to the local player's current_xp (ECX), then runs creature_level_up. applyHit's zone-completion block makes these items. level_rework divides the 10 by 10 (task 4.6)"
+notes = "in cube::GameController::update's loop over received items: a type 13 item adds 10 * its quantity (the item's level word) to the local player's current_xp (ECX), then runs creature_level_up. applyHit's zone-completion block makes these items. ascent divides the 10 by 10 (task 4.6)"
 
 [[function]]
 name = "is_giant_creature"
@@ -577,10 +602,10 @@ address = 0x4445D0
 convention = "fastcall"
 prototype = "bool __fastcall is_giant_creature(cube::Creature* creature)"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::World::applyHit", "manual:true for entity types 101, 107-109 and 114-119", "correlated:cube-0x51D2CE9C:is_giant_creature"]
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "manual:true for entity types 101, 107-109 and 114-119", "correlated:cube-0x51D2CE9C:is_giant_creature", "probe:pet-stats-0720", "probe:progression-calls-0720"]
 source = "kyubu"
-notes = "Dragon, SeaCrab, Troll, DarkTroll, Yeti, Cyclops, Mammoth, Lich, RuneGiant, Saurian (cuwo names). applyHit multiplies such a victim's kill XP by 20"
+notes = "The boss types (Infinite-Cubes: isBoss). applyHit makes such a victim's kill XP x20; hitCreature uses it for the stun chance (0x598430, 0x59844F); also the walk speed (0x619246), the boss-fight flag, the ranged dodge"
 
 [[function]]
 name = "creature_attacks_from_range"
@@ -637,8 +662,8 @@ address = 0x43DC60
 convention = "fastcall"
 prototype = "float __fastcall creature_damage(cube::Creature* creature)"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::World::update", "xref:item_damage", "manual:called just after the melee damage site 0x614561", "correlated:cube-0x51D2CE9C:creature_damage"]
+status = "verified"
+evidence = ["xref:cube::World::update", "xref:item_damage", "manual:called just after the melee damage site 0x614561", "correlated:cube-0x51D2CE9C:creature_damage", "probe:creature-calls-client-0720"]
 source = "kyubu"
 notes = "the attacker's damage stat: from level (+0x190), the damage multiplier (+0x180) and item_damage of the held weapons. The melee damage is cube::Creature::modeDamageFactor times this times an mp term. Six call sites, all in cube::World::update"
 
@@ -1063,3 +1088,14 @@ status = "candidate"
 evidence = ["xref:cube::World::projectileUpdateSite", "manual:the non-water branch of 0x621D03; calls hitCreature at 0x621E8C"]
 source = "kyubu"
 notes = "once per creature a non-water projectile hits: EDI the projectile, [EBP-0x2B54] the target, ESI the shooter (may be 0). To skip the hit, go on at 0x621EAA (the target still gets the slow) or 0x621EC1 (no slow). On a client, the hit it sends as packet 7"
+
+[[function]]
+name = "cube::World::questQuantitySite"
+address = 0x596962
+convention = "cdecl"
+kind = "site"
+subsystem = "combat"
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "in applyHit's zone-completion block, after the quantity of the reward item (type 13) is truncated into ESI, before `mov [ebp-0x190], 0`. The mission zone's level is at [EBP-0x2D0], its +p byte at [EBP-0x2CC]"

@@ -1,0 +1,53 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-16 for task 4.3 of add-dragon-den: a den of draconix:den stands in the world as den.hpp lays it, and its dragon
+# sleeps at its centre
+id = "dragon-den-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-16"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter; mods-gameplay/draconix loads assets/structures/den.structure.toml (grid placement) and registers its generator",
+    "the console runs draconix:den list (structure_find), then teleport:tp structure draconix:den (to a random checked den within 4,096 blocks, 4 blocks in front of its arch); the screenshot after the landing shows the arch",
+    "the console runs draconix:den go (onto the room's floor, south of its centre) and draconix:den dragon (a sleeping dragon of the den's type at the centre); screenshots of the room, near and zoomed out",
+]
+observations = [
+    "run 1 (evidence/dragon-den-2026-11-16/run1), passed, no ERROR: 24 dens within 4,096 blocks (2 of the 8 listed black); teleport:tp structure went to the den at 8396557 8395560 z 262 (1,417 blocks away)",
+    "zone 32799 32795 built it: 2 pieces, 39,280 blocks, 11 of 11 torches, 9,563 rock blocks recoloured, stamped in 11.85 ms (over the 5 ms budget); zone 32798 32795 10,654 blocks; one other den laid in 5.98 ms",
+    "01-arch: the stone arch and the tunnel's mouth in a grass hill; 02-room, 03-room-far: the dark room, square pillars to the roof, torches on posts, gold piles on the floor",
+    "den go put the player at 8396557 8395641 233, 17 blocks south of the centre; den dragon spawned a red dragon at the centre (8396557 8395658 233), which woke at once (the player was within its wake radius) and fought",
+]
+
+[[confirms]]
+entry = "cube::World::zoneGeneratedSite"
+observed = "run 1: at least 9 zone generations traced after the world was entered; the den was stamped at the site in zone 32799 32795"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/teleport", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dragon-den: world entered",
+    "console draconix:den list", "until den(s) within 4096 blocks",
+    "console teleport:tp structure draconix:den", "until teleport: going to structure",
+    "until teleport: landing by itself", "wait 6", "shot 01-arch", "wheel down 12", "wait 2", "shot 01-hill", "wheel up 12",
+    "console draconix:den go", "until draconix: den go:",
+    "console draconix:den dragon", "until body on dragon", "wait 3", "shot 02-room",
+    "wheel down 10", "wait 2", "shot 03-room-far",
+]
+# The fixed waits: the fall from the teleport's hover height and the frames after a move have no log line to wait on.
+log_expect = { latest = ["structures: draconix: assets/structures/den.structure.toml loaded", "structures: draconix:den is laid by a custom generator", "draconix: den at", "draconix: den go:", "body on dragon", "draconix: den lights: den at"] }
+log_reject = { latest = ["ERROR", "not built"] }
+script = """
+log dragon-den: script up
+trace add cube::World::zoneGeneratedSite
+trace start
+wait world
+log dragon-den: world entered
+wait 240 until calls cube::World::zoneGeneratedSite >= 9
+trace stop
+trace report
+expect cube::World::zoneGeneratedSite calls cube::World::zoneGeneratedSite >= 9
+log dragon-den: done
+"""

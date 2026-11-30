@@ -1,4 +1,4 @@
-"""kmap export, C headers in sdk/include/cubeworld/ (add-mapping-workspace task 4.3).
+"""kmap export, C headers in sdk/include/cubeworld/.
 
 The compile tests use every 32-bit x86 compiler found: MinGW gcc (i686-w64-mingw32-gcc), clang (MSVC target) and
 MSVC (cl on PATH, or found with vswhere on Windows). They are skipped when there is none.
@@ -189,7 +189,6 @@ def names_field(out, header):
 
 @needs_compiler
 def test_real_headers_compile():
-    # covers: mapping-exports/Header check (every compiler found here, warnings as errors)
     inc, sdk = os.path.join(ROOT, 'sdk', 'include'), os.path.join(ROOT, 'tests', 'sdk')
     for label, cc in compilers().items():
         for lang in LANGS:
@@ -231,7 +230,6 @@ def test_layout_compiles(kmap_repo, tmp_path):
 
 @needs_compiler
 def test_wrong_field_type_caught_at_compile_time(kmap_repo, tmp_path):
-    # covers: mapping-exports/Wrong field type caught at compile time
     def write(a_type):
         kmap_repo.write('mapping/types/things.toml', type_head('cube::Thing', '0x8') +
                         field('0x4', 'a', a_type) + field('0x6', 'b', 'uint16_t', 'verified'))

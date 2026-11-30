@@ -1,5 +1,5 @@
-// The mod-management permission and the listing (add-mod-manager, tasks 3.1 to 3.4): parse manage_mods,
-// refuse without it, list every package of mods\, hash them per D5, read and set the options of any mod,
+// The mod-management permission and the listing: parse manage_mods,
+// refuse without it, list every package of mods\, hash them, read and set the options of any mod,
 // rescan mods\ after boot, queue changes and apply kyubu\pending.toml at boot.
 #include "doctest.h"
 
@@ -30,7 +30,7 @@ using namespace kyubu;
 namespace fs = std::filesystem;
 
 namespace kyubu {   // defined in events/game_hooks.cpp for the game's database hooks; the world session starts and ends here
-void on_database_opened(void* obj, const std::string& path, bool ok);
+void on_database_opened(void* obj, const std::string& path, bool ok, bool existed);
 void on_sqlite_closed(void* handle);
 }  // namespace kyubu
 
@@ -178,7 +178,6 @@ void set_key_value(KyubuModOp& op, const char* key, const char* value) {
 }  // namespace
 
 TEST_CASE("mod-management: the management permission") {
-    // covers: mod-management/The management permission (allowed, mod without the permission, restricted mod)
     DemoMod allowed("manager", "full", true);
     DemoMod no_flag("noperm", "full", false);
     DemoMod restricted("restricted", "restricted", true);
@@ -255,7 +254,6 @@ manage_mods = "yes"
 
 // ----------------------------------------------------------------- 3.2: the listing and the hash
 TEST_CASE("mod-management: mods_count and mods_get list every package") {
-    // covers: mod-management/Listing every mod (loaded, disabled, broken manifest, zip, dependents)
     ManageGame g("list");
     const KyubuApi* api = api_table();
     Mod* caller = g.mm.find("mm_loaded");
@@ -336,8 +334,7 @@ TEST_CASE("mod-management: mods_count and mods_get list every package") {
     CHECK(api->mods_get(restricted_mod->handle(KY_SIDE_CLIENT), 0, &info) == KY_E_DENIED);
 }
 
-TEST_CASE("mod-management: the package hash follows the D5 rule and the golden vector") {
-    // covers: design.md D5 "Package hash" (the fixture's shared vector, zip branch, cache)
+TEST_CASE("mod-management: the package hash follows the rule and the golden vector") {
     ManageGame g("hash");
     const KyubuApi* api = api_table();
     Mod* caller = g.mm.find("mm_loaded");
@@ -397,7 +394,6 @@ TEST_CASE("mod-management: the package hash follows the D5 rule and the golden v
 
 // ----------------------------------------------------------------- 3.3: the options of any mod
 TEST_CASE("mod-management: the options of any mod") {
-    // covers: mod-management/The options of any mod, Label group and restart,
     // Setting any mod's option now (loaded and disabled, the created file)
     ManageGame g("options");
     const KyubuApi* api = api_table();
@@ -405,7 +401,7 @@ TEST_CASE("mod-management: the options of any mod") {
     REQUIRE(caller);
     const KyubuModHandle h = caller->handle(KY_SIDE_CLIENT);
 
-    // the fixture keeps the D5 golden vector clean, so the loaded mod's options are written at test time
+    // the fixture keeps the golden vector clean, so the loaded mod's options are written at test time
     write_of(g.l.mods_dir + "/mm_loaded/config.toml", R"([options.ring_alpha]
 type = "float"
 default = 0.8
@@ -458,7 +454,7 @@ restart = true
 
     REQUIRE(api->mods_option_get(h, "mm_loaded", 2, &o) == KY_OK);
     CHECK(std::string(o.key) == "shine");
-    CHECK(o.restart == 1);     // D14: takes effect at the next start, still listed and settable
+    CHECK(o.restart == 1);     // takes effect at the next start, still listed and settable
 
     CHECK(api->mods_option_get(h, "mm_loaded", 3, &o) == KY_E_NOT_FOUND);
     CHECK(api->mods_option_get(h, "mm_loaded", 0, nullptr) == KY_E_INVALID_ARG);
@@ -540,7 +536,6 @@ restart = true
 
 // ----------------------------------------------------------------- 3.3: the rescan
 TEST_CASE("mod-management: mods_rescan lists added and removed packages") {
-    // covers: mod-management/Rescanning the mods folder (added, failed to parse, removed)
     ManageGame g("rescan");
     const KyubuApi* api = api_table();
     Mod* caller = g.mm.find("mm_loaded");
@@ -788,7 +783,7 @@ TEST_CASE("mod-management: the queue applies at boot: installs, backups, disable
 }
 
 TEST_CASE("mod-management: a config op is checked against a queued install of the same id, not the installed package") {
-    // add-mod-manager task 8.2: a modpack replaces mm_loaded 1.0.0 (no options) with 2.0.0, which declares `boost`
+    // A modpack replaces mm_loaded 1.0.0 (no options) with 2.0.0, which declares `boost`
     ManageGame g("config-new-version");
     const std::string staging = join_path(g.l.kyubu_dir, "staging");
     make_dirs(staging);
@@ -925,7 +920,6 @@ TEST_CASE("mod-management: safe mode keeps the pending file and applies nothing"
 }
 
 TEST_CASE("mod-management: game_restart is denied without the flag and refused outside the start menu") {
-    // covers: spec "Restart" (the refusals: nothing is started), "Mod management permission"
     Loader& l = L();
     const KyubuHost old_host = l.host.host;
     const KyubuPhase old_phase = l.phase.load();
@@ -961,7 +955,7 @@ TEST_CASE("mod-management: game_restart is denied without the flag and refused o
     char db_object[16] = {};
     void* const db_handle = reinterpret_cast<void*>(0x1000);
     std::memcpy(db_object + 4, &db_handle, sizeof db_handle);
-    on_database_opened(db_object, "Save/world_restart_test.db", true);
+    on_database_opened(db_object, "Save/world_restart_test.db", true, true);
     REQUIRE(world_loaded());
     CHECK(restart_game(&why) == KY_E_PHASE);
     CHECK(why.find("world is loaded") != std::string::npos);

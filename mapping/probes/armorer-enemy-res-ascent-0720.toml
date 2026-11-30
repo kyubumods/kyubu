@@ -1,0 +1,44 @@
+# add-world-options: a world whose file has "Enemy res altered" on. The value is there at lifecycle.world_enter, Armorer alters monsters' armor
+# and the same hit takes a share off instead of the flat amount. With ascent. Run it with
+# FROM=armorer-enemy-res-ascent-off-0720 through kyubu-mapping/tmp/fast_replay.sh, after that record.
+id = "armorer-enemy-res-ascent-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = [
+    "native fast replay with Ascent, in the sandbox the off record left: the world's file now has the option on",
+]
+observations = [
+    "run 2026-11-26 (passed): with Ascent as without it: true at lifecycle.world_enter, the hit dealt over 0.9",
+]
+
+[[confirms]]
+entry = "cube::World::hitCreature"
+observed = "armorer's hook at its subtraction of armor takes a share off a player's hit on a monster"
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "1, the level of the seed character: the world was entered"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent", "mods-gameplay/armorer", "mods-dev/world_options_proto", "mods-dev/ascent_probe"]
+log_expect = { latest = [
+    "world options of testworld: enemy_res_altered = true",
+    "at world_enter of testworld flag = true",
+    "armorer: enemy res altered",
+    "on a creature with",
+    "hit player on monster: landed true, damage dealt 0.9",
+] }
+log_reject = { latest = ["FAULTED and disabled"] }
+input = [
+    "until ascent_probe: done",
+]
+script = """
+log armorer-enemy-res-ascent-0720: script up
+wait world
+expect cube::CreatureData.level value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 90
+"""

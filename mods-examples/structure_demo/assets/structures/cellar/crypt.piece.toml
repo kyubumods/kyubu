@@ -1,0 +1,11 @@
+# The crypt: three skeletons on stone slabs. One per cellar.
+tags = ["room"]
+weight = 3
+max = 1
+
+[[connector]]
+name = "door"
+kind = "door"
+facing = "-y"
+at = [7, 0, 1]
+size = [2, 1, 3]

@@ -1,0 +1,68 @@
+# The 1.6 drawing members in single-player (openspec/release/api-calls.md, section 7). Replay it with
+# kyubu-mapping/tmp/fast_replay.sh draw-calls-0720 <out> (the save of character Tester and world testworld).
+id = "draw-calls-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "draw_calls_proto counts the two draw stages and the lighting event, then paints the sky and fog and draws the frame at night",
+    "it spawns an effect and cancels a second one in particle.push",
+    "it tints the player, draws two copies and a mark, reads part transforms, freezes the pose and ends all of it",
+]
+observations = [
+    "run6, 2026-11-29 (evidence/draw-calls-2026-11-29), passed: 15 checks",
+    "after-world callback once for each plant pass; render_model_draw refused there",
+    "painted.png: sky and fog in the mod's colours and the frame drawn at night; the time went on from 9:00",
+    "a mod's own effect was reported and a cancelled one was not spawned",
+    "visuals.png: the player green, a plain copy and a black see-through one beside them, a mark model above",
+    "head and right hand within 1.5 blocks of the player, voxel 0.087; a frozen pose did not move in a swing, 0.107 after",
+    "with the map screen open (M) no plant pass ran in 120 steps",
+    "not seen: the pass for a stealthed creature, a mark on a creature the game itself stuns, a joined game",
+]
+
+[[confirms]]
+entry = "cube::World::lighting"
+observed = "writes to the three sky colours and the fog were drawn; all four numbers of each read back as 1"
+
+[[confirms]]
+entry = "step_output_push_particle"
+observed = "a detour above the other hooks saw a mod's effect and could drop it"
+
+[[confirms]]
+entry = "creature_draw_site"
+observed = "another colour pointer there tinted the player alone; draw_creature called there drew copies"
+
+[[confirms]]
+entry = "draw_creature"
+observed = "a second call with a moved matrix drew the player again, and the record put back left the player unchanged"
+
+[[confirms]]
+entry = "draw_creature_join_site"
+observed = "the saved record words written back held the pose through a swing"
+
+[[confirms]]
+entry = "stun_mark_gate_site"
+observed = "a faked stun time drew the mark on the unstunned player"
+
+[[confirms]]
+entry = "stun_mark_model_site"
+observed = "the model returned there was drawn as the mark"
+
+[[confirms]]
+entry = "cube::GameController.map_open"
+observed = "1 after the M key opened the map, 0 before"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/draw_calls_proto"]
+input = ["until draw: shot plain", "shot plain", "until draw: shot painted", "shot painted", "until draw: shot visuals", "shot visuals", "until draw: shot frozen", "shot frozen", "until draw: shot cleared", "shot cleared", "until draw: open the map", "key m", "until draw: map checked", "shot map", "until draw: done"]
+log_expect = { latest = ["draw: done: 15 passed, 0 failed"] }
+log_reject = { latest = ["FAIL"] }
+script = """
+log draw-calls-0720: script up
+wait world
+expect - hooks == 0
+"""

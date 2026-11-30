@@ -1,0 +1,47 @@
+# S1a of openspec/changes/add-dragon-pet/mp-test-plan.md (task 6.2 of add-dragon-boss, 8.2 of add-dragon-pet): Server.exe and one
+# joined client, both with draconix (gate = true) and emtweaks. The client joins through the gate, the mod's server side is
+# ready on Server.exe and its client side on the client, and no game logs an ERROR. Fast join: auto_enter joins with the seed save.
+id = "server-dragon-gate-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.5"
+date = "2026-11-25"
+steps = [
+    "native replay: Server.exe and a fast-joined client, both with emtweaks and draconix",
+    "traced the join branch of server_accept_loop; read both logs for the mod's two sides and the gate",
+]
+observations = [
+    "native run 1, 2026-11-25 (evidence/dragon-mp-2026-11-25/server-dragon-gate-0720), passed: the client joined through the gate (version 0x0791EEAC in force for draconix 0.2.1 on both games), the server side ready on Server.exe and the client side on the client, no ERROR. Server.exe warns that 22 primitives are not mapped there, among them spawn, behavior, creature_flags, pet_combat (so creature.pet_built is not subscribed), pet_ride, creature_stamina, creature_flying, creature_disarmed, creature_unseen, world_drop, pet_equip, item_use",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client with draconix gets past the gate's version compare"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 240
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+input = [
+    "until server-dragon-gate-0720: joined",
+    "shot 01-client-joined",
+]
+log_expect = { latest = [
+    "draconix: server side ready",
+], client = [
+    "draconix: client side ready",
+    "] connected to ",
+] }
+log_reject = { latest = ["ERROR", "the gate is NOT in force"], client = ["ERROR", "the gate is NOT in force"] }
+script = """
+log server-dragon-gate-0720: S1a of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-gate-0720: joined
+"""

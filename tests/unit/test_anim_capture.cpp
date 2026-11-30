@@ -1,4 +1,4 @@
-// Unit tests of the words of `anim preview` and of its replies (openspec add-ability-animation, task 7.1; mods-dev/anim_capture). No game.
+// Unit tests of the words of `anim preview` and of its replies (mods-dev/anim_capture). No game.
 #include "doctest.h"
 
 #include <string>

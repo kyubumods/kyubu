@@ -1,0 +1,55 @@
+# The 1.6 character events at the menus (openspec/release/api-calls.md, section 8, R1).
+id = "progression-chars-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = ["progression_char_proto logs the character events while a character is created and then selected twice"]
+observations = [
+    "chars-run3, 2026-11-29, passed",
+    "a new character raised character.created, then character.saving with new true",
+    "a cancelled character.select left the list; the second SELECT loaded the character",
+    "not seen: a cancelled character.saving",
+]
+
+[[confirms]]
+entry = "create_character"
+observed = "the first save inside it raised character.created"
+
+[[confirms]]
+entry = "save_character"
+observed = "character.saving raised from it"
+
+[[confirms]]
+entry = "character_select_click"
+observed = "cancelled once, then run"
+
+[[confirms]]
+entry = "cube::GameController.characters"
+observed = "the selected creature read from the list"
+
+[[confirms]]
+entry = "cube::GameController.selected_character"
+observed = "slot 0 read from it"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/progression_char_proto"]
+input = [
+    "click 511 457", "wait 3", "click 691 439", "wait 3",
+    "click 512 737", "type Tester", "wait 1", "key Return", "wait 1", "click 854 714", "wait 4",
+    "shot 01-after-create",
+    "click 119 52", "wait 3",
+    "shot 02-character-list",
+    "click 691 324", "wait 3",
+    "shot 03-after-select",
+    "click 691 324", "wait 3",
+    "shot 04-after-second",
+]
+log_expect = { latest = ["pc: created slot", "pc: select cancelled", "pc: select 2"] }
+log_reject = { latest = ["Lua error", "ERROR"] }
+script = """
+log progression-chars-0720: script up
+expect - hooks == 0
+"""

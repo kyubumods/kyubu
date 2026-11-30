@@ -32,7 +32,7 @@ subsystem = "network"
 status = "candidate"
 evidence = ["xref:client_connect", "manual:the client version is stored here, then sent", "correlated:cube-0x51D2CE9C:Net::connectVersionSite"]
 source = "kyubu"
-notes = "in client_connect: the store of the client version (a vanilla server accepts only 3). The immediate is at +6 (0x46FF1F): level_rework patches it (mod symbol level_rework:protocol_version_send), so a probe must not hook it. The error text shows the client version from a constant, not this value"
+notes = "in client_connect: the store of the client version (a vanilla server accepts only 3). The immediate is at +6 (0x46FF1F): ascent patches it (mod symbol ascent:protocol_version_send), so a probe must not hook it. The error text shows the client version from a constant, not this value"
 
 [[function]]
 name = "Net::connectJoinSite"

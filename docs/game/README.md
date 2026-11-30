@@ -25,20 +25,20 @@ Function and global names are what `resolve_symbol`, `kyubu.symbol` and the hook
 
 | Subsystem | Types | Functions | Globals |
 |---|---|---|---|
-| [core](core.md) | 4 | 20 | 1 |
-| [world](world.md) | 11 | 29 | 0 |
-| [creatures](creatures.md) | 4 | 33 | 0 |
-| [combat](combat.md) | 3 | 91 | 0 |
-| [items](items.md) | 0 | 41 | 0 |
-| [ai](ai.md) | 9 | 18 | 0 |
-| [ui](ui.md) | 82 | 69 | 0 |
-| [rendering](rendering.md) | 3 | 17 | 5 |
-| [audio](audio.md) | 5 | 6 | 0 |
-| [input](input.md) | 1 | 12 | 0 |
+| [core](core.md) | 4 | 22 | 1 |
+| [world](world.md) | 11 | 68 | 0 |
+| [creatures](creatures.md) | 4 | 39 | 0 |
+| [combat](combat.md) | 3 | 94 | 0 |
+| [items](items.md) | 0 | 59 | 0 |
+| [ai](ai.md) | 9 | 20 | 0 |
+| [ui](ui.md) | 82 | 81 | 4 |
+| [rendering](rendering.md) | 3 | 20 | 5 |
+| [audio](audio.md) | 5 | 10 | 0 |
+| [input](input.md) | 1 | 16 | 0 |
 | [network](network.md) | 2 | 29 | 0 |
-| [saves](saves.md) | 0 | 18 | 0 |
+| [saves](saves.md) | 0 | 19 | 0 |
 | [travel](travel.md) | 1 | 3 | 0 |
-| [library](library.md) | 91 | 164 | 0 |
+| [library](library.md) | 91 | 166 | 0 |
 
 ## Types
 
@@ -92,7 +92,9 @@ Every type with a page. Types without a subsystem are listed only here.
 | [`cube::Music`](types/cube_Music.md) | class (RTTI) | — | verified |
 | [`cube::ObjectiveWidget`](types/cube_ObjectiveWidget.md) | class (RTTI) | — | verified |
 | [`cube::OptionsWidget`](types/cube_OptionsWidget.md) | class (RTTI) | — | verified |
+| [`cube::Particle`](types/cube_Particle.md) | struct | 0xB8 | verified |
 | [`cube::ParticleData`](types/cube_ParticleData.md) | struct | 0x48 | verified |
+| [`cube::Plant`](types/cube_Plant.md) | struct | 0x40 | verified |
 | [`cube::PreviewWidget`](types/cube_PreviewWidget.md) | class (RTTI) | — | verified |
 | [`cube::Projectile`](types/cube_Projectile.md) | struct | 0x70 | verified |
 | [`cube::QuestText`](types/cube_QuestText.md) | class (RTTI) | — | verified |
@@ -100,31 +102,35 @@ Every type with a page. Types without a subsystem are listed only here.
 | [`cube::RandomInteractionBehavior`](types/cube_RandomInteractionBehavior.md) | class (RTTI) | — | verified |
 | [`cube::RandomWalkBehavior`](types/cube_RandomWalkBehavior.md) | class (RTTI) | — | verified |
 | [`cube::Region`](types/cube_Region.md) | class | 0x15A28 | verified |
+| [`cube::RegionCell`](types/cube_RegionCell.md) | struct | 0x10 | verified |
 | [`cube::SequentialBehavior`](types/cube_SequentialBehavior.md) | class (RTTI) | — | verified |
 | [`cube::Server`](types/cube_Server.md) | class | 0x54 | verified |
 | [`cube::SkillId`](types/cube_SkillId.md) | enum | 4 | candidate |
 | [`cube::SkillWidget`](types/cube_SkillWidget.md) | class (RTTI) | — | verified |
-| [`cube::Spawn`](types/cube_Spawn.md) | class | 0x10F0 | candidate |
+| [`cube::Spawn`](types/cube_Spawn.md) | class | 0x10F0 | verified |
 | [`cube::SpawnLocationBehavior`](types/cube_SpawnLocationBehavior.md) | class (RTTI) | — | verified |
 | [`cube::Specialization`](types/cube_Specialization.md) | enum | 1 | verified |
 | [`cube::Speech`](types/cube_Speech.md) | class (RTTI) | — | verified |
+| [`cube::SpeechContext`](types/cube_SpeechContext.md) | struct | 0x10 | verified |
 | [`cube::SpeechWidget`](types/cube_SpeechWidget.md) | class (RTTI) | — | verified |
 | [`cube::Sprite`](types/cube_Sprite.md) | class (RTTI) | — | verified |
 | [`cube::SpriteManager`](types/cube_SpriteManager.md) | class (RTTI) | — | verified |
 | [`cube::SpriteWidget`](types/cube_SpriteWidget.md) | class (RTTI) | — | verified |
-| [`cube::StartMenuWidget`](types/cube_StartMenuWidget.md) | class | 0x168 | candidate |
+| [`cube::StartMenuWidget`](types/cube_StartMenuWidget.md) | class | 0x168 | verified |
 | [`cube::StatisticsWidget`](types/cube_StatisticsWidget.md) | class (RTTI) | — | verified |
 | [`cube::StepOutput`](types/cube_StepOutput.md) | struct | — | verified |
 | [`cube::SystemWidget`](types/cube_SystemWidget.md) | class (RTTI) | — | verified |
 | [`cube::VoxelWidget`](types/cube_VoxelWidget.md) | class (RTTI) | — | verified |
 | [`cube::WalkPathBehavior`](types/cube_WalkPathBehavior.md) | class (RTTI) | — | verified |
 | [`cube::World`](types/cube_World.md) | class | 0x80029C | verified |
-| [`cube::WorldInfo`](types/cube_WorldInfo.md) | class (RTTI) | — | verified |
+| [`cube::WorldInfo`](types/cube_WorldInfo.md) | class | 0x24 | candidate |
 | [`cube::WorldMap`](types/cube_WorldMap.md) | class (RTTI) | — | verified |
-| [`cube::WorldPreviewWidget`](types/cube_WorldPreviewWidget.md) | class (RTTI) | — | verified |
+| [`cube::WorldPreviewWidget`](types/cube_WorldPreviewWidget.md) | class | — | verified |
 | [`cube::XAudio2Engine`](types/cube_XAudio2Engine.md) | class (RTTI) | — | verified |
 | [`cube::XAudio2Engine::Sound`](types/cube_XAudio2Engine_Sound.md) | class (RTTI) | — | verified |
 | [`cube::Zone`](types/cube_Zone.md) | class | — | verified |
+| [`cube::ZoneItem`](types/cube_ZoneItem.md) | struct | 0x148 | verified |
+| [`cube::ZoneObject`](types/cube_ZoneObject.md) | struct | 0x188 | verified |
 | [`cube::ZoneTile`](types/cube_ZoneTile.md) | class (RTTI) | — | verified |
 | [`plasma::Attribute`](types/plasma_Attribute.md) | class (RTTI) | — | verified |
 | [`plasma::Button`](types/plasma_Button.md) | class (RTTI) | — | verified |
@@ -171,19 +177,19 @@ Every type with a page. Types without a subsystem are listed only here.
 | [`plasma::PlasmaFont`](types/plasma_PlasmaFont.md) | class (RTTI) | — | verified |
 | [`plasma::PopUpButton`](types/plasma_PopUpButton.md) | class (RTTI) | — | verified |
 | [`plasma::RenderSurface`](types/plasma_RenderSurface.md) | class (RTTI) | — | verified |
-| [`plasma::ScalableFont`](types/plasma_ScalableFont.md) | class (RTTI) | — | verified |
+| [`plasma::ScalableFont`](types/plasma_ScalableFont.md) | class | — | verified |
 | [`plasma::ScrollButton`](types/plasma_ScrollButton.md) | class (RTTI) | — | verified |
 | [`plasma::ScrollSlider`](types/plasma_ScrollSlider.md) | class (RTTI) | — | verified |
-| [`plasma::Shape`](types/plasma_Shape.md) | class (RTTI) | — | verified |
-| [`plasma::SmoothMeshShape`](types/plasma_SmoothMeshShape.md) | class (RTTI) | — | verified |
+| [`plasma::Shape`](types/plasma_Shape.md) | class | — | verified |
+| [`plasma::SmoothMeshShape`](types/plasma_SmoothMeshShape.md) | class | — | verified |
 | [`plasma::StaticMeshShape`](types/plasma_StaticMeshShape.md) | class (RTTI) | — | verified |
-| [`plasma::TextShape`](types/plasma_TextShape.md) | class (RTTI) | — | verified |
+| [`plasma::TextShape`](types/plasma_TextShape.md) | class | — | verified |
 | [`plasma::Texture`](types/plasma_Texture.md) | class (RTTI) | — | verified |
-| [`plasma::Transformation`](types/plasma_Transformation.md) | class (RTTI) | — | verified |
+| [`plasma::Transformation`](types/plasma_Transformation.md) | class | — | verified |
 | [`plasma::UnsignedFloatFilter`](types/plasma_UnsignedFloatFilter.md) | class (RTTI) | — | verified |
 | [`plasma::UnsignedIntegerFilter`](types/plasma_UnsignedIntegerFilter.md) | class (RTTI) | — | verified |
-| [`plasma::Widget`](types/plasma_Widget.md) | class (RTTI) | — | verified |
-| [`plasma::Widget::Connection`](types/plasma_Widget_Connection.md) | class (RTTI) | — | verified |
+| [`plasma::Widget`](types/plasma_Widget.md) | class | 0x160 | verified |
+| [`plasma::Widget::Connection`](types/plasma_Widget_Connection.md) | class | — | verified |
 | [`plasma::Widget::MemberFunctionConnection<cube::CharacterStyleWidget>`](types/plasma_Widget_MemberFunctionConnection_cube_Char_1b4e3ab368.md) | class (RTTI) | — | verified |
 | [`plasma::Widget::MemberFunctionConnection<cube::GameController>`](types/plasma_Widget_MemberFunctionConnection_cube_GameController.md) | class (RTTI) | — | verified |
 | [`plasma::Widget::MemberFunctionConnection<cube::InventoryWidget>`](types/plasma_Widget_MemberFunctionConnection_cube_InventoryWidget.md) | class (RTTI) | — | verified |
@@ -201,4 +207,4 @@ Every type with a page. Types without a subsystem are listed only here.
 
 ## Probes
 
-[probes.md](probes.md): the 223 recorded probe(s) and what each one confirms.
+[probes.md](probes.md): the 384 recorded probe(s) and what each one confirms.

@@ -1,5 +1,5 @@
 """kmap check on the mapping database: schema, status and evidence, provenance, type layout, naming and
-probe references (add-mapping-workspace tasks 2.1-2.5, 5.5)."""
+probe references."""
 import os
 import tomllib
 
@@ -21,7 +21,6 @@ def test_empty_database_passes(kmap_repo):
 
 
 def test_duplicate_name(kmap_repo):
-    # covers: mapping-database/Duplicate name
     kmap_repo.write(f'mapping/{CUBE}/functions/creatures.toml', function_entry('cube::Creature::update', '0x4A0000'))
     kmap_repo.write(f'mapping/{CUBE}/functions/combat.toml',
                     '# combat\n\n' + function_entry('cube::Creature::update', '0x4B0000'))
@@ -32,7 +31,6 @@ def test_duplicate_name(kmap_repo):
 
 
 def test_address_outside_the_image(kmap_repo):
-    # covers: mapping-database/Address outside the image
     kmap_repo.write(f'mapping/{CUBE}/globals.toml', '''
         [[global]]
         name = "cube::far_away"
@@ -48,7 +46,6 @@ def test_address_outside_the_image(kmap_repo):
 
 
 def test_verified_on_one_string_alone(kmap_repo):
-    # covers: mapping-database/Verified on one string alone
     kmap_repo.write(f'mapping/{CUBE}/functions/combat.toml',
                     function_entry('cube::Creature::teleport', '0x4A0000', 'verified', ['string:"Teleport"']))
     out = fails(kmap_repo)
@@ -79,7 +76,6 @@ TYPE_HEAD = '''
 
 
 def test_missing_source(kmap_repo):
-    # covers: mapping-database/Missing source
     kmap_repo.write('mapping/types/creature.toml', TYPE_HEAD + '''
     [[type.field]]
     offset = 0x16C
@@ -93,7 +89,6 @@ def test_missing_source(kmap_repo):
 
 
 def test_pasted_decompiler_output(kmap_repo):
-    # covers: mapping-database/Pasted decompiler output
     notes = 'x' * 1200
     kmap_repo.write(f'mapping/{CUBE}/functions/core.toml',
                     function_entry('cube::World::update', '0x4A0000', extra=f'notes = "{notes}"'))
@@ -121,7 +116,6 @@ def test_long_evidence_is_rejected(kmap_repo):
 
 
 def test_overlapping_fields(kmap_repo):
-    # covers: mapping-database/Overlapping fields
     kmap_repo.write('mapping/types/creature.toml', TYPE_HEAD + '''
     [[type.field]]
     offset = 0x16C
@@ -198,7 +192,6 @@ def test_base_occupies_offset_zero(kmap_repo):
 
 
 def test_default_name_committed(kmap_repo):
-    # covers: mapping-database/Default name committed
     kmap_repo.write(f'mapping/{CUBE}/functions/core.toml', function_entry('FUN_004a1230', '0x4A1230'))
     out = fails(kmap_repo)
     assert "'FUN_004a1230' is a Ghidra default name" in out
@@ -206,7 +199,6 @@ def test_default_name_committed(kmap_repo):
 
 
 def test_missing_namespace(kmap_repo):
-    # covers: mapping-database/Missing namespace
     kmap_repo.write(f'mapping/{CUBE}/classes.toml', '''
     [[class]]
     name = "cube::Creature"
@@ -254,7 +246,6 @@ def test_case_rules(kmap_repo):
 
 
 def test_missing_probe(kmap_repo):
-    # covers: live-probes/Missing probe
     kmap_repo.write('mapping/types/creature.toml', TYPE_HEAD + '''
     [[type.field]]
     offset = 0x16C
@@ -281,7 +272,6 @@ PROBE = '''
 
 
 def test_wrong_build(kmap_repo):
-    # covers: live-probes/Wrong build
     kmap_repo.write('mapping/probes/walk.toml', PROBE.format(entry='cube::World::update'))
     kmap_repo.write(f'mapping/{SERVER}/functions/core.toml',
                     function_entry('cube::World::update', '0x4A0000', 'verified', ['probe:walk']))
@@ -321,7 +311,7 @@ def test_unknown_key_and_bad_subsystem(kmap_repo):
     assert 'unknown key `adress`' in out and "subsystem 'physics' is not one of" in out
 
 
-# --- the migrated database (task 2.5) ---------------------------------------------------------------------
+# --- the migrated database ---------------------------------------------------------------------
 
 def test_migrated_database_checks_clean(monkeypatch, tmp_path, capsys):
     from kmap.cli import main
@@ -337,7 +327,7 @@ FIXTURE_101 = os.path.join(ROOT, 'tests', 'tools', 'fixtures', 'symbols-1.0.1')
 
 def test_every_1_0_1_name_is_still_mapped(monkeypatch, tmp_path):
     # the 1.0.1 symbol maps as released: every name resolves to the same address, convention and status, apart
-    # from the four old candidates that task 7.5 resolved (conftest.RESOLVED_101)
+    # from the four old candidates that were resolved (conftest.RESOLVED_101)
     from kmap import db as dbmod
     from kmap.config import Context
     monkeypatch.setenv('KMAP_HOME', str(tmp_path / 'home'))

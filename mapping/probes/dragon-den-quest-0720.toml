@@ -1,0 +1,94 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-25 for task 4.12 of add-dragon-den (the user's report: a site the den takes over keeps the vanilla dungeon's quest,
+# which nothing can complete, and the quest's area is smaller than the den): the den's area widened to hold it, and its dragon the
+# target of the area's dungeon quest.
+id = "dragon-den-quest-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-25"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter, with draconix (its den claims every ordinary dungeon, share 1.0, area 330)",
+    "the inspector reads the area record of the den of zone 32796 32795 (anchor 8395904 8395648, the den of dragon-den-room's run 6): region 512 512 (World.regions at controller + 0x2E4 + 0xBC + 4 * (512 * 1024 + 512)), records index 27 (zones x 32792 to 32799, y 32792 to 32799)",
+    "the game draws two areas a day for quests, so the probe gives this one a dungeon quest by hand: mission_kind 5, mission_progress 0",
+    "the player goes to the den (teleport:tp to its anchor), into its room (den go), then 30 blocks north to wake its dragon; the server starts the quest when the player is inside the area (progress 1)",
+    "the dragon bites only; dragon hurt 1000 twice (a player's hit each): it dies, and the game completes the area's quest (progress 2)",
+]
+observations = [
+    "run 1 (kyubu-mapping/tmp/out-dragon-den-quest-1), failed on the probe's reads only: it read the region slot at world entry, before the game World made region 512 512 (the 277 widened areas logged first include the world map's own copies of far regions), so it set no quest; the loader widened zone 32796 32795 from 150 to 400 and the dragon spawned as its quest target and died",
+    "run 2 (kyubu-mapping/tmp/out-dragon-den-quest-2), passed, no ERROR: the record of zone 32796 32795 in the game World's region 512 512 read radius 400 and kind 14; the probe set quest kind 5; progress went to 1 when the player reached the den and to 2 when the dragon died of two hurt 1000 hits",
+    "01-room-tag.png: the quest tag ('Defeat the ruler in the Catacombs of Kurmi.', the vanilla text) under the banner 'Kurmi Den'; 02-completed.png: the game's quest rewards ('You receive 1 x Platinum Coin', 'Unwieldy Iron Shoulder Armor +4'), the player from level 1 to 3",
+]
+
+[[confirms]]
+entry = "region_generate"
+observed = "detoured on Cube.exe: after it, the den's area record of region 512 512 has radius 400 (the game's 150)"
+
+[[confirms]]
+entry = "cube::MissionData.size"
+observed = "150 written by the game for the den's castle record, 400 after the loader widened it"
+
+[[confirms]]
+entry = "cube::MissionData.place_category_id"
+observed = "14 in the den's record: the area of a dungeon site"
+
+[[confirms]]
+entry = "cube::MissionData.mission_kind"
+observed = "set to 5 by the probe: the quest the server starts and the dragon's death completes"
+
+[[confirms]]
+entry = "cube::MissionData.mission_progress"
+observed = "0, then 1 when the player entered the area, then 2 when the den's dragon died"
+
+[[confirms]]
+entry = "cube::CreatureData.start_chunk"
+observed = "the den's zone 32796 32795 set by creature_spawn: the dragon's death completed that zone's area quest"
+
+[[confirms]]
+entry = "cube::Creature.dungeon_mission_target"
+observed = "set to 1 by creature_spawn: the game counted the dragon's death for the dungeon quest"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/teleport", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dragon-den-quest: quest set",
+    "console teleport:tp 8395904 8395648", "until teleport: moved to", "until teleport: landing by itself",
+    "until dragon-den-quest: quest started",
+    "console draconix:den go", "until draconix: den go:", "until fights in the room of the den",
+    "wait 2", "shot 01-room-tag",
+    "console teleport:tp rel 0 30", "until teleport: landing by itself after",
+    "console draconix:dragon only bite", "until attacks: only",
+    "until waking -> engaged",
+    "console draconix:dragon hurt 1000", "until hit test hurt on", "wait 1",
+    "console draconix:dragon hurt 1000", "until dragon gone",
+    "until dragon-den-quest: quest completed", "wait 2", "shot 02-completed",
+]
+# The fixed waits: the frames before a screenshot have no log line to wait on; the second hurt waits out the first hit's flash.
+log_expect = { latest = ["widens the site's area from 150 to 400 blocks (footprint 330)", "the site area detour is installed",
+                         "is the quest target of the den in zone 32796 32795", "fights in the room of the den", "waking -> engaged",
+                         "dragon gone"] }
+log_reject = { latest = ["ERROR", "is not the den's quest target", "keep the game's area"] }
+script = """
+log dragon-den-quest: script up
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+wait 120 until value f32 == 400 [[@0x76B1C8] + 0x200BA0] + 0x14B20
+expect cube::MissionData.size value f32 == 400 [[@0x76B1C8] + 0x200BA0] + 0x14B20
+expect cube::MissionData.place_category_id value u32 == 14 [[@0x76B1C8] + 0x200BA0] + 0x14B28
+inspect cube::MissionData [[@0x76B1C8] + 0x200BA0] + 0x14B10
+inspect set mission_kind 5
+inspect set mission_progress 0
+expect cube::MissionData.mission_kind value u32 == 5 [[@0x76B1C8] + 0x200BA0] + 0x14B44
+log dragon-den-quest: quest set
+wait 120 until value u8 == 1 [[@0x76B1C8] + 0x200BA0] + 0x14B51
+expect cube::MissionData.mission_progress value u8 == 1 [[@0x76B1C8] + 0x200BA0] + 0x14B51
+log dragon-den-quest: quest started
+wait 200 until value u8 == 2 [[@0x76B1C8] + 0x200BA0] + 0x14B51
+expect cube::MissionData.mission_progress value u8 == 2 [[@0x76B1C8] + 0x200BA0] + 0x14B51
+log dragon-den-quest: quest completed
+"""

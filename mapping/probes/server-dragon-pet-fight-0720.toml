@@ -1,0 +1,85 @@
+# S8 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): a Dragon pet fights on Server.exe. A level 29
+# black pet bites a slime its owner fights (pet_build_proto: the server makes the owner hit it now and then); at level 30 it also
+# breathes fire. Each pet attack is the server side's (the pet's walker, creature_combat_target, the game's hit path), and the
+# client plays the pet's clips. Then a red dragon boss is woken by the owner and hit by it (`hitboss`): the boss targets the pet
+# as well, and the pet's bite lands on the boss. The single-player twins: dragon-pet-fight, dragon-pet-seen, dragon-pet-boss-bite.
+id = "server-dragon-pet-fight-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto",
+    "the client: `dragon tp 0 60` (onto grass: the start is at a lake), `equip 101 29 0 1`, `slime 38 1 1`; `equip 101 30 0 1`, `slime 38 1 1`; then `dragon spawn red 1 wake 1`, walks in, `hitboss` on it",
+]
+observations = [
+    "run 2 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/server-dragon-pet-fight-0720-run2): on Server.exe the level 29 black pet (-1) bit the slime its owner hit four times (30.3 damage, 28.3 after armor, 100 -> 0 in 6.4 s, each bite 'touched'); at level 30 it breathed fire on the next slime (7.7 a tick, magic); then the red boss (-2, level 1) woke, leapt and slammed: the slam landed on the player (73.5, the knock sent to the client) and on the pet (684.7 -> 618.1); the boss took the pet as its target (`target -1`) and flamed it (5.0 a tick, nothing after the level 30 pet's resistance); the pet flamed the boss (1500 -> 1402.8) and bit it twice (box 10.00 10.00 9.00 touched; 1402.8 -> 1373.9 -> 1345.1)",
+    "run 1 passed the record of then, but its boss check was void: the slimes were -2 as well (each made after the last one was gone), so `until hit pet bite on -2` matched the slime fight and the run ended a second into the boss fight; the boss steps now wait for the boss targeting the pet (`target -1 at`) and for a pet bite aimed at a 10 x 10 x 9 box (the boss's; a slime's is 0.80)",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before its pet fought"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 480
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-pet-fight-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console pet_build_proto:owner 40",
+    "console pet_build_proto:equip 101 29 0 1",
+    "until built for",
+    "until client black pet body on dragon pet",
+    "console pet_build_proto:slime 38 1 1",
+    "until starts a bite",
+    "shot 01-bite",
+    "until hit pet bite",
+    "until pbps: fight over (batch 1)",
+    "console pet_build_proto:equip 101 30 0 1",
+    "until item level 30",
+    "console pet_build_proto:slime 38 1 1",
+    "until starts a flame",
+    "shot 02-flame",
+    "until hit pet flame",
+    "until pbps: fight over (batch 2)",
+    "console draconix:dragon spawn red 1 wake 1",
+    "until client red body on dragon",
+    "console draconix:dragon tp to 15",
+    "until -> engaged",
+    "console pet_build_proto:hitboss -2",
+    "until target -1 at",
+    "until box 10.00 10.00 9.00, ",
+    "shot 03-pet-on-the-boss",
+    "console pet_build_proto:hitboss 0",
+]
+log_expect = { latest = [
+    "built for",
+    "starts a bite",
+    "hit pet bite",
+    "starts a flame",
+    "hit pet flame",
+    "-> engaged",
+    "target -1 at",
+    "box 10.00 10.00 9.00, ",
+], client = [
+    "black pet body on dragon pet",
+    "red body on dragon",
+] }
+log_reject = { latest = ["ERROR", "pet_combat is unavailable", "cannot be made"], client = ["ERROR", "cannot be made", "-> 0.0, stun"] }
+script = """
+log server-dragon-pet-fight-0720: S8 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-pet-fight-0720: joined
+"""

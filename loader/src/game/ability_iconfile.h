@@ -1,4 +1,4 @@
-// A mod's own ability icon (openspec add-ability-api, design D14). The game builds its icons once, in the
+// A mod's own ability icon. The game builds its icons once, in the
 // GameController's constructor: for each PNG name it calls loadIcon(this, key, database), which reads the key from data3.db
 // through Database::getBuffer (so through Kyubu's asset layer) and returns the icon object; the HUD's icon map holds the
 // 4-byte pointers. A mod ability's `icon_file` is a data3.db key served by the mod's assets/icons/. Kyubu calls loadIcon

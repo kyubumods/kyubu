@@ -1,0 +1,103 @@
+# Task 8.1 of add-dragon-pet (P11): the Server.exe twins of the pet path's calls and sites (Cube.exe's in pet-build-0720,
+# world-drop-item-0720, unseen-0720, pet-ride-0720, creature-flying). Each was found by its bytes (rel32 calls and address dwords
+# masked): one match each in Server.exe. A fast-joined client with pet_build_proto equips a Dragon pet item; the server builds the
+# player's companion (initCompanion, a CompanionBehavior), steps it with gravity, and scans targets for the monsters round it. The
+# client then spawns three level-1 slimes for the pet to kill: each death erases the creature from the map, and its loot is dropped
+# with dropItem. The walk-path behaviour and its waypoint push_back (town guards), inventory_add and is_pet_race are traced and
+# reported only (is_pet_race is asked only about the local player's ride, and Server.exe has none). draconix is loaded for its join
+# gate: without a gate mod there are no channels, and pet_build_proto's slime request never reaches the server (run 1).
+id = "server-pet-twins-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client with pet_build_proto",
+    "the client: `pet_build_proto:equip 101 1`, then `pet_build_proto:slime 5 1 3` for the pet to fight; the server traces the twins",
+]
+observations = [
+    "run 3 (regress2), 2026-11-27 (evidence/dragon-mp-2026-11-25/server-pet-twins-0720-regress2), passed from 60 blocks north: initCompanionEndSite 1, CompanionBehavior 1, gravity start and end 27209 each, targetScanSite 133479, creature_map_erase 3 and dropItem 2 (the slimes died and dropped their loot)",
+    "regression run, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-pet-twins-0720-regress), failed: at the fast-join start (a lake) draconix's server walker held the pet on the lake bed (ground 80) and it could not reach the slimes on the water (z 84): `cannot get to its target in 20 s` four times, so no slime died and creature_map_erase and dropItem were never called. Run 2 passed before draconix walked pets on the server (the game's own companion killed one in 44 s). The record now starts 60 blocks north on grass, as the other dragon records do; the pet's reach of a target on water is a finding of its own",
+    "native run 1, 2026-11-27 (evidence/dragon-pet-server-twins-2026-11-27/server-pet-twins-0720-run1), failed on the record: initCompanionEndSite 1, CompanionBehavior 1, gravity start and end 137435 each, targetScanSite 429639 held; the slimes were never made (no gate mod, so `remote does not support channels`), so no map erase and no dropItem; is_pet_race 0 (never asked on a server)",
+    "native run 2, 2026-11-27 (evidence/dragon-pet-server-twins-2026-11-27/server-pet-twins-0720-run2), passed with draconix's gate: initCompanionEndSite 1 and CompanionBehavior 1 (the server built the client's Dragon pet), gravity start and end 47861 each, targetScanSite 152012, the three slimes made; the pet's hits took slime -3 from 100 to 0 in 43 s on the server, then creature_map_erase (3 calls) and dropItem (1, its loot); is_pet_race, inventory_add, WalkPathBehavior and its push_back 0 (none of them is asked on a server here)",
+]
+
+[[confirms]]
+entry = "cube::World::initCompanionEndSite"
+observed = "passed when the server built the joined player's companion"
+
+[[confirms]]
+entry = "cube::CompanionBehavior::CompanionBehavior"
+observed = "called for the joined player's companion"
+
+[[confirms]]
+entry = "cube::World::gravityStartSite"
+observed = "passed by the server's creature steps"
+
+[[confirms]]
+entry = "cube::World::gravityEndSite"
+observed = "passed by the server's creature steps, as often as the start"
+
+[[confirms]]
+entry = "cube::CombatBehavior::targetScanSite"
+observed = "passed by the monsters' target scans"
+
+[[confirms]]
+entry = "creature_map_erase"
+observed = "called when the slimes died"
+
+[[confirms]]
+entry = "cube::World::dropItem"
+observed = "called for the slimes' loot"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-pet-twins-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console pet_build_proto:equip 101 1",
+    "until server-pet-twins-0720: companion built",
+    "console pet_build_proto:slime 5 1 3",
+    "until server-pet-twins-0720: done",
+    "shot 01-client",
+]
+log_reject = { latest = ["ERROR"], client = ["ERROR"] }
+script = """
+log server-pet-twins-0720: the pet path's twins on Server.exe (add-dragon-pet 8.1)
+trace add @0x4257BC
+trace add @0x5227FF
+trace add @0x4055D0
+trace add @0x40F7F0
+trace add @0x5408BE
+trace add @0x540A07
+trace add @0x40350E
+trace add @0x40A1D0
+trace add @0x4D2810
+trace add @0x427000
+trace add @0x4C5D50
+trace add @0x4E1420
+trace start
+wait 200 until calls @0x4257BC >= 1
+log server-pet-twins-0720: joined
+wait 120 until calls @0x5227FF >= 1
+log server-pet-twins-0720: companion built
+wait 150 until calls @0x4D2810 >= 1
+trace stop
+trace report
+expect cube::World::initCompanionEndSite calls @0x5227FF >= 1
+expect cube::CompanionBehavior::CompanionBehavior calls @0x4055D0 >= 1
+expect cube::World::gravityStartSite calls @0x5408BE >= 10
+expect cube::World::gravityEndSite calls @0x540A07 >= 10
+expect cube::CombatBehavior::targetScanSite calls @0x40350E >= 1
+expect creature_map_erase calls @0x40A1D0 >= 1
+expect cube::World::dropItem calls @0x4D2810 >= 1
+expect - hooks == 0
+log server-pet-twins-0720: done
+"""

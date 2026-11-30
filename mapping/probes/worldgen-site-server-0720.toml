@@ -1,0 +1,97 @@
+# Replay with kmap probe replay (client = "join", fast_join = true): Server.exe runs mods-dev/worldgen_proto, a client joins with the seed character.
+# Written 2026-11-14 for task 2.5 of add-structure-generation (the Server.exe twins of 2.1 to 2.4) and 2.6 (does the joined client generate zones).
+id = "worldgen-site-server-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.4"
+date = "2026-11-14"
+steps = [
+    "Server.exe starts with mods-dev/worldgen_proto; a client joins by auto_enter with the seed character",
+    "traced cube::Zone::Zone, the generators, the block write, terrainHeight, the light pass and the site while the server generates zones",
+    "worldgen_proto logs each zone's lists and the terrain comparison on the server and on the client (client.log)",
+]
+observations = [
+    "run 2 (evidence/structure-generation-2026-11-14/worldgen-site-server-run2, passed) added traces: ZoneObjectVector::push_back 261 calls, PlantList::push_back 36,504, IntVector::push_back 3,282 during 25 generated zones; run 1 counted cube::World::generateHouse 9 calls, placeSprite 270, setBlock 10,616,296; generateDungeon 0 calls (no dungeon zone near the spawn: left to 2.6)",
+    "run 1 (evidence/structure-generation-2026-11-14/worldgen-site-server-run1), passed: Server.exe called cube::World::zoneGeneratedSite 25 times, once per cube::Zone::Zone, every call on one thread (the zone thread); a client joined by auto_enter with the seed character",
+    "the callers held as recorded: refreshZonePopulation returned to 0x521B49 (the site), terrainHeight to 0x518A5A, computeLight to 0x521C69; 1,651,225 terrainHeight calls came from generateZone and the generators",
+    "worldgen_proto on the server read 25 zones, 36,608 plants, 304 objects, 226 spawns with the mapped layouts: 0 outside their zone's square, 0 bad",
+    "the joined Cube.exe generated zones itself: client.log has 27 zones read at its own site (39,167 plants, 308 objects, 247 spawns, 0 outside, 0 bad), all on one thread, so D10 holds for ordinary and village zones",
+    "no zone of either run had a tile kind other than 0, so no dungeon was generated and the answer for the client's dungeon generator is still open",
+]
+
+[[confirms]]
+entry = "cube::World::zoneGeneratedSite"
+observed = "see observations of run 1"
+
+[[confirms]]
+entry = "cube::World::refreshZonePopulation"
+observed = "see observations of run 1"
+
+[[confirms]]
+entry = "cube::World::terrainHeight"
+observed = "see observations of run 1"
+
+[[confirms]]
+entry = "cube::World::computeLight"
+observed = "see observations of run 1"
+
+[[confirms]]
+entry = "cube::World::generateHouse"
+observed = "see observations of run 1 and run 2"
+
+[[confirms]]
+entry = "cube::World::placeSprite"
+observed = "see observations of run 1 and run 2"
+
+[[confirms]]
+entry = "cube::World::setBlock"
+observed = "see observations of run 1 and run 2"
+
+[[confirms]]
+entry = "ZoneObjectVector::push_back"
+observed = "see observations of run 1 and run 2"
+
+[[confirms]]
+entry = "PlantList::push_back"
+observed = "see observations of run 1 and run 2"
+
+[[confirms]]
+entry = "IntVector::push_back"
+observed = "see observations of run 1 and run 2"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-dev/worldgen_proto"]
+input = ["until worldgen: server traced", "shot 01-joined"]
+script = """
+log worldgen: server script up
+trace args 8
+trace add cube::Zone::Zone
+trace add cube::World::generateDungeon
+trace add cube::World::generateHouse
+trace add cube::World::placeSprite
+trace add cube::World::setBlock
+trace add cube::World::terrainHeight
+trace add cube::World::refreshZonePopulation
+trace add cube::World::computeLight
+trace add cube::World::zoneGeneratedSite
+trace add cube::World::saveZone
+trace add cube::Serializer::loadZone
+trace add ZoneObjectVector::push_back
+trace add PlantList::push_back
+trace add IntVector::push_back
+trace start
+wait 120 until calls cube::World::zoneGeneratedSite >= 20
+wait 10
+trace stop
+trace report
+log worldgen: server traced
+expect cube::World::zoneGeneratedSite calls cube::World::zoneGeneratedSite within 2 of cube::Zone::Zone
+expect cube::World::refreshZonePopulation from cube::World::refreshZonePopulation @0x521B49
+expect cube::World::terrainHeight from cube::World::terrainHeight @0x518A5A
+expect cube::World::computeLight from cube::World::computeLight @0x521C69
+expect - hooks == 0
+"""

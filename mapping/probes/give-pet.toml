@@ -1,0 +1,50 @@
+# Developer check of `give_item:give pet` (the give_item dev mod): a ridable pet item (type 19, the race in sub_type) into the bags, by name or by race, and the list.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter; `ninja give_item auto_enter` in toolchains/kyubu-mingw-c first.
+id = "give-pet"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter and give_item: Tester enters testworld",
+    "`give_item:give pet list`, `pet horse 5`, `pet 99`, `pet Brown-Cat` and a wrong name are run through the console; the bags are opened",
+]
+observations = [
+    "run 1 (2026-11-23, evidence/give-pet-2026-11-23/run1): `pet list` named the 35 races; `pet horse 5`, `pet 99` and `pet Brown-Cat 3` each gave a type 19 item (sub_type 98, 99, 31; levels 5, 1, 3) that landed in bag 3, slots 0 to 2 (the pet tab); `pet unicorn` printed the usage and gave nothing. The run reported 'failed' only because the first reject word matched the probe's own '0 failed' line; the word is now 'creature_give_item failed'. Not seen: the pet tab (the shot shows the equipment tab), the pets equipped or ridden",
+]
+
+[[confirms]]
+entry = "inventory_add"
+observed = "reached through creature_give_item: three pet items (type 19, sub_type 98, 99, 31) went into bag 3, slots 0 to 2"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/give_item"]
+input = [
+    "until gp: A",
+    "console give_item:give pet list",
+    "console give_item:give pet horse 5",
+    "until gave type 19 sub_type 98 level 5",
+    "console give_item:give pet 99",
+    "until gave type 19 sub_type 99 level 1",
+    "console give_item:give pet Brown-Cat 3",
+    "until gave type 19 sub_type 31 level 3",
+    "console give_item:give pet unicorn",
+    "until give_item: usage: give_item:give pet",
+    "key i", "shot 01-bags",
+    "until gp: C",
+]
+log_expect = { latest = ["give_item: ridable pets: collie(19)", "gave type 19 sub_type 98 level 5", "gave type 19 sub_type 99 level 1", "gave type 19 sub_type 31 level 3", "give_item: usage: give_item:give pet"] }
+log_reject = { latest = ["FAULTED", "creature_give_item failed"] }
+script = """
+log give-pet: give_item
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 5
+log gp: A
+wait 40
+log gp: C
+expect - value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 3
+"""

@@ -4,13 +4,14 @@
 #include "package.h"
 #include "resolver.h"
 
+#include <functional>
 #include <map>
 #include <memory>
 
 namespace kyubu {
 
 enum class ModState { Loaded, Disabled, Failed, Faulted, SkippedSide, New, Missing };
-// "new" and "missing" are only for the manage listing (D15, mods_rescan): a package added to mods\ after boot
+// "new" and "missing" are only for the manage listing (mods_rescan): a package added to mods\ after boot
 // is New until a restart, a package whose files are gone is Missing.
 const char* mod_state_name(ModState s);
 
@@ -63,7 +64,8 @@ public:
     // Scans mods/ and resolves against config/host. Does not load code.
     void discover_and_resolve();
     // Loads symbol maps and native entry points of every resolved mod (PreInit).
-    void load_native();
+    // `opened` (may be empty) runs for each mod once its package is open, before its native entry points (the structures scan).
+    void load_native(const std::function<void(Mod*)>& opened = {});
 
     Mod* find(const std::string& id);
     Mod* from_handle(KyubuModHandle h, KyubuSide* side = nullptr);

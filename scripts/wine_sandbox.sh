@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DEPRECATED 2026-11-06: in-game checks are native now (`kmap probe replay`, see RECIPES.md). This Wine script stays as a parity reference.
+# Deprecated: in-game checks run natively (`kmap probe replay`). This Wine script stays as a parity reference.
 # Builds a throw-away game sandbox with the Kyubu proxy installed and runs a host under Wine.
 # usage: wine_sandbox.sh <game_dir> <build_dir> <sandbox_dir> <seconds> [Cube.exe|Server.exe] [args...]
 # It returns once the host has exited, or after <seconds> at the latest (kmap probe replay closes the game once its

@@ -293,7 +293,7 @@ std::vector<std::string> Tracer::report(size_t calls_per_target) {
             std::string args;
             for (uint32_t a = 0; a < c.nargs; ++a) args += strf(a ? " %08X" : "%08X", c.args[a]);
             // a mid hook also shows the registers it saw: at an instruction inside a function, EAX is often the value
-            // under test (the rank of ability_power, add-level-rework task 3.4)
+            // under test (the rank of ability_power)
             const std::string regs = c.has_regs ? strf("  eax=%08X ebx=%08X edx=%08X esi=%08X edi=%08X", c.eax, c.ebx,
                                                        c.edx, c.esi, c.edi)
                                                 : "";

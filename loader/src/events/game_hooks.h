@@ -14,7 +14,14 @@ bool world_loaded();
 
 HWND game_window();
 
+// Server: the client socket this thread last received from (0: none), for hooks inside a connection's thread; and the end of a
+// client's connection (false: not a client socket).
+uintptr_t net_recv_socket();
+bool net_disconnect_client(uintptr_t socket);
+
 // True on the thread that loaded the loader: the game's main thread, which runs its frame loop and draws.
 bool on_main_thread();
+// Tests only: counts the calling thread as the main thread (no hooks are installed in a test process); false takes that back.
+void claim_main_thread_for_test(bool claim);
 
 }  // namespace kyubu

@@ -6,9 +6,9 @@
 name = "cube::MissionData"
 kind = "struct"
 size = 0x68
-builds = ["server-0x51D2CE9B", "server-0x51EA94D5"]
+builds = ["cube-0x51EA955E", "server-0x51D2CE9B", "server-0x51EA94D5"]
 status = "candidate"
-evidence = ["cuwo:cuwo/tgen_wrap.pxd", "manual:mission_at steps 0x68 bytes through Region+0x14018 (8 x 8 records)"]
+evidence = ["cuwo:cuwo/tgen_wrap.pxd", "manual:mission_at steps 0x68 bytes through Region+0x14018 (8 x 8 records)", "manual:Cube.exe generateZone 0x5E4AAB steps 0x68 bytes through Region+0x14018", "probe:worldgen-site-0720"]
 source = "cuwo"
 notes = "cuwo's name for a region's area record. region_generate fills 64 per region; the level and +N fields below drive spawn levels, dungeon levels and power_base"
 
@@ -16,24 +16,24 @@ notes = "cuwo's name for a region's area record. region_generate fills 64 per re
 offset = 0x0
 name = "origin_x"
 type = "uint64_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/tgen_wrap.pxd"]
+status = "verified"
+evidence = ["cuwo:cuwo/tgen_wrap.pxd", "probe:structure-title-calls-0720"]
 source = "cuwo"
 
 [[type.field]]
 offset = 0x8
 name = "origin_y"
 type = "uint64_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/tgen_wrap.pxd"]
+status = "verified"
+evidence = ["cuwo:cuwo/tgen_wrap.pxd", "probe:structure-title-calls-0720"]
 source = "cuwo"
 
 [[type.field]]
 offset = 0x10
 name = "size"
 type = "float"
-status = "candidate"
-evidence = ["cuwo:cuwo/tgen_wrap.pxd", "manual:region_generate stores 128.0f and 150.0f here and reads it as a float"]
+status = "verified"
+evidence = ["cuwo:cuwo/tgen_wrap.pxd", "manual:region_generate stores 128.0f and 150.0f here and reads it as a float", "probe:dragon-den-quest-0720"]
 source = "cuwo"
 notes = "the area's radius, in blocks. cuwo types it as an integer, but the game stores floats (128, 150). mission_influence treats a size below 0.001 as no area"
 
@@ -41,17 +41,35 @@ notes = "the area's radius, in blocks. cuwo types it as an integer, but the game
 offset = 0x18
 name = "place_category_id"
 type = "uint32_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/tgen_wrap.pxd", "xref:region_generate"]
+status = "verified"
+evidence = ["cuwo:cuwo/tgen_wrap.pxd", "xref:region_generate", "manual:Cube.exe generateZone 0x5E965B tests it for 1 and 5 before generateHouse", "probe:worldgen-site-0720", "probe:worldgen-ground-0720"]
 source = "cuwo"
 notes = "region_generate writes kinds 2 to 7, 11, 12, 14 (and 15 in one case); mission_influence special-cases 11 to 14"
+
+[[type.field]]
+offset = 0x1C
+name = "style"
+type = "uint32_t"
+status = "verified"
+evidence = ["manual:cube::Speech::regionName passes it with the kind to the name key lookup", "probe:structure-title-calls-0720"]
+source = "kyubu"
+notes = "the subtype of the kind: for a dungeon's castle record (kind 14) the dungeon's style, copied from its zone cell (0 castle ... 5 pyramid)"
+
+[[type.field]]
+offset = 0x20
+name = "seed"
+type = "uint32_t"
+status = "verified"
+evidence = ["manual:cube::Speech::regionName passes it to cube::World::randomName", "probe:structure-title-calls-0720"]
+source = "kyubu"
+notes = "the seed of the area's proper name (the '@' of \"@ Castle\"); not the dungeon cell's seed"
 
 [[type.field]]
 offset = 0x24
 name = "area_level"
 type = "uint32_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/tgen_wrap.pxd", "xref:region_generate"]
+status = "verified"
+evidence = ["cuwo:cuwo/tgen_wrap.pxd", "xref:region_generate", "probe:structure-title-calls-0720"]
 source = "cuwo"
 notes = "int(level_from_power_fraction(rank/64)) for the mission's rank in its region: vanilla levels 1 to 1261, even steps in power 1 to 99. Dungeon tiles and spawn_level_from_mission copy it"
 
@@ -64,6 +82,24 @@ evidence = ["cuwo:cuwo/tgen_wrap.pxd", "xref:region_generate"]
 source = "cuwo"
 notes = "the area's +N (power_base for its monsters), rolled from area_level: below 5 gives 0, 5-9 gives 0-1, 10-14 gives 0-2, 15-18 gives 1-3, from 19 gives 1-4. cuwo only names it by offset"
 
+[[type.field]]
+offset = 0x34
+name = "mission_kind"
+type = "uint32_t"
+status = "candidate"
+evidence = ["xref:cube::World::applyHit", "manual:compared with 5 (a dungeon quest) before a guard's kill counts, 0x59644B"]
+source = "kyubu"
+notes = "the area's quest: 0 none, 1 a monster, 5 a dungeon (a castle area always draws 5), 9 a village invasion and others. The game draws quests for two areas of a region each day"
+
+[[type.field]]
+offset = 0x41
+name = "mission_progress"
+type = "uint8_t"
+status = "candidate"
+evidence = ["xref:cube::World::applyHit", "manual:a kill counts only while it is not 2, 0x596439"]
+source = "kyubu"
+notes = "0 not started, 1 started (a player came inside the area), 2 completed"
+
 [[type]]
 name = "cube::Zone"
 kind = "class"
@@ -73,6 +109,60 @@ status = "verified"
 evidence = ["rtti:cube::Zone", "xref:cube::World::getBlock"]
 source = "kyubu"
 notes = "the level fields and the block columns are mapped. generateZone copies 16 bytes of the zone's region tile (tile+0x18 to +0x27) to +0x78 to +0x87 (0x51A721 to 0x51A740)"
+
+[[type.field]]
+offset = 0x4
+name = "plants"
+type = "std::list"
+status = "verified"
+evidence = ["manual:generateZone walks the list at +4 for the plants' daylight (0x5EDE89)", "xref:cube::World::generateZone", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "a std::list of cube::Plant (0x48-byte nodes): grass, flowers, wall torches, signs. Appended by PlantList::push_back"
+
+[[type.field]]
+offset = 0xC
+name = "objects"
+type = "std::vector"
+status = "verified"
+evidence = ["manual:generateZone files +0xC's elements into the cells at the end (0x5EDF67)", "xref:cube::World::generateZone", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "a std::vector of cube::ZoneObject (0x188 each): doors, chests, furniture, traps. Appended by ZoneObjectVector::push_back; the saved state bytes are matched by index and count"
+
+[[type.field]]
+offset = 0x18
+name = "spawns"
+type = "std::vector"
+status = "verified"
+evidence = ["manual:generateZone stores its size in +0xA0 (0x5EDD53)", "xref:cube::World::generateZone", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "a std::vector of cube::Spawn* the zone owns. Appended by IntVector::push_back with the address of the pointer"
+
+[[type.field]]
+offset = 0x30
+name = "items"
+type = "std::vector"
+status = "verified"
+evidence = ["manual:dropItem appends its record at +0x30 (Cube 0x59B13A, Server 0x4D2A9A)", "xref:cube::World::dropItem", "probe:watch-dragon-egg-drop-0720"]
+source = "kyubu"
+notes = "a std::vector of cube::ZoneItem (0x148 each): the items lying on the ground in the zone, begin at +0x30 and end at +0x34. A joined client's zones hold the server's ground items too: a drop shows up in it and a pickup by any player takes it out (draconix's `dragon ground`)"
+
+[[type.field]]
+offset = 0x60
+name = "zone_x"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:read as the zone coordinate by the placeSprite clip test", "xref:cube::World::placeSprite", "probe:worldgen-event-base-0720"]
+source = "kyubu"
+notes = "the zone's x in zones (block x / 256)"
+
+[[type.field]]
+offset = 0x64
+name = "zone_y"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:read as the zone coordinate by the placeSprite clip test", "xref:cube::World::placeSprite", "probe:worldgen-event-base-0720"]
+source = "kyubu"
+notes = "the zone's y in zones (block y / 256)"
 
 [[type.field]]
 offset = 0x78
@@ -93,6 +183,15 @@ source = "kyubu"
 notes = "passed to dungeon_generate as the dungeon kind; the entrance models are crypt, barrow, mine, antique and tomb"
 
 [[type.field]]
+offset = 0x7C
+name = "tile_seed"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:generateZone 0x5E6BA7 copies the cell (seed at +4) to Zone+0x78", "probe:worldgen-cells-0720", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "the region cell's seed (the dungeon's own seed)"
+
+[[type.field]]
 offset = 0x80
 name = "level"
 type = "int32_t"
@@ -111,6 +210,15 @@ source = "kyubu"
 notes = "the dungeon's +N (0-4), copied into each dungeon monster's power_base; rolled by region_generate from the vanilla area level"
 
 [[type.field]]
+offset = 0xA0
+name = "base_spawn_count"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:generateZone stores spawns.size() here at 0x5EDD5E", "xref:cube::World::refreshZonePopulation", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "how many spawns generation made; refreshZonePopulation deletes the spawns from this index on and adds the mission's again"
+
+[[type.field]]
 offset = 0xA8
 name = "fields"
 type = "cube::Field*"
@@ -118,6 +226,34 @@ status = "verified"
 evidence = ["manual:Cube 0x4347A0 and Server 0x406100 index it (y%256*256 + x%256)", "xref:cube::World::getBlock", "probe:world-block-client", "probe:world-block-server"]
 source = "kyubu"
 notes = "the zone's 256 by 256 block columns, 0x20 bytes each, column (x % 256) + 256 * (y % 256) of the zone. The zone thread builds the zone and its columns before it puts the zone into its region slot"
+
+[[type]]
+name = "cube::ZoneItem"
+kind = "struct"
+size = 0x148
+builds = ["cube-0x51EA955E", "server-0x51EA94D5"]
+status = "verified"
+evidence = ["manual:dropItem builds one at EBP-0x14C (Cube 0x59AEB0, Server 0x4D2810)", "xref:cube::World::dropItem", "probe:watch-dragon-egg-drop-0720"]
+source = "kyubu"
+notes = "an item on the ground (Infinite-Cubes' Zone::ZoneItem). The rotation (float, random) follows the position at +0x130; the scale and the flags are not checked"
+
+[[type.field]]
+offset = 0x0
+name = "item"
+type = "cube::ItemData"
+status = "verified"
+evidence = ["manual:dropItem copies the item there first (Cube 0x42C5E0)", "probe:watch-dragon-egg-drop-0720"]
+source = "kyubu"
+notes = "the item: type at +0, sub_type at +1 (a dragon egg read 1 and 64)"
+
+[[type.field]]
+offset = 0x118
+name = "position"
+type = "int64_t[3]"
+status = "verified"
+evidence = ["manual:dropItem writes x, y, z at EBP-0x34, -0x2C, -0x24 (record EBP-0x14C)", "probe:watch-dragon-egg-drop-0720"]
+source = "kyubu"
+notes = "world units (65,536 per block): where it lies; dropItem puts z on top of the first solid block under the asked position"
 
 [[type]]
 name = "cube::Region"
@@ -130,6 +266,24 @@ source = "kyubu"
 notes = "64 by 64 zones and their landscape. Only the zone slots are mapped here (the missions are cube::MissionData)"
 
 [[type.field]]
+offset = 0x18
+name = "cells"
+type = "cube::RegionCell[4096]"
+status = "verified"
+evidence = ["manual:generateZone 0x5E6BA1 [0x51A981] copies Region+0x18+0x10*i to Zone+0x78", "manual:region_generate 0x5DAE3F [0x50EC3F] stores kind 3 there", "xref:region_generate", "probe:worldgen-cells-0720", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "one map cell per zone, index (zone_x % 64) * 64 + zone_y % 64, 0x10 bytes each (ends at zones, 0x10018). region_generate writes it; generateZone copies the cell's 16 bytes to cube::Zone + 0x78 and tests its kind for generateDungeon"
+
+[[type.field]]
+offset = 0x14018
+name = "records"
+type = "cube::MissionData[64]"
+status = "verified"
+evidence = ["manual:generateZone 0x5E4AAB indexes it for generateHouse", "manual:Server.exe mission_at 0x4286F0 (0x428460 on server-0x51D2CE9B)", "probe:worldgen-site-0720", "probe:worldgen-ground-0720"]
+source = "kyubu"
+notes = "the region's 8 by 8 scenery records, index (zone_x / 8 % 8) * 8 + zone_y / 8 % 8 (one record per 8 by 8 zones). place_category_id at +0x18 is the site kind: 1 settlement and 5 ruins get generateHouse, 3 forest, 10 portal, 14 castle (the zone's own tile_kind 3 or 5 is what starts a dungeon)"
+
+[[type.field]]
 offset = 0x10018
 name = "zones"
 type = "cube::Zone*[4096]"
@@ -137,6 +291,61 @@ status = "verified"
 evidence = ["manual:Cube 0x434D10 and Server 0x406290 read +0x10018 + 4*(x%64*64+y%64)", "xref:cube::World::getBlock", "probe:world-block-client", "probe:world-block-server"]
 source = "kyubu"
 notes = "the loaded zones by zone x and y within the region, index (x % 64) * 64 + y % 64, null where none. A zone enters its slot only when it is fully built; the slot is cleared under cube::World.lock before the zone is deleted"
+
+[[type]]
+name = "cube::RegionCell"
+kind = "struct"
+size = 0x10
+builds = ["cube-0x51EA955E", "server-0x51EA94D5"]
+status = "verified"
+evidence = ["manual:region_generate 0x5DAE3F-0x5DAFC4 [0x50EC3F-0x50EDC4] writes the fields", "manual:generateZone copies it to cube::Zone + 0x78 (two 8-byte moves)", "probe:worldgen-cells-0720", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "a zone's map cell in cube::Region.cells. The world map labels the zone from kind and level and saves the kind in the map file"
+
+[[type.field]]
+offset = 0x0
+name = "kind"
+type = "uint8_t"
+status = "verified"
+evidence = ["manual:region_generate stores 3 (dungeon), 4 (portal), 1 (city quarter)", "manual:generateZone 0x5E84A2 tests 3, 0x5E84D4 tests 5", "probe:worldgen-cells-0720", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "0 none, 1 city quarter, 3 dungeon (generateDungeon, large 0), 4 portal, 5 palace (generateDungeon variant 3, large 1)"
+
+[[type.field]]
+offset = 0x1
+name = "style"
+type = "uint8_t"
+status = "verified"
+evidence = ["manual:region_generate stores rand() % 4, then 4 or 5 in hot climates", "manual:generateZone pushes it as generateDungeon's variant", "probe:worldgen-cells-0720", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "dungeons: 0 castle, 1 ruins, 2 catacombs, 3 palace, 4 temple, 5 pyramid; city quarters: the district 1 to 4"
+
+[[type.field]]
+offset = 0x4
+name = "seed"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:region_generate Cube 0x5DAEF0 stores rand() % N + 1", "probe:worldgen-cells-0720", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "the dungeon's (or portal's) own seed"
+
+[[type.field]]
+offset = 0x8
+name = "level"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:region_generate 0x5DB63F [0x50F43F] copies each record's level", "probe:worldgen-cells-0720", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "the area level; becomes cube::Zone.level"
+
+[[type.field]]
+offset = 0xC
+name = "rarity"
+type = "uint8_t"
+status = "verified"
+evidence = ["manual:region_generate Cube 0x5DAF49-0x5DAFC4 stores 0 to 4 by level thresholds", "probe:worldgen-cells-0720", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "the dungeon's +N (0 to 4); becomes cube::Zone.power_base"
 
 [[type]]
 name = "cube::Field"
@@ -156,6 +365,15 @@ status = "verified"
 evidence = ["manual:getBlock compares z with +0x10 and indexes from it", "xref:cube::World::getBlock", "probe:world-block-client", "probe:world-block-server"]
 source = "kyubu"
 notes = "the z (blocks) of blocks[0]"
+
+[[type.field]]
+offset = 0x14
+name = "ground_z"
+type = "int32_t"
+status = "candidate"
+evidence = ["manual:written six times in generateZone, first when the column is made", "xref:cube::World::generateZone"]
+source = "kyubu"
+notes = "not the surface: base_z - 8 when the column is made (floor(terrainHeight) - 8 on plain ground, probe worldgen-site-0720), raised by later passes; the house generator and the map read it. The top of a column is base_z + size"
 
 [[type.field]]
 offset = 0x18
@@ -206,18 +424,36 @@ notes = "the kind in bits 0 to 4; bit 5 destructible, bit 6 inside a building, b
 name = "cube::Spawn"
 kind = "class"
 size = 0x10F0
-builds = ["server-0x51D2CE9B", "server-0x51EA94D5"]
-status = "candidate"
-evidence = ["rtti:cube::Spawn", "manual:operator new(0x10F0) before cube::Spawn::Spawn in the generators"]
+builds = ["cube-0x51EA955E", "server-0x51D2CE9B", "server-0x51EA94D5"]
+status = "verified"
+evidence = ["rtti:cube::Spawn", "manual:operator new(0x10F0) before cube::Spawn::Spawn in the generators", "probe:worldgen-lists-0720"]
 source = "kyubu"
 notes = "the record world generation builds a creature from. Only the level-related fields are mapped; the offsets match cuwo's Spawn in cuwo/tgen_wrap.pxd"
+
+[[type.field]]
+offset = 0x8
+name = "spawn_radius"
+type = "float"
+status = "verified"
+evidence = ["manual:set by the generators beside the position", "xref:cube::World::generateDungeon", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "how near (blocks) a player must be for the creature to be made"
+
+[[type.field]]
+offset = 0x10
+name = "pos"
+type = "cube::LongVector3"
+status = "verified"
+evidence = ["manual:three 64-bit fixed-point numbers written by every generator", "xref:cube::World::generateDungeon", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "where the creature appears, in world units (65536 to a block)"
 
 [[type.field]]
 offset = 0x28
 name = "hostile_type"
 type = "int32_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/tgen_wrap.pxd", "xref:dungeon_generate"]
+status = "verified"
+evidence = ["cuwo:cuwo/tgen_wrap.pxd", "xref:dungeon_generate", "probe:worldgen-lists-0720"]
 source = "kyubu"
 notes = "a cube::HostileType written as 4 bytes: 1 for monsters, 6 for chests, 5 in site_generate"
 
@@ -225,8 +461,8 @@ notes = "a cube::HostileType written as 4 bytes: 1 for monsters, 6 for chests, 5
 offset = 0x2C
 name = "entity_type"
 type = "uint32_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/tgen_wrap.pxd", "xref:creature_level_range"]
+status = "verified"
+evidence = ["cuwo:cuwo/tgen_wrap.pxd", "xref:creature_level_range", "probe:worldgen-lists-0720"]
 source = "kyubu"
 notes = "a cube::EntityType; creature_level_range takes it"
 
@@ -234,16 +470,34 @@ notes = "a cube::EntityType; creature_level_range takes it"
 offset = 0x34
 name = "level"
 type = "int32_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/tgen_wrap.pxd", "manual:1 from cube::Spawn::Spawn; rolled or copied by the generators"]
+status = "verified"
+evidence = ["cuwo:cuwo/tgen_wrap.pxd", "manual:1 from cube::Spawn::Spawn; rolled or copied by the generators", "probe:worldgen-lists-0720"]
 source = "kyubu"
 notes = "creature_level_range rolls for wild monsters, a mission's area_level (spawn_level_from_mission), the zone level for dungeons (dungeon_generate), or a copy for pack members"
+
+[[type.field]]
+offset = 0x48
+name = "creature_id"
+type = "int64_t"
+status = "verified"
+evidence = ["manual:generateZone gives a spawn with id 0 a key from the zone and its index", "xref:cube::World::generateZone", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "the id of the creature made from the spawn; 0 until generateZone's last spawn loop, which also dresses and equips the spawn"
+
+[[type.field]]
+offset = 0x54
+name = "rotation"
+type = "float"
+status = "verified"
+evidence = ["manual:written beside the position by the house generator", "xref:cube::World::generateHouse", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "the creature's turn about z, degrees"
 
 [[type.field]]
 offset = 0x58
 name = "power_base"
 type = "uint8_t"
-status = "candidate"
+status = "verified"
 evidence = ["cuwo:cuwo/tgen_wrap.pxd", "xref:dungeon_generate"]
 source = "kyubu"
 notes = "the \"+N\" shown after the creature's name; from the dungeon (Zone.power_base) or the covering mission (dword28)"
@@ -252,10 +506,168 @@ notes = "the \"+N\" shown after the creature's name; from the dungeon (Zone.powe
 offset = 0x74
 name = "appearance"
 type = "cube::AppearanceData"
-status = "candidate"
+status = "verified"
 evidence = ["manual:its flags (+6, spawn+0x7A) get 0x200 on 1% of wild hostiles", "xref:cube::World::generateZone"]
 source = "kyubu"
 notes = "appearance flags seen: 0x200 (elite, x10 kill XP), 0x1000 (dungeon monster, no elite roll), 0x800 (no kill XP)"
+
+# What generation puts into a zone besides blocks (add-structure-generation, task 2.3). Both have a 64-bit position, so
+# they are 8-aligned: the position starts at +8.
+
+[[type]]
+name = "cube::ZoneObject"
+kind = "struct"
+size = 0x188
+builds = ["cube-0x51EA955E", "server-0x51EA94D5"]
+status = "verified"
+evidence = ["manual:ZoneObjectVector::push_back steps 0x188 and divides by it", "xref:cube::World::generateDungeon", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "a placed object of a zone: door, chest, furniture, trap, lever. Infinite-Cubes names it Zone::Object. The bytes from +0x48 are its inventory (a chest's loot)"
+
+[[type.field]]
+offset = 0x0
+name = "type"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:the generators store the object kind first", "xref:cube::World::generateDungeon", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "0 statue, 1 door, 2 big door, 3 window, 4 castle window, 5 gate, 6 fire trap, 7 spike trap, 9 lever, 10 chest, 12 table, 16 stool, 19 bed, 24 barrel, 56 to 64 vases, 71 to 77 stations. Generation never made 5, 9 or 10 (a dungeon chest is a Spawn, hostile_type 6)"
+
+[[type.field]]
+offset = 0x8
+name = "pos"
+type = "cube::LongVector3"
+status = "verified"
+evidence = ["manual:three 64-bit fixed-point numbers after the kind", "xref:cube::World::generateDungeon", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "the middle of the object's footprint and its bottom, in world units (65536 to a block)"
+
+[[type.field]]
+offset = 0x20
+name = "rotation"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:an odd value swaps the footprint's x and y in the settle test", "xref:cube::World::placeSprite", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "quarter turns about z, 0 to 3"
+
+[[type.field]]
+offset = 0x24
+name = "size"
+type = "cube::FloatVector3"
+status = "verified"
+evidence = ["manual:three floats measured from a marker's voxels in placeSprite", "xref:cube::World::placeSprite", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "the object's box in blocks, before the turn"
+
+[[type.field]]
+offset = 0x30
+name = "state"
+type = "uint8_t"
+status = "verified"
+evidence = ["manual:the byte the saved state restores per object", "xref:cube::Serializer::loadZone", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "1 from the constructor: a closed door (it collides), a chest not yet opened; 0 open or used; 2 a stocked chest that spills its inventory on first use"
+
+[[type.field]]
+offset = 0x34
+name = "transition_ms"
+type = "int32_t"
+status = "candidate"
+evidence = ["manual:0 from the constructor, beside the state byte", "xref:cube::World::generateDungeon"]
+source = "kyubu"
+notes = "milliseconds since the state last changed; the draw moves doors, gates, traps and lids by it"
+
+[[type.field]]
+offset = 0x40
+name = "occupant_id"
+type = "int64_t"
+status = "candidate"
+evidence = ["manual:0 from the constructor, 8 bytes at an 8-aligned offset", "xref:cube::World::generateHouse"]
+source = "kyubu"
+notes = "the creature sitting or lying on the object, 0 for none"
+
+[[type.field]]
+offset = 0x178
+name = "linked_index"
+type = "int32_t"
+status = "candidate"
+evidence = ["manual:-1 from the constructor; a lever gets its gate's index", "xref:cube::World::generateDungeon"]
+source = "kyubu"
+notes = "the index of the object a lever or rune stone works, -1 for none. Generation never sets it (probe worldgen-lists-0720)"
+
+[[type]]
+name = "cube::Plant"
+kind = "struct"
+size = 0x40
+builds = ["cube-0x51EA955E", "server-0x51EA94D5"]
+status = "verified"
+evidence = ["manual:PlantList::push_back allocates 0x48-byte nodes (the size limit 0x38E38E2)", "xref:cube::World::generateZone", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "a decoration drawn as a model, without collision: grass, flowers, reeds, wall torches, crests, cobwebs, shop signs. Infinite-Cubes names it Zone::Plant"
+
+[[type.field]]
+offset = 0x0
+name = "type"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:the generators store the kind first", "xref:cube::World::generateDungeon", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "the model: 0 to 4 grass and flowers, 13 lantern, 14 plant torch, 33 to 40 signs, 48 crest, 49 wall skull, 50 chain, 51 to 54 torches (red, green, blue, yellow), 56 chandelier, 57 and 58 cobwebs"
+
+[[type.field]]
+offset = 0x8
+name = "pos"
+type = "cube::LongVector3"
+status = "verified"
+evidence = ["manual:generateZone passes its block coordinates to the light query (0x5EDECE)", "xref:cube::World::generateZone", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "in world units (65536 to a block)"
+
+[[type.field]]
+offset = 0x20
+name = "scale"
+type = "float"
+status = "verified"
+evidence = ["manual:0.0625 for wall torches, 0.075 to 0.2 for ground plants", "xref:cube::World::generateZone", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "blocks per voxel of the model"
+
+[[type.field]]
+offset = 0x24
+name = "rotation"
+type = "float"
+status = "verified"
+evidence = ["manual:a float beside the scale, multiples of 90 for wall plants", "xref:cube::World::generateDungeon", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "degrees about z"
+
+[[type.field]]
+offset = 0x28
+name = "daylight"
+type = "float"
+status = "candidate"
+evidence = ["manual:generateZone stores the light query's result here as a float (0x5EDF31)", "xref:cube::World::generateZone"]
+source = "kyubu"
+notes = "the sunlight at the plant, 0 to 255, filled at the end of generateZone"
+
+[[type.field]]
+offset = 0x2C
+name = "color"
+type = "cube::FloatVector3"
+status = "verified"
+evidence = ["manual:white from the constructor; 0.8, 0.7, 0.2 for a yellow torch", "xref:cube::World::generateDungeon", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "the colour of the light a lit plant gives"
+
+[[type.field]]
+offset = 0x38
+name = "flags"
+type = "uint32_t"
+status = "verified"
+evidence = ["manual:2 from the constructor, 1 for a lit torch, 4 added for reeds", "xref:cube::World::generateDungeon", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "bit 0 gives light, bit 1 needs a block to stand on (the saved-state load removes it otherwise), bit 2 sways"
 
 # One particle effect (cuwo's ParticleData, the particle packet of a server update): the same 0x48 bytes the game keeps in a
 # std::list in each World step's output. The effect is `count` small cubes started at `pos`, with `accel` as their gravity.
@@ -433,3 +845,76 @@ status = "candidate"
 evidence = ["manual:the projectile spawn copies the shot to output + 0x20 (atlas: combat)"]
 source = "kyubu"
 notes = "cuwo's shoot packet; a joined client sends them to the server"
+
+# A live particle of the controller (GameController.particles): what the game makes of a cube::ParticleData.
+[[type]]
+name = "cube::Particle"
+kind = "struct"
+size = 0xB8
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:the constructor sets size 1 and lifetime 4000", "probe:ambient-calls-client-0720"]
+source = "kyubu"
+notes = "made at 0x495320 from each record of the step output, drawn as a cube of side size; removed once age passes lifetime"
+
+[[type.field]]
+offset = 0x0
+name = "type"
+type = "int32_t"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:disassembly of the conversion and the update loop"]
+source = "kyubu"
+notes = "the record's particle_type; 3 does not move, 4 does not fall"
+
+[[type.field]]
+offset = 0x4
+name = "age"
+type = "int32_t"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:disassembly of the conversion and the update loop"]
+source = "kyubu"
+notes = "ms"
+
+[[type.field]]
+offset = 0x8
+name = "position"
+type = "cube::LongVector3"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:disassembly of the conversion and the update loop"]
+source = "kyubu"
+notes = "world units"
+
+[[type.field]]
+offset = 0x54
+name = "velocity"
+type = "float[3]"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:disassembly of the conversion and the update loop"]
+source = "kyubu"
+notes = "blocks a second"
+
+[[type.field]]
+offset = 0xAC
+name = "size"
+type = "float"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:disassembly of the conversion and the update loop"]
+source = "kyubu"
+notes = "blocks; the record's scale, unchanged by the game"
+
+[[type.field]]
+offset = 0xB0
+name = "collides_with_blocks"
+type = "uint8_t"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:disassembly of the conversion and the update loop"]
+source = "kyubu"
+notes = "not 0: moved in steps and stopped at solid blocks; landing stops it"
+
+[[type.field]]
+offset = 0xB4
+name = "lifetime"
+type = "int32_t"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:disassembly of the conversion and the update loop"]
+source = "kyubu"
+notes = "ms"

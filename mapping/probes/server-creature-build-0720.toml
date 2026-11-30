@@ -1,0 +1,86 @@
+# Task 6.1 of add-dragon-boss (M7): the Server.exe twins of creature_spawn's recipe. When a zone's creature record becomes a creature
+# (cube::World::creatureCreateSite), Server.exe builds it as the loader's recipe does: creature_map_slot for its slot, a
+# SequentialBehavior holding a CombatBehavior, a LookAtPlayerBehavior and a RandomWalkBehavior (each appended with std::list::push_back),
+# then cube::Creature::maxHp for its hp. A fast-joined client makes the server populate the zones around it; the trace checks each call
+# returns to its place in that build. The companion and walk-path behaviours are traced and reported, not expected (pets, town guards).
+id = "server-creature-build-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = [
+    "native replay: Server.exe and a fast-joined client, no gameplay mod",
+    "traced the creature build's calls while the server populated the zones around the joined player",
+]
+observations = [
+    "run 1, 2026-11-26, failed on the record: the `from` addresses lacked their @, so they were compared unrebased; the report showed the right callers",
+    "native run 2, 2026-11-26 (evidence/dragon-server-twins-2026-11-25/server-creature-build-0720-run2), passed: 7 creatures built in 10 s around the joined player, each call returning to its place in the build (map slot 10, maxHp 10 there, 332 in all)",
+    "CompanionBehavior, WalkPathBehavior and WaypointVector::push_back were not called (no pet, no town guard built): they stay candidate",
+]
+
+[[confirms]]
+entry = "cube::SequentialBehavior::SequentialBehavior"
+observed = "called from the creature build (returns to 0x53600C)"
+
+[[confirms]]
+entry = "cube::CombatBehavior::CombatBehavior"
+observed = "called from the creature build (returns to 0x536049)"
+
+[[confirms]]
+entry = "cube::LookAtPlayerBehavior::LookAtPlayerBehavior"
+observed = "called from the creature build (returns to 0x53608B)"
+
+[[confirms]]
+entry = "cube::RandomWalkBehavior::RandomWalkBehavior"
+observed = "called from the creature build (returns to 0x536107)"
+
+[[confirms]]
+entry = "std::list::push_back"
+observed = "appends the three children: returns to 0x53606C, 0x5360AE and 0x53612A"
+
+[[confirms]]
+entry = "cube::Creature::maxHp"
+observed = "called from the creature build before the hp store (returns to 0x53617F)"
+
+[[confirms]]
+entry = "creature_map_slot"
+observed = "called from the creature build for the new creature's slot (returns to 0x535DC5)"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 240
+input = [
+    "until server-creature-build-0720: done",
+    "shot 01-client",
+]
+log_reject = { latest = ["ERROR"], client = ["ERROR"] }
+script = """
+log server-creature-build-0720: creature_spawn's recipe on Server.exe (add-dragon-boss 6.1)
+trace add @0x41CFC0
+trace add @0x4029E0
+trace add @0x414720
+trace add @0x41CB90
+trace add @0x4D6620
+trace add @0x40FDA0
+trace add @0x402B10
+trace add @0x4055D0
+trace add @0x4C5D50
+trace add @0x4E1420
+trace start
+wait 200 until calls @0x41CB90 >= 5
+trace stop
+trace report
+expect cube::SequentialBehavior::SequentialBehavior from @0x41CFC0 @0x53600C
+expect cube::CombatBehavior::CombatBehavior from @0x4029E0 @0x536049
+expect cube::LookAtPlayerBehavior::LookAtPlayerBehavior from @0x414720 @0x53608B
+expect cube::RandomWalkBehavior::RandomWalkBehavior from @0x41CB90 @0x536107
+expect std::list::push_back from @0x4D6620 @0x53606C
+expect std::list::push_back from @0x4D6620 @0x5360AE
+expect std::list::push_back from @0x4D6620 @0x53612A
+expect cube::Creature::maxHp from @0x40FDA0 @0x53617F
+expect creature_map_slot from @0x402B10 @0x535DC5
+expect - hooks == 0
+log server-creature-build-0720: done
+"""

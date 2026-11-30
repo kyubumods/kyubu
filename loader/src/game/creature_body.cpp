@@ -1,4 +1,4 @@
-// The creature_body primitive (openspec add-dragon-boss, D2): see creature_body.h.
+// The creature_body primitive: see creature_body.h.
 //
 // Per attached creature the loader keeps an Instance (creature_body_core.h) and the last matrices of its pieces. Drawing:
 //  - creature_draw_site (and _b, _c when they resolve) writes the hide mask argument (ESP+0x20) to all ones, so the game draws none of
@@ -10,10 +10,13 @@
 //    goes.
 #include "creature_body.h"
 
+#include <d3d9.h>
+
 #include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -44,6 +47,7 @@ struct Attached {
     Clock::time_point last_adv{};
     bool advanced = false;
     bool dead = false;                         // burst: hidden, no longer drawn
+    float fill = 0.0f;                         // the least ambient light of the body (creature_body_fill)
     int drawn = 0;                             // frames drawn (the log says the first)
 };
 
@@ -60,6 +64,8 @@ template <class T> void wr(uintptr_t a, T v) { std::memcpy(reinterpret_cast<void
 
 constexpr uintptr_t kModelSize = 0x44;   // Model/Sprite: int x, y, z (probe death-burst-call read the size here)
 constexpr uintptr_t kDrawFlag = 0x1D10;
+constexpr uintptr_t kShaderDeviceAt = 0x1C;
+constexpr UINT kRegLightFront = 34, kRegLightBack = 35, kRegAmbient = 38;   // the world vertex shader's (atlas rendering)
 constexpr uint32_t kHideAll = 0xFFFFFFFFu;
 
 using SetColourFn = void(__fastcall*)(void* shader, void*, const float* colour);
@@ -74,8 +80,8 @@ BurstFn g_burst = nullptr;
 
 uint64_t creature_id_at(uintptr_t creature) { return creature ? rd<uint64_t>(creature + offsetof(cube_Creature, id)) : 0; }
 
-// The game draws in a space moved to put the world's middle at 0 in x and y (GameController.render_origin, mapping types/core.toml: minus
-// 8396928 blocks each; z unmoved). A matrix handed to the shader is in it, and a float cannot hold the world position itself (8.4 million blocks).
+// The game draws in a space that follows the camera's focus (GameController.render_origin, mapping types/core.toml: minus the focus in x and
+// y; z unmoved). A matrix handed to the shader is in it, and a float cannot hold the world position itself (8.4 million blocks).
 void render_origin(double* ox, double* oy) {
     *ox = *oy = 0;
     const uintptr_t global = verified_symbol("cube::game_controller");
@@ -85,20 +91,55 @@ void render_origin(double* ox, double* oy) {
     *oy = std::fabs((double)rd<int64_t>(gc + 0x1E0));
 }
 
-// The creature's place in render space (blocks) and its yaw in radians.
-void creature_place(const cube_Creature* cr, float pos[3], float* yaw) {
+// Creature+0x1180 is the step offset: a step takes the new height at once and the game's draw subtracts this while it fades (0.02 a ms going up, 0.01 down,
+// at 0x61F08A). A pet carrying the local player (the player's mode 106, the pet's owner id the player's) is put at the player's place and takes the
+// player's offset, so its body must follow it or it jumps up a step while the rider is drawn smoothly. A pet that walks is NOT lowered by it: the mod that
+// moves the body eases its height itself, over data.pos, while the game's copy of the creature is stepped by its own physics and gets an offset the mod's height
+// does not need (11-23 trace: subtracting it sank the body 0.74 blocks at every step and popped it back, 68 jumps in 3,000 frames; the horse, which the game
+// moves, has none of them). The game's drawn position (Creature+0x1350) is not used either: it jumps a whole step at once.
+constexpr uintptr_t kStepOffset = 0x1180;
+constexpr uintptr_t kDrawnPos = 0x1350;   // read by the dev trace only
+constexpr uint32_t kModeRidePet = 106;    // cube::AbilityRidePet
+constexpr uintptr_t kModeAt = offsetof(cube_Creature, data) + offsetof(cube_CreatureData, current_mode);   // one byte (Creature+0x68)
+
+// Whether `cr` is a pet that the local player rides.
+bool carries_local_player(uintptr_t cr) {
+    const uintptr_t global = verified_symbol("cube::game_controller");
+    const uintptr_t gc = global ? rd<uint32_t>(global) : 0;
+    const uintptr_t player = gc ? rd<uint32_t>(gc + offsetof(cube_GameController, player)) : 0;
+    if (!player || player == cr) return false;
+    return rd<uint8_t>(player + kModeAt) == kModeRidePet && rd<uint64_t>(cr + 0x198) == rd<uint64_t>(player + offsetof(cube_Creature, id));
+}
+
+// The creature's place in render space (blocks) and its yaw in radians. `step_out` (optional) is the step offset taken off the height.
+void creature_place(const cube_Creature* cr, float pos[3], float* yaw, float* step_out = nullptr) {
     double ox, oy;
     render_origin(&ox, &oy);
+    const uintptr_t base = reinterpret_cast<uintptr_t>(cr);
     pos[0] = (float)(((double)cr->data.pos.x - ox) / 65536.0);
     pos[1] = (float)(((double)cr->data.pos.y - oy) / 65536.0);
     pos[2] = (float)((double)cr->data.pos.z / 65536.0);
+    float step = 0.0f;
+    if (carries_local_player(base)) {
+        step = rd<float>(base + kStepOffset);
+        if (step > -4.0f && step < 4.0f) pos[2] -= step;   // a step is a block; anything else is not this field
+        else step = 0.0f;
+    }
+    if (step_out) *step_out = step;
     *yaw = cr->data.body_yaw * 0.017453292519943295f;
 }
+
+// The hide mask does not cover the tail (draw_creature's bits are head, hair, body, shoulders and weapons): the vanilla tail is drawn
+// from appearance.tail_model unless that id is negative, and a negative id draws nothing (atlas creatures, the 0x96 slot). So the
+// draw clears it on every attached creature, before draw_creature reads it.
+constexpr uintptr_t kTailModel = offsetof(cube_Creature, data) + offsetof(cube_CreatureData, appearance) + offsetof(cube_AppearanceData, tail_model);
 
 void hide_parts(uintptr_t creature, uintptr_t esp) {
     if (g_count_hint == 0 || !creature) return;
     std::lock_guard<std::mutex> lock(g_mu);
-    if (g_att.count(creature_id_at(creature))) wr<uint32_t>(esp + 0x20, kHideAll);
+    if (!g_att.count(creature_id_at(creature))) return;
+    wr<uint32_t>(esp + 0x20, kHideAll);
+    wr<int16_t>(creature + kTailModel, -1);
 }
 
 KyubuResult not_attached(GameCall& g, const char* what) { return g.refuse(KY_E_NOT_FOUND, std::string(what) + ": the creature wears no body"); }
@@ -151,7 +192,8 @@ KyubuResult KYUBU_CALL k_body_define(KyubuModHandle self, const KyubuBodyDesc* d
         if (!desc->clips[i].name || !desc->clips[i].text) return note_refusal(mod, side, fn, KY_E_INVALID_ARG, "a clip has no name or text");
         clips.push_back({desc->clips[i].name, desc->clips[i].text});
     }
-    body::DefineResult r = body::define(desc->name, desc->rig_text, clips, pieces);
+    const bool has_pack = desc->size >= offsetof(KyubuBodyDesc, clip_pack_size) + sizeof(uint32_t);
+    body::DefineResult r = body::define(desc->name, desc->rig_text, clips, pieces, has_pack ? desc->clip_pack : nullptr, has_pack ? desc->clip_pack_size : 0);
     if (!r.def) {
         say(r.error);
         return note_refusal(mod, side, fn, KY_E_INVALID_ARG, r.error);
@@ -256,6 +298,32 @@ KyubuResult KYUBU_CALL k_weight(KyubuModHandle self, KyubuCreature c, uint32_t g
     return KY_OK;
 }
 
+KyubuResult KYUBU_CALL k_rate(KyubuModHandle self, KyubuCreature c, float rate) {
+    GameCall g(self, Prim::creature_body, "creature_body_rate");
+    if (!g) return g.result();
+    cube_Creature* cr = g.creature(c);
+    if (!cr) return g.result();
+    if (!(rate >= 0) || !(rate <= body::kMaxRate)) return g.refuse(KY_E_INVALID_ARG, "rate must be 0 to 8");
+    std::lock_guard<std::mutex> lock(g_mu);
+    auto it = g_att.find(cr->id);
+    if (it == g_att.end()) return not_attached(g, "creature_body_rate");
+    it->second.inst.set_rate(rate);
+    return KY_OK;
+}
+
+KyubuResult KYUBU_CALL k_fill(KyubuModHandle self, KyubuCreature c, float fill) {
+    GameCall g(self, Prim::creature_body, "creature_body_fill");
+    if (!g) return g.result();
+    cube_Creature* cr = g.creature(c);
+    if (!cr) return g.result();
+    if (!(fill >= 0.0f) || !(fill <= 1.0f)) return g.refuse(KY_E_INVALID_ARG, "fill must be 0 to 1");
+    std::lock_guard<std::mutex> lock(g_mu);
+    auto it = g_att.find(cr->id);
+    if (it == g_att.end()) return not_attached(g, "creature_body_fill");
+    it->second.fill = fill;
+    return KY_OK;
+}
+
 KyubuResult KYUBU_CALL k_read(KyubuModHandle self, KyubuCreature c, KyubuBodyState* state, KyubuBodyMarker* markers, uint32_t cap, uint32_t* n) {
     GameCall g(self, Prim::creature_body, "creature_body_read");
     if (!g) return g.result();
@@ -321,7 +389,28 @@ KyubuResult KYUBU_CALL k_point(KyubuModHandle self, KyubuCreature c, const char*
 void body_on_draw_site(KyubuCpuContext* ctx) { hide_parts(ctx->esi, ctx->esp); }
 void body_on_draw_site_b(KyubuCpuContext* ctx) { hide_parts(ctx->ecx, ctx->esp); }
 
+// A dev trace (KYUBU_TRACE_PET set in the environment): one log line per draw of each pet (hostile type 5): its real height, the height the game draws
+// it at (drawn position minus the step offset), the step offset and the smoothing time.
+void trace_pet(uintptr_t creature) {
+    static const bool on = std::getenv("KYUBU_TRACE_PET") != nullptr;
+    if (!on || !creature) return;
+    const cube_Creature* c = reinterpret_cast<const cube_Creature*>(creature);
+    if (c->data.hostile_type != 5) return;
+    const uintptr_t base = creature;
+    static const Clock::time_point t0 = Clock::now();
+    const double ms = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+    const bool ridden = carries_local_player(creature);
+    KINFO("pettrace t %.1f id %llu ent %u pos %.3f %.3f %.3f drawn %.3f %.3f %.3f step %.3f smooth %d ridden %d", ms, (unsigned long long)creature_id_at(creature), c->data.entity_type,
+          (double)c->data.pos.x / 65536.0, (double)c->data.pos.y / 65536.0, (double)c->data.pos.z / 65536.0, (double)rd<int64_t>(base + kDrawnPos) / 65536.0,
+          (double)rd<int64_t>(base + kDrawnPos + 8) / 65536.0, (double)rd<int64_t>(base + kDrawnPos + 16) / 65536.0, (double)rd<float>(base + kStepOffset),
+          rd<int32_t>(base + 0x1398), ridden ? 1 : 0);
+}
+
 void body_on_draw_end(KyubuCpuContext* ctx) {
+    {
+        const uintptr_t c = ctx->edi ? rd<uint32_t>(ctx->edi) : 0;
+        trace_pet(c);
+    }
     if (g_count_hint == 0 || !g_colour || !g_matrices || !g_draw) return;
     const uintptr_t record = ctx->edi, frame = ctx->ebp;
     const uintptr_t creature = rd<uint32_t>(record);
@@ -348,16 +437,41 @@ void body_on_draw_end(KyubuCpuContext* ctx) {
     }
     if (a.inst.playing() < 0) return;   // nothing played yet: draw nothing (the parts are hidden)
     float pos[3], yaw;
-    creature_place(reinterpret_cast<const cube_Creature*>(creature), pos, &yaw);
+    float step_off = 0.0f;
+    creature_place(reinterpret_cast<const cube_Creature*>(creature), pos, &yaw, &step_off);
     const kanimator::Solved s = a.inst.solve();
     const body::BodyDef& d = *a.inst.def;
-    g_colour(shader, nullptr, colour);
+    IDirect3DDevice9* const dev = a.fill > 0.0f ? rd<IDirect3DDevice9*>(reinterpret_cast<uintptr_t>(shader) + kShaderDeviceAt) : nullptr;
+    float front[4], back[4], ambient[4];
+    const bool filled = dev && SUCCEEDED(dev->GetVertexShaderConstantF(kRegLightFront, front, 1)) &&
+                        SUCCEEDED(dev->GetVertexShaderConstantF(kRegLightBack, back, 1)) &&
+                        SUCCEEDED(dev->GetVertexShaderConstantF(kRegAmbient, ambient, 1));
+    if (filled) {
+        float f[4], b[4], am[4];
+        std::memcpy(f, front, sizeof f);
+        std::memcpy(b, back, sizeof b);
+        std::memcpy(am, ambient, sizeof am);
+        body::fill_lighting(colour[3], a.fill, f, b, am);
+        dev->SetVertexShaderConstantF(kRegLightFront, f, 1);
+        dev->SetVertexShaderConstantF(kRegLightBack, b, 1);
+        dev->SetVertexShaderConstantF(kRegAmbient, am, 1);
+        const float lit[4] = {colour[0], colour[1], colour[2], 1.0f};
+        g_colour(shader, nullptr, lit);
+    } else {
+        g_colour(shader, nullptr, colour);
+    }
     for (size_t i = 0; i < d.pieces.size(); ++i) {
         body::piece_matrix(d, s, (int)i, pos, yaw, a.inst.scale, a.mats[i].data());
         void* model = Models::get().model_at(d.pieces[i].slot);
         if (!model) continue;
         g_matrices(shader, nullptr, a.mats[i].data(), view, proj);
         g_draw(model, nullptr);
+    }
+    if (filled) {
+        dev->SetVertexShaderConstantF(kRegLightFront, front, 1);
+        dev->SetVertexShaderConstantF(kRegLightBack, back, 1);
+        dev->SetVertexShaderConstantF(kRegAmbient, ambient, 1);
+        g_colour(shader, nullptr, colour);
     }
     if (++a.drawn == 1 || a.drawn == 300)
         KINFO("creature body: draw %d of creature %llu at render pos %.3f %.3f %.3f yaw %.3f; piece 0 (%s) matrix t %.3f %.3f %.3f", a.drawn,
@@ -475,6 +589,8 @@ void fill_creature_body(KyubuApi& a) {
     a.creature_body_weight = k_weight;
     a.creature_body_read = k_read;
     a.creature_body_point = k_point;
+    a.creature_body_rate = k_rate;
+    a.creature_body_fill = k_fill;
 }
 
 }  // namespace kyubu::game

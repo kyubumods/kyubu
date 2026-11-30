@@ -60,7 +60,7 @@ NetTransport& NetTransport::get() {
 bool NetTransport::can_send(KyubuSide from) const {
     const Loader& l = L();
     const uint32_t gate = forced_gate_ >= 0 ? (uint32_t)forced_gate_ : game::join_gate_value();
-    if (!installed_ || gate == 0) return false;   // no gate: the peer may be vanilla (D10)
+    if (!installed_ || gate == 0) return false;   // no gate: the peer may be vanilla
     if (l.host.host == KY_HOST_SERVER) return from == KY_SIDE_SERVER;
     return from == KY_SIDE_CLIENT && l.mode == KY_MODE_REMOTE_CLIENT;   // not the server VM of a joined Cube.exe
 }

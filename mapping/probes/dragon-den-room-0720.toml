@@ -1,0 +1,58 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-25 for the user's report: a den's dragon left the den, chased a player out of it and never gave up; it should fight in its
+# room alone, give up when nobody is left in it, and be whole again as soon as it gives up.
+id = "dragon-den-room-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-25"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter; the player goes to a den (teleport:tp structure draconix:den), onto its room's floor (den go, about 43 blocks south of the centre), then 30 blocks north, near its sleeping dragon",
+    "the server side finds the den round the den dragon's spawn spot and gives it the room's ellipse (log: fights in the room of the den); the player about 13 blocks south of the centre wakes it",
+    "it bites only (no leap lifts it out of earshot); once it fights, dragon hurt 30 takes 30 % of its hp, and its groan is heard in the room",
+    "the player goes 80 blocks straight up (teleport:tp rel 0 0 80), over the room's roof, into the rock under the ground; dragon hurt 10: its groan is silent there (den.hpp room_hearing), though 80 blocks is inside the sound's 90",
+    "the dragon has nobody in its room (the one over the roof does not count): it gives up (engaged -> returning) and its hp is full again at once (refilled), before it lies down",
+]
+observations = [
+    "runs 1 to 5 shaped the record (no observations, the wake radius, the second hurt too late, the den's dragon spawning only after den go); run 2 already showed the room found and the refill",
+    "run 6 (kyubu-mapping/tmp/out-dragon-den-room-6), passed, no ERROR: den at 8395904 8395648 268, room centre 8395821 8395530, half axes 90 x 79, height 168 to 217; woken 13 blocks from the centre; groan in the room volume 0.73 played; 80 blocks up (z 255, over the roof) the groan is volume 0.00; engaged -> returning with 0 players seen, hp 2050.8 -> 3402.9 at that tick; home, lying down, asleep",
+    "runs 7 to 9 passed on two other dens (half axes 91 x 96 and 95 x 88): each refilled at the tick it gave up",
+    "run 4 (den at 8397952 8393600, level 52, hp 6680): everything but the refill; no refill line and no warning at any tick after, cause unknown; the state-change line now logs hp, full hp and the refill wait to tell",
+]
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "used on the server side for the den dragon's ground through the fight and the walk home"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/teleport", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dragon-den-room: world entered",
+    "console draconix:den list", "until den(s) within 4096 blocks",
+    "console teleport:tp structure draconix:den", "until teleport: going to structure",
+    "until teleport: landing by itself",
+    "console draconix:den go", "until draconix: den go:", "until fights in the room of the den",
+    "console teleport:tp rel 0 30", "until teleport: landing by itself after",
+    "console draconix:dragon only bite", "until attacks: only",
+    "until waking -> engaged", "wait 2", "shot 01-fight",
+    "console draconix:dragon hurt 30", "until hit test hurt on", "until (hurt) volume", "wait 2",
+    "console teleport:tp rel 0 0 80", "until teleport: moved to x",
+    "console draconix:dragon hurt 10", "until test hurt hit 1",
+    "until engaged -> returning",
+    "until (refilled)", "wait 2", "shot 02-gone-home",
+]
+# The fixed waits: the frames before a screenshot have no log line to wait on, and the groan's 2 s cooldown (sound.hpp kHurtEveryS) has none.
+log_expect = { latest = ["fights in the room of the den", "its room's height", "waking -> engaged", "(hurt) volume 0.00", "engaged -> returning", "returning: hp", "(refilled)"] }
+log_reject = { latest = ["ERROR", "is in no den's room"] }
+script = """
+log dragon-den-room: script up
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+log dragon-den-room: world entered
+expect cube::World::getBlock hooks == 0
+"""

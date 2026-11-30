@@ -42,7 +42,7 @@ public:
     bool preview(Preview* out) const;
 
     // The binding: the clip an ability is drawn with, by id on both sides ("demo:slam" to "demo:slam_clip"). One clip per
-    // ability: bind() replaces. api.cpp's ability_animation_bind has checked the ability and the clip; the pose provider (4.2) reads
+    // ability: bind() replaces. api.cpp's ability_animation_bind has checked the ability and the clip; the pose provider reads
     // bound_clip() for a mod ability's id at the draw and looks the clip up in clips(): a clip that went away gives the game's pose.
     // Any thread. A binding outlives a scan(): the clip is looked up at the draw.
     void bind(const std::string& ability_id, const std::string& clip_id);
@@ -58,7 +58,7 @@ public:
     void drop_creature(uint64_t creature_id);
     void clear_creature_bindings();
 
-    // The markers an ability's step crosses (design D6): the names of the markers of the clip bound to `ability_id` that lie in
+    // The markers an ability's step crosses: the names of the markers of the clip bound to `ability_id` that lie in
     // (from_ms, to_ms] of the ability's mode time, in the order crossed, once each (once per lap for a `loop` clip). `from_ms` is -1 on the
     // first step of an activation, so that a marker at t = 0 is told once. `ability_duration_ms` is the ability's, for `duration = "ability"`.
     // Empty when the ability has no clip, the clip is gone or has no markers, or the duration is unknown. It reads the mode time the step

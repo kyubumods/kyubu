@@ -16,17 +16,25 @@ the level fields and the block columns are mapped. generateZone copies 16 bytes 
 
 | Offset | Name | Type | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|
+| 0x4 | `plants` | [`std::list`](std_list.md) | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | a std::list of cube::Plant (0x48-byte nodes): grass, flowers, wall torches, signs. Appended by PlantList::push_back |
+| 0xC | `objects` | [`std::vector`](std_vector.md) | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | a std::vector of cube::ZoneObject (0x188 each): doors, chests, furniture, traps. Appended by ZoneObjectVector::push_back; the saved state bytes are matched by index and count |
+| 0x18 | `spawns` | [`std::vector`](std_vector.md) | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | a std::vector of cube::Spawn* the zone owns. Appended by IntVector::push_back with the address of the pointer |
+| 0x30 | `items` | [`std::vector`](std_vector.md) | verified | [watch-dragon-egg-drop-0720](../probes.md#watch-dragon-egg-drop-0720) | a std::vector of cube::ZoneItem (0x148 each): the items lying on the ground in the zone, begin at +0x30 and end at +0x34. A joined client's zones hold the server's ground items too: a drop shows up in it and a pickup by any player takes it out (draconix's `dragon ground`) |
+| 0x60 | `zone_x` | `int32_t` | verified | [worldgen-event-base-0720](../probes.md#worldgen-event-base-0720) | the zone's x in zones (block x / 256) |
+| 0x64 | `zone_y` | `int32_t` | verified | [worldgen-event-base-0720](../probes.md#worldgen-event-base-0720) | the zone's y in zones (block y / 256) |
 | 0x78 | `tile_kind` | `uint8_t` | candidate |  | generateZone runs dungeon_generate for kinds 3 and 5 |
 | 0x79 | `tile_style` | `uint8_t` | candidate |  | passed to dungeon_generate as the dungeon kind; the entrance models are crypt, barrow, mine, antique and tomb |
+| 0x7C | `tile_seed` | `int32_t` | verified | [worldgen-cells-0720](../probes.md#worldgen-cells-0720), [worldgen-cells-server-0720](../probes.md#worldgen-cells-server-0720) | the region cell's seed (the dungeon's own seed) |
 | 0x80 | `level` | `int32_t` | candidate |  | the mission's area_level for dungeon tiles; every dungeon monster and chest gets it |
 | 0x84 | `power_base` | `uint8_t` | candidate |  | the dungeon's +N (0-4), copied into each dungeon monster's power_base; rolled by region_generate from the vanilla area level |
+| 0xA0 | `base_spawn_count` | `int32_t` | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | how many spawns generation made; refreshZonePopulation deletes the spawns from this index on and adds the mission's again |
 | 0xA8 | `fields` | [`cube::Field*`](cube_Field.md) | verified | [world-block-client](../probes.md#world-block-client), [world-block-server](../probes.md#world-block-server) | the zone's 256 by 256 block columns, 0x20 bytes each, column (x % 256) + 256 * (y % 256) of the zone. The zone thread builds the zone and its columns before it puts the zone into its region slot |
 
 ## Methods
 
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `cube::Zone::Zone` | — | 0x6229F0 | 0x5489B0 | 0x6240F0 | 0x548B60 | Cube.exe verified, Server.exe candidate, Cube.exe verified, Server.exe candidate | [model-slots](../probes.md#model-slots) | Cube.exe: sizeof 200 (operator new); only caller is cube::World::generateZone; the destructor is 0x622C90<br>Server.exe: only caller is cube::World::generateZone, as in Cube.exe<br>Cube.exe: sizeof 200 (operator new); only caller is cube::World::generateZone; the destructor is 0x624390<br>Server.exe: only caller is cube::World::generateZone, as in Cube.exe |
+| `cube::Zone::Zone` | — | 0x6229F0 | 0x5489B0 | 0x6240F0 | 0x548B60 | Cube.exe verified, Server.exe candidate, Cube.exe verified, Server.exe candidate | [model-slots](../probes.md#model-slots), [worldgen-event-0720](../probes.md#worldgen-event-0720), [worldgen-event-base-0720](../probes.md#worldgen-event-base-0720), [worldgen-event-server-0720](../probes.md#worldgen-event-server-0720) | Cube.exe: sizeof 200 (operator new); only caller is cube::World::generateZone; the destructor is 0x622C90<br>Server.exe: only caller is cube::World::generateZone, as in Cube.exe<br>Cube.exe: sizeof 200 (operator new); only caller is cube::World::generateZone; the destructor is 0x624390<br>Server.exe: only caller is cube::World::generateZone, as in Cube.exe |
 
 ## RTTI
 

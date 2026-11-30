@@ -1,0 +1,49 @@
+# Written 2026-11-21 for task 2.1 of add-dragon-den (M-D1). Question: is the end of the plant pass a once-a-frame site with the
+# view and projection the plants were drawn with, and does a model drawn there at a set matrix appear in the world?
+id = "plant-draw-site"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-21"
+steps = [
+    "Native replay: auto_enter enters the saved world",
+    "plant_draw_proto hooks the model draw of renderPlant and the end of the plant pass",
+    "At the pass end it compares the plant matrices and draws model 0x347 six blocks in front of the camera",
+]
+observations = [
+    "native replay run 3 passed (evidence/dragon-den-plant-draw-2026-11-21/run3): the pass end was reached at most once a frame, and in all 332 frames compared its view and projection were the pointers renderPlant had used (36917 plant draws)",
+    "model 0x347 drawn at the pass end with setOpacity, setColour, setMatrices and Model::draw appears on the crosshair, six blocks ahead of the camera, behind the nearer player (01-model.png)",
+    "run 1: the loader refused a hook on the call at 0x4BE725 (relative call); the probe hooks the next instruction, 0x4BE72A",
+]
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 90
+mods = ["mods-dev/auto_enter", "mods-dev/plant_draw_proto"]
+input = [
+    "until pdp: verdict ok",
+    "shot 01-model",
+]
+log_expect = { latest = ["pdp: hooked plant draw", "pdp: verdict ok"] }
+log_reject = { latest = ["ERROR", "pdp: a symbol is missing", "pdp: hook_mid failed", "pdp: verdict no"] }
+script = """
+log plant-draw-site: plant_draw_proto
+wait world
+expect - hooks == 0
+"""
+
+[[confirms]]
+entry = "Model::draw"
+observed = "called at the end of the plant pass, it drew model 0x347 at the matrix set, in front of the camera and depth-tested"
+
+[[confirms]]
+entry = "cube::GameController::renderPlant"
+observed = "its model draw ran 36917 times in the replay, with the frame's view and projection"
+
+[[confirms]]
+entry = "cube::GameController::renderPlantDrawSite"
+observed = "reached after each plant's Model::draw; EBP+0x1C and +0x20 held the view and projection pointers"
+
+[[confirms]]
+entry = "cube::GameController::plantPassEndSite"
+observed = "reached at most once a frame; ESP+0x79C and +0x74C were the plants' view and projection in 332 of 332 frames"

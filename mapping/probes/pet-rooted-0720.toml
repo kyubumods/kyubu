@@ -1,0 +1,91 @@
+# Task 2.7 of add-dragon-pet (P8): a rooted companion, 07-20 build. Native replay (fast_replay.sh) with mods-dev/auto_enter and the dev mod
+# mods-dev/pet_build_proto: a Dragon pet (entity 101) is moved by a mod with and without the rooted flag, fights beside its owner, is rebuilt,
+# is killed by a hit and returns, and kills a slime on its own hit.
+id = "pet-rooted-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world; pet_build_proto equipped a level-1 Dragon pet item and the server side wrote the pet's position (creature_state_set) 10 blocks east of the owner, first without the rooted flag (control), then with it",
+    "A walk of 240 World steps (0.15 blocks east each step) read the pet's position at the start of each step to find what the move step left of the previous write",
+    "Two still slimes with the owner hitting one: does a rooted pet start its own attacks; then a kill by the pet's own hit, to read the pet's xp",
+    "A rebuild (owner level 5, item level 3), a kill by a hit and the 20 s return, each followed by a read of the flags and a hold",
+]
+observations = [
+    "run 2 passed (evidence/dragon-pet-mapping-2026-11-21/pet-rooted-0720, about 90 s; run 1 passed too but its fight test was void: the walk had left the pet 45 blocks from the slimes). Level-1 Dragon pet (entity 101), owner level 1, built by initCompanion as before",
+    "control, not rooted: a position written 10 blocks east of the owner (creature_state_set at sim.world_step) was undone by the game's AI: the pet walked back and stood 1.7 blocks from the owner after 180 steps (about 1.7 s)",
+    "rooted (creature_set_flags rooted): the same write stands for 300 steps, 0.00 blocks from the written point and 10.00 from the owner, with the owner never fetched, no walk and no teleport; z settles on the ground (217.08 for a written 215.08: the move step still does its fall and the collision lift)",
+    "walk: a position written at every sim.world_step (0.15 blocks east each step, 240 steps, 36 blocks) and read at the start of the next step: the largest x/y gap between a write and the next read is 0.0000 blocks, so the mod's write stands after moveStepSite (z 216.18 to 217.09 against a written 215.08: the ground, so a mod that wants its height must write z from the ground)",
+    "attacks: with the pet rooted and held 1 block from a still slime (the owner hitting a slime every 50 steps, 2200 steps = 21 s), neither slime lost hp: the rooted pet starts none of the game's attacks, as the wolf and Dragon pets of pet-stats-0720 did when not rooted",
+    "kill record: after the owner hit a slime and the pet hit it for 1e6 (creature_hit with the pet as the attacker), the slime died and the pet's xp went 0 to 1 and the pet item's modifier (xp) 0 to 1, level 1: the game credits the killer's pet by the owner's place in the victim's threat map, not by who struck last, and a rooted pet is credited like any other",
+    "rebuild: owner level 5 and an item of level 3 rebuilt the same creature (same pointer and id, max hp 120.81, a new behaviour object, hp left at 100): the rooted flag was still set afterwards (the loader keeps it by creature), and a position write at once after it stood for 180 steps",
+    "death by a hit: creature_hit of 1e6 with no attacker left hp 0 and the clock +0x6C at 0 (a hit resets it, unlike an hp write); the companion came back after 20.0 s (the clock read 16.0 s at the last 4 s sample), hp 120.81 = max, the same creature, still rooted, at the owner's position; a hold after the return stood for 180 steps",
+    "not probed: a kill of the pet by a real hostile; a rooted pet whose owner dies (the owner's death sets the pet's hp to 0 in the game's step, not tested); Server.exe and a joined client (task 8.1); the stun",
+]
+
+[[confirms]]
+entry = "kill_record_apply"
+observed = "a kill by the pet's own hit, the owner in the victim's threat map: the pet's xp 0 to 1 and its item's xp 0 to 1 (the pet is credited through the owner's kill record)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pbpp: ready",
+    "console pet_build_proto:equip 101 1",
+    "console pet_build_proto:state r0",
+    "until pbp: r0 done",
+    "console pet_build_proto:root hold 10 300 control",
+    "until pbpr: control done",
+    "console pet_build_proto:root flags 1 f1",
+    "until pbpr: f1 done",
+    "console pet_build_proto:root hold 10 300 hold",
+    "until pbpr: hold done",
+    "console pet_build_proto:root walk 10 240 walk",
+    "until pbpr: walk done",
+    "console pet_build_proto:state r1",
+    "until pbp: r1 done",
+    "console pet_build_proto:slime 38 1 2",
+    "console pet_build_proto:root hold 0 2200 fighthold 5",
+    "until pbpr: fighthold done",
+    "until pbps: fight over (batch 1)",
+    "console pet_build_proto:state r2",
+    "until pbp: r2 done",
+    "console pet_build_proto:root petkill pk",
+    "until pbpr: pk done",
+    "console pet_build_proto:state r3",
+    "until pbp: r3 done",
+    "console pet_build_proto:owner 5",
+    "console pet_build_proto:equip 101 3",
+    "console pet_build_proto:state rb",
+    "until pbp: rb done",
+    "console pet_build_proto:root getflags rb2",
+    "until pbpr: rb2 done",
+    "console pet_build_proto:root hold 10 180 hold2",
+    "until pbpr: hold2 done",
+    "console pet_build_proto:root killhit kh",
+    "until pbpr: kh done",
+    "until REVIVED",
+    "console pet_build_proto:root getflags rv",
+    "until pbpr: rv done",
+    "console pet_build_proto:root hold 10 180 hold3",
+    "until pbpr: hold3 done",
+    "console pet_build_proto:state r4",
+    "until pbp: r4 done",
+    "console pet_build_proto:owner 77",
+]
+log_expect = { latest = ["pbpr: hold3 done"] }
+log_reject = { latest = ["FAILED"] }
+# The script ends when the input's last step sets the owner's level to 77; the seconds are the limit.
+script = """
+log pbpp: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: done
+wait 2
+"""

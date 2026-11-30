@@ -1,4 +1,4 @@
--- steps_proto, client side (task 4.4 of add-ability-api, probe ability-step-runner). Two abilities whose callbacks only log, so
+-- steps_proto, client side (probe ability-step-runner). Two abilities whose callbacks only log, so
 -- that the replay can count on_start, each on_step and on_end (with the reason), and a mode observer that logs when the player's
 -- mode changes (with the mode time and mp). The mage and the rogue have the placeholder (no callbacks: the loader logs its end).
 local ffi = require("ffi")

@@ -1,0 +1,10 @@
+id = "mod_item_pet_proto"
+name = "Mod item pet prototype"
+version = "0.1.0"
+kyubu = "^1.1"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe mod-item-pet): names the two dragon pet items with item_define and no model, so they keep the game's pet box."
+
+[scripts]
+client = "scripts/client.lua"

@@ -1,0 +1,55 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-15 for task 6.5 of add-structure-generation: the demo's cellar takes the game's dungeon sites and names them
+id = "structure-title-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter; structure_demo's cellar_dungeon.structure.toml (placement vanilla_dungeon, share 1, title \"@ Cellar\") loads, and the loader detours cube::World::generateDungeon and cube::Speech::regionName",
+    "the console runs teleport:tp dungeon 1 (the nearest level 1 dungeon, the castle of zone 32803 32796 in worldgen-cells-0720); the place banner names the site on arrival",
+    "the key M opens the world map, whose labels name the sites; the probe traces cube::World::randomName and wstring_assign_cstr (the loader calls both from its detour), with their arguments",
+]
+observations = [
+    "run 2 (evidence/structure-title-2026-11-15/run2), passed, no ERROR: the loader installed the generateDungeon and regionName detours; zone 32803 32796 was claimed by structure_demo:cellar_dungeon",
+    "the loader logged once: zone 32803 32796 titled 'Duralan Cellar' (the game's 'Duralan Castle', name 'Duralan'); the banner and the top-right place name read \"Duralan Cellar\" (02-landed.png), the world map's label \"DURALAN CELLAR\" (03-map.png); the game's name of that site was \"Duralan Castle\" in structure-title-calls-0720",
+    "01-banner.png shows the loading screen: the name is built while the zone loads, before the banner shows",
+    "run 1 ran with the earlier cellName detour, refused as the entries were candidates (a dungeon cell has no name of its own, structure-title-calls-0720)",
+]
+
+[[confirms]]
+entry = "cube::Speech::regionName"
+observed = "the loader's detour (ret 0xC) ran the banner and the map without fault; its title replaced the game's name in both"
+
+[[confirms]]
+entry = "cube::World::randomName"
+observed = "called by the loader with the record's seed and race -1, it gave 'Duralan', the name in the game's 'Duralan Castle'"
+
+[[confirms]]
+entry = "wstring_assign_cstr"
+observed = "the loader assigned 'Duralan Cellar' into the game's built name; the banner and the map drew it"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/teleport", "mods-examples/structure_demo"]
+input = ["until structure-title: tracing", "console teleport:tp dungeon 1", "until teleport: moved to", "until titles the site", "shot 01-banner", "until teleport: landing by itself", "shot 02-landed", "key m", "until structure-title: map traced", "shot 03-map", "key m"]
+log_expect = { latest = ["structures: structure_demo: assets/structures/cellar_dungeon.structure.toml loaded (10 pieces), placement vanilla_dungeon", "structures: the dungeon detour is installed", "structures: the site title detour is installed (cube::Speech::regionName)", "the game's dungeon is claimed by structure_demo:cellar_dungeon and not built", "structure_demo:cellar_dungeon titles the site '", " Cellar' (the game's '"] }
+log_reject = { latest = ["ERROR", "placement.title is off"] }
+script = """
+log structure-title: script up
+wait world
+trace add cube::World::randomName
+trace add wstring_assign_cstr
+trace args 3
+trace start
+log structure-title: tracing
+wait 240 until calls wstring_assign_cstr >= 1
+wait 240 until calls cube::World::randomName >= 1000
+log structure-title: map traced
+trace stop
+trace report
+expect cube::World::randomName calls cube::World::randomName >= 1
+expect wstring_assign_cstr calls wstring_assign_cstr >= 1
+log structure-title: done
+"""

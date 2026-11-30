@@ -15,15 +15,22 @@
             warning. -NoModManager skips it. Running it again upgrades in place.
             Refuses when Cube.exe/Server.exe or zlib1.dll are not the known v0.1.1 files (-Force skips the
             executable check; Kyubu then stays inactive on that build).
+            Then it offers the 4 GB option (recommended): the 32-bit game may use 2 GB of memory unless its
+            executable is marked large-address-aware, which raises that to 4 GB on 64-bit Windows. It sets that one
+            header flag in Cube.exe/Server.exe and keeps the originals in kyubu\backup\. -LargeAddress /
+            -NoLargeAddress answer without asking; with neither and no console to ask on, they are left alone.
   uninstall deletes the proxy and renames zlib1_vanilla.dll back. -Purge also deletes kyubu\ (mods\ is kept).
-  No other game file is written, renamed or deleted.
+            Executables the 4 GB option changed are put back.
+  No other game file is written, renamed or deleted (the executables only by the 4 GB option).
 #>
 param(
     [Parameter(Mandatory = $true)][ValidateSet('install', 'uninstall', 'status')][string]$Action,
     [string]$GameDir,
     [switch]$Force,
     [switch]$Purge,
-    [switch]$NoModManager
+    [switch]$NoModManager,
+    [switch]$LargeAddress,
+    [switch]$NoLargeAddress
 )
 $ErrorActionPreference = 'Stop'
 
@@ -32,7 +39,7 @@ $ErrorActionPreference = 'Stop'
 # folder) and KYUBU_INSTALL_CATALOG_KEY (hex) replace the two for tests.
 $CatalogUrl = 'https://kyubumods.github.io/catalog/'
 $CatalogKey = 'e58fd9207ab9e11b754c87850bdb5f239138a485c7b9805444a7fb821572047e'
-$LoaderApi = @(1, 4)
+$LoaderApi = @(1, 6)
 
 $KnownHosts = @{
     'Cube.exe'   = '84a7a132a84d4282338e7ea45a1940d32066d64e39cbafed8f2418d5a6dc30bf'   # the 2013-07-20 build
@@ -41,6 +48,107 @@ $KnownHosts = @{
 $VanillaZlib = 'e96b397b499d9eaa3f52eaf496ca8941e80c0ad1544879ccadf02bf2c6a1ecfc'
 
 function Get-Sha256([string]$Path) { (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant() }
+
+# ---- The 4 GB option (as in kyubu_install.py) --------------------------------------------------------------------------
+$LargeAddressAware = 0x20   # IMAGE_FILE_HEADER.Characteristics
+
+function Get-PeHeader([byte[]]$Data) {
+    if ($Data.Length -lt 0x40 -or $Data[0] -ne 0x4D -or $Data[1] -ne 0x5A) { return -1 }
+    $pe = [BitConverter]::ToInt32($Data, 0x3c)
+    if ($pe -lt 0 -or $pe + 92 -gt $Data.Length -or [BitConverter]::ToUInt32($Data, $pe) -ne 0x4550) { return -1 }
+    return $pe
+}
+
+function Test-LargeAddress([string]$Path) {
+    $data = [System.IO.File]::ReadAllBytes($Path)
+    $pe = Get-PeHeader $data
+    return ($pe -ge 0) -and (($data[$pe + 22] -band $LargeAddressAware) -ne 0)
+}
+
+# The file's SHA-256 with the large-address flag and the header checksum (0 in the game's files) cleared, so an
+# executable unlocked by this installer or by another 4 GB tool is still recognised.
+function Get-StockSha256([string]$Path) {
+    $data = [System.IO.File]::ReadAllBytes($Path)
+    $pe = Get-PeHeader $data
+    if ($pe -ge 0 -and ($data[$pe + 22] -band $LargeAddressAware)) {
+        $data[$pe + 22] = [byte]($data[$pe + 22] -band (0xFF -bxor $LargeAddressAware))
+        for ($i = 0; $i -lt 4; $i++) { $data[$pe + 88 + $i] = 0 }
+    }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    return ([BitConverter]::ToString($sha.ComputeHash($data)) -replace '-', '').ToLowerInvariant()
+}
+
+# Sets the flag in $Game\$Name, keeping the original in kyubu\backup\.
+function Set-LargeAddress([string]$Game, [string]$Name) {
+    $path = Join-Path $Game $Name
+    $backup = Join-Path $Game "kyubu\backup\$Name"
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $backup) | Out-Null
+    Copy-Item -LiteralPath $path -Destination $backup -Force
+    $data = [System.IO.File]::ReadAllBytes($path)
+    $pe = Get-PeHeader $data
+    $data[$pe + 22] = [byte]($data[$pe + 22] -bor $LargeAddressAware)
+    [System.IO.File]::WriteAllBytes("$path.new", $data)
+    Move-Item -LiteralPath "$path.new" -Destination $path -Force
+}
+
+# The player's answer, or $null when there is nobody to ask. Enter means yes.
+function Read-LargeAddressChoice {
+    if ([Console]::IsInputRedirected) { return $null }
+    Write-Host ''
+    Write-Host 'Recommended: unlock 4 GB of memory for the game.' -ForegroundColor Cyan
+    Write-Host 'The 32-bit game can only use 2 GB; with this it can use 4 GB (on 64-bit Windows), which helps against'
+    Write-Host 'out-of-memory crashes with mods. It changes one flag in the executable; uninstalling puts it back.'
+    try { $answer = Read-Host 'Unlock 4 GB? [Y/n]' } catch { return $null }
+    if ($null -eq $answer) { return $null }
+    return @('', 'y', 'yes') -contains $answer.Trim().ToLowerInvariant()
+}
+
+function Unlock-4GB([string]$Game) {
+    $locked = @()
+    foreach ($name in $KnownHosts.Keys) {
+        $path = Join-Path $Game $name
+        # absent, or a build this installer does not know: never written
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-StockSha256 $path) -ne $KnownHosts[$name]) { continue }
+        if (Test-LargeAddress $path) { Write-Host "4 GB: $name is already unlocked" } else { $locked += $name }
+    }
+    if ($locked.Count -eq 0) { return }
+    $choice = $null
+    if ($LargeAddress) { $choice = $true }
+    elseif ($NoLargeAddress) { $choice = $false }
+    else { $choice = Read-LargeAddressChoice }
+    if ($null -eq $choice) {
+        Write-Host '4 GB option not applied; run the installer with -LargeAddress to unlock it (recommended)'
+        return
+    }
+    if (-not $choice) { Write-Host '4 GB option skipped'; return }
+    foreach ($name in $locked) {
+        try {
+            Set-LargeAddress $Game $name
+            Write-Host "4 GB: unlocked $name (the original is kept in kyubu\backup\)"
+        } catch {
+            Write-Warning "could not unlock 4 GB for $name ($($_.Exception.Message)); close the game and run the installer again"
+        }
+    }
+}
+
+# Puts back the executables the 4 GB option changed.
+function Restore-Executables([string]$Game) {
+    foreach ($name in $KnownHosts.Keys) {
+        $path = Join-Path $Game $name
+        $backup = Join-Path $Game "kyubu\backup\$name"
+        if (-not (Test-Path -LiteralPath $backup -PathType Leaf)) { continue }
+        if ((Test-Path -LiteralPath $path -PathType Leaf) -and (Get-Sha256 $path) -ne (Get-Sha256 $backup)) {
+            if (-not (Test-LargeAddress $path) -or (Get-StockSha256 $path) -ne (Get-StockSha256 $backup)) {
+                Write-Warning "$name was changed by something else and is left as it is; the original is in kyubu\backup\$name"
+                continue
+            }
+            Copy-Item -LiteralPath $backup -Destination "$path.new" -Force
+            Move-Item -LiteralPath "$path.new" -Destination $path -Force
+            Write-Host "restored the original $name"
+        }
+        Remove-Item -LiteralPath $backup
+    }
+}
 
 function Test-KyubuProxy([string]$Path) {
     # Latin-1 maps every byte to one char, so an ordinal IndexOf is a fast byte search.
@@ -70,7 +178,9 @@ function Get-InstallState([string]$Game) {
         zlib1_is_proxy = $((Test-Path -LiteralPath $zlib) -and (Test-KyubuProxy $zlib))
         zlib1_vanilla  = $(if (Test-Path -LiteralPath $van) { Get-Sha256 $van } else { $null })
         state          = 'unknown'
+        large_address  = [ordered]@{}
     }
+    foreach ($name in $hosts.Keys) { $s.large_address[$name] = Test-LargeAddress (Join-Path $Game $name) }
     if ($s.zlib1 -eq $VanillaZlib -and $null -eq $s.zlib1_vanilla) { $s.state = 'vanilla' }
     elseif ($s.zlib1_is_proxy -and $s.zlib1_vanilla -eq $VanillaZlib) { $s.state = 'installed' }
     return $s
@@ -249,7 +359,7 @@ function Install-Kyubu([string]$Game) {
     $s = Get-InstallState $Game
     if ($s.hosts.Count -eq 0) { throw "$Game contains neither Cube.exe nor Server.exe" }
     foreach ($name in $s.hosts.Keys) {
-        if ($s.hosts[$name] -ne $KnownHosts[$name]) {
+        if ($s.hosts[$name] -ne $KnownHosts[$name] -and (Get-StockSha256 (Join-Path $Game $name)) -ne $KnownHosts[$name]) {
             $msg = "$name is not the Cube World Alpha v0.1.1 file Kyubu supports (sha256 $($s.hosts[$name].Substring(0, 16))...)"
             if (-not $Force) { throw "$msg; use -Force to install anyway (Kyubu will stay inactive on that build)" }
             Write-Warning $msg
@@ -281,6 +391,8 @@ function Install-Kyubu([string]$Game) {
         try { Install-ModManager $Game } catch { $missing = $_.Exception.Message }
     }
 
+    Unlock-4GB $Game
+
     $after = Get-InstallState $Game
     if ($after.state -ne 'installed') { throw "verification failed after install: $($after | ConvertTo-Json -Compress)" }
     [ordered]@{
@@ -311,6 +423,7 @@ function Uninstall-Kyubu([string]$Game) {
         $hint = $(if (Test-Path -LiteralPath $backup) { " A copy of the original is in $backup." } else { '' })
         throw "cannot uninstall: zlib1.dll / zlib1_vanilla.dll are not in the state Kyubu left them.$hint"
     }
+    Restore-Executables $Game
     if ($Purge -and (Test-Path -LiteralPath (Join-Path $Game 'kyubu'))) {
         Remove-Item -LiteralPath (Join-Path $Game 'kyubu') -Recurse -Force
         Write-Host 'deleted kyubu\ (mods\ was kept)'
@@ -321,6 +434,7 @@ function Uninstall-Kyubu([string]$Game) {
 }
 
 try {
+    if ($LargeAddress -and $NoLargeAddress) { throw 'use -LargeAddress or -NoLargeAddress, not both' }
     if (-not $GameDir) {
         $guess = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
         if (Test-Path -LiteralPath (Join-Path $guess 'Cube.exe')) { $GameDir = $guess }

@@ -51,7 +51,7 @@ observed = "0 in single-player"
 host = "Cube.exe"
 setup = "new-world"
 seconds = 900
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = [
     "until sp: A open", "key x", "wait 12", "shot 01-A-level9",
     "until sp: A done", "key x", "wait 3",

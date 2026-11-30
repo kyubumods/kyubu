@@ -1,0 +1,56 @@
+# Diagnosis, 2026-11-24: the level 100 Dragon pet's bite hit the boss in 2 of 11 tries in play (the jaw 4.3 blocks out, the boss 5.6 blocks off, a sphere of 2.5 blocks).
+# Native replay (fast_replay.sh) with mods-dev/auto_enter; `ninja draconix emtweaks auto_enter` in toolchains/kyubu-mingw-c first. The owner hits the boss for 1 every 50 steps
+# (pet_build_proto:hitboss <id>), so the companion fights it; the log lines `pet bite of` give the jaw and the number of enemies in reach.
+id = "dragon-pet-boss-bite"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-24"
+steps = [
+    "native replay with mods-dev/auto_enter: a level 100 black Dragon pet is equipped, a boss is spawned awake, the owner hits the boss",
+    "the pet's bites on the boss are logged: jaw, enemies in reach, hits",
+]
+observations = [
+    "4 runs (2026-11-24, evidence/dragon-pet-boss-bite-2026-11-24, -24b, -24c, -24d), 7 bites each, all passed: the first two logged no enemy in reach at any bite; the last two logged the boss touched and in reach at all 7, none refused",
+]
+
+[[confirms]]
+entry = "creatures_are_enemies"
+observed = "no hit refused for the Dragon pet against the spawned black boss: 14 bites with the boss in the jaw's reach over two runs, 0 refused"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dpb: A",
+    "console pet_build_proto:owner 100",
+    "console pet_build_proto:equip 101 100 0 1",
+    "until black detailed body on dragon pet",
+    "console pet_build_proto:state st0",
+    "until pbp: st0 done",
+    "console draconix:dragon spawn black 20 wake 1",
+    "until black body on dragon",
+    "console pet_build_proto:hitboss -2",
+    "until (bite 6)",
+    "console pet_build_proto:hitboss 0",
+    "console pet_build_proto:owner 77",
+    "until dpb: done"
+]
+log_expect = { latest = ["starts a bite on -2", "pet bite of"] }
+log_reject = { latest = ["FAULTED", "cannot be made", "item_define"] }
+script = """
+log dpb: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dpb: A
+wait 600 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log dpb: done
+wait 2
+"""

@@ -91,7 +91,6 @@ void KYUBU_CALL noop_callback(void*, const KyubuAbilityCtx*) {}
 }  // namespace
 
 TEST_CASE("ability-registry: defining an ability, from both sides") {
-    // covers: ability-registry/A full-trust mod defines an ability (the native half)
     Loaded state;
     Registries& R = reset_registries();
     DemoMod demo("demo");
@@ -149,7 +148,6 @@ TEST_CASE("ability-registry: defining an ability, from both sides") {
 }
 
 TEST_CASE("ability-registry: wrong phase") {
-    // covers: ability-registry/Wrong phase
     Loaded state;
     Registries& R = reset_registries();
     DemoMod demo("demo");
@@ -170,7 +168,6 @@ TEST_CASE("ability-registry: wrong phase") {
 }
 
 TEST_CASE("ability-registry: bad field") {
-    // covers: ability-registry/Bad field
     Loaded state;
     reset_registries();
     DemoMod demo("demo");
@@ -227,7 +224,6 @@ TEST_CASE("ability-registry: a text id that is not there yet is a warning") {
 }
 
 TEST_CASE("ability-registry: another mod's namespace") {
-    // covers: ability-registry/Another mod's namespace
     Loaded state;
     reset_registries();
     DemoMod a("a");
@@ -248,7 +244,6 @@ KyubuAbilityDef claim_def(int class_type, int specialization) {
 }  // namespace
 
 TEST_CASE("ability-registry: specialization first") {
-    // covers: ability-registry/Specialization first
     Loaded state;
     Registries& R = reset_registries();
     DemoMod a("a"), b("b");
@@ -272,7 +267,6 @@ TEST_CASE("ability-registry: specialization first") {
 }
 
 TEST_CASE("ability-registry: second claim refused") {
-    // covers: ability-registry/Second claim refused
     Loaded state;
     Registries& R = reset_registries();
     DemoMod a("a"), b("b");
@@ -308,7 +302,6 @@ TEST_CASE("ability-registry: second claim refused") {
 }
 
 TEST_CASE("ability-registry: placeholder yields") {
-    // covers: ability-registry/Placeholder yields
     Loaded state;
     Registries& R = reset_registries();
     DemoMod a("a");
@@ -345,8 +338,6 @@ std::string line_with(const std::vector<std::string>& lines, const std::string& 
 }  // namespace
 
 TEST_CASE("ability-registry: number, name and list") {
-    // covers: ability-registry/Vanilla names (through the API)
-    // covers: ability-registry/Mod numbers follow the load order (through the API)
     Loaded state;
     Registries& R = reset_registries();
     DemoMod a("a"), b("b");
@@ -403,8 +394,6 @@ TEST_CASE("ability-registry: number, name and list") {
 }
 
 TEST_CASE("ability-registry: the owner of slot 4") {
-    // covers: ability-registry/Specialization first (through the API)
-    // covers: ability-registry/Placeholder yields (through the API)
     Loaded state;
     Registries& R = reset_registries();
     DemoMod a("a");
@@ -447,7 +436,6 @@ TEST_CASE("ability-registry: the owner of slot 4") {
 }
 
 TEST_CASE("ability-registry: the lines of ability list and ability slots") {
-    // covers: ability-registry/Slots with the placeholder (the lines; the menu replay shows them in the game)
     Loaded state;
     Registries& R = reset_registries();
     DemoMod demo("a");
@@ -505,7 +493,6 @@ TEST_CASE("ability-registry: class and specialization names") {
 }
 
 TEST_CASE("ability-registry: a restricted mod has no ability API") {
-    // covers: ability-registry/A restricted mod is refused
     Loaded state;
     Registries& R = reset_registries();
     DemoMod demo("demo");
@@ -553,9 +540,6 @@ TEST_CASE("ability-registry: a restricted mod has no ability API") {
 static void KYUBU_CALL rec_step_any(void*, const KyubuAbilityCtx*) {}
 
 TEST_CASE("ability-registry: a full-trust Lua mod defines abilities") {
-    // covers: ability-registry/A full-trust mod defines an ability
-    // covers: ability-registry/Bad field (the Lua half)
-    // covers: ability-registry/Another mod's namespace (the Lua half)
     Loaded state;
     Registries& R = reset_registries();
     Loader& l = L();
@@ -662,7 +646,7 @@ kyubu.info("fx_ability: " .. table.concat(r, " | "))
     has("bad_callback=false/kyubu.ability.define: 'on_start' must be a function");
     has("bad_watch=false/kyubu.ability.define: 'watch' must be a table");
     has("bad_watch_end=false/kyubu.ability.define: 'watch.on_end' must be a function");
-    // the watch callbacks (6.2) reach the loader with the rest; an ability without them is not watched
+    // the watch callbacks reach the loader with the rest; an ability without them is not watched
     {
         const AbilityCallbacks* ramp = ability_callbacks("fx_ability:ramp", KY_SIDE_CLIENT);
         REQUIRE(ramp);
@@ -782,7 +766,6 @@ kyubu.info("fx_ability: " .. table.concat(r, " | "))
 }
 
 TEST_CASE("ability-registry: defining works while the fourth slot is off") {
-    // covers: fourth-ability-slot/A candidate entry (the definitions half): no symbol map, so no primitive is available
     Loaded state;
     reset_registries();
     SymbolTable::get().clear();
@@ -846,7 +829,6 @@ struct BarRig {
 }  // namespace
 
 TEST_CASE("fourth-ability-slot: the push onto vanilla's bar") {
-    // covers: fourth-ability-slot/Warrior slot 4 (the unit-test half: the owner's number is pushed after the five entries)
     BarRig rig;
     // warrior 1, specialization 1 holds a:guard (112); warrior 0 has no claim and gets the placeholder (111); the ranger's
     // `any` claim is a:wide (113)
@@ -870,7 +852,6 @@ TEST_CASE("fourth-ability-slot: the push onto vanilla's bar") {
 }
 
 TEST_CASE("fourth-ability-slot: a rank of 0 leaves the slot empty") {
-    // covers: fourth-ability-slot/Not learned (the unit-test half)
     BarRig rig;
     g_rank = 0;
     FakeBar bar{57, 59, 54, 86, 102};
@@ -925,7 +906,6 @@ static_assert(offsetof(IconNode, key) == 0x10 && offsetof(IconNode, value) == 0x
 }  // namespace
 
 TEST_CASE("fourth-ability-slot: the icon map") {
-    // covers: fourth-ability-slot/Warrior slot 4 (the unit-test half: the slot shows the named vanilla ability's icon)
     SUBCASE("the node of the number gets the value of the vanilla ability's node") {
         FakeIconMap map;
         CHECK(game::icon_fill(&map.m, 115, 54) == game::IconFill::Written);
@@ -1002,7 +982,6 @@ TEST_CASE("fourth-ability-slot: nobody holds the slot") {
 }
 
 TEST_CASE("fourth-ability-slot: a bar that is not vanilla's is left alone, and logged once") {
-    // covers: fourth-ability-slot/The fourth slot on the skill bar (the non-vanilla-bar case)
     BarRig rig;
     const uint64_t since = Log::get().sequence();
     FakeBar six{57, 59, 54, 86, 102, 115};   // another mod already pushed a sixth entry
@@ -1025,8 +1004,6 @@ TEST_CASE("fourth-ability-slot: a bar that is not vanilla's is left alone, and l
 }
 
 TEST_CASE("fourth-ability-slot: the stat lookup answers for mod numbers only") {
-    // covers: fourth-ability-slot/Smash unchanged (the unit-test half: every vanilla number gets no answer, so the detour calls the game)
-    // covers: fourth-ability-slot/On cooldown, Not enough mp (the answers the game's own checks read)
     Loaded state;
     reset_registries();
     int32_t ms = -77;
@@ -1048,7 +1025,7 @@ TEST_CASE("fourth-ability-slot: the stat lookup answers for mod numbers only") {
     CHECK(mp == -1);
     CHECK(ability_stat(54) == nullptr);
 
-    // the placeholder (design D8): no payload, so the values are the loader's own
+    // the placeholder: no payload, so the values are the loader's own
     CHECK(game::stat_duration(111, &ms));
     CHECK(ms == 500);
     CHECK(game::stat_cost(111, &mp));
@@ -1065,7 +1042,6 @@ TEST_CASE("fourth-ability-slot: the stat lookup answers for mod numbers only") {
 }
 
 TEST_CASE("fourth-ability-slot: the cooldown follows the rank, and level -1 is the creature's own rank") {
-    // covers: fourth-ability-slot/On cooldown (the unit-test half)
     BarRig rig;
     int32_t ms = 0;
     // an explicit level is the rank, clamped to 0..max_rank (the tooltip asks for "next level" past the last one)
@@ -1107,7 +1083,7 @@ TEST_CASE("fourth-ability-slot: the stat table is replaced when it is built agai
     CHECK(ability_stat(112) == nullptr);
 }
 
-// ---- the step runner and the ends (task 4.4) ----
+// ---- the step runner and the ends ----
 
 namespace {
 
@@ -1145,7 +1121,7 @@ void KYUBU_CALL rec_end(void*, const KyubuAbilityCtx* c) {
     if (c->marker_count) g_markers.push_back(std::string("end ") + game::end_reason_name((EndReason)c->reason) + " " + marker_text(c));
 }
 
-// The watch callbacks (6.2): what a bystander's copy of another creature's run saw.
+// The watch callbacks: what a bystander's copy of another creature's run saw.
 void KYUBU_CALL rec_watch_start(void*, const KyubuAbilityCtx* c) {
     g_calls.push_back("watch start " + std::string(c->id) + " rank " + std::to_string(c->rank) + (c->watch == 1 ? "" : " NOT WATCH") +
                       (c->side == KY_SIDE_CLIENT ? "" : " NOT CLIENT"));
@@ -1229,7 +1205,6 @@ struct StepRig {
 }  // namespace
 
 TEST_CASE("fourth-ability-slot: the end reasons, in order") {
-    // covers: fourth-ability-slot/Ends on time, Stunned (the unit-test half: the reason logic)
     game::EndFacts f;
     f.number = 112;
     f.mode = 112;
@@ -1285,7 +1260,7 @@ TEST_CASE("fourth-ability-slot: the end reasons, in order") {
     CHECK(game::classify_step(true, 112, 16, 112, 32) == StepKind::Continue);
     CHECK(game::classify_step(true, 112, 400, 112, 16) == StepKind::Replace);   // the time went back: a new press
     CHECK(game::classify_step(true, 112, 16, 113, 32) == StepKind::Replace);    // another number
-    // a watched run (6.2): a step back of up to the given ms is the same run, held; more is a new start
+    // a watched run: a step back of up to the given ms is the same run, held; more is a new start
     CHECK(game::classify_step(true, 112, 400, 112, 370, game::kWatchStepBackMs) == StepKind::Hold);
     CHECK(game::classify_step(true, 112, 400, 112, 300, game::kWatchStepBackMs) == StepKind::Hold);
     CHECK(game::classify_step(true, 112, 400, 112, 299, game::kWatchStepBackMs) == StepKind::Replace);
@@ -1295,7 +1270,6 @@ TEST_CASE("fourth-ability-slot: the end reasons, in order") {
 }
 
 TEST_CASE("bystanders: a watched run ends only when the mode leaves the number") {
-    // covers: add-skills-unleashed-multiplayer 6.2 (decide_watch_end)
     game::EndFacts f;
     f.number = 112;
     f.mode = 112;
@@ -1334,7 +1308,6 @@ TEST_CASE("bystanders: a watched run ends only when the mode leaves the number")
 }
 
 TEST_CASE("fourth-ability-slot: steps counted, cost taken once, ends on time") {
-    // covers: fourth-ability-slot/Steps counted, Cost taken once, Ends on time (the unit-test half)
     StepRig r;
     // a:guard is 112: 800 ms, mp 0.25. The mode time rises by 16 ms a step.
     r.step(0);
@@ -1382,7 +1355,6 @@ void bind_marked_clip(const char* ability = "a:guard") {
 }  // namespace
 
 TEST_CASE("ability-animation: markers are told to on_step once, from the ability's mode time") {
-    // covers: ability-animation/Markers: Between two steps; Markers are read by the ability: From the mode time (the unit-test half)
     StepRig r;
     bind_marked_clip();
     r.step(0);   // the first step covers the time from the start: a marker at t = 0 is told here, and not to on_start
@@ -1405,7 +1377,6 @@ TEST_CASE("ability-animation: markers are told to on_step once, from the ability
 }
 
 TEST_CASE("ability-animation: a long step tells the markers in the order crossed, and a restart starts over") {
-    // covers: ability-animation/Markers: Order crossed (through the step runner), and the start of a new activation
     StepRig r;
     bind_marked_clip();
     r.step(0);
@@ -1421,7 +1392,6 @@ TEST_CASE("ability-animation: a long step tells the markers in the order crossed
 }
 
 TEST_CASE("ability-animation: no clip, no markers, and a rebound ability tells the new clip's") {
-    // covers: ability-animation/Markers (the fallbacks: an ability with no clip, or a clip with none, tells nothing)
     StepRig r;
     r.step(0);
     r.step(400);
@@ -1467,7 +1437,6 @@ TEST_CASE("fourth-ability-slot: only a registered number, and only the creatures
 }
 
 TEST_CASE("fourth-ability-slot: on Server.exe a remote player's mod mode runs, with the rank its client sent") {
-    // covers: add-skills-unleashed-multiplayer 3.2 (the server's guard, rank and cost)
     StepRig r;
     const auto saved = L().host.host;
     L().host.host = KY_HOST_SERVER;
@@ -1483,7 +1452,7 @@ TEST_CASE("fourth-ability-slot: on Server.exe a remote player's mod mode runs, w
     remote->data.skills[9] = 1;
     CHECK(game::ability_rank_for(r.w, remote, 112) == 1);
     remote->data.skills[9] = 0;
-    CHECK(game::ability_rank_for(r.w, remote, 112) == 0);   // an unlearnt rank is reported as it is; the start refuses it (3.3)
+    CHECK(game::ability_rank_for(r.w, remote, 112) == 0);   // an unlearnt rank is reported as it is; the start refuses it
     remote->data.skills[9] = 1;
     game::ability_step_creature(r.w, remote);
     CHECK(game::ability_active_count() == 1);
@@ -1498,7 +1467,6 @@ TEST_CASE("fourth-ability-slot: on Server.exe a remote player's mod mode runs, w
 }
 
 TEST_CASE("bystanders: a joined client watches another player's mod mode with the watch callbacks only") {
-    // covers: add-skills-unleashed-multiplayer 6.2 (the bystander path)
     StepRig r(true);
     r.w->joined = 1;
     cube_Creature* remote = zeroed<cube_Creature>();
@@ -1582,7 +1550,6 @@ TEST_CASE("bystanders: a joined client watches another player's mod mode with th
 }
 
 TEST_CASE("bystanders: on Server.exe a remote player's reported time may step back, and its end trails the duration") {
-    // covers: add-skills-unleashed-multiplayer 6.2 (watch-berserker-0720 run 3: a back step at 203 ms was taken for a new start,
     // refused for the cooldown, and the refusal cut the run on every client; run 2: `interrupted` at 1591 of 1700 ms)
     StepRig r;
     const auto saved = L().host.host;
@@ -1618,7 +1585,6 @@ TEST_CASE("bystanders: on Server.exe a remote player's reported time may step ba
 }
 
 TEST_CASE("bystanders: a restart is a reported run's time set back to about 0, within the count") {
-    // covers: add-skills-unleashed-multiplayer 8.1 (KyubuAbilityDef.restarts, is_restart)
     using game::is_restart;
     CHECK(is_restart(true, 112, 1500, 112, 0, 0, 1));
     CHECK(is_restart(true, 112, 1500, 112, game::kRestartWindowMs, 0, 1));
@@ -1633,7 +1599,6 @@ TEST_CASE("bystanders: a restart is a reported run's time set back to about 0, w
 }
 
 TEST_CASE("bystanders: on Server.exe a remote player's restart goes on as the same run, once") {
-    // covers: add-skills-unleashed-multiplayer 8.1 (a Fire Mage release sets the client's mode time to 0 after the charge; taken
     // for a new start, the server refused it for the cooldown and took the mode back)
     StepRig r(false, 1);
     const auto saved = L().host.host;
@@ -1677,7 +1642,6 @@ TEST_CASE("bystanders: on Server.exe a remote player's restart goes on as the sa
 }
 
 TEST_CASE("bystanders: on Server.exe a cooldown given back admits the next start at once") {
-    // covers: add-skills-unleashed-multiplayer 8.1 (a fizzled Fire Mage charge: the client clears its cooldown, and the server
     // module gives the admission's back through ability_cooldown_set)
     StepRig r(false, 1);
     const auto saved = L().host.host;
@@ -1726,7 +1690,6 @@ TEST_CASE("bystanders: on Server.exe a cooldown given back admits the next start
 }
 
 TEST_CASE("bystanders: a watched restart tells the markers again, from the creature's own clip") {
-    // covers: add-skills-unleashed-multiplayer 8.1 (ability_animation_bind_for: a Fire Mage's release clip for one creature)
     StepRig r(true, 1);
     r.w->joined = 1;
     cube_Creature* remote = zeroed<cube_Creature>();
@@ -1764,7 +1727,6 @@ TEST_CASE("bystanders: a watched restart tells the markers again, from the creat
 }
 
 TEST_CASE("bystanders: the creature's own run is not restarted, whatever the count") {
-    // covers: add-skills-unleashed-multiplayer 8.1 (single-player and the local player: the mod sees an end and a start, as before)
     StepRig r(false, 1);
     r.step(0);
     r.step(600);
@@ -1775,7 +1737,6 @@ TEST_CASE("bystanders: the creature's own run is not restarted, whatever the cou
 }
 
 TEST_CASE("fourth-ability-slot: the server's admission, rule by rule") {
-    // covers: add-skills-unleashed-multiplayer 3.3 (N1, T3 to T5: rank, cooldown, mp)
     using game::ServerRefusal;
     CHECK(game::server_admit(1, 1.0f, 0, false, 0.25f, 1000, 0) == ServerRefusal::None);
     CHECK(game::server_admit(0, 1.0f, 0, false, 0.25f, 1000, 0) == ServerRefusal::Rank);       // rank first
@@ -1793,7 +1754,6 @@ TEST_CASE("fourth-ability-slot: the server's admission, rule by rule") {
 }
 
 TEST_CASE("fourth-ability-slot: on Server.exe a remote player's start is refused for rank 0, cooldown and mp") {
-    // covers: add-skills-unleashed-multiplayer 3.3 (the refusal takes the mode back in the server's copy; nothing runs)
     StepRig r;
     const auto saved = L().host.host;
     L().host.host = KY_HOST_SERVER;
@@ -1887,7 +1847,6 @@ TEST_CASE("fourth-ability-slot: on Server.exe a remote player's start is refused
 }
 
 TEST_CASE("fourth-ability-slot: a stun ends the ability, and on_step does not run again") {
-    // covers: fourth-ability-slot/Stunned (the unit-test half)
     for (int known : {1, 0}) {
         StepRig r;
         game::set_stun_known_for_test(known);
@@ -1933,7 +1892,6 @@ TEST_CASE("fourth-ability-slot: death, interruption and another number") {
 }
 
 TEST_CASE("fourth-ability-slot: world left") {
-    // covers: fourth-ability-slot/World left (the unit-test half)
     StepRig r;
     r.step(0);
     r.step(16);
@@ -1952,7 +1910,6 @@ TEST_CASE("fourth-ability-slot: world left") {
 }
 
 TEST_CASE("fourth-ability-slot: a callback fails") {
-    // covers: fourth-ability-slot/A callback fails (the unit-test half: ability-registry/A callback fails)
     StepRig r;
     g_fail_on_step = 1;
     r.step(0);   // on_start, then on_step, which fails; the pass ends it
@@ -1976,7 +1933,6 @@ TEST_CASE("fourth-ability-slot: a callback fails") {
 }
 
 TEST_CASE("fourth-ability-slot: the placeholder runs without callbacks") {
-    // covers: fourth-ability-slot/Ends on time (the placeholder: 500 ms, no payload, no callbacks)
     StepRig r;
     r.step(0, 111);
     r.step(480, 111);   // the pass sees 496
@@ -1994,7 +1950,6 @@ void rec_notice(const std::string& text, double seconds) { g_notices.push_back({
 }
 
 TEST_CASE("fourth-ability-slot: the placeholder's text, on the log and the overlay for 3 s") {
-    // covers: fourth-ability-slot/The placeholder thing (text, overlay and log; the 500 ms and the sweep are the tests above and the replay)
     CHECK(placeholder_text(1) == "Warrior ability 4: not made yet");
     CHECK(placeholder_text(2) == "Ranger ability 4: not made yet");
     CHECK(placeholder_text(3) == "Mage ability 4: not made yet");
@@ -2028,7 +1983,6 @@ TEST_CASE("fourth-ability-slot: the placeholder's text, on the log and the overl
 }
 
 TEST_CASE("fourth-ability-slot: [abilities] placeholder = false leaves unclaimed slots empty") {
-    // covers: fourth-ability-slot/Turned off (the resolution and the option; the empty slot is the replay)
     const std::string path = std::string(getenv("TEMP") ? getenv("TEMP") : ".") + "\\kyubu_test_placeholder_config.toml";
     auto write = [&](const char* text) { FILE* f = fopen(path.c_str(), "wb"); REQUIRE(f); fputs(text, f); fclose(f); };
     write("[abilities]\nplaceholder = false\n");
@@ -2037,7 +1991,7 @@ TEST_CASE("fourth-ability-slot: [abilities] placeholder = false leaves unclaimed
     CHECK(Config::load(path).ability_placeholder);   // on by default
     write("[abilities]\nplaceholder = true\n");
     CHECK(Config::load(path).ability_placeholder);
-    CHECK(Config::load(path).ability_skill_tree);   // on by default (flipped on 2026-10-06)
+    CHECK(Config::load(path).ability_skill_tree);   // on by default
     write("[abilities]\nskill_tree = false\n");
     CHECK_FALSE(Config::load(path).ability_skill_tree);
     remove(path.c_str());
@@ -2052,7 +2006,6 @@ TEST_CASE("fourth-ability-slot: [abilities] placeholder = false leaves unclaimed
 }
 
 TEST_CASE("fourth-ability-slot: a Lua ability's callbacks, its state, ctx:cancel and a Lua error") {
-    // covers: fourth-ability-slot/Steps counted, ability-registry/A callback fails (the Lua half), ability-registry/The context
     Loaded state;
     Registries& R = reset_registries();
     game::reset_ability_step_for_test();
@@ -2176,7 +2129,6 @@ kyubu.ability.define("fx_run:marked", { duration_ms = 800,
 }
 
 TEST_CASE("fourth-ability-slot: a native fault in a callback ends the ability cancelled") {
-    // covers: fourth-ability-slot/A callback fails (the native half: the guard catches the fault)
     StepRig r;
     g_fault_on_step = 2;
     const uint64_t since = Log::get().sequence();
@@ -2194,7 +2146,6 @@ TEST_CASE("fourth-ability-slot: a native fault in a callback ends the ability ca
 }
 
 TEST_CASE("fourth-ability-slot: a callback over 2 ms logs one warning") {
-    // covers: fourth-ability-slot/the 2 ms warning (design Risks)
     StepRig r;
     g_sleep_ms = 5;
     const uint64_t since = Log::get().sequence();
@@ -2208,7 +2159,7 @@ TEST_CASE("fourth-ability-slot: a callback over 2 ms logs one warning") {
     game::ability_end_all(EndReason::Gone);
 }
 
-// ---- Learning the fourth ability in the skill tree (task 8.2, design D13) ----
+// ---- Learning the fourth ability in the skill tree ----
 
 namespace {
 
@@ -2285,7 +2236,6 @@ struct TreeRig {
 }  // namespace
 
 TEST_CASE("fourth-ability-slot: the skill tree teaches a mod's ability, not the placeholder") {
-    // covers: fourth-ability-slot/Learning the fourth ability (the unit-test half: which pairs get a button)
     TreeRig rig;
     uint32_t n = 0;
     CHECK(game::skilltree_learnable(1, 1, &n));
@@ -2300,7 +2250,6 @@ TEST_CASE("fourth-ability-slot: the skill tree teaches a mod's ability, not the 
 }
 
 TEST_CASE("fourth-ability-slot: the skill tree shows button 9 and its icon") {
-    // covers: fourth-ability-slot/Learning the fourth ability (the unit-test half: the flag and the icon)
     TreeRig rig;
     SUBCASE("the owner's button is shown, with the named vanilla icon") {
         FakeSkillPanel p;
@@ -2359,7 +2308,6 @@ TEST_CASE("fourth-ability-slot: the skill tree shows button 9 and its icon") {
 }
 
 TEST_CASE("fourth-ability-slot: button 9 follows the specialization the panel shows") {
-    // covers: fourth-ability-slot/Learning the fourth ability (a change of specialization: the owner and the icon follow)
     Loaded state;
     Registries& R = reset_registries();
     DemoMod a("a");
@@ -2415,7 +2363,6 @@ TEST_CASE("fourth-ability-slot: icon_swap replaces only Kyubu's own value") {
 }
 
 TEST_CASE("fourth-ability-slot: the holder's rank is skills[9], the others' come from the file") {
-    // covers: fourth-ability-slot/Learning the fourth ability (the unit-test half: the rank source)
     TreeRig rig;
     FakeSkillPanel p;
     uint32_t rank = 77;
@@ -2460,7 +2407,7 @@ TEST_CASE("fourth-ability-slot: the holder's rank is skills[9], the others' come
     CHECK(rank == 2);   // a:plain's max_rank is 2: skills[9] 5 is clamped
 }
 
-// ---- A mod's own ability icon (task 8.3, design D14) ----
+// ---- A mod's own ability icon ----
 
 namespace {
 
@@ -2502,7 +2449,6 @@ struct IconFileRig {
 }  // namespace
 
 TEST_CASE("fourth-ability-slot: icon_file is checked when the ability is defined") {
-    // covers: fourth-ability-slot/A mod's own icon (the unit-test half: the definition)
     Loaded state;
     Registries& R = reset_registries();
     DemoMod a("a");
@@ -2533,7 +2479,6 @@ TEST_CASE("fourth-ability-slot: icon_file is checked when the ability is defined
 }
 
 TEST_CASE("fourth-ability-slot: a definition made before icon_file existed still loads") {
-    // covers: fourth-ability-slot/A mod's own icon (the unit-test half: an older caller)
     Loaded state;
     Registries& R = reset_registries();
     DemoMod a("a");
@@ -2552,7 +2497,6 @@ TEST_CASE("fourth-ability-slot: a definition made before icon_file existed still
 }
 
 TEST_CASE("fourth-ability-slot: the icon file is loaded once and kept") {
-    // covers: fourth-ability-slot/A mod's own icon (the unit-test half: one load, one object)
     IconFileRig rig;
     cube_GameController* gc = zeroed<cube_GameController>();
     CHECK(game::ability_file_icon(gc, 112) == 0x5000);
@@ -2569,7 +2513,6 @@ TEST_CASE("fourth-ability-slot: the icon file is loaded once and kept") {
 }
 
 TEST_CASE("fourth-ability-slot: an icon file nothing serves, or that fails to load, falls back") {
-    // covers: fourth-ability-slot/A mod's own icon (the unit-test half: the fallback)
     IconFileRig rig;
     cube_GameController* gc = zeroed<cube_GameController>();
     SUBCASE("the asset layer does not serve the key: loadIcon is never called (it would read the disk)") {
@@ -2588,7 +2531,6 @@ TEST_CASE("fourth-ability-slot: an icon file nothing serves, or that fails to lo
 }
 
 TEST_CASE("fourth-ability-slot: the icon goes to the bar's map and the skill tree's, its own first") {
-    // covers: fourth-ability-slot/A mod's own icon (the unit-test half: where the pointer goes)
     IconFileRig rig;
     SUBCASE("own icon: the bar's node and button 9's node get the object, nothing is inserted") {
         FakeSkillPanel p;
@@ -2637,7 +2579,6 @@ TEST_CASE("fourth-ability-slot: the icon goes to the bar's map and the skill tre
 }
 
 TEST_CASE("fourth-ability-slot: the packed definition keeps icon_file") {
-    // covers: fourth-ability-slot/A mod's own icon (the unit-test half: both sides get the same payload)
     AbilityData d;
     d.duration_ms = 800;
     d.max_rank = 2;

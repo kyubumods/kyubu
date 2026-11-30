@@ -58,6 +58,16 @@ Names in parentheses are the older names, which still resolve.
 
 Added for multiplayer abilities (openspec `add-skills-unleashed-multiplayer`, section 10), all verified on both exes unless named:
 
+- World generation ([`worldgen.zone`](events.md), openspec `add-structure-generation`): `cube::World::zoneGeneratedSite` (ESI the
+  World, EDI the Zone, on the zone thread). The loader's hook there also builds the mods' structures into the zone, before
+  `worldgen.zone` ([structures.md](structures.md)); a mod hook at the site runs after both. To add blocks or objects to a zone,
+  use the event and the worldgen calls, or a structure, rather than hooking `setBlock` or the game's generators. When a
+  structure with placement `vanilla_dungeon` is loaded, the loader detours `cube::World::generateDungeon` (at the loader's
+  priority, nearest the game) and returns without building for a claimed site; a mod's own hook there runs first. When one of
+  them has a `title`, the loader also detours `cube::Speech::regionName` on `Cube.exe` (same priority) and puts the title in a
+  claimed site's name after the game has built it, so a mod's hook there sees the title.
+- Pet built ([`creature.pet_built`](events.md), [`creature_combat_target`](game-api.md#creature_combat_target)): `cube::World::initCompanionEndSite`.
+- Combat events ([`combat.hit_defense`, `combat.hit`, `combat.hit_applied`](events.md#combat)): `cube::World::hitDefenseSite`, `cube::World::hitListSite`, `cube::World::applyHit`, `cube::GameController::receivedHitSite`.
 - World step and hits ([`sim.world_step`](events.md), [`creature_hit`](game-api.md#creature_hit)): `cube::World::worldStepSite`, `cube::World::hitCreature`, `cube::World::hitListSite`.
 - Rooting and movement ([`creature_set_flags`](game-api.md#creature_set_flags) `rooted`, [`creature_state_set`](game-api.md#creature_state_set)): `cube::World::aiTickSite`, `cube::World::moveStepSite`.
 - Channels on a joined game ([sides-and-networking.md](sides-and-networking.md), "Joined games"): `Net::clientReceiveNextSite` and `Net::clientSendPassSite` (`Cube.exe`), `Net::connectionReceiveNextSite` and `connection_send_pass_site` (`Server.exe`).
@@ -119,6 +129,10 @@ Kyubu does **not** check whether other code jumps into the bytes it overwrites. 
 - Chained hooks are switched atomically: the chain is rebuilt tail-first before the head changes.
 - Trampolines are never freed while the process runs, so a thread that is still inside a removed hook cannot crash.
 - Event handlers and mid hooks run inside a fault guard: a crash in them marks the mod **faulted**, removes all its hooks and keeps the game running. Function, import and vtable hooks are called directly by the game for speed, so a crash there is caught by the crash handler, which names the mod whose code faulted.
+
+## Drawing in the world
+
+A mod that draws a model into the world does not need its own hook: `render_draw_register` runs a callback once a frame at the end of the plant pass, and `render_model_draw` draws one of the game's models there with the frame's lights and fog. Client only. The frame's matrices are in a draw space that follows the camera, so add the frame's `origin` to a world position first ([game-api.md](game-api.md#render_draw_register)).
 
 ## Reading and writing memory
 

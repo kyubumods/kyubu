@@ -1,0 +1,79 @@
+# Task 2.5 of add-dragon-pet (P6): the equipment-driven companion step of cube::World::update and cube::World::initCompanion (0x5EE7A0),
+# 07-20 build. Native replay (fast_replay.sh) with mods-dev/auto_enter and the Lua mod mods-dev/pet_build_proto, which writes a pet item
+# (type 0x13, sub_type = entity type 101) into the player's pet slot from the worldStepSite mid-hook and logs, from the mid-hook
+# cube::World::initCompanionEndSite, what the game builds. P is the player's cube::Creature, [[@0x76B1C8] + 0x8006D0].
+id = "pet-build-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world (owner level 1, Pet Taming 0); pet_build_proto wrote a Dragon pet item (type 0x13, sub_type 101) into the pet slot Creature+0x1020 from the worldStepSite mid-hook, one job per World step",
+    "The mid-hook initCompanionEndSite logged every build (EDI the companion, the caller from [EBP+4]); a per-step watch logged the owner's pet id (+0x11C8), the companion's hp and time since ability",
+    "Jobs: equip level 1; the same with xp 700; with material 1; level 3 at owner level 1; owner level 5 and level 3 again; the companion's hp set to 0; unequip; equip again",
+]
+observations = [
+    "run 2 passed (evidence/dragon-pet-mapping-2026-11-21/pet-build-0720, about 50 s; run 1 only missed a log line because the exe loads at a random base and the mod compared unshifted return addresses): the step builds the companion from the pet slot at the next World step, after worldStepSite",
+    "new companion: a new Creature with the id one below the lowest id in the map (-1 each time here), hostile type 5 (+0x60), entity type = the item's sub_type (+0x64 = 101), level and xp from the item (+0x190, +0x194), owner id (+0x198 = 1, the player's), placed at the owner (the position was the player's), hp = maxHp (100.00 at level 1, entity 101), then initCompanion 0x5EE7A0 from the call at 0x60E8FC. The owner's +0x11C8 held -1 at once",
+    "initCompanion's result for entity 101: multipliers 100, 1, 1, 1, 1 at +0x178 to +0x188 (the hp multiplier 100 is the default of every pet), class bytes 0000, a new behaviour (Seq of combat and companion, a new pointer at every build), hostile 5, the owner id in +0x198. Pet Taming was 0, so the owner's skill bonus on the hp multiplier was not exercised",
+    "rebuild (call at 0x60E6B8): any change of the pet slot rebuilds the same creature object in place (same pointer, same id): xp 0 to 700 rebuilt, material 0 to 1 rebuilt, level 1 to 3 rebuilt; the creature keeps its id, position and hp, its time since ability is zeroed, its behaviour is a new object, and the item's level, xp and material are copied into it (+0x190, +0x194, the name). So a mod's write to the item (material included) does a full rebuild and a new pet_built",
+    "the level cap: with the owner at level 1 a level 3 item built a level 1 pet (initCompanion caps at the owner's level) and the step then copied the pet's level back into the item (slot level 1 afterwards), which differed from the saved copy at +0x1D48 and caused a second rebuild five milliseconds later (two builds for one equip). With the owner at level 5 the level 3 item stayed 3 (max hp 120.81 at level 3). The stored item level is lowered to the owner's, as the 07-02 pet-levels record showed",
+    "hp at a build: a new companion gets hp = maxHp computed before the cap and the multipliers; a rebuild leaves hp alone (100 with the new max 120.81, regenerated to 114.97 in 1.25 s at the game's tenth of max a second); the material written with the item (1) was still in the slot after the build it caused (only that one case)",
+    "the 20 s return: a companion set to hp 0 stayed dead and came back with hp = max hp 20010 ms on its time-since-ability clock (+0x6C), at the same creature pointer, same id, same behaviour object and no call of initCompanion, so a revived pet raises no pet_built and keeps what a mod wrote at the build. The clock was not reset by my hp write (2499 ms at death), so the return came 17.5 s after the kill; a kill by a hit is not probed. From the code: the return needs the owner alive, copies the owner's position into the pet and clears both threat lists",
+    "removal: unequip (slot type 0) cleared the owner's +0x11C8 at the next step; the next equip built a new creature (a new pointer, id -1 again, hp 100 at level 1) with a build from 0x60E8FC",
+    "not probed: the taming feed caller 0x61700D; a pet item with Pet Taming above 0; the pet's end (the removed creature's deletion); a joined client or Server.exe (task 8.1); a kill by a hit; the save and load of the slot (2.8); the stored level when the owner levels up",
+]
+
+[[confirms]]
+entry = "cube::World::initCompanion"
+observed = "called from the item-driven step for 7 builds (2 new, 5 rebuilds); hostile 5, owner id, level cap and multipliers 100/1/1/1/1 read back"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pbpp: ready",
+    "console pet_build_proto:state s0",
+    "until pbp: s0 done",
+    "console pet_build_proto:equip 101 1",
+    "console pet_build_proto:state s1",
+    "until pbp: s1 done",
+    "console pet_build_proto:equip 101 1 700",
+    "console pet_build_proto:state s2",
+    "until pbp: s2 done",
+    "console pet_build_proto:equip 101 1 700 1",
+    "console pet_build_proto:state s3",
+    "until pbp: s3 done",
+    "console pet_build_proto:equip 101 3",
+    "console pet_build_proto:state s4",
+    "until pbp: s4 done",
+    "console pet_build_proto:owner 5",
+    "console pet_build_proto:equip 101 3",
+    "console pet_build_proto:state s5",
+    "until pbp: s5 done",
+    "console pet_build_proto:kill",
+    "until alive REVIVED",
+    "console pet_build_proto:state s6",
+    "until pbp: s6 done",
+    "console pet_build_proto:unequip",
+    "console pet_build_proto:state s7",
+    "until pbp: s7 done",
+    "console pet_build_proto:equip 101 1",
+    "console pet_build_proto:state s8",
+    "until pbp: s8 done",
+    "console pet_build_proto:owner 77",
+]
+log_expect = { latest = ["(new companion)", "(rebuild)", "pbp: s8 done"] }
+log_reject = { latest = ["FAILED"] }
+# The script ends when the input's last step sets the owner's level to 77; the seconds are the limit.
+script = """
+log pbpp: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: ready
+wait 180 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: done
+wait 2
+"""

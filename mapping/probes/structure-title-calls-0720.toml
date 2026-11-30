@@ -1,0 +1,87 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-15 for task 6.5 of add-structure-generation: the calls of the site label, before the loader may detour it
+id = "structure-title-calls-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter, with structure_demo (its cellar_dungeon claims the dungeon sites; the label entries are candidates, so the loader leaves the names alone)",
+    "the probe traces cube::Speech::cellName, its (World*, x, y) overload at 0x4E5C10, cube::Speech::regionName and cube::World::randomName at their first instruction, with five stack arguments",
+    "the console runs teleport:tp dungeon 1 (the castle of zone 32803 32796); after landing the key M opens the world map",
+    "the inspector reads the castle's record in the World's region 512 512 (World.regions, Region.records index 35: zones x 32 to 39, y 24 to 31 of the region) and compares its fields with the zone",
+]
+observations = [
+    "run 2 (evidence/structure-title-2026-11-15/calls-run2), passed, no ERROR: after the teleport the banner read \"Duralan Castle\"; the map opened by M labelled the site \"DURALAN CASTLE\" (01-landed.png, 02-map.png of run 1, same world)",
+    "cube::Speech::cellName ran 1,664 times, every call from the (World*, x, y) overload (return 0x4E5C7A) with x 0x802380, y 0x801C80 (zone 32803 32796, the claimed castle), and never called randomName: a dungeon cell has no name of its own",
+    "cube::Speech::regionName ran 2,045 times: 1,561 from 0x4E53FE (the banner's landscape name) and 484 from 0x4CAC22 (the world map's area labels, after M); its third argument was the record the inspector read",
+    "cube::World::randomName: 2,045 calls from 0x4E56D4 inside regionName, ECX the World, arguments (out, 0x642, -1): the record's seed and race -1",
+    "the inspector read the record at World.regions[512 * 1024 + 512] + Region.records + 35 * 0x68: kind 14, style 0 (castle), seed 1602 (0x642), area_level 1, origin_x 0x80_23800000 and origin_y 0x80_1C800000 (blocks 0x802380, 0x801C80 times 65536: the claimed zone's centre)",
+    "run 1 (calls-run1) failed only on its expectations' return addresses, written without @ (runtime addresses): the calls were the same",
+]
+
+[[confirms]]
+entry = "cube::Speech::regionName"
+observed = "2,045 calls from the banner (0x4E53FE) and the map (0x4CAC22) with (out, World, record); it calls randomName with the record's seed"
+
+[[confirms]]
+entry = "cube::World::randomName"
+observed = "called from regionName at 0x4E56D4 with ECX the World and (out, record seed 0x642, -1); the name shown was Duralan"
+
+[[confirms]]
+entry = "cube::MissionData.place_category_id"
+observed = "14 in the castle's record of zone 32803 32796"
+
+[[confirms]]
+entry = "cube::MissionData.seed"
+observed = "1602, the seed randomName got for the castle's name"
+
+[[confirms]]
+entry = "cube::MissionData.style"
+observed = "0 (castle) in the castle's record; the zone's cell has style 0"
+
+[[confirms]]
+entry = "cube::MissionData.origin_x"
+observed = "0x8023800000: block 0x802380 (zone 32803's centre) times 65536"
+
+[[confirms]]
+entry = "cube::MissionData.origin_y"
+observed = "0x801C800000: block 0x801C80 (zone 32796's centre) times 65536"
+
+[[confirms]]
+entry = "cube::MissionData.area_level"
+observed = "1, the castle's level (the zone's cell level 1)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/teleport", "mods-examples/structure_demo"]
+input = ["until structure-title: tracing", "console teleport:tp dungeon 1", "until teleport: moved to", "until teleport: landing by itself", "shot 01-landed", "key m", "until structure-title: map traced", "shot 02-map", "key m"]
+log_expect = { latest = ["structures: structure_demo: assets/structures/cellar_dungeon.structure.toml loaded (10 pieces), placement vanilla_dungeon", "the game's dungeon is claimed by structure_demo:cellar_dungeon and not built"] }
+log_reject = { latest = ["ERROR"] }
+script = """
+log structure-title: script up
+wait world
+trace add cube::Speech::cellName
+trace add @0x4E5C10
+trace add cube::Speech::regionName
+trace add cube::World::randomName
+trace args 5
+trace start
+log structure-title: tracing
+wait 240 until calls cube::Speech::regionName >= 2000
+log structure-title: map traced
+trace stop
+trace report
+inspect cube::MissionData [ecx(cube::World::randomName) + 0x2008BC] + 0x14E50
+expect cube::World::randomName from cube::World::randomName @0x4E56D4
+expect cube::MissionData.place_category_id value u32 == 14 [ecx(cube::World::randomName) + 0x2008BC] + 0x14E68
+expect cube::MissionData.style value u32 == 0 [ecx(cube::World::randomName) + 0x2008BC] + 0x14E6C
+expect cube::MissionData.seed value u32 == 1602 [ecx(cube::World::randomName) + 0x2008BC] + 0x14E70
+expect cube::MissionData.area_level value u32 == 1 [ecx(cube::World::randomName) + 0x2008BC] + 0x14E74
+expect cube::MissionData.origin_x value u32 == 595591168 [ecx(cube::World::randomName) + 0x2008BC] + 0x14E50
+expect cube::MissionData.origin_x value u32 == 128 [ecx(cube::World::randomName) + 0x2008BC] + 0x14E54
+expect cube::MissionData.origin_y value u32 == 478150656 [ecx(cube::World::randomName) + 0x2008BC] + 0x14E58
+expect cube::MissionData.origin_y value u32 == 128 [ecx(cube::World::randomName) + 0x2008BC] + 0x14E5C
+log structure-title: done
+"""

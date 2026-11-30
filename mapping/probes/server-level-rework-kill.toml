@@ -37,7 +37,7 @@ observed = "9 calls in the replay, one per kill; the joined client levelled from
 host = "Server.exe"
 setup = "menu"
 client = "join"
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 mods_on = ["Server.exe"]
 seconds = 430
 input = [
@@ -45,7 +45,7 @@ input = [
     "hold mouse1 140",
 ]
 script = """
-log level_rework on Server.exe: kill XP and the joined client's XP (task 8.2 of add-level-rework)
+log ascent on Server.exe: kill XP and the joined client's XP (task 8.2 of add-level-rework)
 trace args 4
 trace add @0x427FF0
 trace start

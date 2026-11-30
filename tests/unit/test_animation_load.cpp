@@ -1,4 +1,4 @@
-// Unit tests of the clip loader and validator (openspec add-ability-animation task 3.2). No game, no files.
+// Unit tests of the clip loader and validator. No game, no files.
 #include "doctest.h"
 
 #include <string>
@@ -15,7 +15,7 @@ const char* const kSource = "slam.anim.toml";
 
 ClipLoad load(const std::string& text) { return parse_clip(text, kSource); }
 
-// The example of design D2, as written there.
+// A whole example clip.
 const char* const kDesignExample = R"(duration = "ability"          # or a number of ms
 end = "hold"
 blend_in = 60

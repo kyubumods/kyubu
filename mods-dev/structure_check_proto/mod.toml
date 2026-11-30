@@ -1,0 +1,9 @@
+id = "structure_check_proto"
+name = "Structure check (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client"]
+description = "Development only (probe structure-demo-0720): the console command structure_check_proto:compare reads the nearest mod structure instance's blocks and compares them with its layout."
+
+[native]
+common = "bin/structure_check_proto.dll"

@@ -60,7 +60,7 @@ struct AbilityCallbacks {
 // log names both mods; an `any` claim and a specialization claim of one class do not conflict.
 KyubuResult ability_define(const std::string& mod, KyubuSide side, const std::string& id, const KyubuAbilityDef* def);
 
-// The slot-4 resolution table (design D3), 4 classes x 2 specializations. Built once after the freeze from the claims in
+// The slot-4 resolution table, 4 classes x 2 specializations. Built once after the freeze from the claims in
 // kyubu:abilities: the specialization's claim, else the class's `any`, else kyubu:placeholder when `placeholder` is true,
 // else nobody. Building it again replaces the table.
 void ability_slots_resolve(bool placeholder);
@@ -76,8 +76,8 @@ AbilitySlotHolder ability_slot_holder(int class_type, int specialization);
 // True once ability_slots_resolve has run (after the freeze): tells "not built yet" from "nobody holds it".
 bool ability_slots_ready();
 
-// What the game asks the stat detours (design D5), by ability number. kyubu:placeholder (111) has no payload: its values are
-// design D8's. The table is built by ability_slots_resolve and is read without a lock, because modeDuration runs about 150
+// What the game asks the stat detours, by ability number. kyubu:placeholder (111) has no payload: its values are
+// fixed. The table is built by ability_slots_resolve and is read without a lock, because modeDuration runs about 150
 // times a second: nothing here may take the registry mutex.
 constexpr uint32_t kAbilityPlaceholderNumber = 111;
 constexpr uint32_t kAbilityNumberMax = 255;   // current_mode is one byte
@@ -96,7 +96,7 @@ struct AbilityStat {
 // The stat row of a number from 111 up, or nullptr (vanilla 0..110, a number nobody defined, or the table is not built).
 const AbilityStat* ability_stat(uint32_t number);
 
-// "<Class> ability 4: not made yet" (design D8); the class name is from class_type 1..4, else "Class <n>".
+// "<Class> ability 4: not made yet"; the class name is from class_type 1..4, else "Class <n>".
 std::string placeholder_text(int class_type);
 // Where the placeholder's text shows besides the log (the client's overlay). Null: only the log.
 using NoticeFn = void (*)(const std::string& text, double seconds);

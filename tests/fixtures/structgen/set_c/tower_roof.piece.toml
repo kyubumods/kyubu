@@ -1,0 +1,8 @@
+# A test piece for structgen: the block that closes the tower's top hatch.
+tags = ["cap"]
+weight = 0
+
+[[connector]]
+kind = "hatch"
+facing = "-z"
+at = [0, 0, 0]

@@ -1,4 +1,4 @@
--- prop_proto, client side (task 8.2d of add-skills-unleashed, probe world-model-draw): when the player is a ranger of
+-- prop_proto, client side (probe world-model-draw): when the player is a ranger of
 -- specialization 4, asks the server side once for the props, with the player's position and the point the crosshair is on. The
 -- spawn call is the server side's.
 --

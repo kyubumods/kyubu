@@ -10,7 +10,8 @@
 
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `plasma::FontEngine::getFont` | `void* __thiscall plasma::FontEngine::getFont(void* this, const std::wstring* name)` | 0x6380D0 | — | 0x639800 | — | candidate | [mod-manager-load](../probes.md#mod-manager-load), [mod-manager-load-0720](../probes.md#mod-manager-load-0720), [start-menu-symbols](../probes.md#start-menu-symbols) | returns the loaded font of that name (resource1.dat for the start menu) or null; the start menu skips its draw when null |
+| `plasma::FontEngine::getFont` | `void* __thiscall plasma::FontEngine::getFont(void* this, const std::wstring* name)` | 0x6380D0 | — | 0x639800 | — | Cube.exe candidate, Cube.exe verified | [mod-manager-load](../probes.md#mod-manager-load), [mod-manager-load-0720](../probes.md#mod-manager-load-0720), [start-menu-symbols](../probes.md#start-menu-symbols), [ui-calls-0720](../probes.md#ui-calls-0720), [world-card-draw-0720](../probes.md#world-card-draw-0720) | returns the loaded font of that name (resource1.dat for the start menu) or null; the start menu skips its draw when null |
+| `plasma::FontEngine::renderText` | `void __thiscall plasma::FontEngine::renderText(void* this, const std::wstring* font, const std::wstring* text, float spacing, float leading, float x, float y, float size, float stroke, const float* fill, const float* outline, const float* extrusion, int32_t flags, float width, bool hinted)` | — | — | 0x639B30 | — | verified | [ui-calls-0720](../probes.md#ui-calls-0720), [world-card-plasma-0720](../probes.md#world-card-plasma-0720) | this is engine+0x34. Finds the font, locks, and wraps the font's drawing in the engine's begin and end text calls (vtable +0x40, +0x44), which a bare ScalableFont::drawText lacks. Flags: bit 0 centres on x, bit 2 on y. Widgets draw an outline pass (stroke 3) then a fill pass |
 
 ## RTTI
 

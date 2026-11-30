@@ -1,4 +1,4 @@
--- bow_modes_proto, client side (task 8.2a of add-skills-unleashed, probe bow-modes). The hook at 0x48BFDC (cube::GameController::
+-- bow_modes_proto, client side (probe bow-modes). The hook at 0x48BFDC (cube::GameController::
 -- abilityBarBuiltSite) runs once per frame inside cube::GameController::update, after the key bytes at GameController+4.. were
 -- written by WinMain and before the input loop at 0x49B7E7 reads them. A ranger of specialization 1 gets the M1 byte (+4)
 -- copied onto the M2 byte (+5): the loop then sees M2 held, runs the id on bar index 1 and skips the primary attack (the

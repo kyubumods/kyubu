@@ -30,7 +30,7 @@ observed = "the click paid 52 and stored 2014 over 2010 and set the adapted flag
 host = "Cube.exe"
 setup = "new-world"
 seconds = 400
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = [
     "until ia: start",
     "until ia: opened", "wait 10", "shot 01-open",
@@ -40,7 +40,7 @@ input = [
     "until ia: done",
 ]
 script = """
-log item adaption of level_rework (task 6.8 of add-level-rework)
+log item adaption of ascent (task 6.8 of add-level-rework)
 wait world
 wait 15
 # the player's level (P + 0x190, through the int16 `level` of a window at P + 0x180), platinum coins (P + 0x1308, `modifier` of a window at P + 0x1304)

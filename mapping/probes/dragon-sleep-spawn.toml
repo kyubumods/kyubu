@@ -1,0 +1,43 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh dragon-sleep-spawn <out>).
+# Written 2026-11-06 for task 4.1 of add-dragon-boss. Question: does the draconix mod's `dragon spawn` make a sleeping Dragon creature that wears the 26-piece body?
+id = "dragon-sleep-spawn"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-06"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "the console command draconix:dragon spawn red sends the request to the server side, which spawns a Dragon creature 30 blocks ahead, unstoppable and invulnerable",
+    "the client side attaches the body and plays the sleep loop; screenshots of the sleeping dragon",
+]
+observations = [
+    "run 1 (evidence/dragon-sleep-spawn-2026-11-06/run1): `draconix:dragon spawn red 20` made a level 20 Dragon creature 30 blocks ahead; the client defined the body (26 pieces, 8 clips) and attached it with the sleep loop; 01-sleep.png shows the red dragon lying down with the name plate DRAGON; no fault. The server side read id -1 from creature_get in the step that spawned it (the creature enters the map after the step), and the client attached to find(-1): it worked but the id is not reliable",
+]
+
+[[confirms]]
+entry = "creature_draw_site"
+observed = "the hook is the loader's; reached for the dragon: its own parts were hidden and the 26 pieces drawn (01-sleep.png)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dss: A", "console draconix:dragon spawn red 20",
+    "until body on dragon", "wait 3", "shot 01-sleep",
+    "until dss: B",
+]
+script = """
+log dragon-sleep-spawn: draconix
+wait world
+wait 15
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dss: A
+wait 12
+log dss: B
+expect creature_draw_site hooks == 0
+"""

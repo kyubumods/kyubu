@@ -1,4 +1,4 @@
-// Headless mode (add-native-replay, design D3 + D5): the game runs in a window nobody sees and takes no input
+// Headless mode: the game runs in a window nobody sees and takes no input
 // from the real keyboard or mouse. Dev mode only. This file holds the rules (pure, unit-tested) and the state the
 // hooks in events/game_hooks.cpp use, and the input queue that fills the synthetic state.
 #pragma once
@@ -20,11 +20,11 @@ FlagResult resolve_flag(bool flag_given, bool dev_mode);
 void set_enabled(bool on);
 bool enabled();
 
-// Window procedure filter (D5): true = drop the message. Real keyboard and mouse messages, and focus loss.
+// Window procedure filter: true = drop the message. Real keyboard and mouse messages, and focus loss.
 // Synthetic messages never pass here: they call the original window procedure directly.
 bool drops_message(UINT msg, WPARAM w);
 
-// Window style for the game window (D3, placement b): no-activate tool window.
+// Window style for the game window (placement b): no-activate tool window.
 DWORD window_ex_style(DWORD ex);
 // Top-left of the window: right of the virtual screen, so no monitor shows it.
 POINT window_origin(int virtual_left, int virtual_top, int virtual_width);
@@ -47,7 +47,7 @@ void cursor_set(int x, int y);
 void cursor_warp(int x, int y);
 POINT cursor_get();
 
-// ---- Input files (design D4) -------------------------------------------------------------------------------------
+// ---- Input files -------------------------------------------------------------------------------------
 // One line per event: down <key> | up <key> | button down|up 1|2|3 | move <x> <y> | wheel up|down <ticks> | text <utf-8>.
 // Blank lines and lines starting with # are skipped. Key names are xdotool's, case-insensitive.
 enum class EvKind { KeyDown, KeyUp, ButtonDown, ButtonUp, Move, Wheel, Text };
@@ -87,7 +87,7 @@ std::vector<unsigned> utf8_to_units(std::string_view s);
 // A bad line is logged by the caller through `on_error`. Returns the number of files read.
 size_t read_inbox(const std::string& inbox_dir, InputQueue& q, std::vector<std::string>* errors);
 
-// ---- Screenshots and the frame hash (design D6) ------------------------------------------------------------------
+// ---- Screenshots and the frame hash ------------------------------------------------------------------
 // zlib stream writer: returns false on failure. The loader passes the proxy's forwarded `compress`; stored_zlib is the fallback.
 using DeflateFn = bool (*)(const unsigned char* in, size_t n, std::vector<unsigned char>& out);
 bool stored_zlib(const unsigned char* in, size_t n, std::vector<unsigned char>& out);   // zlib stream of stored blocks
@@ -102,7 +102,7 @@ std::string shot_name(std::string_view content, std::string_view fallback);
 // Dev mode, game thread: reads and removes the *.shot files in `inbox_dir` (sorted by name); returns the picture names.
 std::vector<std::string> read_shots(const std::string& inbox_dir);
 
-// D7: frame counter. tick() is called once per frame with a millisecond clock; every `period_ms` it reports the average rate
+// Frame counter. tick() is called once per frame with a millisecond clock; every `period_ms` it reports the average rate
 // over the period and the lowest instant rate (1000 / longest frame gap), then starts a new period.
 struct FpsMeter {
     unsigned long long start_ms = 0, last_ms = 0, frames = 0, worst_gap = 0;

@@ -1,4 +1,4 @@
--- anim_signals_proto, client side (task 8.3 of add-ability-animation, probe anim-signals). The clip `charge` has `expr` tracks that read the
+-- anim_signals_proto, client side (probe anim-signals). The clip `charge` has `expr` tracks that read the
 -- draw's signals. The mod puts it on the local player with the preview clock, so the clip is worn whatever the player does, and the player's own
 -- vanilla mode (a held right button is a hold mode, which grows charged_mp) drives the signal. mp is kept at 1 so that the charge has room to grow.
 -- A mid hook at the join site of draw_creature (0x41F135) logs, for the local player, the creature's charged_mp, its velocity and the vectors the draw

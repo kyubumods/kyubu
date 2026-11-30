@@ -1,4 +1,4 @@
-// The Animator's pose library (openspec add-ability-animation, task 6.8; design D7 item 6 and D12 "Baked poses"): the baked vanilla
+// The Animator's pose library: the baked vanilla
 // poses that `anim bake <pose id>` writes (docs/dev-tools.md, "Rig and bake files"), read from a folder outside the repository; the
 // base pose of a `[borrow]` clip at the retimed clock; and the two edits that turn a baked pose into keys of the open clip (Capture
 // at t, Bake to keys). Pure: no windows.h, no ImGui, no game. The numbers are in the files the folder holds: the program has none of
@@ -83,7 +83,7 @@ private:
 
 struct Settings {
     std::string library_folder;   // the pose library folder, or empty for none
-    std::string game_folder;      // the game folder the `In game` button drops its request in (task 7.6), or empty; the button itself is not kept
+    std::string game_folder;      // the game folder the `In game` button drops its request in, or empty; the button itself is not kept
     std::string sound_folder;     // the Sounds panel's folder of .wav files (sounds.h), or empty
     float sound_volume = 1;       // the Sounds panel's volume, 0 to 2
 };

@@ -1,4 +1,4 @@
-// Unit tests of the animation binding (openspec add-ability-animation task 3.4): ability_animation_bind, kyubu.animation.bind and the
+// Unit tests of the animation binding: ability_animation_bind, kyubu.animation.bind and the
 // `anim` key of kyubu.ability.define, through the real API table with mods that are not loaded from disk, and a Lua mod pair.
 #include "doctest.h"
 
@@ -99,9 +99,6 @@ bool logged(uint64_t since, const std::string& part) {
 }  // namespace
 
 TEST_CASE("ability-registry: a clip is bound to the caller's own ability, and bound again it is replaced") {
-    // covers: ability-registry/Binding an animation clip to an ability: Bound by the definition (the native half)
-    // covers: ability-registry/Rebinding and missing clips: Rebinding
-    // covers: ability-registry/No clip
     BindState state;
     reset_registries();
     BindMod demo("demo");
@@ -125,7 +122,6 @@ TEST_CASE("ability-registry: a clip is bound to the caller's own ability, and bo
 }
 
 TEST_CASE("ability-registry: a clip bound for one creature wins for it alone, and is dropped") {
-    // covers: add-skills-unleashed-multiplayer 8.1 (ability_animation_bind_for)
     BindState state;
     reset_registries();
     BindMod demo("demo");
@@ -164,7 +160,6 @@ TEST_CASE("ability-registry: a clip bound for one creature wins for it alone, an
 }
 
 TEST_CASE("ability-registry: another mod's ability and a vanilla one are refused") {
-    // covers: ability-registry/Which abilities take a clip: Another mod's ability; Vanilla refused
     BindState state;
     reset_registries();
     BindMod demo("demo"), other("other");
@@ -190,7 +185,6 @@ TEST_CASE("ability-registry: another mod's ability and a vanilla one are refused
 }
 
 TEST_CASE("ability-registry: a clip that does not exist is an error naming it, and keeps the old binding") {
-    // covers: ability-registry/Rebinding and missing clips: A clip that does not exist
     BindState state;
     reset_registries();
     BindMod demo("demo");
@@ -205,7 +199,6 @@ TEST_CASE("ability-registry: a clip that does not exist is an error naming it, a
 }
 
 TEST_CASE("game-api: every trust level may bind, on either side, and a server side records the binding") {
-    // covers: game-api/Animation binding call: Server side
     BindState state;
     reset_registries();
     BindMod restricted("rmod", "restricted");
@@ -228,7 +221,6 @@ TEST_CASE("game-api: every trust level may bind, on either side, and a server si
 }
 
 TEST_CASE("game-api: the binding is unavailable on a build whose pose provider is not verified") {
-    // covers: game-api/Animation binding availability: Unverified build
     BindState state;
     reset_registries();
     BindMod demo("demo");
@@ -250,9 +242,6 @@ TEST_CASE("game-api: the binding is unavailable on a build whose pose provider i
 }
 
 TEST_CASE("ability-registry: the Lua anim key and kyubu.animation.bind") {
-    // covers: ability-registry/Binding an animation clip to an ability: Bound by the definition (the Lua half)
-    // covers: ability-registry/Which abilities take a clip: Another mod's ability (the Lua half, a restricted mod)
-    // covers: ability-registry/Rebinding and missing clips: A clip that does not exist (the Lua half)
     BindState state;
     Registries& R = reset_registries();
     Loader& l = L();

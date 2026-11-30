@@ -1,0 +1,10 @@
+id = "draw_calls_proto"
+name = "drawing calls probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe draw-calls-0720): calls the 1.6 drawing members, render_draw_register_at, the creature visuals, render.lighting and particle.push, on the player."
+
+[native]
+common = "bin/draw_calls_proto.dll"

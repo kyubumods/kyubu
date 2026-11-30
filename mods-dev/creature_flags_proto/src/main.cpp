@@ -1,4 +1,4 @@
-// creature_flags_proto: probe creature-flags (task 3.2 of add-dragon-boss). The same arrangement as hit_skip_proto, but the first of two
+// creature_flags_proto: probe creature-flags. The same arrangement as hit_skip_proto, but the first of two
 // hostile slimes is flagged with the loader's creature_set_flags (server side handle) instead of the mod's own hooks. The mod forces
 // Hit.stun = Hit.slow = 3000 and a push (0, 4, 6) at hitListSite, so every hit that is not neutralised by the loader shows.
 #include <cstdint>

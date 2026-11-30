@@ -1,4 +1,4 @@
--- pierce_proto, client side (task 8.2c of add-skills-unleashed, probe projectile-pierce).
+-- pierce_proto, client side (probe projectile-pierce).
 -- A ranger of specialization 1 is "armed":
 --   * the M1 key byte (GameController+4) is copied onto the M2 byte (+5) at the bar-built site, so M1 holds the charge (mode 25);
 --   * the release (the game writes mode 55, a volley of four arrows) is changed to mode 23, one arrow, at 0x49C069;

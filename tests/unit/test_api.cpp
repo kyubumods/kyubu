@@ -31,7 +31,6 @@ TEST_CASE("sides-and-messaging: side rules cover the whole API table") {
 }
 
 TEST_CASE("sides-and-messaging: client-only functions refuse server-side callers") {
-    // covers: sides-and-messaging/Client code tries an authoritative change (mirror case: server code calls client-only API)
     Loader& l = L();
     l.host.host = KY_HOST_CLIENT;
     l.mode = KY_MODE_MENU_OR_SINGLEPLAYER;

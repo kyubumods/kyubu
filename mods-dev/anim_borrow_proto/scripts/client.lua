@@ -1,4 +1,4 @@
--- anim_borrow_proto, client side (task 4.2 of add-ability-animation, probe anim-borrow). Four mod abilities (numbers 112 to 115 in id order):
+-- anim_borrow_proto, client side (probe anim-borrow). Four mod abilities (numbers 112 to 115 in id order):
 -- a_plain has no clip, b_borrow's clip borrows pose 2, c_hide's clip borrows it and hides the head and the weapons. The mod forces the local player's
 -- current_mode (the ability-force technique: write current_mode and mode_start_time) and pins the mode time at PIN ms on every draw, so each phase is
 -- one frozen moment. Phase 2 forces vanilla mode 57, whose pose id is 2: phase 4 (b_borrow) must draw the same picture. A mid hook at the join site of
@@ -19,7 +19,7 @@ local PHASES = {
   { "b_borrow", 113 },
   { "c_hide", 114 },
   { "idle_after", 0 },
-  -- task 4.3: d_strip (115) has duration "ability" (800 ms) and hides the hair from 0.3 to 0.7. The record reads about 110 to 130 ms more than the pin
+  --: d_strip (115) has duration "ability" (800 ms) and hides the hair from 0.3 to 0.7. The record reads about 110 to 130 ms more than the pin
   -- (the draw's step on top of it, see the record time in the log), so the pins 0, 273 and 620 aim at about 17, 52 and 95 % of the ability. A pin of 673
   -- (100 %) draws the game's pose 0: the ability has ended (800 ms) and the game put the creature back in mode 0, so 95 % is the last borrowed draw.
   { "strip00", 115, 0 },

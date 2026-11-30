@@ -1,0 +1,11 @@
+id = "worldgen_cells_proto"
+name = "Region cell probe (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probes worldgen-cells-*): lists each region's dungeon cells and checks the zones' copies."
+
+[scripts]
+client = "scripts/main.lua"
+server = "scripts/main.lua"

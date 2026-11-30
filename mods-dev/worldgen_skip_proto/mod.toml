@@ -1,0 +1,11 @@
+id = "worldgen_skip_proto"
+name = "Dungeon skip probe (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe worldgen-cells-skip-0720): skips the game's dungeon build for kind-3 zone cells."
+
+[scripts]
+client = "scripts/main.lua"
+server = "scripts/main.lua"

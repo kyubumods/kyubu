@@ -1,0 +1,60 @@
+# The 1.6 creature API on Server.exe with a joined Cube.exe: creature_call_proto's server calls on the server's own slimes,
+# its client calls on the joined player. Replay it with kmap probe replay (a join record).
+id = "creature-calls-server-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "native replay: Server.exe and a joined Cube.exe, both with creature_call_proto and creature_rule_proto",
+    "the server side calls the 1.6 creature API on its own slimes; the client side on the joined player",
+]
+observations = [
+    "native run 2, 2026-11-29 (evidence/creature-calls-2026-11-29/server-run2), passed: 14 server and 3 client checks",
+    "the join spawn point is in water: contact reads water, not ground, for the player and the slimes",
+    "the joined player on the server: damage 10.52, armor 5.04, resistance 5.04; slime 3/2/2",
+    "the joined client: 5,000 xp to level 17, a pet equipped and built by the server, the name tag rule called",
+]
+
+[[confirms]]
+entry = "creatures_are_enemies"
+observed = "on Server.exe: true for the joined player and a slime; false for two slimes and for the player with itself"
+
+[[confirms]]
+entry = "creature_level_up"
+observed = "on Server.exe: a slime given 5,000 xp went from level 1 to 17 with 190 left"
+
+[[confirms]]
+entry = "creature_damage"
+observed = "on Server.exe: 3 for a level 1 slime, 10.52 for the joined player"
+
+[[confirms]]
+entry = "cube::Creature::armor"
+observed = "on Server.exe: 2 for a slime, 5.04 for the joined player"
+
+[[confirms]]
+entry = "cube::Creature::resistance"
+observed = "on Server.exe: 2 for a slime, 5.04 for the joined player"
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "one call for the joined client"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-dev/creature_call_proto", "mods-dev/creature_rule_proto"]
+input = ["until cc: server done", "until client ccc: client done"]
+log_expect = { latest = ["creature calls: creature_max_hp_rule is installed", "cc: server done: 14 passed, 0 failed"], client = ["ccc: client done: 3 passed, 0 failed"] }
+log_reject = { latest = ["FAIL", "Lua error"], client = ["FAIL", "Lua error"] }
+script = """
+log creature-calls-server: script up
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log creature-calls-server: joined
+"""

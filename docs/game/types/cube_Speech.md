@@ -8,7 +8,10 @@
 
 ## Methods
 
-No methods are mapped at `candidate` or better yet.
+| Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `cube::Speech::cellName` | `std::wstring* __thiscall cube::Speech::cellName(void* this, std::wstring* out, cube::World* world, cube::RegionCell* cell, int32_t x, int32_t y)` | — | — | 0x4E5A20 | — | candidate |  | a zone cell's label (city quarters, portals): constructs `out`. Empty for a dungeon cell (no key; probe structure-title-calls-0720), whose name is its area's, cube::Speech::regionName. Callers: the map (0x4C9F49), the overload at 0x4E5C10 (banner) |
+| `cube::Speech::regionName` | `std::wstring* __thiscall cube::Speech::regionName(void* this, std::wstring* out, cube::World* world, cube::MissionData* record)` | — | — | 0x4E5590 | — | verified | [structure-title-0720](../probes.md#structure-title-0720), [structure-title-calls-0720](../probes.md#structure-title-calls-0720) | the name of a scenery record (area): "Duralan Castle" for a dungeon's castle record (kind 14, the dungeon style). Constructs `out`. Used by the place banner (through the landscape name) and the world map's area labels, which pass the map's own copy of the record |
 
 ## RTTI
 

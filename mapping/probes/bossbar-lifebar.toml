@@ -1,0 +1,49 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh bossbar-lifebar <out>).
+# Written 2026-11-16 for BossBar 0.2. Question: does a copy of the game's life bar (plasma::Node::clone of cube::GameController's node at
+# +0x800768, under its parent) show at the top middle, with its fill scaled and its texts set through the function at 0x636A00?
+id = "bossbar-lifebar"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-16"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "bossbar:test 100 Dragon, a picture once it has filled; bossbar:test 40 Dragon, a picture; a second bar, a picture; the status line",
+]
+observations = [
+    "replay passed twice (evidence/bossbar-lifebar-2026-11-16): the copy shows at the top middle at 1024 x 768, the same as the player's bar (frame, HP tab, game font), named DRAGON, filled at 100 % and then at 40 % through the scale of its child bar",
+    "the copy's own scale (the deformation of its transformation, 1.5) enlarges the frame but not its texts: the game draws text at its own size, so BossBar keeps scale 1",
+    "hiding the copies from the mod's destructor faulted at the game's exit (the scene was already freed): the mod leaves them alone",
+    "bossbar:dump: the copy's children are background, bar (the fill), Shape (the fill's light), text (the number), frame, and the texts info, class and HP, each twice (outline, then fill); a text shape's word at +0x1EC is 1 for the centred number and 0 for the others",
+    "length 2.5 (evidence/bossbar-lifebar-2026-11-16/length-2.5): stretching frame, background, bar and Shape along x by the deformation, from the frame's left end, keeps the outline at its own width; the frame runs 365 to 658 (middle 511.5) and the name, centred with +0x1EC = 1 and moved to the class line, 485 to 536",
+    "BossBar 0.3 (evidence/bossbar-lifebar-2026-11-16/v0.3): the copy is lengthened in its middle instead: virtual 12 of each mesh shape (MeshShape::stretchPositions 0x66C8F0, ret 0x18) with identity matrices and an origin a hundredth of a pixel wide at the middle of the shape's points (+0x878 min, +0x880 max) moves the right half out; then virtual 1 (attributesChanged) with 1. Both ends keep their notched corners; the frame runs 365 to 657 (middle 511)",
+    "bossbar:dump land: cube::GameController +0x800758 is the region banner landname; its two text children `name` (outline, then fill) use a scalable font at 69 pixels (+0x1BC), outline radius 6.5 (+0x1C0), flags 5; a clone of each under the bar's copy, at 0.6 of that size and centred, shows the name in that font (middle 511). The reported text bounds (+0x1F4..) are centred on the anchor, not where the glyphs land: at 41.4 pixels the capitals' top is at the anchor and the baseline 19.5 pixels below",
+]
+
+[[confirms]]
+entry = "plasma::Node::clone"
+observed = "BossBar copies the player's life bar under its parent; the copy is drawn with the HUD"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/bossbar"]
+input = [
+    "until bb: A", "console bossbar:test 100 Dragon",
+    "until bb: B", "shot 01-full",
+    "console bossbar:test 40 Dragon",
+    "until bb: C", "shot 02-forty", "console bossbar:status", "console bossbar:dump", "console bossbar:dump land",
+]
+script = """
+log bossbar-lifebar: BossBar as a copy of the game's life bar
+wait world
+wait 6
+log bb: A
+wait 3
+log bb: B
+wait 2
+log bb: C
+wait 3
+log bb: done
+expect plasma::Node::clone hooks == 0
+"""

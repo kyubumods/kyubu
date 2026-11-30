@@ -1,0 +1,66 @@
+# Task 3.8 of add-dragon-pet: the loader's creature_pet_item_equip (c:equip_pet; mods-dev/pet_build_proto, commands mark, fillbag, swap) does what the
+# game's click on the pet slot does: the old item goes whole into the bags (inventory_add), the new one is written into equipment slot 12, and the
+# game's World step builds the companion. Native replay (fast_replay.sh) with auto_enter. P is the player's cube::Creature, [[@0x76B1C8] + 0x8006D0];
+# its pet slot is P + 0x1020, its bags P + 0x11DC (a vector of tabs, a tab a vector of 0x11C slots: count at +0, ItemData at +4; tab 3 holds pets).
+id = "pet-equip-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world; pet_build_proto:equip 7 5 0 0 raw-writes a level 5 pet item, pet_build_proto:mark gives it five upgrade entries of 0x5A bytes (a stand-in for a name)",
+    "pet_build_proto:swap 101 1 0 1 sw1 calls creature_pet_item_equip (c:equip_pet) with a Dragon pet item: the slot and the pets tab (tab 3) are logged before and after, and then pet_build_proto:state st1 shows the companion",
+    "pet_build_proto:fillbag fills every empty slot of the pets tab, pet_build_proto:mark re-marks the slot, pet_build_proto:swap 102 1 0 0 sw2 equips again with no room in the tab; st2 shows the companion",
+]
+observations = [
+    "passed (evidence/dragon-pet-equip-2026-11-22/pet-equip-0720, about 35 s): with a level 5 pet item (sub_type 7, five 0x5A upgrade entries: the companion's name shows as 'ZZZZZ') in the slot and the pets tab empty, c:equip_pet{type=19, sub_type=101, material=1} returned true; the slot read type 19, sub_type 101, material 1, level 1, no upgrades, and the pets tab had 1 used slot",
+    "that bag stack held the old item whole: type 19, sub_type 7, level 1, five upgrade entries (the name carrier), every byte the same as the slot item had except the padding bytes (offsets 2, 3, 0xF, 0x12, 0x13: the game's copy leaves what the stack held)",
+    "the game's World step rebuilt the companion in the same step (initCompanionEndSite from the rebuild caller 0x60E6BD): same creature id -1, entity 7 became 101, name 'ZZZZZ' became '', hp 100, time since ability 0",
+    "with all 50 slots of the pets tab used (pet_build_proto:fillbag), the second c:equip_pet{type=19, sub_type=102} also returned true: the old item (sub_type 101, five upgrade entries) was appended as a 51st stack, equal to the slot item outside the padding, and the companion was rebuilt as entity 102. The game's insert never reports a full bag: it grows the tab",
+    "not probed: the bag widget's scroll with a 51st slot (no screenshot), a joined client's server copy of the slot, a pet equipped while the owner glides (no companion is created then, per Infinite-Cubes)",
+]
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pbpp: ready",
+    "console pet_build_proto:equip 7 5 0 0",
+    "console pet_build_proto:mark",
+    "console pet_build_proto:swap 101 1 0 1 sw1",
+    "until pbp: sw1 done",
+    "console pet_build_proto:state st1",
+    "until pbp: st1 done",
+    "console pet_build_proto:fillbag",
+    "console pet_build_proto:mark",
+    "console pet_build_proto:swap 102 1 0 0 sw2",
+    "until pbp: sw2 done",
+    "console pet_build_proto:state st2",
+    "until pbp: st2 done",
+    "console pet_build_proto:owner 77",
+]
+log_expect = { latest = [
+    "pbp: sw1: equip_pet -> true nil",
+    "count 1, item type 19 sub 7 modifier 0 material 0 level 1 upgrades 5; bytes outside the padding that differ from the old slot item: none",
+    "pbp: sw1: after: slot item type 19 sub 101 modifier 0 material 1 level 1 upgrades 0; pets tab 50 slots, 1 used, 1 equal to the old slot item; pet id -1",
+    "pbp: st1 companion: creature",
+    "pbp: sw2: equip_pet -> true nil",
+    "count 1, item type 19 sub 101 modifier 0 material 1 level 1 upgrades 5; bytes outside the padding that differ from the old slot item: none",
+    "pbp: sw2: after: slot item type 19 sub 102 modifier 0 material 0 level 1 upgrades 0; pets tab 51 slots, 51 used, 1 equal to the old slot item; pet id -1",
+] }
+log_reject = { latest = ["FAILED", "-> nil"] }
+script = """
+log pbpp: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: ready
+wait 180 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect cube::CreatureData.equipment value u8 == 19 [[@0x76B1C8] + 0x8006D0] + 0x1020
+log pbpp: done
+wait 2
+"""
+
+[[confirms]]
+entry = "cube::CreatureData.equipment"
+observed = "after c:equip_pet the slot at P + 0x1020 held the new pet item (sub_type 101, then 102) and the old item, upgrades included, was in the pets tab; the game rebuilt the companion from the slot each time"

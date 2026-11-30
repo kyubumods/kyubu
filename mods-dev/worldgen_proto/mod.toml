@@ -1,0 +1,11 @@
+id = "worldgen_proto"
+name = "World generation probe (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probes worldgen-*): logs each generated zone's lists and terrain at zoneGeneratedSite."
+
+[scripts]
+client = "scripts/main.lua"
+server = "scripts/main.lua"

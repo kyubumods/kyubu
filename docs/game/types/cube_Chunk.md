@@ -8,7 +8,9 @@
 
 ## Methods
 
-No methods are mapped at `candidate` or better yet.
+| Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `cube::Chunk::reset` | `void __thiscall cube::Chunk::reset(void* this)` | — | — | 0x486BA0 | — | candidate |  | empties a chunk of the controller's grid (cube::GameController.chunks). The chunk thread and the zone thread call it on every chunk after a world change |
 
 ## RTTI
 

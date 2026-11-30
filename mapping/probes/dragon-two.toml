@@ -1,0 +1,54 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh dragon-two <out>).
+# Written 2026-11-16 for task 5.8 of add-dragon-boss. Question: with two dragons spawned 100 blocks apart, does each wake and fight when the player comes near it?
+id = "dragon-two"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-16"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself; the script gives the player 20,000 hp",
+    "draconix:dragon spawn red 20 puts a sleeping dragon 30 blocks ahead (north); draconix:dragon tp 0 -100 takes the player 100 blocks south, and a second spawn puts the second dragon 30 blocks ahead of that place",
+    "the player walks north (w held) into the second dragon's wake radius: `draconix: brain <second id> sleeping -> waking`, then `waking -> engaged` and a hit on the player",
+    "draconix:dragon tp 0 85 takes the player next to the first dragon: `brain <first id> sleeping -> waking`, `waking -> engaged`",
+]
+observations = [
+    "written before its first run: the observations of the runs replace this line",
+]
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "used on the server side for the dragons' ground"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dtw: A", "console draconix:dragon spawn red 20",
+    "until body on dragon -1",
+    "console draconix:dragon tp 0 -100",
+    "until player moved",
+    "console draconix:dragon spawn red 20",
+    "until body on dragon -2", "shot 01-two-asleep",
+    "hold w 2",
+    "until brain -2 sleeping -> waking", "shot 02-second-waking",
+    "until brain -2 waking -> engaged", "shot 03-second-engaged",
+    "console draconix:dragon tp 0 85",
+    "until brain -1 sleeping -> waking", "shot 04-first-waking",
+    "until brain -1 waking -> engaged", "shot 05-first-engaged",
+]
+log_expect = { latest = ["brain -2 sleeping -> waking", "brain -2 waking -> engaged", "brain -1 sleeping -> waking", "brain -1 waking -> engaged"] }
+# The script has no check on a log line, so its last wait is a time limit: two wake-ups (5.2 s each) and the moves take about 40 s.
+script = """
+log dtw: draconix two dragons
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dtw: A
+wait 75
+log dtw: B
+expect cube::World::getBlock hooks == 0
+"""

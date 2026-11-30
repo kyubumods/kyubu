@@ -1,4 +1,4 @@
-// The world_step primitive (openspec add-skills-unleashed-multiplayer 10.2, design D11; docs/game-api.md, creature_hit and
+// The world_step primitive (docs/game-api.md, creature_hit and
 // sim.world_step).
 //
 // cube::World::worldStepSite is the point of cube::World::update where both paths of the received-hits test join: the step's
@@ -17,6 +17,7 @@
 #include <cstring>
 
 #include "call.h"
+#include "combat_events.h"
 #include "cubeworld/functions.h"
 #include "cubeworld/types.h"
 #include "events.h"
@@ -50,6 +51,8 @@ Step g_step;
 // creature_hit's own call, while hitCreature runs.
 struct Pending {
     bool on = false;
+    const cube_Creature* target = nullptr;
+    bool ignore_defense = false;
     int32_t stun = 0;
     float dir[3] = {};
     int seen = 0;
@@ -71,7 +74,12 @@ KyubuResult KYUBU_CALL k_creature_hit(KyubuModHandle self, KyubuCreature attacke
     if (!std::isfinite(hit->damage) || !finite3(hit->knock)) return g.refuse(KY_E_INVALID_ARG, "damage or knock is not a finite number");
     if (hit->stun_ms < 0 || hit->stun_ms > kStunMax)
         return g.refuse(KY_E_INVALID_ARG, fmt("stun_ms is %d, outside 0 to %d", hit->stun_ms, kStunMax));
-    if (hit->flags & ~KY_HIT_MAGIC) return g.refuse(KY_E_INVALID_ARG, fmt("flags 0x%x has bits that are not defined", hit->flags));
+    if (hit->flags & ~(KY_HIT_MAGIC | KY_HIT_IGNORE_DEFENSE))
+        return g.refuse(KY_E_INVALID_ARG, fmt("flags 0x%x has bits that are not defined", hit->flags));
+    if ((hit->flags & KY_HIT_IGNORE_DEFENSE) && !g.need(Prim::hit_defense)) return g.result();
+    if ((hit->flags & KY_HIT_IGNORE_DEFENSE) && !combat_defense_hooked())
+        return g.refuse(KY_E_UNAVAILABLE, "KY_HIT_IGNORE_DEFENSE: the defense site is not hooked");
+    if (in_combat_event()) return g.refuse(KY_E_UNSAFE, "called from inside a combat event");
     if (!in_step() || g_step.world != g.world())
         return g.refuse(KY_E_PHASE, "not inside a World step: call it from sim.world_step, or later in the same step");
     if (g_pending.on) return g.refuse(KY_E_UNSAFE, "called from inside another creature_hit");
@@ -87,6 +95,8 @@ KyubuResult KYUBU_CALL k_creature_hit(KyubuModHandle self, KyubuCreature attacke
     if (!fn) return g.refuse(KY_E_UNAVAILABLE, "cube::World::hitCreature: " + why);
     cube_FloatVector3 dir = {hit->knock[0], hit->knock[1], hit->knock[2]};
     g_pending.on = true;
+    g_pending.target = t;
+    g_pending.ignore_defense = (hit->flags & KY_HIT_IGNORE_DEFENSE) != 0;
     g_pending.stun = hit->stun_ms;
     std::memcpy(g_pending.dir, hit->knock, sizeof g_pending.dir);
     g_pending.seen = 0;
@@ -131,7 +141,12 @@ void step_on_list_site(KyubuCpuContext* ctx) {
     ++g_pending.seen;
 }
 
+bool step_hit_ignores_defense(const cube_Creature* target) {
+    return g_pending.on && g_pending.ignore_defense && g_pending.target == target;
+}
+
 cube_World* step_world() { return g_step.world; }
+void* step_effects() { return g_step.effects; }
 
 void world_step_end(cube_World* w) {
     if (g_step.world == w) g_step = Step{};

@@ -1,0 +1,11 @@
+id = "combat_event_proto"
+name = "combat events probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probes combat-events-client-0720 and combat-events-server-0720): hits creatures and reads and changes the combat events."
+
+[scripts]
+client = "scripts/client.lua"
+server = "scripts/server.lua"

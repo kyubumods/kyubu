@@ -25,7 +25,7 @@ observed = "0 in single-player"
 host = "Cube.exe"
 setup = "new-world"
 seconds = 400
-mods = ["mods-gameplay/level_rework", "mods-dev/give_item"]
+mods = ["mods-gameplay/ascent", "mods-dev/give_item"]
 input = [
     "until ib: start",
     "console give_item:give 3 17 1981 2", "wait 3",
@@ -37,7 +37,7 @@ input = [
     "until ib: done",
 ]
 script = """
-log item box level of level_rework (task 6.3 of add-level-rework)
+log item box level of ascent (task 6.3 of add-level-rework)
 wait world
 wait 15
 inspect player [@0x7691C8]

@@ -1,4 +1,4 @@
--- channel_proto, client side (probe channel-transport-server; add-skills-unleashed-multiplayer 10.4, design D10).
+-- channel_proto, client side (probe channel-transport-server).
 -- On a Cube.exe joined to a Kyubu Server.exe: sends pings 1, 2 and 3 and one large message (60,000 bytes of text) on
 -- channel_proto:echo, then checks what comes back: the pongs in order, the large message echoed byte for byte, and the server's one
 -- message to every client. When all of it is in, it logs "done" and tells the server (the replay waits on the server's log).

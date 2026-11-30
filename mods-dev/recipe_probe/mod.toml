@@ -1,0 +1,10 @@
+id = "recipe_probe"
+name = "Recipe level probe (dev)"
+version = "0.1.0"
+kyubu = "^1.5"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe ascent-recipe-level-0720): lists the known recipes and crafts one with the game's craft."
+
+[scripts]
+client = "scripts/client.lua"

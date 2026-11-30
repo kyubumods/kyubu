@@ -1,0 +1,117 @@
+# S3 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 6.2 of add-dragon-boss): a fight on Server.exe against one joined
+# client. The client asks for a level 1 dragon (so its seed character lives through it), walks in to wake it, and has it use only
+# the bite, then only the flame, then only the leap. The server side lands each hit through the game's hit path; on Server.exe the
+# game passes a hit on a player to that player's client, which takes the damage and the stun, and draconix:struck brings it the
+# knock of a bite or slam. The client logs the clips, the effects and sounds at their markers, the music and each drop of its hp.
+# Then all three attacks: the dragon kills the player, and with no player left it walks home, lies down and sleeps. (A player who
+# goes past the leash, 400 blocks from home, is more than 220 from the dragon too, and the game despawns a creature that far from
+# every player: run 2. W2 covers that end.)
+# The single-player twins: dragon-brain-wake, dragon-attacks, dragon-stage5.
+id = "server-dragon-fight-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client, both with emtweaks and draconix",
+    "the client: `dragon spawn red 1`, `dragon only bite`, walks in by `dragon tp`; then `only flame`, `only leap`, `only all` until the dragon kills the player",
+]
+observations = [
+    "native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-fight-0720-run1), passed, with draconix:struck new: on Server.exe the game passes a hit on a player to its client (World::applyHit returns early with no local player), which took the damage and the exact stun the loader wrote into the hit (bite 600, slam 800 ms) but no knock: the client now takes the knock from draconix:struck (bite 9 back and 3 up, slam 14 out and 7 up)",
+    "run 1 also: hp on the client fell with each hit (bite 31.5, flame 5 a tick, slam 73.5); the server's own copy of the remote player keeps its hp (the client owns it); clips bite, flame, leap_jump, leap_land, the roar, chomp, flame sounds, ring_slam and the landing ring at their markers, and the boss music, all on the client",
+    "run 1: the player sent 150 blocks off was still inside the leash (400 from home) and the dragon chased and killed it; run 2 sent it 450 off: the game despawned the dragon, more than 220 blocks from every player (`dragon gone`), so no walk home. The record now lets the dragon kill the player",
+    "native run 3, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-fight-0720-run3), passed: woke for the player, every bite and slam told and taken (knock and stun as sent; the stun gated on the server's copy of the stun timer), the player died at 4.7 -> 0 and the dragon went returning, lying_down, sleeping with 0 players; the music ended on the client",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before it asked for the dragon"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 420
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-fight-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon spawn red 1",
+    "until draconix: spawn red level 1",
+    "until client body on dragon",
+    "console draconix:dragon only bite",
+    "console draconix:dragon tp 0 40",
+    "until -> engaged",
+    "shot 01-awake",
+    "until client plays bite",
+    "shot 02-bite",
+    "until hit bite on",
+    "until client struck by a dragon's bite",
+    "shot 03-bitten",
+    "console draconix:dragon only flame",
+    "until client plays flame",
+    "until hit flame on",
+    "shot 04-flame",
+    "until client (was flame)",
+    "console draconix:dragon only leap",
+    "console draconix:dragon tp 0 16",
+    "until client plays leap_jump",
+    "shot 05-leap",
+    "until will land at",
+    "until client landing spot marked",
+    "until slam of",
+    "shot 06-slam",
+    "until client (was leap_land)",
+    "console draconix:dragon only all",
+    "until client -> 0.0, stun",
+    "until engaged -> returning (0 player(s)",
+    "until returning -> lying_down",
+    "until lying_down -> sleeping",
+    "until client boss music ended",
+]
+# The server: the wake, each attack's hit on the player, the knock it sends, the leap's landing, the walk home and the sleep.
+# The client: the clips the server told it, the roar and attack sounds and effects at their markers, the landing ring, the music,
+# its own hp dropping with each hit, and the bite's knock taken.
+log_expect = { latest = [
+    "draconix: server side ready",
+    "draconix: spawn red level 1",
+    "-> engaged",
+    "is vulnerable",
+    "hit bite on",
+    "hit flame on",
+    "told the clients bite on",
+    "will land at",
+    "comes down at",
+    "slam of",
+    "engaged -> returning",
+    "returning -> lying_down",
+    "lying_down -> sleeping",
+    "engaged -> returning (0 player(s)",
+], client = [
+    "draconix: client side ready",
+    "draconix: red body on dragon",
+    "plays bite",
+    "plays flame",
+    "plays leap_jump",
+    "plays leap_land",
+    "sound db_roar.wav",
+    "sound db_chomp.wav",
+    "sound db_flame.wav",
+    "effect ring_slam",
+    "landing spot marked",
+    "boss music started",
+    "player hp",
+    "struck by a dragon's bite",
+] }
+log_reject = { latest = ["ERROR", "did not spawn the dragon", ") -> -"], client = ["ERROR", "did not spawn the dragon", "cannot reach the server side"] }
+script = """
+log server-dragon-fight-0720: S3 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-fight-0720: joined
+"""

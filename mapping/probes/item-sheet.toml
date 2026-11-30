@@ -25,7 +25,7 @@ observed = "through the mod's hook: stored levels 21, 100, 500, 1981 (vanilla) a
 host = "Cube.exe"
 setup = "new-world"
 seconds = 400
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = [
     "until is: start",
     "key i", "wait 8", "shot 01-level-1",
@@ -38,7 +38,7 @@ input = [
     "until is: done",
 ]
 script = """
-log item sheet of level_rework (task 6.8 of add-level-rework)
+log item sheet of ascent (task 6.8 of add-level-rework)
 wait world
 wait 15
 inspect cube::ItemData [[@0x7691C8] + 0x8006C8] + 0xAA8

@@ -17,6 +17,7 @@ the engine that owns the scene root, the fonts and the device. Bases plasma::Eng
 
 | Offset | Name | Type | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|
+| 0x34 | `fonts` | `void*` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | the plasma::FontEngine: renderText's and getFont's this |
 | 0xB4 | `root` | [`plasma::Node*`](plasma_Node.md) | verified | [title-scene](../probes.md#title-scene) | the scene's root node, named root, made by plasma::Engine::Engine. Its children are the HUD, the menu panels, the start scene, textFX, wait and the other top-level nodes. The nodes named sources and fonts are the next two words |
 | 0xD4 | `cursor_x` | `float` | candidate | [start-menu-symbols](../probes.md#start-menu-symbols) | the cursor in the window client area, pixels; zeroed by plasma::Engine::Engine. WinMain hands it to ClientToScreen and SetCursorPos to put the cursor back |
 | 0xD8 | `cursor_y` | `float` | candidate | [start-menu-symbols](../probes.md#start-menu-symbols) | the cursor y, as cursor_x |
@@ -24,7 +25,7 @@ the engine that owns the scene root, the fonts and the device. Bases plasma::Eng
 | 0x110 | `height` | `int32_t` | verified | [title-scene](../probes.md#title-scene) | the client height, as width |
 | 0x194 | `vertex_shader` | `void*` | candidate |  | IDirect3DVertexShader9*, set by every draw call |
 | 0x198 | `pixel_shader` | `void*` | verified | [title-scene](../probes.md#title-scene) | IDirect3DPixelShader9*, the ps_3_0 shader draw sets for every shape. A mod that stores another shader here for the length of one call recolours that shape; draw sets it again on the next |
-| 0x224 | `world_view` | `float[16]` | verified |  | the current transform of the shape being drawn, a 4x4 of floats with a row per axis (x' = x * m[0] + y * m[4] + m[12], y' = x * m[1] + y * m[5] + m[13]), in pixels of the client area. draw pushes it onto the matrix stack before the draw and restores it after |
+| 0x224 | `world_view` | `float[16]` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | the current transform of the shape being drawn, a 4x4 of floats with a row per axis (x' = x * m[0] + y * m[4] + m[12], y' = x * m[1] + y * m[5] + m[13]), in pixels of the client area. draw pushes it onto the matrix stack before the draw and restores it after |
 | 0x2B0 | `matrix_stack` | [`std::list`](std_list.md) | candidate |  | embedded std::list of saved world_view matrices (head at +0x2B0, count at +0x2B4); draw pushes one and pops it |
 | 0x2C0 | `device` | `void*` | verified | [title-scene](../probes.md#title-scene) | IDirect3DDevice9*, the game's one device; every draw call goes through its vtable. Also the global d3d9_device |
 

@@ -231,10 +231,12 @@ SheetResult make_mimic_sheet(const SheetRequest& req) {
         for (const LiveParticle& p : live) pts.push_back({p.pos[0], p.pos[1], p.pos[2]});
         sparks.push_back(particle_mesh(live));
         const LiveEffects fx = live_effects(rig, effect_plan, ms, false);
-        const Mesh solid = pillar_mesh(rig, fx.pillars);
+        Mesh solid = pillar_mesh(rig, fx.pillars);
+        const Mesh chips = flake_mesh(rig, effect_plan, ms, false);
+        solid.tris.insert(solid.tris.end(), chips.tris.begin(), chips.tris.end());
         sparks.back().tris.insert(sparks.back().tris.end(), solid.tris.begin(), solid.tris.end());
         rings.push_back(ring_mesh(rig, fx.rings));
-        for (const Mesh* m : {&solid, static_cast<const Mesh*>(&rings.back())}) {   // framed too: a ring may reach past the figure
+        for (const Mesh* m : {static_cast<const Mesh*>(&solid), static_cast<const Mesh*>(&rings.back())}) {   // framed too: a ring may reach past the figure
             Vec3 lo, hi;
             if (!mesh_bounds(*m, lo, hi)) continue;
             pts.push_back(lo);

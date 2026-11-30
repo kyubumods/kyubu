@@ -1,4 +1,4 @@
-"""kmap report and the survey-summary staleness check (add-mapping-workspace task 3.7).
+"""kmap report and the survey-summary staleness check.
 
 Runs on a small made-up survey in the throw-away workspace, so it needs neither the game nor Ghidra.
 """
@@ -41,7 +41,6 @@ def report(repo):
 
 
 def test_summary_follows_the_database(kmap_repo):
-    # covers: binary-survey/Summary follows the database
     fake_survey(kmap_repo.home)
     _, text = report(kmap_repo)
     before = row(text, CUBE, 'combat')

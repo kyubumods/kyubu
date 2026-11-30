@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DEPRECATED 2026-11-06: in-game checks are native now (`kmap probe replay`, see RECIPES.md). This Wine script stays as a parity reference.
+# Deprecated: in-game checks run natively (`kmap probe replay`). This Wine script stays as a parity reference.
 # Starts a sandboxed game in the background (see wine_sandbox.sh for variables). Stop with: wineserver -k
 set -u
 GAME=$1; BUILD=$2; SB=$3; EXE=${4:-Cube.exe}; shift 4 || shift $#

@@ -27,8 +27,8 @@ address = 0x42D0EE
 convention = "cdecl"
 kind = "site"
 subsystem = "ai"
-status = "candidate"
-evidence = ["xref:cube::CombatBehavior::update", "manual:the first-target scan's range test of each candidate", "correlated:cube-0x51D2CE9C:cube::CombatBehavior::targetScanSite"]
+status = "verified"
+evidence = ["xref:cube::CombatBehavior::update", "manual:the first-target scan's range test of each candidate", "correlated:cube-0x51D2CE9C:cube::CombatBehavior::targetScanSite", "probe:unseen-0720"]
 source = "kyubu"
 notes = "once per candidate in the scan for a first target: EBX the candidate, XMM2 its squared distance (already divided by the stealth factor), XMM4 the squared radius. XMM4 <= XMM2 skips it, so a huge XMM2 written here keeps that creature out of the scan (the ninja's true stealth). safesites.py: ok"
 

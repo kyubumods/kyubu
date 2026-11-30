@@ -1,4 +1,4 @@
--- sound_file_proto, client side (task 8.2f of add-skills-unleashed, probe sound-file).
+-- sound_file_proto, client side (probe sound-file).
 -- play_sound (0x484820) picks a .wav name for an id, builds a std::string of it (24 bytes: 16 of buffer, size, reserve), asks the
 -- sound engine (GameController+0x80070C, a cube::XAudio2Engine) to load it (vtable slot 7, +0x1C, thiscall, one pointer argument,
 -- returns a handle) and plays the handle (slot 6, +0x18: handle, volume, pan, pitch, 0). The name is looked up in data2.db, where

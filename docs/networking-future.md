@@ -1,6 +1,6 @@
-# Modded multiplayer: the planned design
+# Mixed multiplayer: the planned design
 
-Status: **designed, not built.** This release has no Kyubu network transport. Everything here builds on pieces that do exist and are tested locally: logical sides, side-checked API calls, channels over the loopback transport, registry snapshots with hashes, per-save id maps, and the session manifest. This page is the plan from design decision D10 of the `add-mod-loader` change, written out so the local pieces can be checked against it.
+Status: **the meta port is designed, not built.** Channels between a client and a server work today when both run the same gate mods ([sides-and-networking.md](sides-and-networking.md)). This page is the plan for the rest: servers that take modded and vanilla clients together, with registry numbers agreed before the world loads.
 
 ## Goals
 
@@ -10,7 +10,7 @@ Status: **designed, not built.** This release has no Kyubu network transport. Ev
 
 ## Host
 
-The same proxy loads into `Server.exe`. The server keeps the vanilla simulation; Kyubu adds mod code on the server side. What is missing today is a verified server symbol map (the tick and model functions of `Server.exe` are candidates), which is reverse-engineering work, not a design change. [cuwo](https://github.com/matpow2/cuwo), an open re-implementation of the server, remains an alternative host whose packet documentation Kyubu can reuse.
+The same proxy loads into `Server.exe`. The server keeps the vanilla simulation; Kyubu adds mod code on the server side.
 
 ## Discovery: the meta port
 
@@ -87,7 +87,7 @@ Extension frame layout: `u16 packet id (Kyubu), u32 length, u16 channel name len
 | Session manifest | Implemented; logged on every world enter. |
 | Registry snapshots, hashes, per-save id maps with placeholders | Implemented and tested. |
 | `requires_server` blocking against vanilla servers | Implemented and tested against a local vanilla `Server.exe`. |
-| Channels between `Server.exe` and a joined `Cube.exe` | Built (add-skills-unleashed-multiplayer 10.4): one Kyubu packet on the game connection, packet id `0x4B594255`, then `u32 length, u16 name length, name, payload`; read at each receive loop's default case, written by each send thread between game packets, delivered at the next frame or tick with the loopback rules. Only with a join gate in force ([sides-and-networking.md](sides-and-networking.md), "Joined games"). Tested in unit tests and one join replay (`channel-transport-server`), with one client. |
+| Channels between `Server.exe` and a joined `Cube.exe` | Built: one Kyubu packet on the game connection, packet id `0x4B594255`, then `u32 length, u16 name length, name, payload`; read at each receive loop's default case, written by each send thread between game packets, delivered at the next frame or tick with the loopback rules. Only with a join gate in force ([sides-and-networking.md](sides-and-networking.md), "Joined games"). Tested in unit tests and one join replay (`channel-transport-server`), with one client. |
 | Handshake | The join gate stands in for it: a client and a server with different gate mods never connect, so a vanilla peer never gets a Kyubu packet. |
 | Meta port, `BIND`, extension packets beside vanilla clients, id map push | Not built. A mixed server (Kyubu and vanilla clients on one game) needs them. |
 | Verified `Server.exe` symbols for the World step, hits, movement, the network loops and player shots | Verified (probes with `client = "join"`): `cube::World::worldStepSite`, `hitCreature`, `aiTickSite`, `moveStepSite`, `Net::connectionReceiveNextSite`, `connection_send_pass_site`, `Net::receiveProjectileSite`. Models on `Server.exe`: candidates only. |

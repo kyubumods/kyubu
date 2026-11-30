@@ -4,11 +4,12 @@
 [Game reference](../README.md) › [ui](../ui.md) › `cube::StartMenuWidget`
 
 - **Kind:** class, 0x168 bytes
-- **Status:** candidate (source: kyubu)
+- **Status:** verified (source: kyubu)
 - **Builds:** Cube.exe, Cube.exe only
 - **C:** `cube_StartMenuWidget` in `cubeworld/types.h`
 - **Lua:** `cubeworld.cast("cube_StartMenuWidget", address)`
-- **Evidence:** `rtti:cube::StartMenuWidget`, `manual:operator new(0x168) in cube::GameController::GameController`, `xref:cube::StartMenuWidget::draw`
+- **Evidence:** `rtti:cube::StartMenuWidget`, `manual:operator new(0x168) in cube::GameController::GameController`, `xref:cube::StartMenuWidget::draw`, `probe:ui-calls-0720`
+- **Confirmed by:** [ui-calls-0720](../probes.md#ui-calls-0720)
 
 the title screen's menu: no child nodes, it draws its three rows itself (cube::StartMenuWidget::draw). Built on cube::GameController.start_menu_node, size 200 x 100; the rows are 50 px apart, so they reach y 140
 
@@ -16,9 +17,9 @@ the title screen's menu: no child nodes, it draws its three rows itself (cube::S
 
 | Offset | Name | Type | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|
-| 0x4 | `engine` | [`plasma::D3D9Engine*`](plasma_D3D9Engine.md) | candidate |  | the first constructor argument, stored by every plasma widget; the draw takes the font engine from its +0x34 |
-| 0x148 | `node` | [`plasma::Node*`](plasma_Node.md) | candidate |  | the widget's node (the node's widget field points back); the draw passes it to the engine's vtable +0x40 before drawing the rows |
-| 0x160 | `hover` | `int32_t` | candidate | [mod-row](../probes.md#mod-row), [mod-row-0720](../probes.md#mod-row-0720), [start-menu](../probes.md#start-menu), [start-menu-row](../probes.md#start-menu-row) | the row under the cursor, set by each draw: -1 none, 0 Start Game, 1 Options, 2 Exit. A left click acts on it while start_scene and start_menu_node are visible; any other value is ignored, so 3 is free |
+| 0x4 | `engine` | [`plasma::D3D9Engine*`](plasma_D3D9Engine.md) | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | the first constructor argument, stored by every plasma widget; the draw takes the font engine from its +0x34 |
+| 0x148 | `node` | [`plasma::Node*`](plasma_Node.md) | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | the widget's node (the node's widget field points back); the draw passes it to the engine's vtable +0x40 before drawing the rows |
+| 0x160 | `hover` | `int32_t` | verified | [mod-row](../probes.md#mod-row), [mod-row-0720](../probes.md#mod-row-0720), [start-menu](../probes.md#start-menu), [start-menu-row](../probes.md#start-menu-row), [ui-calls-0720](../probes.md#ui-calls-0720) | the row under the cursor, set by each draw: -1 none, 0 Start Game, 1 Options, 2 Exit. A left click acts on it while start_scene and start_menu_node are visible; any other value is ignored, so 3 is free |
 | 0x164 | `controller` | [`cube::GameController*`](cube_GameController.md) | candidate |  | the third constructor argument |
 
 ## Methods
@@ -26,8 +27,8 @@ the title screen's menu: no child nodes, it draws its three rows itself (cube::S
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|---|---|---|
 | `cube::StartMenuWidget::StartMenuWidget` | — | 0x5820E0 | — | 0x583270 | — | candidate |  | 360 bytes; args (engine, node, controller): stores the controller at +0x164 and -1 in hover |
-| `cube::StartMenuWidget::draw` | `void __thiscall cube::StartMenuWidget::draw(cube::StartMenuWidget* this)` | 0x582190 | — | 0x583320 | — | candidate | [start-menu](../probes.md#start-menu), [start-menu-symbols](../probes.md#start-menu-symbols) | no arguments. With the font resource1.dat bound, sets hover from the cursor (widget space: x in [0, width), y in [10, 40), [60, 90), [110, 140)) and draws each row centred at y 30, 80, 130, size 18, white with a black 4 px outline; the hovered row is cyan |
-| `cube::StartMenuWidget::drawEndSite` (mid-hook site) | — | 0x582965 | — | 0x583AF5 | — | candidate | [mod-row](../probes.md#mod-row), [mod-row-0720](../probes.md#mod-row-0720), [start-menu](../probes.md#start-menu), [start-menu-row](../probes.md#start-menu-row), [start-menu-row-exit](../probes.md#start-menu-row-exit), [start-menu-row-options](../probes.md#start-menu-row-options), [start-menu-symbols](../probes.md#start-menu-symbols) | in cube::StartMenuWidget::draw after the Exit row and before the font is released, reached only when the font loaded; esi is the widget. A mod can draw a fourth row here with the same font and set hover to 3 (see the ui atlas page, The start menu) |
+| `cube::StartMenuWidget::draw` | `void __thiscall cube::StartMenuWidget::draw(cube::StartMenuWidget* this)` | 0x582190 | — | 0x583320 | — | Cube.exe candidate, Cube.exe verified | [start-menu](../probes.md#start-menu), [start-menu-symbols](../probes.md#start-menu-symbols), [ui-calls-0720](../probes.md#ui-calls-0720) | no arguments. With the font resource1.dat bound, sets hover from the cursor (widget space: x in [0, width), y in [10, 40), [60, 90), [110, 140)) and draws each row centred at y 30, 80, 130, size 18, white with a black 4 px outline; the hovered row is cyan |
+| `cube::StartMenuWidget::drawEndSite` (mid-hook site) | — | 0x582965 | — | 0x583AF5 | — | Cube.exe candidate, Cube.exe verified | [mod-row](../probes.md#mod-row), [mod-row-0720](../probes.md#mod-row-0720), [start-menu](../probes.md#start-menu), [start-menu-row](../probes.md#start-menu-row), [start-menu-row-exit](../probes.md#start-menu-row-exit), [start-menu-row-options](../probes.md#start-menu-row-options), [start-menu-symbols](../probes.md#start-menu-symbols), [ui-calls-0720](../probes.md#ui-calls-0720) | in cube::StartMenuWidget::draw after the Exit row and before the font is released, reached only when the font loaded; esi is the widget. A mod can draw a fourth row here with the same font and set hover to 3 (see the ui atlas page, The start menu) |
 
 ## RTTI
 

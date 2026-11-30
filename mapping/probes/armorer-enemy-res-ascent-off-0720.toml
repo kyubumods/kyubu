@@ -1,0 +1,48 @@
+# add-world-options: a world that has not set "Enemy res altered" keeps the game's flat armor on monsters, the world's options file is
+# written, and the console stores a new value for the next load. With ascent. Run it through kyubu-mapping/tmp/fast_replay.sh from FROM=seed-ascent-normal.
+# The "on" record starts from the sandbox this one leaves.
+id = "armorer-enemy-res-ascent-off-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = [
+    "native fast replay with Ascent: mods-dev/ascent_probe spawns a level 20 slime and the player hits it for 1; then the console turns the option on",
+]
+observations = [
+    "run 2026-11-26 (passed): with Ascent as without it: 0.000 damage, true stored for the next load",
+]
+
+[[confirms]]
+entry = "cube::World::hitCreature"
+observed = "armorer's hook at its subtraction of armor runs on the player's hit; the monster keeps its flat armor"
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "1, the level of the seed character: the world was entered"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent", "mods-gameplay/armorer", "mods-dev/world_options_proto", "mods-dev/ascent_probe"]
+log_expect = { latest = [
+    "world options of testworld: enemy_res_altered = false",
+    "at world_enter of testworld flag = false",
+    "hit player on monster: landed true, damage dealt 0.000",
+    "enemy_res_altered = true stored for this world; it applies at the next load (now false)",
+    "(world option, default false; stored for this world: true)",
+] }
+log_reject = { latest = ["FAULTED and disabled"] }
+input = [
+    "until ascent_probe: done",
+    "console config armorer enemy_res_altered true",
+    "console config world_options_proto flag true",
+    "console config armorer",
+    "until stored for this world: true",
+]
+script = """
+log armorer-enemy-res-ascent-off-0720: script up
+wait world
+expect cube::CreatureData.level value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 90
+"""

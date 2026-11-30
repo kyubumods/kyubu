@@ -179,7 +179,9 @@ def proposal(checkout):
 def mapped(path):
     """What mapping work added to a committed cuwo-entity.toml: {(type, field or None): (status, evidence, notes)} for
     each type or field whose evidence cites a probe, and each field with notes (the import writes none). A re-import
-    writes these back unchanged, so it never lowers a verified field to candidate or drops a finding."""
+    writes these back unchanged, so it never lowers a verified field to candidate or drops a finding.
+    A field whose source is not cuwo was renamed or retyped from what cuwo says: it is also kept by offset,
+    {(type, offset): field}, and written back as it is."""
     path = Path(path)
     if not path.is_file():
         return {}
@@ -188,11 +190,14 @@ def mapped(path):
         for key, e in [((t['name'], None), t)] + [((t['name'], f['name']), f) for f in t.get('field', [])]:
             if any(str(x).startswith('probe:') for x in e.get('evidence', [])) or (key[1] and e.get('notes')):
                 out[key] = (e.get('status'), e.get('evidence'), e.get('notes'))
+        for f in t.get('field', []):
+            if f.get('source', 'cuwo') != 'cuwo':
+                out[(t['name'], f['offset'])] = f
     return out
 
 
 def enums_elsewhere(types_dir):
-    """Enum names that a hand-written file in mapping/types/ defines (task 9.2 moved cube::AbilityId to combat.toml,
+    """Enum names that a hand-written file in mapping/types/ defines (cube::AbilityId is in combat.toml,
     with the game's own names). The import leaves those out of cuwo-constants.toml, so they are not defined twice."""
     names = set()
     for p in sorted(Path(types_dir).glob('*.toml')):
@@ -201,10 +206,10 @@ def enums_elsewhere(types_dir):
     return names
 
 
-def _entry(kept, key, evidence, notes=None):
+def _entry(kept, key, evidence, notes=None, source='cuwo'):
     status, evidence, notes = kept.get(key, ('candidate', [evidence], notes))
     lines = [f'status = {toml_str(status)}', 'evidence = [' + ', '.join(toml_str(e) for e in evidence) + ']',
-             'source = "cuwo"']
+             f'source = {toml_str(source)}']
     return lines + ([f'notes = {toml_str(notes)}'] if notes else []) + ['']
 
 
@@ -226,9 +231,15 @@ def types_toml(types, kept=None):
         lines += _entry(kept, (t['name'], None), f'cuwo:{ENTITY}',
                         f'cuwo class {t["cuwo"]}; serialisation layout, not yet confirmed in memory')
         for f in t['fields']:
-            lines += ['[[type.field]]', f'offset = 0x{f["offset"]:X}', f'name = {toml_str(f["name"])}',
-                      f'type = {toml_str(f["type"])}']
-            lines += _entry(kept, (t['name'], f['name']), f'cuwo:{ENTITY}')
+            own = kept.get((t['name'], f['offset']))
+            g = own or f
+            lines += ['[[type.field]]', f'offset = 0x{f["offset"]:X}', f'name = {toml_str(g["name"])}',
+                      f'type = {toml_str(g["type"])}']
+            if own:
+                lines += _entry({None: (own.get('status'), own.get('evidence'), own.get('notes'))}, None, '',
+                                source=own['source'])
+            else:
+                lines += _entry(kept, (t['name'], f['name']), f'cuwo:{ENTITY}')
     return '\n'.join(lines)
 
 

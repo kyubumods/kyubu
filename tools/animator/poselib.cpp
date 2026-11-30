@@ -1,4 +1,4 @@
-// The Animator's pose library (openspec add-ability-animation, task 6.8). See poselib.h.
+// The Animator's pose library. See poselib.h.
 #include "poselib.h"
 
 #include <algorithm>

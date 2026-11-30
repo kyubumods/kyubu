@@ -1,0 +1,80 @@
+# W1 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 6.2 of add-dragon-boss: "both see the same dragon"): the client asks for
+# a sleeping dragon; a second player, the watcher, joins only after it is there (watcher_join = "late", a late join) and must put the
+# same body on the same creature, then play the walk clip the server tells when the client walks it. The watcher then leaves
+# (`quit watcher`) and comes back (`join watcher`): the body must be on again in its new game. Needs boss 6.1 (spawn on Server.exe)
+# and draconix:state sent to every client (6.2); until then it stops at the spawn (-5, spawn not mapped for Server.exe).
+id = "watch-dragon-spawn-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.5"
+date = "2026-11-25"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a late watcher, all with emtweaks and draconix",
+    "the client spawned a red dragon; the watcher joined, saw it, saw it walk, quit and joined again",
+]
+observations = [
+    "recorded 2026-11-25, not yet run: the spawn on Server.exe is still unmapped (server-dragon-spawn-0720 run 2: -5)",
+    "native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-spawn-0720-run1), passed, after boss 6.2 (state, circles and the spawn's announcement go to every client): 3 joins. The watcher joined after the spawn and heard of dragon -1 from the server's announcement (draconix:spawned to every client each second), put the red body on and played sleep from 9091 ms, then walk and idle within 25 ms of the client; after `quit watcher` and `join watcher` it put the body on again (idle, seq 1). The shots miss the dragon: the watcher's `tp 0 60` ran before its player was placed (z 30), and 03 is PLEASE WAIT",
+    "native run 2, 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-spawn-0720-run2), passed the same way (sleep from 8831 ms, walk and idle). The record now waits for the watcher's `player in the world` before its tp and its last shot; the shots still miss: that line came at z 0.2 (the mod logs any z other than 0, which a joined player passes on its way down before the server places it), so 02 is under water, and 03 is still PLEASE WAIT 1 s after the line. The logs are the verdict; better pictures need a firmer `player in the world` (ground under the player)",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "3 calls: the client, the watcher's late join and its join after the quit"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+watcher_join = "late"
+seconds = 420
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until watch-dragon-spawn-0720: client in",
+    "until client draconix: player in the world",
+    "console draconix:dragon spawn red 20",
+    "until client body on dragon",
+    "join watcher",
+    "until watcher body on dragon",
+    "until watcher draconix: player in the world",
+    "console watcher draconix:dragon tp 0 60",
+    "until watcher draconix: player moved by",
+    "shot watcher 01-sleeping",
+    "console draconix:dragon walk 0 20",
+    "until client plays walk",
+    "until watcher plays walk",
+    "shot watcher 02-walking",
+    "console draconix:dragon stop",
+    "quit watcher",
+    "join watcher",
+    "until watcher body on dragon",
+    "until watcher draconix: player in the world",
+    "shot watcher 03-after-rejoin",
+    "until watch-dragon-spawn-0720: three joins",
+]
+log_expect = { latest = [
+    "draconix: spawn red level 20 (wake",
+    "in the map, lift",
+], client = [
+    "draconix: red body on dragon",
+    "plays walk",
+], watcher = [
+    "draconix: red body on dragon",
+    "plays walk",
+    "--- session-1.log",
+] }
+log_reject = { latest = ["ERROR", "did not spawn the dragon"], client = ["ERROR"], watcher = ["ERROR"] }
+script = """
+log watch-dragon-spawn-0720: W1 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+log watch-dragon-spawn-0720: client in
+wait 400 until calls @0x4257BC >= 3
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC == 3
+log watch-dragon-spawn-0720: three joins
+"""

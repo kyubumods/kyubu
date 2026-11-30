@@ -1,4 +1,4 @@
-// The Animator's timeline (openspec add-ability-animation, task 6.5): the rows, the maths of the time axis (snap, zoom, pan), the
+// The Animator's timeline: the rows, the maths of the time axis (snap, zoom, pan), the
 // selection, and the edits of keys: add, move, delete, copy and paste. Pure: no windows.h, no ImGui, no game. app.cpp feeds it the
 // pointer and draws what it returns; tests/unit/test_animator_timeline.cpp runs it without a window.
 //

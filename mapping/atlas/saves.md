@@ -175,7 +175,7 @@ parse.
 |---|---|---|
 | 1 | u32 format version, 1 | the writer |
 | 2 | position, 3 × i64 | `cube::CreatureData.pos` |
-| 3 | body roll, pitch and yaw, 3 × f32 | `cube::CreatureData.body_roll` to `body_yaw` |
+| 3 | body pitch, roll and yaw, 3 × f32 | `cube::CreatureData.body_pitch` to `body_yaw` |
 | 4 | hp f32, current_xp i32, level i32, class_type u8, specialization u8 | `cube::CreatureData` |
 | 5 | two u32 (1.0f and 0 in the sample) | Creature+0x1198, +0x119C |
 | 6 | 13 × `cube::ItemData` (0x118 each, raw) | `cube::CreatureData.equipment` |

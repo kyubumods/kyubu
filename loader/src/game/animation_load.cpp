@@ -214,7 +214,7 @@ bool read_vec3(Ctx& c, const toml::node& n, const std::string& path, double boun
     return ok;
 }
 
-// The generators of a track (design D11). Each is one inline table (`expr`: three strings), so the file stays data:
+// The generators of a track. Each is one inline table (`expr`: three strings), so the file stays data:
 // there is no code in it at any trust level.
 void read_osc(Ctx& c, const toml::node& node, const std::string& path, double bound, const std::string& v_hint, Osc& o) {
     const toml::table* t = node.as_table();
@@ -313,7 +313,7 @@ void read_track(Ctx& c, const toml::table& t, const std::string& base, Track& tr
             else return false;
             return true;
         });
-    // One source: `keys`, or one generator (design D11). A second one is an error at its own line; the first is still read.
+    // One source: `keys`, or one generator. A second one is an error at its own line; the first is still read.
     static const char* const kSources[4] = {"keys", "osc", "spring", "expr"};
     const toml::node* src[4] = {t.get("keys"), t.get("osc"), t.get("spring"), t.get("expr")};
     int first = -1;

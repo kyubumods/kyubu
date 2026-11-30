@@ -1,4 +1,4 @@
-"""kmap survey, its query index and kmap import-cuwo (add-mapping-workspace tasks 3.1 to 3.6).
+"""kmap survey, its query index and kmap import-cuwo.
 
 The synthetic tests run anywhere. The scenarios on the real builds read $KMAP_HOME/survey/ (made by
 `kmap survey`) and are skipped without it; the re-run scenario runs `kmap survey` twice and also needs
@@ -188,7 +188,6 @@ def test_demangle_simple():
 # --- 3.3 libraries ----------------------------------------------------------------------------------------------
 
 def test_stl_helper_and_library_labels(tmp_path):
-    # covers: binary-survey/STL helper (synthetic)
     from kmap import survey
     text = bytearray(0x1000)
     text[0x508:0x50C] = b'OggS'                       # cmp dword [ebx], 'OggS' inside 0x401500
@@ -264,7 +263,6 @@ def test_survey_query(kmap_repo):
 # --- 3.5 correlation ---------------------------------------------------------------------------------------------
 
 def test_correlation_matchers_and_proposals():
-    # covers: binary-survey/Name proposed across builds (synthetic)
     from kmap import survey
     cube = [fact(0x401000, bytes_sha1='same', call_seq=[[0x403000, []]]),
             fact(0x449D90, bytes_sha1='c1', mnemonics_sha1='same-ins'),
@@ -392,7 +390,6 @@ def test_cuwo_proposal(cuwo_checkout):
 
 
 def test_creature_data_imported(kmap_repo, cuwo_checkout):
-    # covers: binary-survey/Creature data imported (on a made-up checkout, with --commit for its own HEAD)
     d, head = cuwo_checkout
     code, out, err = kmap_repo.run('import-cuwo', d, '--commit', head, '--write')
     assert code == 0, out + err
@@ -406,7 +403,6 @@ def test_creature_data_imported(kmap_repo, cuwo_checkout):
 
 
 def test_wrong_commit(kmap_repo, cuwo_checkout):
-    # covers: binary-survey/Wrong commit
     d, head = cuwo_checkout
     code, out, err = kmap_repo.run('import-cuwo', d)
     assert code != 0
@@ -440,7 +436,6 @@ def real():
 
 
 def test_real_cube_classes(real):
-    # covers: binary-survey/Cube.exe classes
     rtti = real.load(CUBE, 'rtti.json')
     # every type descriptor, each one agreeing with Ghidra's RTTI analyzer, lambda types included
     assert rtti['types'] == 193
@@ -454,7 +449,6 @@ def test_real_cube_classes(real):
 
 
 def test_real_server_classes(real):
-    # covers: binary-survey/Server.exe classes
     rtti = real.load(SERVER, 'rtti.json')
     names = {c['name'] for c in rtti['classes']}
     assert {'cube::Creature', 'cube::World', 'cube::Server'} <= names
@@ -464,7 +458,6 @@ def test_real_server_classes(real):
 
 @pytest.mark.parametrize('bid,address', [(CUBE, 0x51F490), (SERVER, 0x4633C0)])
 def test_real_sqlite_found_independently(real, bid, address):
-    # covers: binary-survey/SQLite found independently
     from kmap import survey
     from kmap.game import load_input
     assert real.load(bid, 'libraries.json')['functions'][str(address)] == {
@@ -486,7 +479,6 @@ def test_real_sqlite_found_independently(real, bid, address):
 
 @pytest.mark.parametrize('bid', [CUBE, SERVER])
 def test_real_stl_helper(real, bid):
-    # covers: binary-survey/STL helper
     libs = real.load(bid, 'libraries.json')['functions']
     users = {f for s in real.load(bid, 'strings.json')['strings'] if s['text'] == 'vector<T> too long'
              for f in s['functions']}
@@ -498,7 +490,6 @@ def test_real_stl_helper(real, bid):
 
 
 def test_real_database_file_name(real, capsys):
-    # covers: binary-survey/Database file name
     from kmap.cli import main
     assert main(['--repo', ROOT, 'survey', 'query', '--string', 'data1.db']) == 0
     out = capsys.readouterr().out
@@ -508,7 +499,6 @@ def test_real_database_file_name(real, capsys):
 
 
 def test_real_direct3d_entry(real, capsys):
-    # covers: binary-survey/Direct3D entry
     from kmap.cli import main
     key = 'd3d9.dll!Direct3DCreate9'
     assert main(['--repo', ROOT, 'survey', 'query', '--import', key]) == 0
@@ -521,8 +511,7 @@ def test_real_direct3d_entry(real, capsys):
 
 
 def test_real_known_pair(real):
-    # covers: binary-survey/Known pair
-    # the survey pairs the targeted builds (07-20 since 2026-10-26)
+    # the survey pairs the targeted builds
     corr = real.load(None, 'correlation.json')
     pair = next(m for m in corr['matches'] if m['cube'] == 0x449810)
     assert pair['server'] == 0x413070
@@ -532,7 +521,6 @@ def test_real_known_pair(real):
 
 
 def test_real_name_proposed_across_builds(real):
-    # covers: binary-survey/Name proposed across builds
     from kmap import survey
     corr = real.load(None, 'correlation.json')
     props = {(p['build'], p['address']): p for p in survey.correlation_proposals(real.ctx, real.db, corr)}
@@ -549,7 +537,6 @@ def test_real_name_proposed_across_builds(real):
 
 
 def test_real_cuwo_import_matches_the_committed_types(real):
-    # covers: binary-survey/Creature data imported (on the pinned checkout)
     from kmap import cuwo
     checkout = cuwo.find_checkout(real.ctx)
     if checkout is None:
@@ -557,7 +544,7 @@ def test_real_cuwo_import_matches_the_committed_types(real):
     cuwo.check_commit(real.ctx, checkout)
     types, enums = cuwo.proposal(checkout)
     committed = os.path.join(ROOT, 'mapping', 'types')
-    # the committed file is the import plus what mapping work added since (task 8.2 raised creature fields)
+    # the committed file is the import plus what mapping work added since (creature fields were raised)
     kept = cuwo.mapped(os.path.join(committed, 'cuwo-entity.toml'))
     assert cuwo.types_toml(types, kept) == open(os.path.join(committed, 'cuwo-entity.toml'), encoding='utf-8').read()
     assert kept and 'status = "verified"' not in cuwo.types_toml(types)       # the import itself proposes candidates
@@ -568,7 +555,7 @@ def test_real_cuwo_import_matches_the_committed_types(real):
         open(os.path.join(committed, 'cuwo-constants.toml'), encoding='utf-8').read()
     cd = next(t for t in real.db.types if t['name'] == 'cube::CreatureData')
     assert len(cd['field']) == 60
-    for f in cd['field']:           # cuwo's candidates, unless a probe has confirmed them since
+    for f in (f for f in cd['field'] if f.get('source', 'cuwo') == 'cuwo'):   # candidates unless a probe confirmed them
         probes = [e for e in f['evidence'] if e.startswith('probe:')]
         assert 'cuwo:cuwo/entity.pyx' in f['evidence'] and (f['status'] == 'candidate' or probes), f['name']
 
@@ -582,7 +569,6 @@ def survey_hashes(ctx):
 
 @pytest.mark.skipif(os.environ.get('KMAP_GHIDRA_TESTS') != '1', reason='set KMAP_GHIDRA_TESTS=1 to run kmap survey')
 def test_rerun(real, capsys):
-    # covers: binary-survey/Re-run
     from kmap.cli import main
     if not (real.ctx.project_dir / 'kyubu.gpr').is_file():
         pytest.skip('no Ghidra project in the workspace')

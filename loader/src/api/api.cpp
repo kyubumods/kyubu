@@ -18,6 +18,7 @@
 #include "loader.h"
 #include "log.h"
 #include "modconfig.h"
+#include "worldopts.h"
 #include "modmanager.h"
 #include "overlay.h"
 #include "registry.h"
@@ -265,7 +266,7 @@ KyubuResult KYUBU_CALL k_registry_add(KyubuModHandle self, const char* reg, cons
 KyubuResult KYUBU_CALL k_ability_define(KyubuModHandle self, const char* id, const KyubuAbilityDef* def) {
     REQUIRE_MOD(self, side);
     if (!id || !def) return KY_E_INVALID_ARG;
-    if (mod->manifest.trust != "full") {   // design, "Decisions from review": a restricted mod gets no ability API
+    if (mod->manifest.trust != "full") {   // a restricted mod gets no ability API
         Log::get().write(KY_LOG_ERROR, mod->id, side, "ability_define needs trust \"full\"; this mod is \"" + mod->manifest.trust + "\"");
         return KY_E_TRUST;
     }
@@ -455,6 +456,39 @@ KyubuResult KYUBU_CALL k_config_set(KyubuModHandle self, const char* key, const 
     return config_set_text(mod, key, value, nullptr);
 }
 
+// ----------------------------------------------------------------- world options (1.6, mods/worldopts.cpp)
+static uint32_t KYUBU_CALL k_world_option_count(KyubuModHandle self) {
+    REQUIRE_MOD(self, side);
+    return world_option_total();
+}
+static KyubuResult KYUBU_CALL k_world_option_get(KyubuModHandle self, uint32_t index, KyubuWorldOptionInfo* out) {
+    REQUIRE_MOD(self, side);
+    if (!out) return KY_E_INVALID_ARG;
+    Mod* m = nullptr;
+    size_t i = 0;
+    if (!world_option_at(index, &m, &i)) return KY_E_NOT_FOUND;
+    std::lock_guard<std::recursive_mutex> g(m->config->mu);
+    const OptionDecl& d = m->config->decls[i];
+    std::memset(out, 0, sizeof *out);
+    std::memcpy(out->mod, m->id.c_str(), std::min(m->id.size(), sizeof out->mod - 1));
+    fill_option_info(d, format_value(m->config->values[d.key]), &out->option);
+    return KY_OK;
+}
+static KyubuResult KYUBU_CALL k_world_option_read(KyubuModHandle self, const char* world, const char* id, const char* key,
+                                                  char* buf, uint32_t cap) {
+    REQUIRE_MOD(self, side);
+    if (!world || !id || !key || !buf) return KY_E_INVALID_ARG;
+    std::string value;
+    const KyubuResult r = world_option_read(world, id, key, &value, nullptr);
+    return r == KY_OK ? copy_out(value, buf, cap) : r;
+}
+static KyubuResult KYUBU_CALL k_world_option_store(KyubuModHandle self, const char* world, const char* id, const char* key,
+                                                   const char* value) {
+    REQUIRE_MOD(self, side);
+    if (!world || !id || !key || !value) return KY_E_INVALID_ARG;
+    return world_option_store(world, id, key, value, nullptr);
+}
+
 // ----------------------------------------------------------------- mod management (1.2, mods/manage.cpp)
 static uint32_t KYUBU_CALL k_mods_count(KyubuModHandle self) {
     REQUIRE_MOD(self, side);
@@ -586,6 +620,8 @@ KyubuApi make_table() {
     a.mods_queue = k_mods_queue; a.mods_queue_clear = k_mods_queue_clear;
     a.mods_queue_count = k_mods_queue_count; a.mods_queue_get = k_mods_queue_get;
     a.game_restart = k_game_restart;
+    a.world_option_count = k_world_option_count; a.world_option_get = k_world_option_get;
+    a.world_option_read = k_world_option_read; a.world_option_store = k_world_option_store;
     return a;
 }
 
@@ -631,6 +667,17 @@ constexpr ApiSideRule kSideRules[] = {
     {"creature_hit", KY_SIDE_BOTH},  // the World decides: a joined client's hit goes to the server, as the game's own
     {"creature_state_get", KY_SIDE_BOTH}, {"creature_state_set", KY_SIDE_BOTH},   // the owner check decides who may write
     {"shot_take", KY_SIDE_SERVER}, {"projectile_push", KY_SIDE_SERVER},           // Server.exe's World flies what it pushes
+    {"worldgen_block_get", KY_SIDE_BOTH}, {"worldgen_block_set", KY_SIDE_BOTH},   // the side worldgen.zone runs on (WorldAccess)
+    {"worldgen_blocks_get", KY_SIDE_BOTH}, {"worldgen_blocks_set", KY_SIDE_BOTH},
+    {"worldgen_fill", KY_SIDE_BOTH}, {"worldgen_stamp", KY_SIDE_BOTH},
+    {"worldgen_object_add", KY_SIDE_BOTH}, {"worldgen_light_add", KY_SIDE_BOTH}, {"worldgen_spawn_add", KY_SIDE_BOTH},
+    {"worldgen_ground_height", KY_SIDE_BOTH}, {"worldgen_site", KY_SIDE_BOTH}, {"worldgen_plants_remove", KY_SIDE_BOTH},
+    // structures: data and the zone thread's builder, the same on both sides
+    {"structure_register", KY_SIDE_BOTH}, {"structure_builder_attempt", KY_SIDE_BOTH}, {"structure_builder_random", KY_SIDE_BOTH},
+    {"structure_builder_piece", KY_SIDE_BOTH}, {"structure_builder_connector", KY_SIDE_BOTH}, {"structure_builder_place", KY_SIDE_BOTH},
+    {"structure_builder_attach", KY_SIDE_BOTH}, {"structure_builder_cap", KY_SIDE_BOTH}, {"structure_builder_fits", KY_SIDE_BOTH},
+    {"structure_builder_open", KY_SIDE_BOTH}, {"structure_builder_fill", KY_SIDE_BOTH}, {"structure_builder_prop", KY_SIDE_BOTH},
+    {"structure_builder_fail", KY_SIDE_BOTH}, {"structure_find", KY_SIDE_BOTH}, {"structure_layout", KY_SIDE_BOTH}, {"creature_body_rate", KY_SIDE_BOTH},
     {"creature_give_item", KY_SIDE_CLIENT},   // the bags of the local player; the insert is mapped for Cube.exe only
     // mod options (1.1)
     {"config_get_bool", KY_SIDE_BOTH}, {"config_get_int", KY_SIDE_BOTH}, {"config_get_float", KY_SIDE_BOTH},
@@ -652,14 +699,42 @@ constexpr ApiSideRule kSideRules[] = {
     {"particle_spawn", KY_SIDE_CLIENT},
     // lights: the frame a client draws, so the client's (the sites are mapped for Cube.exe only)
     {"light_spawn", KY_SIDE_CLIENT}, {"light_set", KY_SIDE_CLIENT}, {"light_remove", KY_SIDE_CLIENT},
+    // the render-loop draw hook: Cube.exe frame, so the client's
+    {"render_draw_register", KY_SIDE_CLIENT}, {"render_draw_unregister", KY_SIDE_CLIENT}, {"render_model_draw", KY_SIDE_CLIENT},
+    {"render_model_draw_look", KY_SIDE_CLIENT}, {"creature_body_fill", KY_SIDE_CLIENT}, {"item_define", KY_SIDE_CLIENT}, {"item_on_use", KY_SIDE_CLIENT},
+    {"creature_pet_item_get", KY_SIDE_BOTH},   // a read of the side's own copy of any creature
+    {"creature_pet_item_equip", KY_SIDE_CLIENT},   // the local player's own slot and bags; the insert is mapped for Cube.exe only
+    {"creature_combat_target", KY_SIDE_SERVER},   // the combat AI runs on the server side
+    {"creature_box_set", KY_SIDE_BOTH},   // the owner check decides who may write
+    {"pet_ride_rule", KY_SIDE_CLIENT},   // only the local player rides
+    {"creature_stamina_get", KY_SIDE_CLIENT}, {"creature_stamina_set", KY_SIDE_CLIENT},   // the local player's bar; never sent
+    {"world_drop_item", KY_SIDE_SERVER},   // the side that owns the World's items; a joined client has none
     // mod management (1.2): the loader's own data, no side
     {"mods_count", KY_SIDE_BOTH}, {"mods_get", KY_SIDE_BOTH}, {"mods_package_hash", KY_SIDE_BOTH},
     {"mods_option_count", KY_SIDE_BOTH}, {"mods_option_get", KY_SIDE_BOTH}, {"mods_option_check", KY_SIDE_BOTH},
     {"mods_option_set", KY_SIDE_BOTH}, {"mods_rescan", KY_SIDE_BOTH},
     {"mods_queue", KY_SIDE_BOTH}, {"mods_queue_clear", KY_SIDE_BOTH},
     {"mods_queue_count", KY_SIDE_BOTH}, {"mods_queue_get", KY_SIDE_BOTH},
-    // restart (D3): the start menu is the client's
+    // restart: the start menu is the client's
     {"game_restart", KY_SIDE_CLIENT},
+    // world options (1.6): the loader's files of this install's worlds
+    {"world_option_count", KY_SIDE_BOTH}, {"world_option_get", KY_SIDE_BOTH},
+    {"world_option_read", KY_SIDE_BOTH}, {"world_option_store", KY_SIDE_BOTH},
+    // 1.6 creature calls: the side's own World; the owner check decides who may write
+    {"creature_list", KY_SIDE_BOTH}, {"creature_threat_list", KY_SIDE_BOTH}, {"creature_threats_on", KY_SIDE_BOTH},
+    {"creature_threat_set", KY_SIDE_BOTH}, {"creature_threat_erase", KY_SIDE_BOTH}, {"creature_hp_multiplier_set", KY_SIDE_BOTH},
+    {"creature_name_get", KY_SIDE_BOTH}, {"creature_name_set", KY_SIDE_BOTH}, {"creature_equipment_get", KY_SIDE_BOTH},
+    {"creature_stats_get", KY_SIDE_BOTH}, {"creature_is_enemy", KY_SIDE_BOTH}, {"creature_xp_add", KY_SIDE_BOTH},
+    {"creature_max_hp_rule", KY_SIDE_BOTH},
+    {"creature_name_tag_rule", KY_SIDE_CLIENT},   // only the client draws a name tag
+    // 1.6 ambient: the sound engine, options and camera are Cube.exe's; each World has its own time
+    {"sound_play", KY_SIDE_CLIENT}, {"sound_play_game", KY_SIDE_CLIENT}, {"game_option_get", KY_SIDE_CLIENT},
+    {"ui_node_game", KY_SIDE_CLIENT}, {"ui_node_clone", KY_SIDE_CLIENT}, {"ui_node_set_parent", KY_SIDE_CLIENT}, {"ui_node_set_visible", KY_SIDE_CLIENT}, {"ui_node_set_text", KY_SIDE_CLIENT}, {"ui_node_transform_get", KY_SIDE_CLIENT}, {"ui_node_transform_set", KY_SIDE_CLIENT}, {"ui_node_stretch", KY_SIDE_CLIENT}, {"ui_text_style_get", KY_SIDE_CLIENT}, {"ui_text_style_set", KY_SIDE_CLIENT}, {"ui_node_cursor", KY_SIDE_CLIENT}, {"ui_node_on_click", KY_SIDE_CLIENT}, {"ui_widget_create", KY_SIDE_CLIENT}, {"ui_text_draw", KY_SIDE_CLIENT}, {"ui_text_width", KY_SIDE_CLIENT}, {"title_item_add", KY_SIDE_CLIENT}, {"title_items_hide", KY_SIDE_CLIENT}, {"ui_remove", KY_SIDE_CLIENT},
+    {"render_draw_register_at", KY_SIDE_CLIENT}, {"creature_set_tint", KY_SIDE_CLIENT}, {"creature_marker_set", KY_SIDE_CLIENT}, {"creature_pose_freeze", KY_SIDE_CLIENT}, {"creature_copy_set", KY_SIDE_CLIENT}, {"creature_copy_remove", KY_SIDE_CLIENT}, {"creature_part_transform", KY_SIDE_CLIENT},
+    {"area_plus_levels_set", KY_SIDE_BOTH}, {"item_use_rule", KY_SIDE_CLIENT}, {"item_equip_rule", KY_SIDE_CLIENT},
+    {"creature_recipe_count", KY_SIDE_CLIENT}, {"creature_recipe_get", KY_SIDE_CLIENT}, {"creature_recipe_set", KY_SIDE_CLIENT},
+    {"net_disconnect", KY_SIDE_SERVER},
+    {"camera_get", KY_SIDE_CLIENT}, {"world_time_get", KY_SIDE_BOTH}, {"world_time_set", KY_SIDE_BOTH},
 };
 }  // namespace
 

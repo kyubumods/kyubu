@@ -33,8 +33,6 @@ extern "C" int __cdecl hook_a(int a, int b) { trace += "a"; return next_a(a, b) 
 extern "C" int __cdecl hook_b(int a, int b) { trace += "b"; return next_b(a, b) + 100; }
 
 TEST_CASE("hook-framework: two mods hook the same function, then unhook in the middle") {
-    // covers: hook-framework/Two mods hook the same function
-    // covers: hook-framework/Unhook in the middle
     auto& h = Hooks::get();
     h.owner_order = [](const std::string& o) { return o == "a" ? 0 : 1; };
     KyubuId ia = 0, ib = 0;
@@ -74,7 +72,6 @@ static uint8_t* make_code(std::initializer_list<uint8_t> bytes) {
 }
 
 TEST_CASE("hook-framework: changing a register mid-function") {
-    // covers: hook-framework/Changing a register mid-function
     // f(x) = x + 1 + 2 ; site at "add eax,1"
     uint8_t* f = make_code({0x8B, 0x44, 0x24, 0x04, 0x83, 0xC0, 0x01, 0x83, 0xC0, 0x02, 0xC3});
     auto fn = (int(__cdecl*)(int))f;
@@ -153,7 +150,6 @@ TEST_CASE("hook-framework: a mid hook keeps the flags of the site") {
 }
 
 TEST_CASE("hook-framework: unsafe site") {
-    // covers: hook-framework/Unsafe site
     uint8_t* f = make_code({0xE8, 0, 0, 0, 0, 0x58, 0xC3});   // call $+5; pop eax; ret
     uint8_t before[7];
     memcpy(before, f, 7);
@@ -165,7 +161,6 @@ TEST_CASE("hook-framework: unsafe site") {
 }
 
 TEST_CASE("hook-framework: overlapping patches") {
-    // covers: hook-framework/Overlapping patches
     uint8_t* f = make_code({0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0x90, 0xC3});
     uint8_t ones[4] = {1, 1, 1, 1}, twos[4] = {2, 2, 2, 2};
     KyubuId pa = 0, pb = 0;
@@ -284,7 +279,6 @@ TEST_CASE("hook-framework: stress install/uninstall while another thread runs th
 
 // ---- guards
 TEST_CASE("native-mod-api: guarded callbacks catch faults") {
-    // covers: native-mod-api/Faulting event handler (engine part)
     REQUIRE(guard_init());
     DWORD code = guarded("m", [] { *(volatile int*)0 = 1; });
     CHECK(code == EXCEPTION_ACCESS_VIOLATION);
@@ -347,7 +341,6 @@ TEST_CASE("native-mod-api: guard survives an RtlUnwind that clobbers EBX/ESI/EDI
 }
 
 TEST_CASE("native-mod-api: guarded read of an invalid address") {
-    // covers: native-mod-api/Guarded read of an invalid address
     uint32_t v = 0;
     CHECK_FALSE(safe_read(0x10, &v, 4));
     int x = 7;

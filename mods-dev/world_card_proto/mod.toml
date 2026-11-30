@@ -1,0 +1,9 @@
+id = "world_card_proto"
+name = "World card prototype"
+version = "0.4.0"
+kyubu = "^1.2"
+sides = ["client"]
+description = "Developer mod: the Ascent world-list card (concept B v2) built into the game's plasma scene. At the end of cube::GameController::updateWorldList each saved world's card gets its edge in the tier's colour (its own copy of the panel mesh, stroke colours tinted) and a plasma node with its own widget that draws the glow, light sweep, particles and pennant under the game's thumbnail and text. The tier is a test pattern from the seed (seed mod 3). The world-creation screen gets a Difficulty row under Name: the options screen's arrow buttons around the tier's name, and the scene behind it takes the tier's look (Hard a dusty late afternoon, Treacherous a dark night sky with stars) by blending the sky, light and fog after cube::World::lighting. A Settings button opposite Back opens a window with on/off rows for faster sleeping, faster crafting and idle regeneration; its list scrolls. Nothing is saved and nothing is sent."
+
+[native]
+common = "bin/world_card_proto.dll"

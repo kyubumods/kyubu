@@ -1,0 +1,94 @@
+# Task 5.3 of add-dragon-pet (D4, D5): using a dragon egg places an egg creature, five hits break it, a second use is refused while one is out. Native replay
+# (fast_replay.sh) with mods-dev/auto_enter, emtweaks and the draconix mod built (`ninja draconix emtweaks` in toolchains/kyubu-mingw-c).
+# `dragon egg give red` puts a Red Dragon Egg into the consumable bag (slot 1: the seed's slot 0 holds 5 Life Potions; the second egg lands in slot 0 once the potions are drunk); the click on the slot in the bags is
+# the game's own use (item_on_use). The client sends `egg_place` with the player's feet, the server side spawns the Egg creature (entity 24, hostile 6), raises
+# its hp, counts each hit by the hp it took and heals it, and at the fifth tells the clients, then writes hp 0 0.3 s later. P is the player's cube::Creature,
+# [[@0x76B1C8] + 0x8006D0]; a slot's count word is [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C x slot, its item (type, sub_type) at + 4, + 5.
+id = "dragon-pet-egg"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself; the client side defines the egg items and their use callbacks at lifecycle.register",
+    "dragon egg give red; five Q presses drink the potions, the sixth uses the egg: `egg used`, the server side logs `place red egg`, `in the map`, the client `body on`",
+    "a second egg is given and Q used while the first is out: `egg refused`, the stack stays at 1 (in slot 0)",
+    "mouse1 hits the egg: `hit 1 of 5` to `hit 5 of 5`, a few flakes on each hit (shots), at the fifth `broken`, the burst of flakes, then `broken, hp 0`",
+]
+observations = [
+    "run 5 (2026-11-22) passed, 95 s (evidence/dragon-pet-egg-2026-11-22/run5): five Q presses drank the potions, the sixth ran the egg's use callback (`egg used: red at x y z`), the stack was cleared the game's way; the server side spawned the Egg creature 1.5 blocks ahead of the player (`place red egg ... spawn 0 flags 0 box 0`), raised its hp 10000 times (`in the map, hp 1000000.0`), and the client put the body on (`body_define dragon_egg -> 0`, `body on (red)`): the shot shows the red scaled egg in front of the player",
+    "a second egg given while the first stood: Q ran the callback and it answered `egg refused: 1 of 1 eggs already out`; the stack stayed at one egg in slot 0",
+    "five hits of mouse1 (a level-1 warrior, 14 to 20 damage each) logged `hit 1 of 5` to `hit 5 of 5` on the server (each hit healed back to full) and `hit n` and a chip of 6 flakes on the client; the fifth told `broken`, the client threw 24 flakes and made the body 1e-4 blocks a voxel, 0.3 s later `broken, hp 0`, and the creature was `gone (broken)` a second after. Shot 06 shows the red pieces flying, shot 07 no egg, no loot on the ground and the xp bar at 0/50",
+    "the loader's body burst ran on the 1e-4 body (`creature body: burst 1 pieces`): nothing could be seen of it in the shots; the game's own burst of the egg's parts was kept off by the body",
+    "runs 1 to 4 (the log of each in its folder) failed for the probe's own reasons: the bag click does not use the item (it took the slot's stack, no callback), then the second egg went to slot 0 (the emptied potion slot), then an egg placed on the player's own feet cannot be seen; the egg is now set down 1.5 blocks ahead",
+    "not probed: the wobble itself (the offset calls return no error; the angle is a unit-tested function; the 0.8 s motion is not in any shot), the return of an unbroken egg (unit test only), another player's view, a joined client, Server.exe, the egg's hit by anything but the player",
+]
+
+[[confirms]]
+entry = "cube::GameController::useItem"
+observed = "the egg's use callback runs from the bag click and takes one egg from the stack"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dpe: A",
+    "console draconix:dragon egg give red",
+    "until dpe: have red",
+    "until dpe: press 1", "hold q 0.3", "until dpe: press 2", "hold q 0.3", "until dpe: press 3", "hold q 0.3", "until dpe: press 4", "hold q 0.3",
+    "until dpe: press 5", "hold q 0.3",
+    "until dpe: press 6", "hold q 0.3",
+    "until body on (red)", "wait 2", "shot 01-egg-placed",
+    "until dpe: used",
+    "console draconix:dragon egg give red",
+    "until dpe: have red 2",
+    "hold q 0.3",
+    "until egg refused", "shot 02-second-use-refused",
+    "hold mouse1 0.3", "until hit 1 of 5", "shot 03-hit-1",
+    "wait 3", "hold mouse1 0.3", "until hit 2 of 5", "shot 04-hit-2",
+    "wait 3", "hold mouse1 0.3", "until hit 3 of 5", "shot 05-hit-3",
+    "wait 3", "hold mouse1 0.3", "until hit 4 of 5", "wait 3", "hold mouse1 0.3", "until hit 5 of 5", "shot 06-break",
+    "until broken, hp 0", "wait 4", "shot 07-after",
+    "until dpe: done"
+]
+log_expect = { latest = ["egg item Red Dragon Egg defined", "egg used: red", "place red egg", "in the map", "body on (red)", "egg refused", "hit 1 of 5", "hit 5 of 5", "broken, hp 0"] }
+log_reject = { latest = ["FAULTED", "item_on_use", "hp not raised"] }
+# The 75 s wait before the stack check: the refusal
+# changes no value, and the check must come after the second use and the hits.
+script = """
+log dpe: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 180
+log dpe: A
+wait 60 until value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+log dpe: have red
+log dpe: press 1
+wait 30 until value i32 == 4 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dpe: press 2
+wait 30 until value i32 == 3 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dpe: press 3
+wait 30 until value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dpe: press 4
+wait 30 until value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dpe: press 5
+wait 30 until value i32 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dpe: press 6
+wait 60 until value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+log dpe: used
+wait 60 until value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 5
+log dpe: have red 2
+wait 75
+expect - value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 5
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dpe: stack kept
+wait 15
+log dpe: done
+wait 2
+"""

@@ -1,4 +1,4 @@
--- weapon_swap_proto, client side (task 8.2b of add-skills-unleashed, probe weapon-swap).
+-- weapon_swap_proto, client side (probe weapon-swap).
 -- The player's right weapon is equipment slot 7 (Creature+0xAA8, 0x118 bytes: type, sub_type, ..., material at +0xD). The bar and
 -- the attack mode are read from it every frame, and the model is drawn from it, so writing sub_type 6 makes a bow of whatever
 -- weapon the player holds. The game saves the player from save_character (every 60 s in a world, on leaving it, on disconnect):
@@ -70,7 +70,7 @@ kyubu.info("weapon_swap_proto: bar site " .. (id_bar and "hooked" or ("FAILED: "
 
 -- The save is not detoured: the 60 s autosave runs save_character on a worker thread, which takes the World's lock for the copy,
 -- and a Lua detour that waits for that lock with the Lua state in its hand freezes the game (the main thread holds the lock and
--- waits for the Lua state: seen in play on 2026-10-12). cube::GameController::saveCopiedSite is inside save_character, after the
+-- waits for the Lua state: seen in play). cube::GameController::saveCopiedSite is inside save_character, after the
 -- copy and the World's unlock: EBX is the copy that is about to be written, [EBP+0xC] the player it was made of.
 ffi.cdef("unsigned long GetCurrentThreadId(void);")
 local frame_thread = nil

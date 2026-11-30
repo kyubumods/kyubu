@@ -1,4 +1,4 @@
-// The player_shots primitive (openspec add-skills-unleashed-multiplayer 10.9, design D16; docs/game-api.md, shot_take and
+// The player_shots primitive (docs/game-api.md, shot_take and
 // projectile_push). Server.exe only.
 //
 // A joined client sends each projectile it shoots as packet 9: the 0x70-byte cube::Projectile, with the client's start, direction,

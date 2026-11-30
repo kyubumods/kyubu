@@ -1,0 +1,48 @@
+# Written 2026-11-15 for task 5.4 of add-structure-generation. Question: do worldgen_ground_height and worldgen_site answer in the
+# game as task 2.4's probe (worldgen-site-0720) found: the block at the ground solid and the one above not, the terrain answer
+# equal to the column's on plain columns (column top floor(terrainHeight) + 1), the same terrain answer for a column asked from
+# its own zone and from a neighbour, and the site's cell equal to the zone's own copy? mods-dev/worldgen_ground_proto asks 100
+# columns per zone both ways, the four neighbours' columns with the terrain flag, and the site. Replay:
+# kyubu-mapping/tmp/fast_replay.sh worldgen-ground-0720 <out>.
+id = "worldgen-ground-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself",
+    "the zones around the player are generated; the proto asks the ground of 100 columns per zone and the site, then logs a verdict after 9 zones",
+]
+observations = [
+    "run 1 (evidence/worldgen-ground-2026-11-15/run1) passed; zone 32800 32800 came twice with other heights, which run 2 explains: the first event is another seed's world",
+    "run 2 (run2) passed: 9 zones of seed 1234 (and one of seed 44330036 first, before testworld); on 900 columns the block at worldgen_ground_height is solid and the one above not (broken 0)",
+    "column ground minus terrain ground (floor(terrainHeight) + 1): 0 on 445 of 900 columns (plain ground), 1 to 64 above it on 405 (trees, rocks, houses), 1 to 7 below it on 48 (cliffs and rivers cut later)",
+    "the terrain answer for a column was the same asked from its own zone and from a neighbouring zone, generated before or after, 1,700 of 1,700; no column of a neighbour was refused (all in region 512 512); a column of another zone without the flag gave 'outside' 36 of 36",
+    "from sim.tick both calls refused with KY_E_PHASE ('only inside worldgen.zone'); worldgen_site answered 'unavailable' (cube::Region.records a candidate)",
+    "run 3 (run3), after the raise of cube::Region.records and place_category_id: passed; worldgen_site answered 9 of 9, its cell kind and style equal to the zone's own copy (+0x78, +0x79) 9 of 9; records: 1 (settlement) x3 (zones 32800 32800, 32801 32800, 32800 32801 of testworld, and 32801 32801 after the verdict), 14 x3, 2 x2, 5 (ruins) x1 (zone 32800 32800 of the first world, seed 44937511); every cell 0 (no dungeon near the spawn); the ground figures as in run 2 (900 of 900, 1,700 of 1,700)",
+]
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_ground_proto"]
+input = ["until worldgen_ground: server: site:"]
+log_expect = { latest = ["worldgen: installed at cube::World::zoneGeneratedSite", "worldgen_ground: server: verdict:", "broken 0", "differ 0;", "outside the event: ground nil only inside worldgen.zone", "calls answered (nil); cell same as the zone's copy", "differ 0; kinds"] }
+log_reject = { latest = ["worldgen_ground: server: error", "worldgen_ground: client: error"] }
+script = """
+log worldgen-ground: script up
+wait world
+log worldgen-ground: world entered
+trace add cube::World::terrainHeight
+trace add cube::World::generateHouse
+trace start
+wait 200 until calls cube::World::terrainHeight >= 100
+trace stop
+trace report
+expect cube::World::terrainHeight calls cube::World::terrainHeight >= 100
+log worldgen-ground: done
+"""
+
+[[confirms]]
+entry = "cube::World::terrainHeight"
+observed = "run 2: called by the loader with no zone for 9 zones' 500 columns each; 76,727 calls traced after the world was entered (the game's and the loader's); same answer from every zone"

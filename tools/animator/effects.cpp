@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "emtweaks/src/flakes.hpp"      // EMTweaks' flakes: their motion and plates, as the game draws them
 #include "emtweaks/src/shockwave.hpp"   // EMTweaks' ring: its age, fade and cells, as the game draws them
 #include "particles.h"                                      // marker_times
 
@@ -398,6 +399,7 @@ EffectPlan plan_effects(const Rig& rig, const Clip& clip, float length_ms, const
     };
     for (const Shockwave& w : rig.shockwaves) plan.rings.push_back(starts(w.parent, w.steps, w.at));
     for (const Pillars& p : rig.pillars) plan.pillars.push_back(starts(p.parent, p.steps, p.at));
+    for (const FlakeSet& f : rig.flake_sets) plan.flakes.push_back(starts(f.parent, f.steps, f.at));
     return plan;
 }
 
@@ -418,9 +420,89 @@ float pillar_out(float rise_ms, float hold_ms, float sink_ms, float age_ms) {
     return 0;
 }
 
+std::vector<PillarStart> pillar_starts(const Rig& rig, size_t e, const EffectStart& st) {
+    std::vector<PillarStart> out;
+    if (e >= rig.pillars.size()) return out;
+    const Pillars& p = rig.pillars[e];
+    const float block = rig.particles.block;
+    for (int i = 0; i < p.count; ++i) {
+        const uint32_t number = st.index * static_cast<uint32_t>(kMaxPillars) + static_cast<uint32_t>(i);
+        // its foot: evenly over the ring of `radius`, drawn again while it falls in `clear`
+        Rng where(p.seed, e, number, 1);
+        float r = 0, a = 0, foot[3] = {0, 0, 0};
+        bool found = false;
+        for (int k = 0; k < kSpotTries && !found; ++k) {
+            r = std::sqrt(lerp(p.radius.lo * p.radius.lo, p.radius.hi * p.radius.hi, where.next()));
+            a = 2 * kPi * where.next();
+            const float local[3] = {r * std::cos(a) * block, 0, r * std::sin(a) * block};
+            st.frame.apply(local, foot);
+            const float x = foot[0] / block, y = foot[1] / block;
+            found = !p.has_clear || !(x >= p.clear[0] && x <= p.clear[2] && y >= p.clear[1] && y <= p.clear[3]);
+        }
+        if (!found) continue;
+        Rng own(p.seed, e, number, 2);
+        PillarStart ps;
+        LivePillar& q = ps.pillar;
+        q.effect = e;
+        q.number = number;
+        q.width = lerp(p.width, own.next());
+        q.height = lerp(p.height, own.next());
+        const float delay = lerp(p.delay, own.next());
+        ps.hold_ms = lerp(p.hold_ms, own.next());
+        q.lean = p.lean * own.next();
+        const float turn = p.turn * (2 * own.next() - 1) * kPi / 180;
+        const float mix = own.next();
+        ps.start_ms = (p.wave > 0 ? r / p.wave * 1000 : 0) + delay;
+        q.out = 1;
+        // its axes in the frame: turned about +y by its angle round the centre and its own turn, then leaned out from the centre
+        const float yaw = a + turn;
+        const float x0[3] = {std::cos(yaw), 0, std::sin(yaw)}, y0[3] = {0, 1, 0}, z0[3] = {-std::sin(yaw), 0, std::cos(yaw)};
+        const float k[3] = {std::sin(a), 0, -std::cos(a)};   // up x out: turning about it leans +y towards (cos a, 0, sin a)
+        const float* own_axes[3] = {x0, y0, z0};
+        for (int j = 0; j < 3; ++j) {
+            float leaned[3];
+            about(k, q.lean * kPi / 180, own_axes[j], leaned);
+            turn_unit(st.frame, leaned, q.axes[j]);
+            turn_unit(st.frame, own_axes[j], q.flat[j]);
+        }
+        for (int j = 0; j < 3; ++j) {
+            q.foot[j] = foot[j];
+            q.rgb[j] = p.has_color_random ? lerp(p.color[j], p.color_random[j], mix) : p.color[j];
+        }
+        out.push_back(ps);
+    }
+    return out;
+}
+
+void pillar_grids(const Rig& rig, const LivePillar& q, PillarGrid& stack, PillarGrid& rubble) {
+    stack = PillarGrid{};
+    rubble = PillarGrid{};
+    if (q.effect >= rig.pillars.size()) return;
+    const Pillars& p = rig.pillars[q.effect];
+    const float low = -0.5f * q.width * std::tan(q.lean * kPi / 180);
+    const float length = q.height - low;
+    const float cell = std::max({p.cell, q.width / kMaxAcross, length / kMaxUp});
+    const int w = std::max(2, rounded(q.width / cell));
+    const int up = std::max(2, rounded(length / cell));
+    const int under = std::clamp(rounded(-low / cell), 0, up - 2);
+    Rng r(p.seed, q.effect, q.number, 3);
+    Voxels v;
+    build_stack(p, q.rgb, r, w, up, under, v);
+    for (int i = 0; i < 3; ++i) stack.n[i] = v.n[i];
+    stack.c = v.c;
+    stack.cell = cell;
+    stack.low = low;
+    stack.rise = static_cast<float>(up) * cell;
+    build_rubble(p, q.rgb, r, w, v);
+    for (int i = 0; i < 3; ++i) rubble.n[i] = v.n[i];
+    rubble.c = v.c;
+    rubble.cell = cell;
+    rubble.low = 0;
+    rubble.rise = static_cast<float>(kRubbleUp) * cell;
+}
+
 LiveEffects live_effects(const Rig& rig, const EffectPlan& plan, float time_ms, bool wrap) {
     LiveEffects live;
-    const float block = rig.particles.block;
     for (size_t e = 0; e < plan.rings.size() && e < rig.shockwaves.size(); ++e) {
         const Shockwave& w = rig.shockwaves[e];
         for (const EffectStart& st : plan.rings[e]) {
@@ -445,50 +527,10 @@ LiveEffects live_effects(const Rig& rig, const EffectPlan& plan, float time_ms, 
         for (const EffectStart& st : plan.pillars[e]) {
             const float ms = since(st, time_ms, plan.length_ms, wrap);
             if (ms < 0) continue;
-            for (int i = 0; i < p.count; ++i) {
-                const uint32_t number = st.index * static_cast<uint32_t>(kMaxPillars) + static_cast<uint32_t>(i);
-                // its foot: evenly over the ring of `radius`, drawn again while it falls in `clear`
-                Rng where(p.seed, e, number, 1);
-                float r = 0, a = 0, foot[3] = {0, 0, 0};
-                bool found = false;
-                for (int k = 0; k < kSpotTries && !found; ++k) {
-                    r = std::sqrt(lerp(p.radius.lo * p.radius.lo, p.radius.hi * p.radius.hi, where.next()));
-                    a = 2 * kPi * where.next();
-                    const float local[3] = {r * std::cos(a) * block, 0, r * std::sin(a) * block};
-                    st.frame.apply(local, foot);
-                    const float x = foot[0] / block, y = foot[1] / block;
-                    found = !p.has_clear || !(x >= p.clear[0] && x <= p.clear[2] && y >= p.clear[1] && y <= p.clear[3]);
-                }
-                if (!found) continue;
-                Rng own(p.seed, e, number, 2);
-                LivePillar q;
-                q.effect = e;
-                q.number = number;
-                q.width = lerp(p.width, own.next());
-                q.height = lerp(p.height, own.next());
-                const float delay = lerp(p.delay, own.next()), hold = lerp(p.hold_ms, own.next());
-                q.lean = p.lean * own.next();
-                const float turn = p.turn * (2 * own.next() - 1) * kPi / 180;
-                const float mix = own.next();
-                const float start = (p.wave > 0 ? r / p.wave * 1000 : 0) + delay;
-                q.out = pillar_out(p.rise_ms, hold, p.sink_ms, ms - start);
-                if (q.out <= 0) continue;
-                // its axes in the frame: turned about +y by its angle round the centre and its own turn, then leaned out from the centre
-                const float yaw = a + turn;
-                const float x0[3] = {std::cos(yaw), 0, std::sin(yaw)}, y0[3] = {0, 1, 0}, z0[3] = {-std::sin(yaw), 0, std::cos(yaw)};
-                const float k[3] = {std::sin(a), 0, -std::cos(a)};   // up x out: turning about it leans +y towards (cos a, 0, sin a)
-                const float* own_axes[3] = {x0, y0, z0};
-                for (int j = 0; j < 3; ++j) {
-                    float leaned[3];
-                    about(k, q.lean * kPi / 180, own_axes[j], leaned);
-                    turn_unit(st.frame, leaned, q.axes[j]);
-                    turn_unit(st.frame, own_axes[j], q.flat[j]);
-                }
-                for (int j = 0; j < 3; ++j) {
-                    q.foot[j] = foot[j];
-                    q.rgb[j] = p.has_color_random ? lerp(p.color[j], p.color_random[j], mix) : p.color[j];
-                }
-                live.pillars.push_back(q);
+            for (PillarStart& ps : pillar_starts(rig, e, st)) {
+                ps.pillar.out = pillar_out(p.rise_ms, ps.hold_ms, p.sink_ms, ms - ps.start_ms);
+                if (ps.pillar.out <= 0) continue;
+                live.pillars.push_back(ps.pillar);
             }
         }
     }
@@ -522,6 +564,57 @@ Mesh pillar_mesh(const Rig& rig, const std::vector<LivePillar>& pillars) {
         build_rubble(p, q.rgb, r, w, v);
         corner_of(q.flat, corner);
         add_voxels(m, v, corner, q.flat, cell, (std::min(q.out, 1.0f) - 1) * static_cast<float>(kRubbleUp) * cell, 0, block, 2 * q.number + 2);
+    }
+    return m;
+}
+
+Mesh flake_mesh(const Rig& rig, const EffectPlan& plan, float time_ms, bool wrap) {
+    Mesh m;
+    const float block = rig.particles.block;
+    if (!(block > 0)) return m;
+    std::vector<flakes::Vertex> verts;
+    for (size_t e = 0; e < plan.flakes.size() && e < rig.flake_sets.size(); ++e) {
+        const FlakeSet& w = rig.flake_sets[e];
+        for (const EffectStart& st : plan.flakes[e]) {
+            const float ms = since(st, time_ms, plan.length_ms, wrap);
+            if (ms < 0) continue;
+            EmFlakesDef d = {};
+            d.size = sizeof d;
+            for (int k = 0; k < 3; ++k) {
+                d.pos[k] = static_cast<int64_t>(std::llround(double(st.frame.t[k]) / block * flakes::kUnitsPerBlock));
+                d.extent[k] = w.extent[k];
+            }
+            d.flags = w.ground ? EM_FLAKES_FLOOR : 0u;
+            d.count = w.count;
+            d.color_count = w.color_count;
+            std::copy(&w.colors[0][0], &w.colors[0][0] + 3 * kMaxFlakeColors, &d.colors[0][0]);
+            d.voxel_size = w.voxel;
+            d.cells_min = w.cells_min;
+            d.cells_max = w.cells_max;
+            d.speed = w.speed;
+            d.speed_random = w.speed_random;
+            d.lift = w.lift;
+            d.gravity = w.gravity;
+            d.drag = w.drag;
+            d.life = w.life;
+            d.spin = w.spin;
+            d.seed = w.seed + st.index * 7919u;
+            flakes::Effect fx;
+            std::string why;
+            if (!flakes::make_params(&d, &fx.p, &why)) continue;
+            flakes::make_flakes(fx.p, &fx.flakes, &fx.end);
+            fx.age = double(ms) / 1000.0;
+            if (fx.age >= fx.end) continue;
+            flakes::build_vertices(fx, verts);
+            for (const flakes::Vertex& v : verts) {
+                MeshVertex o;
+                o.x = v.x * block + st.frame.t[0];
+                o.y = v.y * block + st.frame.t[1];
+                o.z = v.z * block + st.frame.t[2];
+                o.color = v.argb;
+                m.tris.push_back(o);
+            }
+        }
     }
     return m;
 }

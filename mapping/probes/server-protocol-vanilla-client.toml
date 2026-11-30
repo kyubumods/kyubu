@@ -35,7 +35,7 @@ observed = "hooked by the mod, so not traced: the mod's log line shows the versi
 host = "Server.exe"
 setup = "menu"
 client = "join"
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 mods_on = ["Server.exe"]
 seconds = 300
 input = [
@@ -44,7 +44,7 @@ input = [
     "shot 01-refused",
 ]
 script = """
-log level_rework on Server.exe: a vanilla client is refused (task 8.3 of add-level-rework)
+log ascent on Server.exe: a vanilla client is refused (task 8.3 of add-level-rework)
 trace add @0x4255AC
 trace add @0x42556E
 trace start

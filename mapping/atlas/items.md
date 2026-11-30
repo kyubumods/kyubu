@@ -158,13 +158,19 @@ disenchant2.wav).
    [ModelLoader::itemModel](../../docs/game/items.md) (the part table is on the [creatures](creatures.md) page).
 5. **Crafting, adapting, enchanting.** Formulas are items of type FORMULA whose name is Formula: plus the product's
    name. The crafting screen (craftbutton, craftbar, the craft-*.png categories, craft.wav and craft-proc.wav) and the
-   adaption screen (paid in platinum coins) are drawn by their widgets; the code that consumes the ingredients is not
-   traced yet.
+   adaption screen (paid in platinum coins) are drawn by their widgets. `craft_item` (0x4709C0) takes the ingredients
+   and adds a copy of the recipe's result, level included; `cube::World::findFormula` (0x59CFF0) builds a recipe's
+   ingredients (all level 1) and `update_formula_list` (0x4A14C0) fills the six tabs. Neither reads the character's
+   level: it enters only as the level written into a recipe when it is taught.
    - Known formulas are a list of `cube::ItemData` records in the player style (Creature+0x1D28, list at +0x14).
    - [level_up_teach_formulas](../../docs/game/items.md) adds to it on each level-up:
      - potions and food: level mod 4 = 1 and 3, and level mod 5 = 1 to 4;
      - starter items at level 1, which depend on the class;
      - class armour or weapon formulas cycling with level mod 3, some with a random variant.
+   - Timing (read 2026-11-26, probe `ascent-pace-craft-0720`): the progress is a float at GameController+0x1000E78, -1 when
+     idle. `GameController::update` sets it to 0 while the craft button is held (0x48F1B7 to 0x48F1DD, copying the recipe to
+     +0x1000E7C), adds the frame's ms * 0.001 while the crafting preview is visible (0x48F1F2 to 0x48F20E, the product at
+     0x48F1FB) and calls `craft_item` at 1.0 (0x48F224), so a craft takes 1 s.
 6. **Saving.** The character, with its inventory and equipment, goes to Save/characters.db ([saves](saves.md)). The
    blob layout is decoded there:
    - equipment: 13 `cube::ItemData` copied raw;
@@ -172,7 +178,7 @@ disenchant2.wav).
    - known formulas: `cube::ItemData` records.
 
    The padding bytes of the saved items hold garbage.
-7. **Item levels in the level_rework mod** (add-level-rework, tasks 6.2 to 6.6; `Cube.exe` only, the `Server.exe` twins
+7. **Item levels in the ascent mod** (add-level-rework, tasks 6.2 to 6.6; `Cube.exe` only, the `Server.exe` twins
    are 8.x). The stored level word (+0x10) of an item the mod makes is `2000 + N`, N = 1 to 100 the mod level; a word
    below 2000 is a vanilla item. The mod reads it through these entries:
    - the generators ([item_generate](../../docs/game/items.md), item_generate_alt, item_generate_any) get N from the
@@ -218,12 +224,12 @@ disenchant2.wav).
   one place where a mod item could be given a model slot of its own (add-mod-loader 7.3).
 - [item_power](../../docs/game/items.md) and [can_equip_item](../../docs/game/items.md) (candidates): change how an
   item's level becomes power, and the equip gate. Note that can_equip_item computes the player's power inline rather
-  than through item_power. level_rework hooks item_power (a mod item returns its level N) and gates on a whole-number
+  than through item_power. ascent hooks item_power (a mod item returns its level N) and gates on a whole-number
   compare at can_equip_item_level_site.
 - [stat_scale](../../docs/game/items.md) (candidate, both builds): the one place where an item's level, upgrades and
   rarity become stats, so it is where a level rework converts item levels. It is also called by the character
   sheet's ratings, so a hook changes those too. It has a twin, stat_scale_eighth (0x4465F0), for item_crit, item_tempo
-  and one more getter. level_rework hooks both and tells the callers apart by return address (29 sites).
+  and one more getter. ascent hooks both and tells the callers apart by return address (29 sites).
 - The item getters (candidates, the table under Entry points): change one stat of one kind of item. They receive only
   the item, not who wears it, so a rule that depends on the wearer (its level, say) needs the caller's creature.
 - [cube::GameController::equipmentSlotUnderCursor](../../docs/game/items.md) (candidate, read statically 2026-10-17): the
@@ -233,6 +239,32 @@ disenchant2.wav).
   on the left hand while the right holds a two-handed weapon (bows too) bags that weapon. When the detour returns null, all
   of these do nothing. `GameController::update` asks it for the hovered item's info box, which a null hides. skills_unleashed
   returns null for both weapon slots while its bow is in the hand (task 8.10). Not replayed: the play-test checks it.
+
+- A consumable (type 1) whose sub_type the game does not know (07-20, probe `unknown-consumable-0720`, 2026-11-21): nothing
+  crashes. Without a mod it is named "+1" (item_name finds no dictionary key and leaves the base name empty), shows the
+  default model slot 0x34B (a purple mushroom; `ModelLoader::itemModel` sends sub_types above 9 to it), has no "HP +" line
+  (item_heal returns 0 outside 1 to 9), is stackable (same type, sub_type and level), is kept by a save and load, and using it
+  starts the eat mode (0x51) with no heal. Consumable sub_types 0 to 9 are the game's; 10 and above are free. The key
+  lookup (`0x59FBF0`) reads a `(type, sub_type)` map at World+0x800134: a mod could add its own key there instead of
+  hooking the name (not tried; task 2.3 used a hook on item_name instead).
+
+- A mod's name and model for an item the game does not know (07-20, probe `item-text-model-0720`, 2026-11-22): a detour on
+  `item_name` that calls the game's function and then overwrites the out wstring (`wstring_assign_cstr`) renames marked items
+  everywhere a name shows (bag tooltip, quick-item box); the " +N" after a consumable's name is added by the caller. A pet item
+  (type 19) gets the same treatment; the game builds a pet's name from its sub_type (entity type), not its material, so the
+  colour must come from the hook. A detour on `ModelLoader::itemModel` that returns `ModelLoader::get(slot)` gives the item a
+  model in the bag cells, tooltips, on the cursor, in the quick-item box and on the ground (the zone item draw at 0x42F910 calls
+  it at 0x42F970 and falls back to model index 0x95C on null). A mod's model slot numbers can change when a world loads (the id
+  map); read them again on `registry.remapped`. Not probed: the received line, shops, the ring menu.
+
+- Dropping an item on the ground (07-20, probe `world-drop-item-0720`, 2026-11-22): `cube::World::dropItem` (0x59AEB0, thiscall,
+  ret 0x14: item pointer, position pointer (three int64, 65,536 to the block), rotation, scale, the changed-zone
+  `std::set<Zone*>*`) appends a `ZoneItem` (0x148 bytes) to the zone's vector at Zone+0x30, lowers z to solid ground, replaces the
+  rotation with a random one, sets scale 1/14 times the argument, dropTime 500 to 799 (counts down in ms) and dropDay to the world
+  day, and inserts the zone into the set. A mod calls it from the `cube::World::worldStepSite` mid-hook, where the step's own set is
+  at EBP-0x2BE8; key E picks the item up like any other. The kill drop is `cube::World::dropLoot` (0x59B180, nine calls). A
+  joined client does not call it (the interaction drop is skipped when World+0xB4 is set). Not probed: the save and a joined
+  client seeing the item (server twin, task 8.1).
 
 ## Open questions
 
@@ -246,11 +278,10 @@ disenchant2.wav).
   item_generate_any is a front end for both. A kill's gear drop (1 kill in 10, via kill_drop_level_site) passes the
   victim's level, or one less by a coin flip; a spawn's loot list passes the Spawn's level (read statically; not reached on a dungeon visit). The store
   and the call in onMouseDown are not sources. The probes item-level-sites and item-level-sites-dungeon observed the
-  level argument equal to the creature level (61 and 60 for level-61 victims). With level_rework 6.6 the same sites
+  level argument equal to the creature level (61 and 60 for level-61 victims). With ascent 6.6 the same sites
   log `item level 61 -> 2061` (kills, and the dungeon at 0x5F6EC3). Open: which trigger made the dungeon's
   one call (through 0x5F6EBE), and where a chest's loot is rolled.
-- Crafting: the recipe table and the function that consumes the ingredients (from the craftbutton callback).
-  CubicExpansion's recipe hook is a lead (a station for each craft, ten stations; its recipes include its own
+- Crafting: the workstation check (in the preview widget's draw). CubicExpansion's recipe hook is a lead (a station for each craft, ten stations; its recipes include its own
   additions): see the leads in `kyubu-mapping/evidence/item-formulas-2026-10-01/README.md`.
 - Adaption and enchanting: what they change in the `cube::ItemData` (modifier? upgrades?). Upgrades count in the
   stats: the item getters pass [stat_scale](../../docs/game/items.md) the level plus 0.1 per upgrade (upgrade_count,
@@ -270,9 +301,9 @@ reconnaissance, reviewed 2026-09-30
 
 ## Level rework sites
 
-Sites of item levels that the `level_rework` mod uses or watches (change `add-level-rework`, design D5; tasks 6.x and 8.x). Addresses are
+Sites of item levels that the `ascent` mod uses or watches (change `add-level-rework`, design D5; tasks 6.x and 8.x). Addresses are
 `Cube.exe`, then `Server.exe`. Item 7 of the data flow above says what the mod does with them. The mod's tables are in
-the `level_rework` repository.
+the `ascent` repository.
 
 - **Where the game makes items.** The level word of a new item is the creature's, the dungeon's or the area's level N; the mod stores
   `2000 + N`.

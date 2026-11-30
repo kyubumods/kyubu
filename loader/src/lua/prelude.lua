@@ -224,8 +224,21 @@ local function make_api(handle, mod_id, side, trust)
     set = function(key, value) return K.config_set(handle, key, value) end,
   }
 
+  -- custom structure generators (docs/structures.md): fn(builder) lays one attempt; no game calls inside
+  local builder_mt = {}
+  builder_mt.__index = builder_mt
+  for _, name in ipairs({"attempt", "random", "piece", "connector", "place", "attach", "cap", "fits", "open", "fill", "prop", "fail"}) do
+    local f = K["structure_builder_" .. name]
+    builder_mt[name] = function(self, ...) return f(handle, self.__b, ...) end
+  end
+  api.structure_register = function(id, fn)   -- (own structure id, fn(builder) or nil for the grower) -> true, or nil and the reason
+    if fn == nil then return K.structure_register(handle, id, nil) end
+    if type(fn) ~= "function" then error("kyubu.structure_register: the generator must be a function or nil", 2) end
+    return K.structure_register(handle, id, function(b) return fn(setmetatable({__b = b}, builder_mt)) end)
+  end
+
   -- console & UI
-  api.command = function(name, help, fn) return K.register_command(handle, name, help or "", fn) end
+  api.command =function(name, help, fn) return K.register_command(handle, name, help or "", fn) end
   api.ui = K.ui
 
   -- full trust only: hooks, patches, raw memory writes
@@ -302,9 +315,33 @@ local function make_api(handle, mod_id, side, trust)
       creature_body_play = function(c, clip, o) return K.creature_body_play(handle, c, clip, o) end, -- (c, clip, {start =, loop =, fade =}) -> true
       creature_body_offset = function(c, part, ch, v, group) return K.creature_body_offset(handle, c, part, ch, v, group) end, -- (c, "head", "rot", {x, y, z}, group) -> true; (c) clears
       creature_body_weight = function(c, group, w) return K.creature_body_weight(handle, c, group, w) end, -- (c, group, weight) -> true
+      creature_body_rate = function(c, rate) return K.creature_body_rate(handle, c, rate) end, -- (c, 0 to 8) -> true; stays until set again
       creature_body_read = function(c) return K.creature_body_read(handle, c) end, -- (c) -> {clip, time, fade_left, loop, markers = {...}}
       creature_body_point = function(c, piece, p, clip, t) return K.creature_body_point(handle, c, piece, p, clip, t) end, -- (c, piece, {x, y, z}, clip, ms) -> x, y, z in blocks
       creature_give_item = function(c, item) return K.creature_give_item(handle, c, item) end, -- (c, {type, sub_type, level, rarity, material, modifier}) -> true
+      item_define = function(def) return K.item_define(handle, def) end, -- ({type, sub_type, material?, name?, model?}) -> true; a consumable (sub_type 10+) or pet item key
+      world_drop_item = function(item, x, y, z) return K.world_drop_item(handle, item, x, y, z) end, -- (item, x, y, z in units) -> true; server side, inside a World step
+      creature_combat_target = function(c) return K.creature_combat_target(handle, c) end, -- (c) -> the id the combat AI targets, 0 for none; server side (also c:combat_target())
+      creature_box_set = function(c, x, y, z) return K.creature_box_set(handle, c, x, y, z) end, -- (c, x, y, z in blocks, each 0.05 to 64) -> true; the creature's own side (also c:set_box(x, y, z))
+      creature_pet_item_equip = function(c, item) return K.creature_pet_item_equip(handle, c, item) end, -- (c, {type = 19, sub_type, level, rarity, material, modifier}) -> true; the old pet item goes to the bags whole (also c:equip_pet(item))
+      creature_pet_item_get = function(c) return K.creature_pet_item_get(handle, c) end, -- (c) -> {type, sub_type, rarity, material, modifier, level}; type 0 is an empty pet slot (also c:pet_item())
+      pet_ride_rule = function(entity_type, fn) return K.pet_ride_rule(handle, entity_type, fn) end, -- (entity_type, fn({race, pet_id, pet}) -> may ride) -> true; fn nil removes it; client side
+      creature_stamina_get = function(c) return K.creature_stamina_get(handle, c) end, -- (c) -> the player's stamina bar, 0 to 1; client side
+      creature_stamina_set = function(c, value) return K.creature_stamina_set(handle, c, value) end, -- (c, 0 to 1) -> true; the game refills it each step; client side
+      creature_list = function(q) return K.creature_list(handle, q) end,    -- ({hostile_mask?, pos?, radius?}?) -> creatures by id
+      creature_threat_list = function(c) return K.creature_threat_list(handle, c) end, -- (c) -> {{id, value}, ...} c is angry at
+      creature_threats_on = function(c, radius) return K.creature_threats_on(handle, c, radius) end, -- (c, blocks?) -> who holds threat for c
+      creature_threat_set = function(c, id, value) return K.creature_threat_set(handle, c, id, value) end, -- -> true; the owning side
+      creature_threat_erase = function(c, id) return K.creature_threat_erase(handle, c, id) end, -- -> true; the owning side
+      creature_hp_multiplier_set = function(c, m) return K.creature_hp_multiplier_set(handle, c, m) end, -- -> true; the owning side
+      creature_name_get = function(c) return K.creature_name_get(handle, c) end, -- (c) -> the name
+      creature_name_set = function(c, name) return K.creature_name_set(handle, c, name) end, -- (c, up to 15 bytes) -> true
+      creature_equipment_get = function(c, slot) return K.creature_equipment_get(handle, c, slot) end, -- (c, 0 to 12) -> an item table
+      creature_stats_get = function(c) return K.creature_stats_get(handle, c) end, -- (c) -> { damage, armor, resistance, riding_speed }
+      creature_is_enemy = function(a, b) return K.creature_is_enemy(handle, a, b) end, -- (a, b) -> boolean
+      creature_xp_add = function(c, amount) return K.creature_xp_add(handle, c, amount) end, -- (c, amount) -> true; the owning side
+      creature_name_tag_rule = function(fn) return K.creature_name_tag_rule(handle, fn) end, -- (fn(text, {id, creature}) -> line or nil) -> true; fn nil removes it; client side
+      item_on_use = function(key, fn) return K.item_on_use(handle, key, fn) end, -- ({type = 1, sub_type, material?}, fn(use) -> take) -> true; fn nil removes it
       ability_get = function(c) return K.ability_get(handle, c) end,        -- (c) -> { number, id, elapsed_ms }; number 0 is "in no ability" (also c:ability())
       ability_cooldown = function(c, a) return K.ability_cooldown(handle, c, a) end, -- (c, number or id) -> ms left, 0 for none (also c:cooldown(a))
       ability_cooldown_set = function(c, a, ms) return K.ability_cooldown_set(handle, c, a, ms) end, -- (c, number or id, ms) -> true; 0 gives it back, on Server.exe the admission too (also c:set_cooldown(a, ms))
@@ -318,21 +355,76 @@ local function make_api(handle, mod_id, side, trust)
       animation_define_from_text = function(name, text) return K.animation_define_from_text(handle, name, text) end, -- (name, text) -> true, or nil and the errors
       animation_preview = function(clip, t_ms) return K.animation_preview(handle, clip, t_ms) end, -- (clip id, ms) -> true, or nil and why
       animation_preview_clear = function() return K.animation_preview_clear(handle) end,         -- () -> true
-      -- the UI scene tree and the render device: client side, main thread, read only
+      -- the UI scene tree and the render device: client side, main thread
       ui_node_find = function(name, nth) return K.ui_node_find(handle, name, nth) end,  -- (name, nth = 0) -> { node, parent, name, children, depth, colour }, or nil and why
       ui_node_get = function(node) return K.ui_node_get(handle, node) end,             -- (node address, nil: the root) -> the same table, or nil and why
       ui_node_child = function(node, index) return K.ui_node_child(handle, node, index) end, -- (node address, index) -> the child's table, or nil and why
+      ui_node_game = function(key) return K.ui_node_game(handle, key) end, -- (a node the game keeps, by name) -> the node table, or nil and why
+      ui_node_clone = function(node, parent) return K.ui_node_clone(handle, node, parent) end, -- (node, parent or nil: the root) -> the copy's address, or nil and why
+      ui_node_set_parent = function(node, parent) return K.ui_node_set_parent(handle, node, parent) end, -- (node, parent or nil: the root) -> true, or nil and why
+      ui_node_set_visible = function(node, visible) return K.ui_node_set_visible(handle, node, visible) end, -- (node, boolean) -> true, or nil and why
+      ui_node_set_text = function(node, child, text) return K.ui_node_set_text(handle, node, child, text) end, -- (node, child name or nil, text) -> true, or nil and why
+      ui_node_transform_get = function(node) return K.ui_node_transform_get(handle, node) end, -- (node) -> { x, y, scale_x, scale_y, left, top, width, height }, or nil and why
+      ui_node_transform_set = function(node, t) return K.ui_node_transform_set(handle, node, t) end, -- (node, the pairs to write) -> true, or nil and why
+      ui_node_stretch = function(node, add_width, add_height) return K.ui_node_stretch(handle, node, add_width, add_height) end, -- (node, add_width, add_height = 0) -> true, or nil and why
+      ui_text_style_get = function(node) return K.ui_text_style_get(handle, node) end, -- (node) -> { pixel_size, outline, centre }, or nil and why
+      ui_text_style_set = function(node, t) return K.ui_text_style_set(handle, node, t) end, -- (node, { pixel_size, outline, centre }) -> true, or nil and why
+      ui_node_cursor = function(node) return K.ui_node_cursor(handle, node) end, -- (widget node) -> x, y in the widget's frame, or nil and why
+      ui_node_on_click = function(node, fn) return K.ui_node_on_click(handle, node, fn) end, -- (widget node, fn(node)) -> handle, or nil and why
+      ui_widget_create = function(parent, fn) return K.ui_widget_create(handle, parent, fn) end, -- (parent or nil, fn(draw)) -> node, handle; or nil and why
+      ui_text_draw = function(t) return K.ui_text_draw(handle, t) end, -- ({ text, x, y, size, outline, rgba, centre_x, centre_y }) inside a widget draw -> true, or nil and why
+      ui_text_width = function(text, size) return K.ui_text_width(handle, text, size) end, -- (text, size) -> pixels, or nil and why
+      title_item_add = function(label, fn) return K.title_item_add(handle, label, fn) end, -- (label, fn()) -> handle, or nil and why
+      title_items_hide = function(hidden) return K.title_items_hide(handle, hidden) end, -- (boolean) -> true, or nil and why
+      ui_remove = function(id) return K.ui_remove(handle, id) end, -- (handle) -> true, or nil and why
       render_get = function() return K.render_get(handle) end,                        -- () -> { device = address, width =, height = }, or nil and why
       -- the game's own particle effects: client side
-      particle_spawn = function(t) return K.particle_spawn(handle, t) end,           -- ({pos = {x, y, z}, type, count, scale, spreading, accel, color}) -> true, or nil and why
+      particle_spawn = function(t) return K.particle_spawn(handle, t) end,           -- ({pos = {x, y, z}, type, count, scale, spreading, accel, color, collide, life_ms, life_jitter_ms, scale_end, drag, rise, seek = {target, speed, reach, shrink}}) -> true, or nil and why
+      -- sounds, the sound and music options and the camera: client side
+      sound_play = function(name, opts) return K.sound_play(handle, name, opts) end, -- (file name, {pos, volume, pitch, range} or nil) -> true, or nil and why
+      sound_play_game = function(id, opts) return K.sound_play_game(handle, id, opts) end, -- (game sound id, {pos, volume, pitch} or nil) -> true, or nil and why
+      option_get = function(name) return K.game_option_get(handle, name) end,         -- ("sound_volume" or "music_volume") -> 0 to 100
+      -- creature visuals: client side; what is drawn only
+      creature_set_tint = function(c, rgb) return K.creature_set_tint(handle, c, rgb) end, -- (c, {r, g, b} or nil) -> true, or nil and why
+      creature_marker_set = function(c, slot, max_scale) return K.creature_marker_set(handle, c, slot, max_scale) end, -- (c, model slot or nil, max_scale) -> true, or nil and why
+      creature_pose_freeze = function(c, on) return K.creature_pose_freeze(handle, c, on) end, -- (c, boolean) -> true, or nil and why
+      creature_copy_set = function(c, t, id) return K.creature_copy_set(handle, c, t, id) end, -- (c, {pos, yaw, color, opacity, mode, mode_ms}, id or nil) -> id, or nil and why
+      creature_copy_remove = function(id) return K.creature_copy_remove(handle, id) end, -- (id) -> true, or nil and why
+      area_plus_levels_set = function(levels) return K.area_plus_levels_set(handle, levels) end, -- ({a, b, c, d} or nil) -> true
+      item_use_rule = function(fn) return K.item_use_rule(handle, fn) end, -- (fn(query) -> "no" | "yes" | nil, or nil) -> true; client
+      item_equip_rule = function(fn) return K.item_equip_rule(handle, fn) end, -- (fn(query) -> "no" | "yes" | "class" | nil, or nil) -> true; client
+      creature_recipe_count = function(c) return K.creature_recipe_count(handle, c) end, -- (c) -> n; client
+      creature_recipe_get = function(c, index) return K.creature_recipe_get(handle, c, index) end, -- (c, index from 0) -> item
+      creature_recipe_set = function(c, index, item) return K.creature_recipe_set(handle, c, index, item) end, -- (c, index, item) -> true
+      net_disconnect = function(connection) return K.net_disconnect(handle, connection) end, -- (connection) -> true; server
+      creature_part_transform = function(c, part) return K.creature_part_transform(handle, c, part) end, -- (c, part) -> { matrix, pos, model_size, hand_scale, weapon_scale, look_pitch }, or nil and why
+      camera_get = function() return K.camera_get(handle) end,                        -- () -> { eye, focus, forward, rotation }, or nil and why
+      -- the time of day of the side's World, milliseconds from midnight
+      world_time_get = function() return K.world_time_get(handle) end,
+      world_time_set = function(ms) return K.world_time_set(handle, ms) end,          -- (ms) -> true; a joined client's is refused
       -- point lights (models, particles and the ground): client side
       light_spawn = function(t) return K.light_spawn(handle, t) end,                 -- ({pos = {x, y, z}, radius, color = {r, g, b}, life_ms, fade_ms}) -> id, or nil and why
       light_set = function(id, t) return K.light_set(handle, id, t) end,             -- (id, the same table) -> true, or nil and why
       light_remove = function(id) return K.light_remove(handle, id) end,             -- (id) -> true, or nil and why
       world_block = function(x, y, z) return K.world_block(handle, x, y, z) end,    -- (x, y, z blocks) -> type, r, g, b; nil, "unknown" outside loaded zones
+      -- the zone being generated, inside a worldgen.zone handler only (on the zone thread)
+      worldgen_block_get = function(x, y, z) return K.worldgen_block_get(handle, x, y, z) end,   -- (x, y, z) -> type, r, g, b; nil, "outside"
+      worldgen_block_set = function(x, y, z, t, r, g, b) return K.worldgen_block_set(handle, x, y, z, t, r, g, b) end,   -- -> true; nil, "outside"
+      worldgen_blocks_get = function(cells) return K.worldgen_blocks_get(handle, cells) end,   -- {x, y, z, ...} -> {type, r, g, b, ...}; nil, why
+      worldgen_blocks_set = function(cells) return K.worldgen_blocks_set(handle, cells) end,   -- {x, y, z, type, r, g, b, ...} -> written; nil, why
+      worldgen_fill = function(x0, y0, z0, x1, y1, z1, t, r, g, b) return K.worldgen_fill(handle, x0, y0, z0, x1, y1, z1, t, r, g, b) end,   -- box min <= c < max -> written, clipped
+      worldgen_stamp = function(m, x, y, z, rot, o) return K.worldgen_stamp(handle, m, x, y, z, rot, o) end,   -- ({size_x, size_y, size_z, voxels = r g b type bytes}, x, y, z, quarter turns, {air, interior}) -> written, clipped
+      worldgen_object_add = function(t) return K.worldgen_object_add(handle, t) end,   -- ({type, pos = world units, rotation, box = {x, y, z}, state}) -> index; nil, "outside"
+      worldgen_light_add = function(t) return K.worldgen_light_add(handle, t) end,     -- ({type, pos, scale, rotation, color = {r, g, b}, lit, support, sway}) -> true; nil, "outside"
+      worldgen_spawn_add = function(t) return K.worldgen_spawn_add(handle, t) end,     -- ({type, hostile, level, pos, rotation, radius, flags, power_base}) -> creature id; nil, "outside" (server side)
+      worldgen_ground_height = function(x, y, terrain) return K.worldgen_ground_height(handle, x, y, terrain) end,   -- (x, y blocks, terrain?) -> z of the top solid block; nil, "outside"
+      worldgen_site = function() return K.worldgen_site(handle) end,                   -- () -> {dungeon, palace, settlement, ruins, claimed, flags, cell_kind, cell_style, cell_level, cell_power, record_kind, structure}
+      -- mods' structures: on the game thread, or inside worldgen.zone
+      structure_find = function(id, x, y, r) return K.structure_find(handle, id, x, y, r) end,   -- (id or nil, x, y, radius blocks) -> { {id, x, y, z, unchecked}, ... } nearest first
+      structure_layout = function(id, x, y) return K.structure_layout(handle, id, x, y) end,     -- (id, anchor x, y) -> {failed, box_min, box_max, props, fills, pieces = { {name, x, y, z, rotation, box_min, box_max} }}
       -- a hit through the game's own hitCreature, inside a World step (sim.world_step): armor, the number, kills, XP, threat
       creature_hit = function(a, c, t) return K.creature_hit(handle, a, c, t) end, -- (attacker or nil, target, {damage, stun_ms, knock = {x, y, z}, magic}) -> landed
-      hit = function(a, c, t) return K.creature_hit(handle, a, c, t) end,          -- the same: design D11's game.hit
+      hit = function(a, c, t) return K.creature_hit(handle, a, c, t) end,          -- the same: game.hit
     }
   end
   return api

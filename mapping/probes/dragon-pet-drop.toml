@@ -1,0 +1,82 @@
+# Task 5.2 of add-dragon-pet (D2, D3): a killed dragon drops an egg of its colour. Native replay (fast_replay.sh) with mods-dev/auto_enter and the
+# draconix mod built (`ninja draconix` in toolchains/kyubu-mingw-c). `dragon egg 1` sets the egg chance to 1 (the default is 0.20);
+# `dragon spawn <colour> 20 wake 1` puts a dragon 30 blocks ahead that one player wakes; walking north wakes it; `dragon hurt 200` (a hit of twice its full hp: the game's defence leaves a few hp of one of 100 %) waits until a dragon is engaged, then takes all
+# its hp with a hit of the player's at the next tick; the server side then sees the creature gone with a player near, rolls once, and queues
+# the egg for the next World step (world_drop_item). Key E picks it up. P is the player's cube::Creature, [[@0x76B1C8] + 0x8006D0]; the seed's
+# consumable bag holds 5 Life Potions in slot 0, so the red egg lands in slot 1 and the black egg (another sub_type) in slot 2; a slot's count word
+# is [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C x slot, its item (type, sub_type) at + 4, + 5.
+id = "dragon-pet-drop"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself; the client side defines the two egg items at lifecycle.register",
+    "dragon egg 1; dragon spawn red 20 wake 1; hold w; dragon hurt 200 kills it once it is engaged",
+    "the server side logs `egg roll ... an egg drops (red dragon)` and `egg dropped: red at x y z` from sim.world_step",
+    "the player walks to the egg and presses E: the consumable bag's slot 1 holds type 1, sub_type 64, one item",
+    "the same with a black dragon: sub_type 65 in slot 2; screenshots of the egg on the ground and of the bags with both names",
+]
+observations = [
+    "run 3 (2026-11-22) passed, 90 s (evidence/dragon-pet-egg-drop-2026-11-22/run3): egg chance 1.00; a red dragon (level 20) killed by dragon hurt 200 rolled 0.880 and the egg was dropped at its place at the first World step (8396928.0 8396951.8 220.5); E picked it up (consumable slot 1: type 1, sub_type 64, count 1; 'YOU RECEIVE RED DRAGON EGG +1'); the black dragon the same (8396928.0 8397008.0 224.5, slot 2: sub_type 65, count 1)",
+    "runs 1 and 2 failed for the probe's own reasons: a hit of 100 % of the full hp leaves about 5 hp (4131 -> 5.5; the game's defence), and a hurt sent while the dragon slept was lost; `dragon hurt` now waits for an engaged dragon and takes up to 1000 %",
+    "screenshots 03 to 05: both eggs in the bags with their models and names ('BLACK DRAGON EGG +1' in the tooltip)",
+    "not probed: the default 20 % in game, a joined client, Server.exe",
+]
+
+[[confirms]]
+entry = "cube::World::dropItem"
+observed = "the mod's world_drop_item put the egg on the ground where a dragon died, from sim.world_step"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dpd: A",
+    "console draconix:dragon egg 1",
+    "until egg chance 1.00",
+    "console draconix:dragon spawn red 20 wake 1",
+    "until red body on dragon",
+    "hold w 1",
+    "console draconix:dragon hurt 200",
+    "until egg dropped: red", "shot 01-red-egg-on-ground",
+    "hold w 0.5", "hold e 0.2", "hold w 0.5", "hold e 0.2", "hold w 0.5", "hold e 0.2", "hold w 0.5", "hold e 0.2", "hold w 0.5", "hold e 0.2", "hold w 0.5", "hold e 0.2",
+    "until dpd: red picked",
+    "console draconix:dragon spawn black 20 wake 1",
+    "until black body on dragon",
+    "hold w 1",
+    "console draconix:dragon hurt 200",
+    "until egg dropped: black", "shot 02-black-egg-on-ground",
+    "hold w 0.5", "hold e 0.2", "hold w 0.5", "hold e 0.2", "hold w 0.5", "hold e 0.2", "hold w 0.5", "hold e 0.2", "hold w 0.5", "hold e 0.2", "hold w 0.5", "hold e 0.2",
+    "until dpd: black picked",
+    "key i", "wait 8", "click 375 77", "wait 8", "shot 03-bags-consumables",
+    "move 387 160", "wait 4", "shot 04-tip-red-egg",
+    "move 430 160", "wait 4", "shot 05-tip-black-egg",
+    "until dpd: done"
+]
+log_expect = { latest = ["egg item Red Dragon Egg defined", "egg item Black Dragon Egg defined", "egg chance 1.00", "an egg drops (red dragon)", "egg dropped: red", "an egg drops (black dragon)", "egg dropped: black"] }
+log_reject = { latest = ["FAULTED", "not dropped", "NOT LOADED"] }
+# The waits after `key i` and the clicks are timed (the bag screen changes no value to wait on), as in mod-item.
+script = """
+log dpd: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dpd: A
+wait 60 until value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+log dpd: red picked
+wait 60 until value u8 == 65 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 5
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 4
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238
+log dpd: black picked
+wait 40
+log dpd: done
+wait 2
+"""

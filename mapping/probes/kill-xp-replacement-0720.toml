@@ -42,10 +42,10 @@ observed = "2 after one kill at 25 XP (the boundary of the first level), with XP
 host = "Cube.exe"
 setup = "new-world"
 seconds = 1800
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = []
 script = """
-log kill XP replacement of level_rework (task 4.3 of add-level-rework)
+log kill XP replacement of ascent (task 4.3 of add-level-rework)
 wait world
 wait 15
 inspect player [@0x76B1C8]

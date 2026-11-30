@@ -1,0 +1,11 @@
+id = "pet_build_proto"
+name = "Pet build prototype"
+version = "0.1.0"
+kyubu = "^1.1"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probes pet-build-0720, pet-stats-0720, pet-rooted-0720 and pet-despawn-0720): console commands pet_build_proto:equip, unequip, kill, owner and state write a pet item into the pet slot and log the companion the game builds, rebuilds, removes and brings back."
+
+[scripts]
+client = "scripts/client.lua"
+server = "scripts/server.lua"

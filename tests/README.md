@@ -1,6 +1,6 @@
 # Kyubu tests
 
-Until the `add-feature-testing` harness exists, Kyubu is checked at four levels. Everything below runs on Linux with the MinGW-w64 cross-compiler and Wine; see `docs/building.md` for the setup.
+Kyubu is checked at four levels. Everything below runs on Linux with the MinGW-w64 cross-compiler and Wine; see `docs/building.md` for the setup.
 
 ## 1. Unit and hook-engine tests (doctest)
 
@@ -15,7 +15,7 @@ KYUBU_VOX_DIR='Z:\path\to\pairs' wine kyubu_tests.exe -tc="*real models*"
 
 `KYUBU_VOX_DIR` must hold `<name>.vox` and `<name>.cub` pairs as written by `tools/cwmod/cwmod.py extract` (`work/vanilla/vox/*.vox` and `work/vanilla/models/*.cub` in one folder, symlinks are fine). The test converts every `.vox` with the loader's C++ code and compares it byte-for-byte with the `.cub` (2,857 models).
 
-Test names start with the capability they cover (`hook-framework: ...`, `mod-packages: ...`), and `// covers: <capability>/<scenario>` comments name the OpenSpec scenarios.
+Test names start with the capability they cover (`hook-framework: ...`, `mod-packages: ...`).
 
 ## 2. Tool tests (pytest)
 

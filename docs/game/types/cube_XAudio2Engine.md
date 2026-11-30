@@ -12,7 +12,8 @@
 |---|---|---|---|---|---|---|---|---|
 | `cube::XAudio2Engine::XAudio2Engine` | — | 0x6215F0 | — | 0x622DA0 | — | candidate |  | stores the vtable; opens data2.db (the sound archive) in its own cube::Database; the engine is a local of WinMain, passed to the game controller's constructor |
 | `cube::XAudio2Engine::init` | — | 0x621E00 | — | 0x623530 | — | candidate |  | CoInitializeEx, the XAudio2 object into this+4, the mastering voice into this+8, then cube::Music; false makes WinMain show the XAudio2 error |
-| `cube::XAudio2Engine::loadSound` | — | 0x622330 | — | 0x623A60 | — | candidate |  | stores the Sound vtable; reads the file with CreateFileW, or the blob with cube::Database::getBuffer and asset_decode |
+| `cube::XAudio2Engine::loadSound` | `int32_t __thiscall cube::XAudio2Engine::loadSound(void* this, const std::string* name)` | 0x622330 | — | 0x623A60 | — | Cube.exe candidate, Cube.exe verified | [ambient-calls-client-0720](../probes.md#ambient-calls-client-0720) | Cube.exe: stores the Sound vtable; reads the file with CreateFileW, or the blob with cube::Database::getBuffer and asset_decode<br>Cube.exe: vtable slot 7. The handle of the sound of that name (kept by name; 0: none): the file with CreateFileW, or the blob of data2.db. Name guessed: it is the lookup-or-load |
+| `cube::XAudio2Engine::play` | `void __thiscall cube::XAudio2Engine::play(void* this, int32_t handle, float volume, float pan, float pitch, int32_t flag)` | — | — | 0x623610 | — | verified |  | vtable slot 6: plays a loaded sound on a new source voice with that volume and frequency ratio; nothing at volume 0 or below. pan and flag are not read |
 | `cube::XAudio2Engine::~XAudio2Engine` | — | 0x621770 | — | 0x622EF0 | — | candidate |  | called at the end of WinMain and by vtable slot 8 (the deleting destructor); calls slot 0 first |
 
 ## RTTI
@@ -29,4 +30,4 @@ Slots are listed where the function is mapped.
 | Build | Address | Sub-object offset | Slots | Mapped slots |
 |---|---|---|---|---|
 | Cube.exe | 0x71D18C | 0x0 | 9 | 7: [`cube::XAudio2Engine::loadSound`](cube_XAudio2Engine.md) |
-| Cube.exe | 0x71E23C | 0x0 | 9 | 7: [`cube::XAudio2Engine::loadSound`](cube_XAudio2Engine.md) |
+| Cube.exe | 0x71E23C | 0x0 | 9 | 6: [`cube::XAudio2Engine::play`](cube_XAudio2Engine.md)<br>7: [`cube::XAudio2Engine::loadSound`](cube_XAudio2Engine.md) |

@@ -102,8 +102,8 @@ address = 0x52C4E0
 convention = "thiscall"
 prototype = "cube::ItemData* __thiscall item_generate(void* this, cube::ItemData* out, int16_t level, uint8_t rarity, int32_t category)"
 subsystem = "items"
-status = "candidate"
-evidence = ["correlated:cube-0x51EA955E:item_generate", "manual:same first 40 bytes as Cube.exe's", "correlated:server-0x51D2CE9B:item_generate"]
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:item_generate", "manual:same first 40 bytes as Cube.exe's", "correlated:server-0x51D2CE9B:item_generate", "probe:progression-calls-server-0720"]
 source = "kyubu"
 notes = "makes one random item; the level is the 2nd stack argument. Twin of item_generate_alt (0x528BF0); callers pick one by a coin flip. Twin of Cube.exe's item_generate (0x5F8AD0)."
 
@@ -113,8 +113,8 @@ address = 0x528BF0
 convention = "thiscall"
 prototype = "cube::ItemData* __thiscall item_generate_alt(void* this, cube::ItemData* out, int16_t level, uint8_t rarity, int32_t category)"
 subsystem = "items"
-status = "candidate"
-evidence = ["correlated:cube-0x51EA955E:item_generate_alt", "manual:the same as Cube.exe's 0x5F51E0", "correlated:server-0x51D2CE9B:item_generate_alt"]
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:item_generate_alt", "manual:the same as Cube.exe's 0x5F51E0", "correlated:server-0x51D2CE9B:item_generate_alt", "probe:progression-calls-server-0720"]
 source = "kyubu"
 notes = "the twin of item_generate, another template list, same arguments. Twin of Cube.exe's item_generate_alt (0x5F51E0)."
 
@@ -124,8 +124,8 @@ address = 0x52A760
 convention = "thiscall"
 prototype = "cube::ItemData* __thiscall item_generate_any(void* this, cube::ItemData* out, int16_t level, uint8_t rarity)"
 subsystem = "items"
-status = "candidate"
-evidence = ["correlated:cube-0x51EA955E:item_generate_any", "manual:the same as Cube.exe's 0x5F6D50", "correlated:server-0x51D2CE9B:item_generate_any"]
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:item_generate_any", "manual:the same as Cube.exe's 0x5F6D50", "correlated:server-0x51D2CE9B:item_generate_any", "probe:progression-calls-server-0720"]
 source = "kyubu"
 notes = "front end of the pair, any category; the level is the 2nd stack argument. Twin of Cube.exe's (0x5F6D50). Callers: 0x4D471A (kill drop), 0x50814F and 0x52CE1E (area level)."
 
@@ -223,7 +223,117 @@ address = 0x4FB480
 convention = "thiscall"
 prototype = "void __thiscall spawn_equipment(void* this, void* spawn, int32_t flag)"
 subsystem = "items"
-status = "candidate"
-evidence = ["correlated:cube-0x51EA955E:spawn_equipment", "manual:same bytes as 0x5C7730, shift 0xCC2B0", "correlated:server-0x51D2CE9B:spawn_equipment"]
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:spawn_equipment", "manual:same bytes as 0x5C7730, shift 0xCC2B0", "correlated:server-0x51D2CE9B:spawn_equipment", "xref:cube::World::generateZone"]
 source = "kyubu"
-notes = "Server.exe twin of Cube.exe's (0x5C7730): gives the nine worn items of a Spawn the Spawn's level. level_rework rewrites the words to 2000 + N after it runs (task 6.9)."
+notes = "Server.exe twin of Cube.exe's (0x5C7730): gives the nine worn items of a Spawn the Spawn's level. ascent rewrites the words to 2000 + N after it runs (task 6.9)."
+
+[[function]]
+name = "inventory_add"
+address = 0x427000
+convention = "thiscall"
+prototype = "void __thiscall inventory_add(cube::Inventory* this, cube::ItemData* item, int32_t tab)"
+subsystem = "items"
+status = "candidate"
+evidence = ["correlated:cube-0x51EA955E:inventory_add", "manual:same 0x30 bytes as Cube.exe 0x46EBE0 (calls, addresses masked)"]
+source = "kyubu"
+notes = "adds an item to the bags of ECX = Creature+0x11DC, as Cube.exe 0x46EBE0. Cube.exe twin 0x46EBE0"
+
+[[function]]
+name = "cube::World::itemKillReturn"
+address = 0x4D2E0E
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "the return of item_generate in applyHit's kill drop: the level is the victim's less one, plus a coin flip"
+
+[[function]]
+name = "cube::World::itemKillAltReturn"
+address = 0x4D2E29
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "the return of item_generate_alt in the kill drop, the twin of itemKillReturn"
+
+[[function]]
+name = "cube::World::itemSpawnReturn"
+address = 0x50D62F
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "the return of item_generate in the spawn builder: the first item of a new Spawn's loot"
+
+[[function]]
+name = "cube::World::itemSpawnAltReturn"
+address = 0x50D68B
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "the return of item_generate_alt in the spawn builder: the second item of a new Spawn's loot"
+
+[[function]]
+name = "cube::World::itemRewardReturn"
+address = 0x4CFA7B
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "the return of item_generate in applyHit's zone-completion block: the reward item, level the mission zone's, rarity its +p"
+
+[[function]]
+name = "cube::World::itemRewardAltReturn"
+address = 0x4CFA82
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "the return of item_generate_alt in the zone-completion block, the twin of itemRewardReturn"
+
+[[function]]
+name = "cube::World::itemKillAnyReturn"
+address = 0x4D35DF
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "the return of item_generate_any in a kill drop: the level is the victim's"
+
+[[function]]
+name = "cube::World::itemAreaReturn"
+address = 0x507234
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "the return of item_generate_any in the zone builder: the level is the area's"
+
+[[function]]
+name = "cube::World::itemAreaSecondReturn"
+address = 0x52BEC3
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "the return of item_generate_any in a second generator, called with the area's level"

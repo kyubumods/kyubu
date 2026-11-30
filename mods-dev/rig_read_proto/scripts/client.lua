@@ -1,5 +1,5 @@
--- rig_read_proto, client side (task 7.2 of add-ability-animation, probe rig-read). draw_creature (0x4129C0) is a __thiscall with ten stack
--- arguments (ret 0x28): ECX is the draw record (Creature + 0x1498). Task 2.3 (static): the draw leaves a 4x4 matrix per part in the record,
+-- rig_read_proto, client side (probe rig-read). draw_creature (0x4129C0) is a __thiscall with ten stack
+-- arguments (ret 0x28): ECX is the draw record (Creature + 0x1498). The draw leaves a 4x4 matrix per part in the record,
 -- 0x40 bytes each from rec + 0xEC (root) and rec + 0x12C (torso hub) up to rec + 0x4EC, and the model of each part in the slots rec + 0xBC..0xE8
 -- (a float holding the model pointer). This mod (a) writes one vector of the record at the join site (0x41F135, EDI = the record) per phase,
 -- with a rest phase between phases, and (b) after draw_creature returns for the local player, dumps the 17 matrices once per phase (the
@@ -13,7 +13,7 @@ local GC_PLAYER, GC_MODELS = 0x8006C8, 0x2F8
 local WARMUP, PHASE_S, SAMPLE_AT = 25, 6, 4
 local MAT0, MAT_STEP, MAT_COUNT = 0xEC, 0x40, 17
 
--- record offsets of the task 2.3 table (what the pose-join probe logged): root euler +0x60, root offset +0xAC, body position +0x6C, body euler +0x54,
+-- record offsets (what the pose-join probe logged): root euler +0x60, root offset +0xAC, body position +0x6C, body euler +0x54,
 -- head position +0x78, head euler +0x84, hand A position +0x0C / euler +0x24, hand B position +0x18 / euler +0x30
 local ROOT_EUL, ROOT_OFF, BODY_POS, BODY_EUL, HEAD_POS, HEAD_EUL = 0x60, 0xAC, 0x6C, 0x54, 0x78, 0x84
 local HA_EUL, HB_EUL = 0x24, 0x30
@@ -42,7 +42,7 @@ local PHASES = {
   { "rest11", nil },
 }
 
--- model slots (task 2.3): 0xBC head, 0xC0 hair, 0xC4 body, 0xC8 shoulder2, 0xCC hands, 0xD0 wings, 0xD4 tail, 0xD8 feet, 0xDC/0xE0 weapons, 0xE4 shoulders, 0xE8 neck
+-- model slots: 0xBC head, 0xC0 hair, 0xC4 body, 0xC8 shoulder2, 0xCC hands, 0xD0 wings, 0xD4 tail, 0xD8 feet, 0xDC/0xE0 weapons, 0xE4 shoulders, 0xE8 neck
 local SLOTS = { {"head", 0xBC}, {"hair", 0xC0}, {"body", 0xC4}, {"sh2", 0xC8}, {"hands", 0xCC}, {"wings", 0xD0}, {"tail", 0xD4},
                 {"feet", 0xD8}, {"wpnB", 0xDC}, {"wpnA", 0xE0}, {"shoulders", 0xE4}, {"neck", 0xE8} }
 -- appearance ids (int16) at Creature + N (atlas, creatures: head +0x8C, hair +0x8E, hands +0x90, feet +0x92, body +0x94, tail +0x96, shoulder2 +0x98, wings +0x9A)

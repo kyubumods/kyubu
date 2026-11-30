@@ -1,4 +1,4 @@
-// The terrain primitive: world_block (openspec add-skills-unleashed-multiplayer, D9; docs/game-api.md, world_block).
+// The terrain primitive: world_block (docs/game-api.md, world_block).
 //
 // cube::World::getBlock is a function on both builds, but it answers a static solid block for a place in no loaded zone, so a
 // rule cannot tell "unknown" from "rock". world_block walks the same path itself with the mapped offsets: the World's region
@@ -46,6 +46,11 @@ KyubuResult terrain_block(const cube_World* w, int32_t x, int32_t y, int32_t z, 
     if (!region) return KY_E_NOT_FOUND;
     const cube_Zone* zone = region->zones[(zx % kZonesPerRegion) * kZonesPerRegion + zy % kZonesPerRegion];
     if (!zone || !zone->fields) return KY_E_NOT_FOUND;
+    return zone_block(zone, x, y, z, out);
+}
+
+KyubuResult zone_block(const cube_Zone* zone, int32_t x, int32_t y, int32_t z, KyubuBlock* out) {
+    if (!zone || !zone->fields || !out || x < 0 || y < 0) return KY_E_NOT_FOUND;
     const cube_Field& f = zone->fields[(y % kBlocksPerZone) * kBlocksPerZone + x % kBlocksPerZone];
     // The game's static blocks: solid grey 200 below the column, white water or air above it.
     if (z < f.base_z) {

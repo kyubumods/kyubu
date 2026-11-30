@@ -1,4 +1,4 @@
-# Golden vector of the D5 folder hash for the package in canonical/ (id "mm_loaded").
+# Golden vector of the folder hash for the package in canonical/ (id "mm_loaded").
 # `listing` is the canonical listing text (one line per file, LF endings); `folder` is
 # the SHA-256 of that text, the hex of what mods_package_hash must give and of what kcat
 # must hash the same folder into. There is no zip vector: a zip hashes its own file.

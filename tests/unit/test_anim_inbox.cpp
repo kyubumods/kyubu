@@ -1,4 +1,4 @@
-// Unit tests of the dev-mode file inbox (openspec add-ability-animation, task 7.6): the capture mod's request parser
+// Unit tests of the dev-mode file inbox: the capture mod's request parser
 // (mods-dev/anim_capture/src/inbox.h) and the Animator's `In game` helpers (tools/animator/ingame.h). No game.
 #include "doctest.h"
 

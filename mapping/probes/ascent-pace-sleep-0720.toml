@@ -1,0 +1,33 @@
+# Task 6.2 of add-ascent-rebalance, now LovelyOptions without Ascent: sleeping and idle regen follow the world's values.
+# mods-dev/pace_probe puts the player to sleep and logs the day clock and health rates. Run with FROM=seed-ascent-pace (nothing
+# stored: vanilla) and FROM=seed-ascent-paceon (an older record: sleep_regen 3, idle_regen_percent 5, both switches on, which the
+# mod moves into the world's options) through kyubu-mapping/tmp/fast_replay.sh.
+id = "ascent-pace-sleep-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = ["Built ascent and auto_enter; the probe sleeps, wakes, waits, hits a monster that then holds the player, kills it without a hit and waits, then sleeps across 04:00, also as the occupant of a bed."]
+observations = [
+    "passed (evidence/ascent-pace-2026-11-26/wake-off): nothing stored: clock x100 asleep, 5.00% of max health a second, no idle regen, still asleep after 03:55",
+    "passed (wake-on): clock x1000 (sleep_speed 10), 15.00% asleep, 5.00% idle, none while chased or 10 s after; woken at 04:00:07 twice, and sleeping again after the first held",
+    "bed (evidence/.../bed-before, bed-after): as a bed's occupant, still asleep at 04:11 before the fix; after it mode 0 and the bed free at 04:00:08",
+    "split-ascent, without Ascent: on (older record moved to the options) passed (evidence/split-ascent-2026-11-26/sleep-on): the same rates and wake as before; off gave the vanilla numbers (evidence/split-ascent-2026-11-26/sleep-off; its report fails only on the bed line, which is the on run's)",
+]
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "1, the level of the seed character: the world was entered"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 450
+mods = ["mods-dev/auto_enter", "mods-gameplay/lovely_options", "mods-dev/pace_probe"]
+input = ["until pace_probe: done"]
+script = """
+log lovely options sleep: script up
+wait world
+expect cube::CreatureData.level value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+"""
+log_expect = { latest = ["lovely_options: sleeping and idle regeneration installed", "pace_probe: done", "mode 0, occupied false"] }
+log_reject = { latest = ["ERROR", "could not"] }

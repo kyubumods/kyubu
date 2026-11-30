@@ -1,4 +1,4 @@
-// hit_skip_proto: probe hit-skip-sites (task 2.3 of add-dragon-boss, M3). Question: can a mod cancel what cube::World::applyHit
+// hit_skip_proto: probe hit-skip-sites (M3). Question: can a mod cancel what cube::World::applyHit
 // does to a target besides the damage (push, velocity reset, slow/lock timer, stun) with mid hooks that edit registers/state?
 //  - draw_creature_end_site: the creature with hp >= 10000 is the player (the script boosts it); the first other creature with
 //    0 < hp < 10000 is the target: until the first hit it is parked 1.5 blocks in front of the player (+y); after it the mod logs

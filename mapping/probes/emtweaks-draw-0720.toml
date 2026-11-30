@@ -1,0 +1,37 @@
+# EMTweaks on the 1.6 calls (openspec/release/api-swaps.md, emtweaks): rings drawn from render_draw_register_at's after-world
+# stage, metal marks through Kyubu's cube::CubeShader::setMatrices, and the particle trace from the particle.push event. Replay it
+# with kyubu-mapping/tmp/fast_replay.sh emtweaks-draw-0720 <out> (the save of character Tester and world testworld).
+id = "emtweaks-draw-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "emtweaks_swap_proto makes two rings that hold still, then marks the blocks round the player as metal",
+    "the console starts the trace, makes two particle effects, dumps the trace and shows the status",
+]
+observations = [
+    "2026-11-29, native replay before and after the swap (evidence/emtweaks-swap-2026-11-29), both passed",
+    "after: rings drawn from the after-world stage look the same, with the same view matrix; the map screen shows none",
+    "after: metal through the Kyubu symbol: 726 blocks, 8 slices built, no read failure, the same shimmer",
+    "after: the particle.push trace counted a mod's two effects as the old hook did; a game's own push was not seen",
+]
+
+[[confirms]]
+entry = "cube::CubeShader::setMatrices"
+observed = "a mod's hook of it saw the chunk matrices: the marked slices were found and drawn again"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-dev/emtweaks_swap_proto"]
+input = ["until swap-proto: rings", "wait 3", "shot rings", "until swap-proto: done", "shot metal", "key m", "wait 4", "shot map", "key m", "wait 3", "console emtweaks:trace on", "console emtweaks:particle type=0 count=30", "console emtweaks:particle type=0 count=30", "console emtweaks:trace dump", "console emtweaks:status", "key grave", "wait 2", "shot console", "key grave"]
+log_expect = { latest = ["metal: first marked slice read from the game", "trace on: 2 record(s), 1 different"] }
+log_reject = { latest = [" ERROR "] }
+script = """
+log emtweaks-draw-0720: script up
+wait world
+wait 90
+expect - hooks == 0
+"""

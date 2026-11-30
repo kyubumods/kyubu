@@ -1,0 +1,9 @@
+# A test piece for structgen: the wall that closes an open door2x3 connector.
+tags = ["cap"]
+weight = 0
+
+[[connector]]
+kind = "door2x3"
+facing = "-y"
+at = [0, 0, 0]
+size = [2, 1, 3]

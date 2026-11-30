@@ -1,4 +1,4 @@
-"""kmap twin (add-twin-matching): the twin's build record, its source-file parts and its survey summary.
+"""kmap twin: the twin's build record, its source-file parts and its survey summary.
 
 These tests need no Ghidra and no game files; the twin's own import and survey run on the owner's PC.
 """

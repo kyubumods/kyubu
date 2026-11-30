@@ -1,0 +1,88 @@
+# The 1.6 progression events and calls in single-player (openspec/release/api-calls.md, section 8).
+id = "progression-calls-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = ["planned: progression_proto raises and writes each event and calls each function"]
+observations = [
+    "run6, 2026-11-29 (evidence/progression-calls-2026-11-29), passed: client 9 checks, server 9",
+    "character.select and loaded fired at SELECT; xp 5 written in character.loaded stood; character.saving fired on the autosave",
+    "33 creature_level events, 7 creatures at level 77; 555 area_level events; the eight compares took 40, 60, 80, 95 and were put back",
+    "a kill raised sim.xp_reward and the written 7 was gained; kill drops raised item.generate, spawn loot did in far zones (run4)",
+    "a dropped platinum coin of 5 raised reward_paid with 50; the written 2 took the player to the next level exactly",
+    "use rule yes let Q use a level 100 item at level 1, no kept Q from it; the equip rule was asked once on a bags click",
+    "formulas: 11 counted, one written to level 77 and read back",
+    "not seen: a mission reward (questQuantitySite), item sources reward and area, the ring menu, a rule answer from can_equip_item",
+]
+
+[[confirms]]
+entry = "cube::World::killXpSite"
+observed = "the written experience was gained"
+
+[[confirms]]
+entry = "cube::GameController::itemXpSite"
+observed = "50 for 5 units; the written 2 was added"
+
+[[confirms]]
+entry = "creature_level_range"
+observed = "creatures spawned at the written level 77"
+
+[[confirms]]
+entry = "cube::World::regionAreaLevelSite"
+observed = "raised during world load"
+
+[[confirms]]
+entry = "cube::GameController::useItem"
+observed = "item.use raised with the item, cancelled item stayed"
+
+[[confirms]]
+entry = "cube::GameController::quickUseLevelSite"
+observed = "a yes there let Q use an item above the level"
+
+[[confirms]]
+entry = "cube::GameController::usableListLevelSite"
+observed = "a no there left the items out of the list Q takes from"
+
+[[confirms]]
+entry = "can_equip_item"
+observed = "the equip rule was asked on a click on a weapon in the bags"
+
+[[confirms]]
+entry = "cube::Creature.character_style"
+observed = "the formula list read and written through it"
+
+[[confirms]]
+entry = "load_character"
+observed = "character.loaded with the player"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/progression_proto"]
+input = [
+    "until pp client: ready for q",
+    "key q",
+    "until pp client: ready for q again",
+    "key q",
+    "until pp client: ready for bags",
+    "key i",
+    "click 335 77",
+    "shot bags",
+    "click 387 157",
+    "shot clicked",
+    "click 343 157",
+    "click 432 157",
+    "until pp client: done",
+    "until pp: reward dropped",
+    "hold e 0.5",
+    "until pp: server done",
+    "shot reward",
+]
+log_expect = { latest = ["pp: server done:", "pp client: done:"] }
+log_reject = { latest = ["FAIL", "Lua error"] }
+script = """
+log progression-calls-0720: script up
+wait world
+expect - hooks == 0
+"""

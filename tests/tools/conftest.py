@@ -10,15 +10,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'kmap'))
 
 # The 1.0.1 candidates that the deep dives resolved. Four in the foundation deep dive (game-atlas, "Old candidates
-# resolved", task 7.5): each keeps its name and address, its status rose to verified, and Server::simLoop's convention
-# was corrected (it takes the std::function's lambda in ECX). One in the creature deep dive (task 8.4): it keeps its
+# resolved"): each keeps its name and address, its status rose to verified, and Server::simLoop's convention
+# was corrected (it takes the std::function's lambda in ECX). One in the creature deep dive: it keeps its
 # address and resolves through an alias. Every other 1.0.1 symbol keeps convention and status.
 RESOLVED_101 = {
     'World::openSave': ('thiscall', 'verified'),
     'Map::openSave': ('thiscall', 'verified'),
     'Server::simLoop': ('thiscall', 'verified'),
     'Server::tickSite': ('cdecl', 'verified'),
-    # Task 8.4: model resolver C is zone generation (cube::World::generateZone), verified by probe:model-slots.
+    #: model resolver C is zone generation (cube::World::generateZone), verified by probe:model-slots.
     'ModelResolverC': ('thiscall', 'verified'),
 }
 

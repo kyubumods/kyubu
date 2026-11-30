@@ -1,0 +1,12 @@
+# A test piece for structgen: the start, a 6 x 6 x 5 hall with a door on +y and a torch from the set's table.
+tags = ["entrance"]
+weight = 0
+max = 1
+foundation = true
+
+[[connector]]
+name = "door"
+kind = "door2x3"
+facing = "+y"
+at = [2, 5, 1]
+size = [2, 1, 3]

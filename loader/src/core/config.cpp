@@ -24,6 +24,12 @@ Config Config::load(const std::string& path) {
     c.ability_placeholder = t["abilities"]["placeholder"].value_or(true);
     c.ability_skill_tree = t["abilities"]["skill_tree"].value_or(true);
     c.on_mod_crash = t["crash"]["on_mod_crash"].value_or(std::string("ask"));
+    c.zone_capture = t["dev"]["zone_capture"].value_or(std::string());
+    if (auto ids = t["dev"]["zone_capture_structures"].as_array()) {
+        c.zone_capture_structures.clear();
+        for (auto& v : *ids)
+            if (auto id = v.value<std::string>()) c.zone_capture_structures.push_back(*id);
+    }
     if (auto mods = t["mods"].as_table()) {
         for (auto& [k, v] : *mods) {
             if (auto mt = v.as_table()) {

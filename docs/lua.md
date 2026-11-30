@@ -31,6 +31,7 @@ The complete reference, with parameter and return types, is the LuaLS stub file 
 | Interfaces | `publish(name, version, pointer)`, `interface(name, min_version)` |
 | Console and UI (client) | `command(name, help, fn)`, `ui.{begin, finish, text, button, checkbox, slider_float, input_text, same_line, separator, want_input}` |
 | Options | `config.{get, set}`: this mod's own options ([config.md](config.md)) |
+| Structures | `structure_register(id, fn)`: a custom generator, `fn(builder)` ([structures.md](structures.md#lua)) |
 | Symbols and memory | `symbol(name)`, `rva_to_addr`, `addr_to_rva`, `read(addr, n)` |
 | Full trust only | `write`, `patch`, `game_alloc`, `game_free`, `hook`, `hook_import`, `hook_vtable`, `hook_mid`, `unhook`, `ffi` |
 | Game API (full trust only) | `game.{available, enum, creature_get, creature_player, creature_find, creature_spawn}`, creature objects ([game-api.md](game-api.md)) |

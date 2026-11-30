@@ -1,4 +1,4 @@
--- skill_ranks_proto, client side (task 8.2 of add-ability-api, probe ability-learn). The menu-to-world switch zeroes the player's
+-- skill_ranks_proto, client side (probe ability-learn). The menu-to-world switch zeroes the player's
 -- 11 ranks (Creature+0x1138), so while the skill panel is closed (GameController+0x8008E9 is 0) the mod writes rank 5 into
 -- skills 6, 7 and 8 whenever one differs: button 9's prerequisite is skill 8 at rank 5. It logs skills[9] and the panel's flag
 -- when either changes. It never touches button 9, the skill-icon map or skills[9]: the loader's skill-tree hook does that.

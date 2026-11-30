@@ -1,0 +1,48 @@
+# Written 2026-11-14 for task 2.3 of add-structure-generation. Question: which objects, plants and spawns does generation put into a
+# settlement zone (doors from generateHouse's placeSprite), and does a lever or gate ever appear? mods-dev/worldgen_proto logs the first
+# object of each type seen and every object with a link. The settlement (scenery record kind 1) is centred at 8397824 8397824 (run 7 of
+# worldgen-site-0720). Replay with KEEP=1: kyubu-mapping/tmp/fast_replay.sh worldgen-lists-0720 <out>.
+id = "worldgen-lists-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-14"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself",
+    "teleport to the settlement's centre so its zones are generated; worldgen_proto logs the lists at the site of each",
+]
+observations = [
+    "run 1 (evidence/structure-generation-2026-11-14/worldgen-lists-run1): teleported to the settlement centre; generateHouse ran once; the zone 32803 32803 held 256 objects (tile kind 1, style 3): doors (type 1, 12 of them, box 2 x 1 x 3, state 1, rotation 0 to 3), one big door (type 2, 3 x 1 x 4), windows (3, x46), tables, stools, benches, beds, cupboards, shelves, vases, barrels and sacks, all with state 1 and no link",
+    "no object of any zone generated in the run had a link (linked_index -1 throughout); no gate (5), lever (9) or chest (10) object was made: a dungeon's chests are spawns (hostile type 6, entity 143), its torches plants (type 54), its guards spawns (hostile 1)",
+]
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_proto", "mods-dev/teleport"]
+input = ["until worldgen: world entered", "console teleport:tp 8397824 8397824 250", "until client: first object of type 1:", "until worldgen: settled"]
+script = """
+log worldgen: script up
+trace add cube::World::generateHouse
+trace start
+wait world
+log worldgen: world entered
+wait 150 until calls cube::World::generateHouse >= 1
+trace stop
+trace report
+log worldgen: settled
+expect cube::World::generateHouse calls cube::World::generateHouse >= 1
+expect - hooks == 0
+"""
+
+[[confirms]]
+entry = "cube::World::generateHouse"
+observed = "run 1: called while the settlement's zones were generated"
+
+[[confirms]]
+entry = "ZoneObjectVector::push_back"
+observed = "the zone's object vector it fills dumped in run 1: 256 objects of types 0 to 64 inside the zone (raised 2026-11-15, 5.3)"
+
+[[confirms]]
+entry = "PlantList::push_back"
+observed = "the zone's plant list it fills dumped in run 1: 1,768 plants inside the zone, torches type 54 (raised 2026-11-15, 5.3)"

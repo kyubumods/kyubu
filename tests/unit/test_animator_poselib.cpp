@@ -1,4 +1,4 @@
-// Unit tests of the Animator's pose library (openspec add-ability-animation task 6.8): the baked pose file, the library folder, the
+// Unit tests of the Animator's pose library: the baked pose file, the library folder, the
 // base pose of a `[borrow]` clip at the retimed clock, Capture at t and Bake to keys. No game, no window: the baked poses are
 // hand-made fixtures with made-up numbers (a real one is derived from the game and is never in the repository).
 #include "doctest.h"
@@ -527,7 +527,7 @@ TEST_CASE("poselib: the library folder setting round-trips and a damaged file gi
     CHECK(parse_settings("{\"library_folder\": 7}").library_folder.empty());
 }
 
-TEST_CASE("poselib: the game folder setting (task 7.6) round-trips and does not disturb the library folder") {
+TEST_CASE("poselib: the game folder setting round-trips and does not disturb the library folder") {
     Settings s;
     s.library_folder = "D:/lib";
     s.game_folder = "D:/play \"game\"";

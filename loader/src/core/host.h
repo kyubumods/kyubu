@@ -40,7 +40,7 @@ IMAGE_NT_HEADERS* nt_headers(uintptr_t base);
 bool section_range(uintptr_t base, const char* name, uintptr_t* start, uint32_t* size);
 bool is_executable_address(uintptr_t addr);   // inside an executable section of any loaded module
 
-// Restart (mod-management D3). restart_game starts the same executable with the same command line and working
+// Restart. restart_game starts the same executable with the same command line and working
 // folder, hands the child an inheritable handle of this process (environment KYUBU_RESTART_PARENT), then asks the
 // game to quit through its own quit flag, so Shutdown runs on the game thread as for a normal exit. It refuses
 // (KY_E_SIDE: Server.exe has no start menu; KY_E_PHASE: before GameReady, in a joined game or with a world loaded;

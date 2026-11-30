@@ -1,4 +1,4 @@
--- channel_proto, server side (probe channel-transport-server; add-skills-unleashed-multiplayer 10.4, design D10).
+-- channel_proto, server side (probe channel-transport-server).
 -- On Server.exe: answers each ping on channel_proto:echo with a pong to the connection it came from, echoes the large message, and
 -- sends one message to every client after the first ping. A reply the transport cannot send yet (the connection's send thread has
 -- not run) is kept and retried at the next tick. Logs "done" when the client acknowledges, so the replay can wait on this log.

@@ -1,0 +1,50 @@
+# Task 4.3 of add-dragon-pet: a pet item defined with item_define and no model keeps the game's pet box (the user: the dragons render like every
+# other companion in a pet box, only the eggs get their own models). mods-dev/mod_item_pet_proto names 19/101/0 and 19/101/1 and sets no model.
+# Native replay (fast_replay.sh).
+id = "mod-item-pet"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world; give_item put type 19 sub_type 101 (material 0 and 1) and type 19 sub_type 5 (a game pet) and a plain consumable 1/64 (its slot is the signal that the gives are done) into the bags; the mod named the first two with item_define and no model",
+]
+observations = [
+    "passed (evidence/dragon-pet-icons-2026-11-22/mod-item-pet, about 60 s): the Lua dev mod mods-dev/mod_item_pet_proto called kyubu.game.item_define for 19/101/0 'Red Dragon' and 19/101/1 'Black Dragon' with no model; both calls returned true",
+    "the pets tab (01) shows the game's pet box in all three cells; the tooltips read PET: BLACK DRAGON (03) with LVL 1, XP 0/50 and the pet box as the picture, and the game's own pet 19/5 (04) draws the same box: a pet item defined with a name only keeps the game's icon",
+    "not probed: the pet item on the ground (the game draws the same box there), a joined client"
+]
+
+[[confirms]]
+entry = "ModelLoader::itemModel"
+observed = "with no mod model given for a pet item, the loader's detour of ModelLoader::itemModel left the game's pet box in the bags and the tooltip"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/give_item", "mods-dev/mod_item_pet_proto"]
+input = [
+    "until mip: ready",
+    "console give_item:give 19 101 1 0 0",
+    "console give_item:give 19 101 1 0 1",
+    "console give_item:give 19 5 1 0 0",
+    "console give_item:give 1 64 1",
+    "until mip: given",
+    "key i", "wait 8", "click 445 77", "wait 8", "shot 01-bags-pets",
+    "move 345 160", "wait 4", "shot 02-tip-red-dragon",
+    "move 387 160", "wait 4", "shot 03-tip-black-dragon",
+    "move 430 160", "wait 4", "shot 04-tip-game-pet",
+    "until mip: done"
+]
+script = """
+log mip: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log mip: ready
+wait 60 until value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+log mip: given
+wait 40
+log mip: done
+wait 2
+"""

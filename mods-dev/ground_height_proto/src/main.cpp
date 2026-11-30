@@ -1,4 +1,4 @@
-// ground_height_proto: probe world-ground-height (task 2.5 of add-dragon-boss, M5). Question: does cube::World::getBlock (0x42F860) give the
+// ground_height_proto: probe world-ground-height (M5). Question: does cube::World::getBlock (0x42F860) give the
 // terrain, and does a scan down from above find the ground top?
 //  - draw_creature_end_site: the creature with hp >= 10000 is the player (the script boosts it). Once per frame (at the player) the mod takes
 //    9 points on a line in +y, 2 blocks apart (point 0 is the player's own column), and for each scans down from the player's block z + 12 until

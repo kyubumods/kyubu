@@ -1,7 +1,7 @@
--- pose_join_proto, client side (task 2.4 of add-ability-animation, probe pose-join). draw_creature (0x4129C0) is a __thiscall: ECX is the
+-- pose_join_proto, client side (probe pose-join). draw_creature (0x4129C0) is a __thiscall: ECX is the
 -- draw record (Creature + 0x1498). 0x41F135 is the merge point after the pose switch and its smoothing, before the four adds of the hand
 -- vectors (call 0x412920 on rec+0x30, +0x24, +0x18, +0xC); EDI holds the record there. The hook only reads. It logs the record's vectors
--- (offsets from the task 2.3 table) once per distinct (who, class, creature mode, pose id), at most MAX_PER_KEY lines for the player's
+-- (known record offsets) once per distinct (who, class, creature mode, pose id), at most MAX_PER_KEY lines for the player's
 -- non-idle modes, and counts the join site against the entry of draw_creature per creature.
 local ffi = require("ffi")
 
@@ -30,7 +30,7 @@ local function vec(base, off)
 end
 local function flt(base, off) return ("%.2f"):format(ffi.cast("float*", base + off)[0]) end
 
--- model slots (task 2.3): 0xBC head, 0xC0 hair, 0xC4 body, 0xC8 shoulder2, 0xCC hands, 0xD0 wings, 0xD4 tail, 0xD8 feet, 0xDC/0xE0 weapons, 0xE4 shoulders, 0xE8 neck
+-- model slots: 0xBC head, 0xC0 hair, 0xC4 body, 0xC8 shoulder2, 0xCC hands, 0xD0 wings, 0xD4 tail, 0xD8 feet, 0xDC/0xE0 weapons, 0xE4 shoulders, 0xE8 neck
 local SLOTS = { {"head", 0xBC}, {"hair", 0xC0}, {"body", 0xC4}, {"sh2", 0xC8}, {"hands", 0xCC}, {"wings", 0xD0}, {"tail", 0xD4},
                 {"feet", 0xD8}, {"wpnB", 0xDC}, {"wpnA", 0xE0}, {"shoulders", 0xE4}, {"neck", 0xE8} }
 local function slots(rec)
@@ -85,7 +85,7 @@ local id_j, err_j = kyubu.hook_mid(JOIN, function(ctx)
     logged = logged + 1
     local extra = ""
     if who == "player" then
-      -- the creature's own angle fields the draw reads (task 2.3 lead for key 4): +0xC0, +0xC4..+0xCC, +0xD0, +0xD4, +0xD8
+      -- the creature's own angle fields the draw reads (a lead for key 4): +0xC0, +0xC4..+0xCC, +0xD0, +0xD4, +0xD8
       extra = (" creature+0xC0 %s +0xC4 %s +0xD0 %s +0xD4 %s +0xD8 %s"):format(flt(creature, 0xC0), vec(creature, 0xC4),
         flt(creature, 0xD0), flt(creature, 0xD4), flt(creature, 0xD8))
     end

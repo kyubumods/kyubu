@@ -1,21 +1,21 @@
-// The TOML loader and the validator of ability clips (openspec add-ability-animation, design D2).
-// Text in, a `Clip` (animation_eval.h) or a list of errors out. No file access, no game, no Lua: the registry (3.3), `kanim` (3.6)
-// and the editor's text path (3.5) all call `parse_clip`, so they report the same messages.
+// The TOML loader and the validator of ability clips.
+// Text in, a `Clip` (animation_eval.h) or a list of errors out. No file access, no game, no Lua: the registry, `kanim`
+// and the editor's text path all call `parse_clip`, so they report the same messages.
 //
 // A clip is rejected as a whole: `ok` is false and `clip` is empty whenever `errors` is not. Every error carries the source name,
 // the line (0 when the text has none) and the field path, such as `track[1].keys[2].t`. The checker's JSON form adds a fix hint.
 // Every error of a clip is listed (up to kMaxErrors), in the order of the lines.
 //
-// Rules the design leaves open (recorded in the notes of 3.2):
+// Rules:
 //  - `duration` is required, and a number must be above 0. Every other top-level field is optional.
 //  - A key not named by the format is an error, in every table: a misspelled `ease` must not be dropped in silence.
 //  - Two keys may share a `t` (a jump); a key with a lower `t` than the one before it is out of order.
-//  - A track needs one key or more, or one generator (`osc`, `spring` or `expr`, design D11) and no keys. A hide interval needs `to`
+//  - A track needs one key or more, or one generator (`osc`, `spring` or `expr`) and no keys. A hide interval needs `to`
 //    above `from`, and one group or more.
 //  - `[borrow]` takes a `speed` and an `offset_ms` below 0 too: the evaluator keeps the borrowed time at 0 or above.
 //
 // Not checked here: `duration = "ability"` against the ability it is bound to. That needs the ability's duration, so the
-// binding (3.4) reports it.
+// binding reports it.
 #pragma once
 #include <cstddef>
 #include <string>

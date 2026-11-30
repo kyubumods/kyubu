@@ -1,4 +1,4 @@
-// The stat detours of the fourth ability slot (openspec add-ability-api, design D5): the game's own questions about an
+// The stat detours of the fourth ability slot: the game's own questions about an
 // ability's cooldown, mp cost and duration are answered from the definition for mod numbers (111 up), and by the game for
 // every other number.
 #pragma once

@@ -1,0 +1,57 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh dragon-walk-curve <out>).
+# Written 2026-11-15 for tasks 4.4 to 4.6 of add-dragon-boss. Question: does the dragon reach a goal behind it on the walk clips' own arc (no turn on the spot), back off straight, gallop, and look at the player meanwhile?
+id = "dragon-walk-curve"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "draconix:dragon spawn red 20 puts a sleeping dragon 30 blocks ahead, facing the player",
+    "draconix:dragon walk 0 45 sets a goal 15 blocks behind the dragon: the server side steers on the walk clips' arc and tells the clip pick, the client side plays it at the speed it sees",
+    "draconix:dragon back 3, then draconix:dragon gallop 25 10",
+    "screenshots at each clip change; the log lines `draconix: move` (server side) and `draconix: dragon ... plays` (client side) give the picks",
+]
+observations = [
+    "runs 1 to 3 (evidence/dragon-walk-curve-2026-11-15): the sleeping dragon faced the player; walk 0 45 played walk_left from the sleep and the dragon came round about 200 degrees at 25 degrees a second on a circle about 7 blocks wide, never turning while it stood; walk started at the time walk_left had reached (297 ms in run 2), and it arrived half a block from the goal and played the idle",
+    "back 3 played walk_back at 0.75 block a second with the yaw unchanged; gallop 25 10 played gallop_right at 35 degrees a second and 6.77 blocks a second, then gallop from 605 ms, and stopped 1.3 blocks from the goal",
+    "the client side set the clip rate from the speed it saw: 1.00 to 1.03 at speed, 0.5 in the first frames of a start; the screenshots show the head turned to the player",
+]
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "used on the server side for the dragon's ground (4.5)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dwc: A", "console draconix:dragon spawn red 20",
+    "until body on dragon", "shot 01-asleep",
+    "console draconix:dragon walk 0 45",
+    "until plays walk_left", "shot 02-turn-begins",
+    "until plays walk from", "shot 04-straight",
+    "until (was walk)", "shot 05-arrived",
+    "console draconix:dragon back 3",
+    "until plays walk_back", "shot 06-backing",
+    "until (was walk_back)", "shot 07-backed",
+    "console draconix:dragon gallop 25 10",
+    "until plays gallop", "shot 08-gallop",
+    "until (was gallop", "shot 09-end",
+]
+log_expect = { latest = ["plays walk_left from 0 ms (was sleep)", "plays walk from", "plays walk_back from 0 ms (was idle)", "plays gallop", "(was gallop"] }
+# The script has no check on a log line, so its last wait is a time limit: the three orders take about 60 s.
+script = """
+log dwc: draconix curve
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dwc: A
+wait 110
+log dwc: B
+expect cube::World::getBlock hooks == 0
+"""

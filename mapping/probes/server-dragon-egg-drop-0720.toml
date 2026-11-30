@@ -1,0 +1,80 @@
+# S5 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): an egg drop on Server.exe. The client sets
+# the egg chance to 1, asks for a level 1 red dragon, wakes it and has the server hurt it to death. The server rolls once and drops
+# the egg item on the ground with the game's dropItem (world_drop_item, mapped for Server.exe by 8.1). The client picks it up with
+# E (the game's pickup: the server removes the item and sends it), and pet_build_proto's bag watch logs the egg in its bags.
+# The single-player twin: dragon-pet-drop.
+id = "server-dragon-egg-drop-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto",
+    "the client: `dragon egg 1`, `dragon spawn red 1 wake 1`, `dragon tp 0 60` (dry ground: a lake lies north of the start), `dragon only bite`, `dragon spawn red 1 wake 1`, `dragon tp to 1` (the spawn is ahead of where the player faces), at its first bite `dragon hurt 200`, `dragon tp to 0` (onto the dead dragon's place: the bite knocks the player back) (the egg drops on the ground below the dragon, and E takes an item 4 blocks off at most), then E",
+]
+observations = [
+    "run 5 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/server-dragon-egg-drop-0720-run5): egg chance 1.00 on the server; the level 1 red dragon, killed at its first bite (`dragon hurt 200`), rolled an egg and Server.exe dropped it with the game's dropItem (world_drop_item) at 8396928.0 8397018.0 at the first World step; the joined client saw it, E took it (the server's pickup), 'YOU RECEIVE RED DRAGON EGG +1', and the bag watch logged type 1 sub 64: 0 -> 1 stack(s). The dragon also left the game's own loot (dropLoot)",
+    "run 1: `dragon tp 0 40` walked past the dragon, which is made ahead of where the player faces (here east-north-east); `dragon tp to` added",
+    "run 2: the egg dropped (world_drop_item on Server.exe), but the dragon died in a leap above a lake: the game drops the item to the lake bed, out of E's 4 blocks",
+    "run 3: killed at its first bite beside the player, but the dragon had walked into the same lake (the player underwater, the egg on the bed); the fight now starts 60 blocks north, on grass",
+    "run 4: on grass, but the bite knocked the player 9 blocks a second away before the kill; `dragon tp to 0` now puts the player where the dead dragon was",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before the drop"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 360
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+# The E presses are a second apart: a press changes nothing to wait on until the item arrives in the bags.
+input = [
+    "until server-dragon-egg-drop-0720: joined",
+    "until client draconix: player in the world",
+    "console pet_build_proto:bags 1 64",
+    "until client bags: type 1 sub 64: -1 -> 0 stack(s)",
+    "console draconix:dragon egg 1",
+    "until egg chance 1.00",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "shot 00-dry-ground",
+    "console draconix:dragon only bite",
+    "until attacks: only",
+    "console draconix:dragon spawn red 1 wake 1",
+    "until client body on dragon",
+    "console draconix:dragon tp to 1",
+    "until client tp to 1.0 blocks",
+    "until -> engaged",
+    "until attack bite 1 of -1 starts",
+    "console draconix:dragon hurt 200",
+    "until egg dropped: red",
+    "console draconix:dragon tp to 0",
+    "until client tp to 0.0 blocks",
+    "shot 01-egg-on-the-ground",
+    "hold e 0.3", "wait 1", "hold e 0.3", "wait 1", "hold e 0.3", "wait 1", "hold e 0.3", "wait 1", "hold e 0.3", "wait 1",
+    "until client bags: type 1 sub 64: 0 -> 1 stack(s)",
+    "shot 02-picked-up",
+]
+log_expect = { latest = [
+    "egg chance 1.00",
+    "an egg drops (red dragon)",
+    "egg dropped: red",
+], client = [
+    "egg item Red Dragon Egg defined",
+    "bags: type 1 sub 64: 0 -> 1 stack(s), 1 item(s)",
+] }
+log_reject = { latest = ["ERROR", "not dropped", "world_drop is unavailable"], client = ["ERROR", "-> 0.0, stun"] }
+script = """
+log server-dragon-egg-drop-0720: S5 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-egg-drop-0720: joined
+"""

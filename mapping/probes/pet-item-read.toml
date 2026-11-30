@@ -1,0 +1,63 @@
+# Task 3.4 of add-dragon-pet: the loader's creature_pet_item_get (mods-dev/pet_build_proto, command pet_build_proto:read) copies equipment slot 12
+# of a creature as this side's copy holds it. Native replay (fast_replay.sh) with auto_enter. P is the player's cube::Creature,
+# [[@0x76B1C8] + 0x8006D0]; its pet slot is P + 0x1020 (type, sub_type at +1, modifier at +4, material at +0xD, level at +0x10).
+# The client side reads with kyubu.game.creature_pet_item_get and c:pet_item(), and sends the server side the player's id for its own read.
+id = "pet-item-read"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world; the pet slot is empty and pet_build_proto:read r0 reads it on both sides",
+    "pet_build_proto:equip 101 1 700 1 writes a Dragon pet item (type 19, sub_type 101, modifier 700, material 1, level 1) into the slot; pet_build_proto:read r1 reads it on both sides",
+    "pet_build_proto:unequip and read r2: the slot is empty again",
+]
+observations = [
+    "passed (evidence/dragon-pet-mapping-2026-11-21/pet-item-read, about 40 s): with the slot empty creature_pet_item_get returned type 0 and every other field 0 on the client side and on the server side",
+    "after pet_build_proto:equip 101 1 700 1 (raw slot: type 19, sub_type 101, modifier 700, material 1, level 1) both sides read exactly that item (rarity 0), the Lua function and the c:pet_item() method alike",
+    "after unequip both sides read type 0 again; the call never answered nil",
+    "single-player's server side holds its own copy of the player: it read the same item as the client side after the equip's next step",
+    "not probed: another player's slot on a joined client (needs two clients; 8.1)",
+]
+
+[[confirms]]
+entry = "cube::CreatureData.equipment"
+observed = "creature_pet_item_get returned the item written at P + 0x1020 (slot 12) with its sub_type, modifier, material and level, and type 0 for an empty slot, on the client side and the server side"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pbpp: ready",
+    "console pet_build_proto:read r0",
+    "until pbps: r0: server",
+    "console pet_build_proto:equip 101 1 700 1",
+    "console pet_build_proto:read r1",
+    "until pbps: r1: server",
+    "console pet_build_proto:unequip",
+    "console pet_build_proto:read r2",
+    "until pbps: r2: server",
+    "console pet_build_proto:owner 77",
+]
+log_expect = { latest = [
+    "pbp: r0: client pet_item type 0 sub 0 rarity 0 material 0 modifier 0 level 0",
+    "pbps: r0: server pet_item type 0 sub 0",
+    "pbp: r1: client pet_item type 19 sub 101 rarity 0 material 1 modifier 700 level 1",
+    "pbp: r1: client(method) pet_item type 19 sub 101 rarity 0 material 1 modifier 700 level 1",
+    "pbps: r1: server pet_item type 19 sub 101 rarity 0 material 1 modifier 700 level 1",
+    "pbp: r2: client pet_item type 0 sub 0 rarity 0 material 0 modifier 0 level 0",
+    "pbps: r2: server pet_item type 0 sub 0",
+] }
+log_reject = { latest = ["FAILED", "-> nil"] }
+script = """
+log pbpp: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: ready
+wait 180 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect cube::CreatureData.equipment value u8 == 0 [[@0x76B1C8] + 0x8006D0] + 0x1020
+log pbpp: done
+wait 2
+"""

@@ -1,0 +1,92 @@
+# W6 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): two players' Dragon pets in fights on Server.exe.
+# Both pets are level 30 (bite and flame), the client's black (-1), the watcher's red (-2), side by side. (a) The watcher fights a
+# slime (`slime` from the watcher's console: the watcher hits it): only the watcher's pet attacks, and the client sees its attacks.
+# (b, c) The watcher stands between the client's pet and the slime the client fights: the client's pet attacks through the watcher,
+# and its bite and fire touch neither the watcher nor the watcher's pet (the server logs no hit on players 1 and 2 or on pet -2),
+# while the watcher sees the client pet's attacks. The S twin is server-dragon-pet-fight-0720.
+id = "watch-dragon-pet-fight-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto",
+    "both players 60 blocks north at level 40 with a level 30 Dragon pet (the client's black, the watcher's red); the watcher spawns and fights a slime; the watcher moves 3 west and 5 north (next to where the client's slime stands); the client spawns and fights a slime",
+]
+observations = [
+    "run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-pet-fight-0720-run1): (a) the watcher's slime: only the watcher's pet -2 attacked it (flame from 6.7 blocks, then bite), and the client logged -2's flame and bite; (b) the client's slime: only the client's pet -1 attacked; (c) the watcher stood 1 block south of that slime, on the pet's line: every flame tick and the bite counted 1 enemy (the slime), the server logged no hit on a player or a pet, the watcher's hp read 265.0 before and after, and the watcher played -1's flame and bite clips and their sounds (inhale, flame, lunge, chomp)",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "2 calls: the client and the watcher"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+seconds = 480
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until watch-dragon-pet-fight-0720: both in",
+    "until client draconix: player in the world",
+    "until watcher draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console watcher draconix:dragon tp 0 60",
+    "until watcher player moved by 0.0 60.0",
+    "console pet_build_proto:owner 40",
+    "console pet_build_proto:equip 101 30 0 1",
+    "until client black pet body on dragon pet -1 (#1",
+    "console watcher pet_build_proto:owner 40",
+    "console watcher pet_build_proto:equip 101 30 0 0",
+    "until watcher red pet body on dragon pet -2 (#1",
+    "until client red pet body on dragon pet -2 (#1",
+    "until watcher black pet body on dragon pet -1 (#1",
+    "console watcher pet_build_proto:slime 38 1 1",
+    "until dragon pet -2 starts a",
+    "until client dragon pet -2 plays",
+    "shot 01-the-watchers-pet-fights",
+    "until pbps: fight over (batch 1)",
+    "console watcher draconix:dragon tp -3 5",
+    "until watcher player moved by -3.0 5.0",
+    "console watcher pet_build_proto:ride log before",
+    "until watcher ride before:",
+    "console pet_build_proto:slime 38 1 1",
+    "until dragon pet -1 starts a",
+    "until watcher dragon pet -1 plays",
+    "shot watcher 02-in-the-line",
+    "until pbps: fight over (batch 2)",
+    "console watcher pet_build_proto:ride log after",
+    "until watcher ride after:",
+]
+log_expect = { latest = [
+    "built for",
+    "dragon pet -2 starts a",
+    "dragon pet -1 starts a",
+    "fight over (batch 1)",
+    "fight over (batch 2)",
+], client = [
+    "black pet body on dragon pet -1 (#1",
+    "red pet body on dragon pet -2 (#1",
+    "dragon pet -2 plays",
+], watcher = [
+    "red pet body on dragon pet -2 (#1",
+    "black pet body on dragon pet -1 (#1",
+    "dragon pet -1 plays",
+    "ride before:",
+    "ride after:",
+] }
+log_reject = { latest = ["ERROR", "pet_combat is unavailable", "cannot be made", "pet bite on 1 damage", "pet bite on 2 damage", "pet flame on 1 damage", "pet flame on 2 damage", "pet bite on -1 damage", "pet bite on -2 damage", "pet flame on -1 damage", "pet flame on -2 damage"], client = ["ERROR", "cannot be made"], watcher = ["ERROR", "cannot be made"] }
+script = """
+log watch-dragon-pet-fight-0720: W6 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 300 until calls @0x4257BC >= 2
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 2
+log watch-dragon-pet-fight-0720: both in
+"""

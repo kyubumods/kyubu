@@ -10,6 +10,7 @@
 #include "log.h"
 #include "modmanager.h"
 #include "toml_config.h"
+#include "worldopts.h"
 
 namespace kyubu {
 
@@ -204,9 +205,13 @@ bool save_text(const std::string& path, const std::string& text) {
 }
 
 std::string first_run_text(const ModConfig& c) {
-    std::string s = "# Options of " + c.mod_name + " (" + c.mod_id + "). Kyubu wrote this file from the mod's config.toml.\n"
-                    "# Change the values here: they are kept when the mod is updated. See docs/config.md.\n";
-    for (auto& d : c.decls) s += "\n" + option_block(d);
+    std::string s = c.world_file
+        ? "# World options of " + c.mod_name + " (" + c.mod_id + ") for one world. Kyubu wrote this file from the mod's config.toml.\n"
+          "# Change the values here and load the world again (a server: restart it). See docs/config.md.\n"
+        : "# Options of " + c.mod_name + " (" + c.mod_id + "). Kyubu wrote this file from the mod's config.toml.\n"
+          "# Change the values here: they are kept when the mod is updated. See docs/config.md.\n";
+    for (auto& d : c.decls)
+        if (c.holds(d)) s += "\n" + option_block(d);
     return s;
 }
 
@@ -221,13 +226,13 @@ bool first_time(const std::string& what) {
 std::mutex g_queue_mu;
 std::vector<std::pair<Mod*, std::string>> g_queue;   // (mod, key) waiting for config.changed (mods live until exit)
 
-void queue_changed(Mod* m, const std::string& key) {
+}  // namespace
+
+void config_queue_changed(Mod* m, const std::string& key) {
     if (L().phase.load() < KY_PHASE_REGISTER) return;   // nothing is announced before the mod's init has run
     std::lock_guard<std::mutex> g(g_queue_mu);
     g_queue.emplace_back(m, key);
 }
-
-}  // namespace
 
 std::string format_value(const OptValue& v) {
     if (auto b = std::get_if<bool>(&v)) return *b ? "true" : "false";
@@ -367,7 +372,7 @@ std::string rewrite_key(const std::string& text, const std::string& key, const s
 
 std::optional<std::vector<OptionDecl>> parse_config_decl(const std::string& text, const std::string& src,
                                                          std::vector<std::string>& errors) {
-    auto res = toml::parse(text, src);
+    auto res = parse_toml_double(text, src);
     if (!res) { errors.push_back(fmt_toml_error(res.error())); return std::nullopt; }
     auto& t = res.table();
     size_t before = errors.size();
@@ -389,9 +394,9 @@ std::optional<std::vector<OptionDecl>> parse_config_decl(const std::string& text
             for (auto& [f, fv] : *o) {
                 std::string fs(f.str());
                 if (fs != "type" && fs != "default" && fs != "description" && fs != "min" && fs != "max" &&
-                    fs != "choices" && fs != "label" && fs != "group" && fs != "restart")
+                    fs != "choices" && fs != "label" && fs != "group" && fs != "restart" && fs != "scope")
                     errors.push_back(at + "." + fs +
-                                     "': unknown field (type, default, description, min, max, choices, label, group, restart)");
+                                     "': unknown field (type, default, description, min, max, choices, label, group, restart, scope)");
             }
             auto type = (*o)["type"].value<std::string>();
             if (!type) { errors.push_back(at + ".type': required: \"bool\", \"int\", \"float\" or \"string\""); continue; }
@@ -458,6 +463,11 @@ std::optional<std::vector<OptionDecl>> parse_config_decl(const std::string& text
                 if (!b) errors.push_back(at + ".restart': expected a bool");
                 else d.restart = *b;
             }
+            if (auto sc = o->get("scope")) {
+                auto s = sc->value<std::string>();
+                if (!s || *s != "world") errors.push_back(at + ".scope': expected \"world\" (leave the field out for a player's option)");
+                else d.world = true;
+            }
             if (errors.size() != mine) continue;
             if (d.min && d.max && cmp(*d.min, *d.max) > 0)
                 errors.push_back(at + ".min': " + format_value(*d.min) + " is greater than max " + format_value(*d.max));
@@ -480,21 +490,34 @@ const OptionDecl* ModConfig::decl(const std::string& key) const {
     return nullptr;
 }
 
+size_t ModConfig::held() const {
+    size_t n = 0;
+    for (auto& d : decls) n += holds(d);
+    return n;
+}
+
+bool ModConfig::has_world_options() const {
+    for (auto& d : decls)
+        if (d.world) return true;
+    return false;
+}
+
 void ModConfig::load(bool write, std::vector<std::string>& warnings) {
     std::lock_guard<std::recursive_mutex> g(mu);
-    values.clear();
-    from_file.clear();
-    for (auto& d : decls) { values[d.key] = d.def; from_file[d.key] = false; }
+    // an option of the other scope keeps what it has: re-reading the player's file leaves the world's values alone
+    for (auto& d : decls)
+        if (holds(d)) { values[d.key] = d.def; from_file[d.key] = false; }
     file_broken = false;
     auto data = read_file(path);
     if (!data) {
-        if (!write) return;
+        if (!write || !held()) return;   // a mod with world options only has no player's file
         if (!save_text(path, first_run_text(*this))) { warnings.push_back(display + ": could not be written"); return; }
-        for (auto& d : decls) from_file[d.key] = true;   // "source: file" means the file holds the value in use
+        for (auto& d : decls)
+            if (holds(d)) from_file[d.key] = true;   // "source: file" means the file holds the value in use
         return;
     }
     std::string text(data->begin(), data->end());
-    auto res = toml::parse(text, display);
+    auto res = parse_toml_double(text, display);
     if (!res) {
         file_broken = true;
         warnings.push_back(fmt_toml_error(res.error()) + "; every option of " + mod_id + " uses its default until the file is fixed");
@@ -504,6 +527,12 @@ void ModConfig::load(bool write, std::vector<std::string>& warnings) {
     std::vector<const OptionDecl*> missing;
     for (auto& d : decls) {
         const toml::node* n = t.get(d.key);
+        if (!holds(d)) {
+            if (n && !world_file && first_time(path + "|" + d.key))
+                warnings.push_back(display + ": " + d.key + " is a world option of " + mod_id + ": the value here is ignored (config " +
+                                   mod_id + " " + d.key + " <value> sets it in a loaded world)");
+            continue;
+        }
         if (!n) { missing.push_back(&d); continue; }
         OptValue raw, v;
         if (node_value(*n, &raw) && check_value(d, raw, &v)) {
@@ -539,7 +568,7 @@ KyubuResult ModConfig::set(const std::string& key, const OptValue& v, std::strin
     std::string text;
     if (auto data = read_file(path)) {
         text.assign(data->begin(), data->end());
-        if (!toml::parse(text, display)) {
+        if (!parse_toml_double(text, display)) {
             if (err) *err = display + " is not valid TOML; fix it (or delete it) first";
             return KY_E_UNSAFE;
         }
@@ -547,7 +576,7 @@ KyubuResult ModConfig::set(const std::string& key, const OptValue& v, std::strin
         text = first_run_text(*this);
     }
     std::string out = rewrite_key(text, key, format_value(c));
-    auto res = toml::parse(out, display);
+    auto res = parse_toml_double(out, display);
     OptValue back;
     const toml::node* n = res ? res.table().get(key) : nullptr;
     if (!n || !node_value(*n, &back) || format_value(back) != format_value(c)) {
@@ -585,13 +614,38 @@ bool config_attach(Mod* m, const std::string& config_dir, std::string* error) {
     c->path = join_path(config_dir, m->id + ".toml");
     c->display = "kyubu/config/" + m->id + ".toml";
     c->decls = std::move(*decls);
+    for (auto& d : c->decls)
+        if (d.world) { c->values[d.key] = d.def; c->from_file[d.key] = false; }
     bool existed = file_exists(c->path);
     std::vector<std::string> warnings;
+    // a renamed mod takes over the options of its former id once; the old file is only read
+    for (auto& old : m->manifest.replaces) {
+        const std::string old_path = join_path(config_dir, old + ".toml");
+        if (existed || !c->held() || !file_exists(old_path)) continue;
+        const std::string new_path = c->path;
+        c->path = old_path;
+        c->load(false, warnings);
+        c->path = new_path;
+        if (c->file_broken) {
+            warnings.push_back("the options of " + old + " were not carried over");
+        } else {
+            std::string text = first_run_text(*c);
+            for (auto& d : c->decls)
+                if (!d.world) text = rewrite_key(text, d.key, format_value(c->values[d.key]));
+            if (!save_text(new_path, text)) {
+                warnings.push_back(c->display + ": could not be written");
+                continue;
+            }
+            existed = true;
+            Log::get().write(KY_LOG_INFO, m->id, KY_SIDE_NONE, fmt("copied the options of kyubu/config/%s.toml to %s", old.c_str(), c->display.c_str()));
+        }
+    }
     c->load(true, warnings);
     for (auto& w : warnings) Log::get().write(KY_LOG_WARN, m->id, KY_SIDE_NONE, w);
     if (!existed && file_exists(c->path))
-        Log::get().write(KY_LOG_INFO, m->id, KY_SIDE_NONE, fmt("wrote %s with %u option(s)", c->display.c_str(), (unsigned)c->decls.size()));
+        Log::get().write(KY_LOG_INFO, m->id, KY_SIDE_NONE, fmt("wrote %s with %u option(s)", c->display.c_str(), (unsigned)c->held()));
     m->config = c;
+    world_options_attached(m);   // a mod reloaded inside a world gets that world's values again
     return true;
 }
 
@@ -611,6 +665,8 @@ KyubuResult config_get(Mod* m, const std::string& key, std::optional<OptType> wa
 
 KyubuResult config_set(Mod* m, const std::string& key, const OptValue& v, std::string* err) {
     if (!m->config) { if (err) *err = m->id + " declares no options"; return KY_E_NOT_FOUND; }
+    const OptionDecl* wd = m->config->decl(key);
+    if (wd && wd->world) return world_option_set_loaded(m, *wd, v, err);   // the loaded world's file
     bool changed = false;
     std::string why;
     KyubuResult r = m->config->set(key, v, &why, &changed);
@@ -623,7 +679,7 @@ KyubuResult config_set(Mod* m, const std::string& key, const OptValue& v, std::s
     config_get(m, key, std::nullopt, &now, nullptr);
     Log::get().write(KY_LOG_INFO, m->id, current_side_tls(),
                      "config: " + key + " = " + format_value(now) + " (saved to " + m->config->display + ")");
-    if (changed) queue_changed(m, key);
+    if (changed) config_queue_changed(m, key);
     return KY_OK;
 }
 
@@ -654,7 +710,7 @@ std::vector<std::string> config_reload(Mod* m) {
         if (format_value(before[d.key]) == format_value(c.values[d.key])) continue;
         ++n;
         lines.push_back("  " + d.key + " = " + format_value(c.values[d.key]) + " (was " + format_value(before[d.key]) + ")");
-        queue_changed(m, d.key);
+        config_queue_changed(m, d.key);
     }
     lines.push_back(fmt("%s: reloaded %s, %d option(s) changed", m->id.c_str(), c.display.c_str(), n));
     Log::get().write(KY_LOG_INFO, m->id, KY_SIDE_NONE, lines.back());

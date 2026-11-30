@@ -1,0 +1,76 @@
+# S4 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 6.2 of add-dragon-boss): the black dragon on Server.exe. The client
+# asks for a black dragon that wakes for one player (`wake 1` lowers the 3-player rule, boss 8.3, which this plan leaves out). The
+# server side names it "Black Dragon" and gives it 4 times the red dragon's hp; the client reads the name and the hp off its own
+# copy of the creature, puts the black body on it, and plays its clips. The client walks in, the dragon wakes and fights, and its
+# slam leaves circles the client shows. The single-player twin: dragon-black-0720.
+id = "server-dragon-black-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client, both with emtweaks and draconix",
+    "the client: `dragon spawn black 1 wake 1`, walks in by `dragon tp`, then `dragon only leap` for a slam and its circle",
+]
+observations = [
+    "native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-black-0720-run1), failed on the record: the server named it Black Dragon and gave it 6000 hp (x60), but the client's new name line read the server side's World (world_ptr needs getBlock), found no creature and never logged, so the input stopped there",
+    "run 2 (the line now logs after 5 s whatever it reads): `(none) ... no creature in the World's map`, the same mistake; the client read now takes its own World from the game controller. Its slam circle was sent and shown",
+    "native run 3, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-black-0720-run3), passed: the client reads `Black Dragon, hp 6000.0` off its own copy of the creature (the game sends both in its entity updates), puts the black body on, the dragon wakes for one player (wake 1), leaps, and its slam circle shows on the client; despawned when the player went 450 blocks off",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before it asked for the dragon"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-black-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon spawn black 1 wake 1",
+    "until draconix: spawn black level 1 (wake 1)",
+    "until client black body on dragon",
+    "until client plate name on this client",
+    "console draconix:dragon tp 0 40",
+    "until -> engaged",
+    "shot 01-awake",
+    "console draconix:dragon only leap",
+    "console draconix:dragon tp 0 16",
+    "until client plays leap_jump",
+    "until slam circle of",
+    "until client slam circle",
+    "shot 02-circle",
+    "console draconix:dragon tp 0 450",
+    "until dragon gone (killed, or its zone left)",
+]
+# The server: the name, the hp at 60 times the game's (4 x the red's 15), one player enough to wake it, a slam circle sent.
+# The client: the black body, the name and hp it reads off its creature, a circle shown.
+log_expect = { latest = [
+    "draconix: spawn black level 1 (wake 1)",
+    "named Black Dragon",
+    "(x60,",
+    "it wakes when 1 are within",
+    "-> engaged",
+    "slam circle of",
+], client = [
+    "draconix: black body on dragon",
+    "plate name on this client: Black Dragon, hp 6000.0",
+    "plays leap_jump",
+    "slam circle",
+] }
+log_reject = { latest = ["ERROR", "did not spawn the dragon", ") -> -"], client = ["ERROR", "did not spawn the dragon", "cannot reach the server side", "-> 0.0, stun"] }
+script = """
+log server-dragon-black-0720: S4 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-black-0720: joined
+"""

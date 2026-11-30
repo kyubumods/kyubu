@@ -6,7 +6,6 @@
 using namespace kyubu;
 
 TEST_CASE("game-events: priority ordering and cancellation") {
-    // covers: game-events/Priority ordering (bus part)
     auto& ev = Events::get();
     std::string order;
     ev.subscribe_internal("test.order", KY_SIDE_CLIENT, 0, [&](KyubuEvent*) { order += "a"; });

@@ -1,0 +1,11 @@
+id = "ascent_probe"
+name = "Ascent difficulty probe (dev)"
+version = "0.1.0"
+kyubu = "^1.5"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe ascent-difficulty-0720): spawns a monster, an animal and a pet-kind creature, hits with fixed damage and stun, and logs the numbers."
+
+[scripts]
+client = "scripts/client.lua"
+server = "scripts/server.lua"

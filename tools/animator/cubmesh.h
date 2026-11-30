@@ -1,4 +1,4 @@
-// The Animator's voxel mesher (openspec add-ability-animation, task 6.3): a `.cub` model, or a box, as a list of coloured triangles
+// The Animator's voxel mesher: a `.cub` model, or a box, as a list of coloured triangles
 // for the view. Pure: no Direct3D, no ImGui. The `.cub` layout is docs/assets.md's: three little-endian uint32 sizes (x, y, z), then
 // one RGB triple per voxel, x fastest, then y, then z; (0,0,0) is an empty voxel.
 //

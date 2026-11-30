@@ -1,0 +1,46 @@
+# Task 3.4 of add-ascent-rebalance, split-ascent 3.1: a joined client learns the server world's difficulty, and Server.exe moves an
+# older record at start. Run once with KEEP=1 --keep and KMAP_FAST_JOIN_SAVE set to a character made with ascent (this first run
+# fails: the server world is Normal). Then, in the sandbox tmp/replay-ascent-difficulty-server-0720, delete
+# game/Save/world_server_26879.kyubu-options, write game/Save/world_server_26879.ascent holding the one word hard, and run it again.
+id = "ascent-difficulty-server-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = [
+    "Built ascent 0.2.0; Server.exe and a joining Cube.exe, both with the mod; the second run has the server world stored as hard",
+]
+observations = [
+    "passed (evidence/ascent-2026-11-26/server-hard): the server read hard, told connection 2, and the client logged hard",
+    "split-ascent: passed (second run): Server.exe moved the older record at start and the joining client played Hard (evidence/split-ascent-2026-11-26/server-difficulty)",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "the modded client was accepted"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+mods = ["mods-gameplay/ascent"]
+seconds = 300
+input = [
+    "until client ascent: the server's world difficulty is hard",
+]
+script = """
+log ascent difficulty on a server: script up
+trace add @0x4257BC
+trace start
+wait 140 until calls @0x4257BC >= 1
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+wait 30
+trace stop
+"""
+log_expect = { latest = [
+    "ascent: world server_26879: moved from its record to its options: difficulty = hard",
+    "ascent: world server_26879: difficulty hard",
+], client = [
+    "ascent: the server's world difficulty is hard",
+] }
+log_reject = { client = ["ERROR", "did not answer", "no join gate is in force"] }

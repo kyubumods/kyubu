@@ -1,4 +1,4 @@
--- anim_catalogue_proto, client side (task 4.5 of add-ability-animation, probe anim-catalogue). One phase per vanilla mode id (FIRST to LAST): the mod writes the local
+-- anim_catalogue_proto, client side (probe anim-catalogue). One phase per vanilla mode id (FIRST to LAST): the mod writes the local
 -- player's current_mode and pins mode_start_time (the ability-force technique, as anim_borrow_proto does), in three steps of FRAMES draws each, at PINS ms. A mid hook
 -- at the join site of draw_creature (0x41F135; EDI = the draw record) logs, at the end of each step: the mode the game left in the creature since the last write
 -- (a mode that ended or went on by itself shows), the pose id (record +8), the record time (+4) and the smoothed hand vectors (+0x0C, +0x18, +0x24, +0x30), whose change between

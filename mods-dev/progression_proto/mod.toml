@@ -1,0 +1,11 @@
+id = "progression_proto"
+name = "progression calls probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probes progression-calls-0720 and progression-calls-server-0720): the 1.6 progression events, item rules, formulas and connection calls."
+
+[scripts]
+client = "scripts/client.lua"
+server = "scripts/server.lua"

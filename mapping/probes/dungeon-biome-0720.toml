@@ -1,0 +1,52 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-29 for task 5.8 of add-structure-generation (D14): the climate functions behind a dungeon site's biome
+id = "dungeon-biome-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter; worldgen_claim_proto's structure (every biome's pool, weight 100) takes the dungeon sites, and the log names each claimed site's biome",
+    "worldgen_cells_proto calls nearestRegionRecord, blendedFirelands and blendedTemperature at every dungeon cell of each region met and checks the game's rule: style 4 or 5 exactly where the temperature is above 0.8",
+]
+observations = [
+    "run tour2 (evidence/dungeon-biome-2026-11-29/tour2), passed: testworld, 8 region lists, 128 dungeon cells, 0 broken; temple or pyramid exactly where the temperature is above 0.8",
+    "snow region 510 512 temperature 0.028; jungle 510 513 0.961 (16 temples); desert 510 511 0.995 (16 pyramids); ocean 514 512 record height below 0 on all 16; lava 514 514 firelands above 0.5 on 15 of 16",
+    "claimed zones logged their biome (normal)",
+]
+
+[[confirms]]
+entry = "cube::World::dungeonCellSite"
+observed = "ESI the World at the site: the climate functions were called with it"
+
+[[confirms]]
+entry = "cube::World::blendedTemperature"
+observed = "called at the dungeon cells of seven regions of testworld: the values match the region's climate and the style rule"
+
+[[confirms]]
+entry = "cube::World::nearestRegionRecord"
+observed = "called at the dungeon cells of seven regions of testworld: the values match the region's climate and the style rule"
+
+[[confirms]]
+entry = "cube::World::blendedFirelands"
+observed = "called at the dungeon cells of seven regions of testworld: the values match the region's climate and the style rule"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 500
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_cells_proto", "mods-dev/worldgen_claim_proto", "mods-dev/teleport"]
+input = ["until worldgen_claim: server: hooks", "until worldgen-claim: world entered", "console teleport:tp dungeons 1", "console teleport:tp dungeon 1", "until worldgen_cells: server: dungeon zone done", "until worldgen_claim: server: claimed zone done, level 1 +0", "shot 01-claimed", "console teleport:tp dungeon 30 4", "until worldgen_claim: server: claimed zone done, level 30 +4", "shot 02-claimed-level-30", "console teleport:tp 8356864 8381440", "until worldgen_cells: server: climate of region 510 511:", "shot 03-desert", "console teleport:tp 8358912 8412160", "until worldgen_cells: server: climate of region 510 513:", "shot 03-jungle", "console teleport:tp 8365056 8391680", "until worldgen_cells: server: climate of region 510 512:", "shot 03-snow", "console teleport:tp 8422400 8391680", "until worldgen_cells: server: climate of region 514 512:", "shot 03-ocean", "console teleport:tp 8430592 8428544", "until worldgen_cells: server: climate of region 514 514:", "shot 03-lava"]
+log_expect = { latest = ["worldgen_cells: server: climate of region 512 512: 16 dungeon cells, 0 broken", "and not built (biome ", "structures: worldgen_claim_proto: assets/structures/claim.structure.toml loaded (6 pieces), placement vanilla_dungeon", "structures: the dungeon detour is installed", "the game's dungeon is claimed by worldgen_claim_proto:claim and not built", "claimed by worldgen_claim_proto:claim (cell kind 3", "worldgen_claim: server: built worldgen_claim_proto:claim", "level 1 +0: blocks", "level 30 +4: blocks", "levels ok", "worldgen_cells: server: dungeon zone done"] }
+log_reject = { latest = ["ERROR", "worldgen_cells: server: error", "worldgen_claim: server: error", "MISMATCH", "LEVELS BAD", "BAD cell", "RULE BROKEN", "MORE THAN 16"] }
+script = """
+log worldgen-claim: script up
+trace add cube::World::dungeonCellSite
+trace start
+wait world
+log worldgen-claim: world entered
+wait 240 until calls cube::World::dungeonCellSite >= 30
+trace stop
+trace report
+expect cube::World::dungeonCellSite calls cube::World::dungeonCellSite >= 30
+log worldgen-claim: done
+"""

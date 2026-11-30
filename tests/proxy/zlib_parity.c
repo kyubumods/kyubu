@@ -1,4 +1,4 @@
-/* zlib_parity: the proxy's zlib exports must behave exactly like the original zlib1.dll (task 2.1).
+/* zlib_parity: the proxy's zlib exports must behave exactly like the original zlib1.dll.
  * Run in a folder containing the proxy as zlib1.dll and the original as zlib1_vanilla.dll:
  *   wine zlib_parity.exe            -> prints "zlib parity: ok (...)" and exits 0
  * Loads each DLL, compresses/decompresses/checksums the same buffers through both, and compares. */

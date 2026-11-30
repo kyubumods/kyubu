@@ -228,7 +228,7 @@ message (it arrives over the loopback, from connection `KY_CONN_LOCAL_CLIENT`) a
 World step. On a joined game the same message reaches `Server.exe` from the player's connection (`creature id + 1`). The server
 checks what the client says (rank, run, range, charge) against its own copy of the player before it acts. Send only what the
 player aimed at (a spot, a direction, a charge); let the server compute the rest. SkillsUnleashed does this for all its
-abilities (the `skills_unleashed` repository, "Combat").
+abilities.
 
 **Telling the other clients.** What the server owns in the world (a trap, a snare) it tells every joined client with
 `channel_send(..., KY_CONN_ALL_CLIENTS, ...)`; the caster and the bystanders draw from the same messages. A client takes them
@@ -244,7 +244,7 @@ On a `Cube.exe` joined to a server, the game runs no mode of another player (or 
 - **Not run** in single-player, on `Server.exe`, or for the local player. No mp is taken and no cooldown starts.
 - `ctx.state` of a watched run is its own, apart from the creature's runs on any other side.
 
-What a watched ability can rebuild, and what it cannot (the game's stealth, a mod's own state), is in the SkillsUnleashed multiplayer design (`openspec/changes/add-skills-unleashed-multiplayer/design.md`, "What another client sees").
+A watched run cannot rebuild what only the owner or the server knows (the game's stealth, a mod's own state): send that over a channel.
 
 ## Restarting the mode time
 

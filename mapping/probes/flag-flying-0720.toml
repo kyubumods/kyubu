@@ -1,0 +1,96 @@
+# Task 7.3 of add-dragon-pet: the loader's KY_CREATURE_FLYING, set with creature_set_flags, 07-20 build; the mod writes the velocity each World step.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter and mods-dev/pet_build_proto (command `raw`). Times are the game's step clock.
+id = "flag-flying-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "control: the player is lifted 12 blocks with no hold and falls",
+    "flying set with creature_set_flags, a written vertical velocity of 0, lifted 12 blocks: the height stays",
+    "written velocity +4: the player climbs at that speed; 0 again: the height stays",
+    "lifted well above the ground, written velocity -8 down to the ground: no hp lost",
+    "flying cleared, lifted 30 blocks: the same kind of landing takes hp (the control of the landing)",
+]
+observations = [
+    "control, no flag: lifted 12 blocks, the player falls back to the ground (z 227.08 to 215.08)",
+    "flying set with creature_set_flags, velocity 0 written each World step: z stayed at 227.081 for 3 s, and at 237.067 for 0.5 s after the climb",
+    "written +4: 3.96 blocks a second over 1 s",
+    "written -8 from 50 blocks above the ground: stopped at the ground by the game's collision (215.083), hp 265 to 265",
+    "flag cleared, 30 blocks: the landing took hp 265 to 198",
+]
+
+[[confirms]]
+entry = "cube::World::gravityStartSite"
+observed = "the loader saves the velocity here: with the flag the height holds and the written speed is the one flown"
+
+[[confirms]]
+entry = "cube::World::gravityEndSite"
+observed = "the loader writes the velocity and fall start back here: a landing from 50 blocks takes no hp, and without the flag it does"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 120
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pride: ready",
+    "console pet_build_proto:raw drop 12:300 fallctl",
+    "until raw watch fallctl:",
+    "console pet_build_proto:raw watch 2000 landctl",
+    "until raw watch landctl:",
+    "console pet_build_proto:raw vz 0 v0",
+    "until raw vz v0:",
+    "console pet_build_proto:raw flag 1 fon",
+    "until raw flag fon: flying 1: true",
+    "console pet_build_proto:raw lift 12 h0",
+    "until raw lift h0: applied",
+    "console pet_build_proto:raw watch 3000 hold1",
+    "until raw watch hold1:",
+    "console pet_build_proto:raw vz 4 v4",
+    "until raw vz v4:",
+    "console pet_build_proto:raw watch 1000 climb",
+    "until raw watch climb:",
+    "console pet_build_proto:raw vz 0 v00",
+    "until raw vz v00:",
+    "console pet_build_proto:raw watch 500 hold2",
+    "until raw watch hold2:",
+    "console pet_build_proto:raw lift 28 h1",
+    "until raw lift h1: applied",
+    "console pet_build_proto:raw vz -8 vd",
+    "until raw vz vd:",
+    "console pet_build_proto:raw watch 7000 descend",
+    "until raw watch descend:",
+    "console pet_build_proto:raw watch 1000 settle",
+    "until raw watch settle:",
+    "console pet_build_proto:raw watch 300 grounded",
+    "until raw watch grounded:",
+    "console pet_build_proto:raw flag 0 foff",
+    "until raw flag foff: flying 0: true",
+    "console pet_build_proto:raw drop 30:3500 fallhurt",
+    "until raw watch fallhurt:",
+    "console pet_build_proto:owner 77",
+    "until pride: done",
+]
+script = """
+log pride: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: ready
+wait 110 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: done
+wait 2
+"""
+log_expect = { latest = [
+    "creature flags: creature_flying installed at 2 sites",
+    "pbp: raw flag fon: flying 1: true",
+    "pbp: raw flag foff: flying 0: true",
+    "pbp: raw watch fallctl: down",
+    "pbp: raw watch hold1: flat, hp kept",
+    "pbp: raw watch climb: up, hp kept",
+    "pbp: raw watch hold2: flat, hp kept",
+    "pbp: raw watch descend: down, hp kept",
+    "pbp: raw watch grounded: flat, hp kept",
+    "pbp: raw watch fallhurt: down, hp lost",
+] }
+log_reject = { latest = ["FAILED", "ERROR"] }

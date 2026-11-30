@@ -1,4 +1,4 @@
-// The World of each side, the game thread, the World's lock and the safe points (design D2, D4 and D7).
+// The World of each side, the game thread, the World's lock and the safe points.
 #include "world.h"
 
 #include <atomic>
@@ -7,6 +7,7 @@
 #include "ability_rank_bind.h"
 #include "ability_step.h"
 #include "creature_body.h"
+#include "creature_visuals.h"
 #include "creature_flags.h"
 #include "events.h"
 #include "handles.h"
@@ -18,6 +19,7 @@
 #include "runtime.h"
 #include "symbols.h"
 #include "world_step.h"
+#include "worldgen.h"
 
 namespace kyubu::game {
 
@@ -80,7 +82,7 @@ void __fastcall update_detour(cube_World* self, void*, int32_t dt, void* out, vo
     g_update_next(self, nullptr, dt, out, in);
     --g_step_depth;
     world_step_end(self);   // the step's output and changed-zone set end here (world_step.cpp)
-    flush_particles(out);   // the effects mods asked for (particles.cpp): on this step's output, after the game's own
+    flush_particles(out, dt);   // particles.cpp: steers the mods' live particles, then their new effects go on this step's output
     run_queue(g_after);
     ability_server_after_step(self);   // Server.exe: the players' mp before a start (ability_step.cpp)
     LeaveCriticalSection(lock_of(self));
@@ -184,6 +186,7 @@ void on_world_exit() {
     lights_world_exit();
     creature_flags_world_exit();
     creature_body_world_exit();
+    creature_visuals_world_exit();
     g_loaded = false;
     invalidate_handles();
     size_t dropped;
@@ -222,6 +225,36 @@ void remove_world_hooks() {
 }
 
 WorldAccess::WorldAccess(Prim p, KyubuSide side) {
+    // The worldgen calls work on the zone of the event this thread is in. That zone is not yet in
+    // its region slot, so only this thread sees it: no lock is taken (nobody holds the World's at the site).
+    // The structure queries  work both ways: inside the event on its zone's World, else on the game thread as any game call.
+    if (p == Prim::worldgen || p == Prim::worldgen_objects || p == Prim::worldgen_spawns || p == Prim::worldgen_terrain ||
+        p == Prim::worldgen_site || (p == Prim::structures && in_worldgen())) {
+        const WorldgenZone* z = worldgen_zone();
+        if (!z) {
+            r_ = KY_E_PHASE;
+            why_ = "only inside worldgen.zone";
+            return;
+        }
+        std::string w;
+        if (!available(p, &w)) {
+            r_ = KY_E_UNAVAILABLE;
+            why_ = std::string(prim_name(p)) + " is unavailable: " + w;
+            return;
+        }
+        if (side != z->side) {
+            r_ = KY_E_SIDE;
+            why_ = std::string("worldgen.zone runs on the ") + side_name(z->side) + " side";
+            return;
+        }
+        world_ = z->world;
+        return;
+    }
+    if (in_worldgen()) {
+        r_ = KY_E_PHASE;
+        why_ = "inside worldgen.zone (on the zone thread) only the worldgen calls run";
+        return;
+    }
     std::string w;
     if (!available(p, &w)) {
         r_ = KY_E_UNAVAILABLE;
@@ -242,10 +275,11 @@ WorldAccess::WorldAccess(Prim p, KyubuSide side) {
     }
     EnterCriticalSection(lock_of(world));
     world_ = world;
+    locked_ = true;
 }
 
 WorldAccess::~WorldAccess() {
-    if (world_) LeaveCriticalSection(lock_of(world_));
+    if (world_ && locked_) LeaveCriticalSection(lock_of(world_));
 }
 
 std::vector<std::string> report() {

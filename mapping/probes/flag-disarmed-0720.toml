@@ -1,0 +1,81 @@
+# Task 7.3 of add-dragon-pet: the loader's KY_CREATURE_DISARMED, set with creature_set_flags, 07-20 build.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter and mods-dev/pet_build_proto (commands `flag`, `ride`). The player is put on the ride so that an attack that starts shows as the mode changing.
+id = "flag-disarmed-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay: Tester at level 60 with a pet, on the ride (mode 106, raw); the left button changes the mode (the control)",
+    "disarmed set: left and right button holds leave the mode at 106 and the build-mode byte at 0",
+    "disarmed cleared: the left button changes the mode again",
+]
+observations = [
+    "control: the left button takes the ride's mode 106 to 57",
+    "disarmed set with creature_set_flags: left and right button holds keep mode 106; the build byte reads 0 afterwards",
+    "disarmed cleared: the left button takes mode 106 to 57 again",
+]
+
+[[confirms]]
+entry = "cube::GameController::attackBlockEndSite"
+observed = "the loader's hook puts the build byte back here: it reads 0 after the disarmed holds"
+
+[[confirms]]
+entry = "cube::GameController.build_mode"
+observed = "the loader sets it at attackInputSite: no attack starts until the flag is cleared"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pride: ready",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 19 50",
+    "console pet_build_proto:ride skill 1",
+    "console pet_build_proto:state s1",
+    "until pbp: s1 done",
+    "console pet_build_proto:ride on base",
+    "until ride base: on",
+    "hold mouse1 0.6",
+    "console pet_build_proto:flag disarmed 1 don",
+    "until flag don: disarmed 1: true",
+    "console pet_build_proto:ride on held",
+    "until ride held: on",
+    "hold mouse1 0.6",
+    "console pet_build_proto:ride log heldlmb",
+    "until ride heldlmb:",
+    "hold mouse2 0.6",
+    "console pet_build_proto:ride log heldrmb",
+    "until ride heldrmb:",
+    "console pet_build_proto:raw log bytecheck",
+    "until raw log bytecheck:",
+    "console pet_build_proto:flag disarmed 0 doff",
+    "until flag doff: disarmed 0: true",
+    "console pet_build_proto:ride on freed",
+    "until ride freed: on",
+    "hold mouse1 0.6",
+    "console pet_build_proto:ride log freedafter",
+    "until ride freedafter:",
+    "console pet_build_proto:owner 77",
+    "until pride: done",
+]
+script = """
+log pride: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: done
+wait 2
+"""
+log_expect = { latest = [
+    "pbp: ride base: mode 106 ->",
+    "pbp: flag don: disarmed 1: true",
+    "pbp: ride heldlmb: mode 106 riding",
+    "pbp: ride heldrmb: mode 106 riding",
+    "build byte 0",
+    "pbp: ride freed: mode 106 ->",
+] }
+log_reject = { latest = ["FAILED", "ERROR"] }

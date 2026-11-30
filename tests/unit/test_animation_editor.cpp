@@ -1,4 +1,4 @@
-// Unit tests of the animation editor's API calls (openspec add-ability-animation task 3.5): animation_define_from_text,
+// Unit tests of the animation editor's API calls: animation_define_from_text,
 // animation_preview and animation_preview_clear, through the real API table with mods that are not loaded from disk.
 #include "doctest.h"
 
@@ -57,7 +57,6 @@ const game::anim::ClipEntry* find(const char* id) { return Animations::get().cli
 }  // namespace
 
 TEST_CASE("game-api: animation_define_from_text publishes a clip with no file") {
-    // covers: game-api/Define from text: Publish an in-memory clip
     DevMode dev;
     EditorMod ed("ed_pub");
     const KyubuApi* api = api_table();
@@ -83,7 +82,6 @@ TEST_CASE("game-api: animation_define_from_text publishes a clip with no file") 
 }
 
 TEST_CASE("game-api: animation_define_from_text with a bad text changes nothing and says where") {
-    // covers: game-api/Define from text: A bad text
     DevMode dev;
     EditorMod ed("ed_bad");
     const KyubuApi* api = api_table();
@@ -122,7 +120,6 @@ TEST_CASE("game-api: animation_define_from_text with a bad text changes nothing 
 }
 
 TEST_CASE("game-api: a scan keeps a clip the editor defined") {
-    // covers: game-api/Define from text: Publish an in-memory clip
     DevMode dev;
     EditorMod ed("ed_scan");
     const KyubuApi* api = api_table();
@@ -133,7 +130,6 @@ TEST_CASE("game-api: a scan keeps a clip the editor defined") {
 }
 
 TEST_CASE("game-api: the editor calls are refused outside full trust, dev mode and the client side") {
-    // covers: game-api/Animation editor calls: Refused, Editor calls on the server side; animation-editor/The Animator is a dev tool: A restricted mod calls the editor's API
     const KyubuApi* api = api_table();
     char err[64] = {};
     {
@@ -179,7 +175,6 @@ TEST_CASE("game-api: the editor calls are refused outside full trust, dev mode a
 }
 
 TEST_CASE("game-api: animation_preview sets the clock the provider reads, and clear turns it off") {
-    // covers: game-api/Preview calls: Preview, Preview cleared
     DevMode dev;
     EditorMod ed("ed_prev");
     const KyubuApi* api = api_table();

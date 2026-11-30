@@ -1,0 +1,88 @@
+# W7b of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): W7 with the roles swapped. The watcher rides and flies
+# its level 50 Dragon pet with its own keys (`hold watcher w`, `hold watcher space`, `key watcher r`) while the client looks on: the
+# client logs the pet's flight clips with the pet's height and its rider's, and the landing. The S twin is server-dragon-ride-0720.
+id = "watch-dragon-ride-swap-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto",
+    "both players 60 blocks north; the watcher equips a level 50 black Dragon pet and rides it; the watcher's W, Space for 3 s (a climb in place), R in the air",
+]
+observations = [
+    "run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-ride-swap-0720-run1): the watcher rode its level 50 black pet with its own keys (the server: its owner rides it, gait walk, flight clips climb, hover, land, idle), took off with Space, and R in the air brought it down to land before the rider got off; the client put the body on at level 50 (scale 0.0421) and played climb (pet z 91.7, rider 91.3), hover (108.9, 108.4) and land (90.5, 90.1). The server's ridden walk read 0.44 blocks a second (S9: 1.75), the first sample of a 2 s W",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "2 calls: the client and the watcher"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+seconds = 480
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until watch-dragon-ride-swap-0720: both in",
+    "until client draconix: player in the world",
+    "until watcher draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console watcher draconix:dragon tp 0 60",
+    "until watcher player moved by 0.0 60.0",
+    "console watcher pet_build_proto:owner 60",
+    "console watcher pet_build_proto:equip 101 50 0 1",
+    "console watcher pet_build_proto:ride skill 1",
+    "until watcher black pet body on dragon pet -1 (#1",
+    "until client black pet body on dragon pet -1 (#1",
+    "console watcher pet_build_proto:state s1",
+    "until watcher pbp: s1 done",
+    "console watcher pet_build_proto:ride on r1",
+    "until watcher ride r1: on",
+    "until its owner rides it",
+    "shot 01-the-rider",
+    "hold watcher w 2",
+    "until ridden: gait walk",
+    "hold watcher space 3",
+    "until watcher the dragon takes off: flight 1",
+    "until client dragon pet -1 plays climb",
+    "shot 02-flying",
+    "key watcher r",
+    "until watcher R in the air",
+    "until watcher the dragon lands: flight 1",
+    "until client dragon pet -1 plays land",
+    "until watcher the rider gets off",
+    "until its owner got off",
+    "shot 03-off",
+]
+log_expect = { latest = [
+    "its owner rides it",
+    "ridden: gait walk",
+    "ridden: flight clip climb",
+    "its owner got off",
+], client = [
+    "black pet body on dragon pet -1 (#1",
+    "dragon pet -1 plays climb",
+    "dragon pet -1 plays land",
+], watcher = [
+    "ride r1: on",
+    "the dragon takes off: flight 1",
+    "R in the air",
+    "the dragon lands: flight 1",
+    "the rider gets off -> 0",
+] }
+log_reject = { latest = ["ERROR", "pet_combat is unavailable", "cannot be made"], client = ["ERROR", "cannot be made", "item_define"], watcher = ["ERROR", "cannot be made", "item_define"] }
+script = """
+log watch-dragon-ride-swap-0720: W7b of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 300 until calls @0x4257BC >= 2
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 2
+log watch-dragon-ride-swap-0720: both in
+"""

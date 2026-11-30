@@ -1,4 +1,4 @@
-// Creature handles and ownership (design D2 and D3).
+// Creature handles and ownership.
 #include "handles.h"
 
 #include <mutex>
@@ -7,6 +7,7 @@
 #include "animations.h"
 #include "creature_body.h"
 #include "creature_flags.h"
+#include "creature_visuals.h"
 #include "hooks.h"
 #include "loader.h"
 #include "log.h"
@@ -158,6 +159,7 @@ KyubuSide owner_of(const cube_World* w, const cube_Creature* c) {
 void on_creature_destroyed(const cube_Creature* c) {
     creature_flags_drop(c->id);
     creature_body_drop(c->id);
+    creature_visuals_drop(c->id);
     Animations::get().drop_creature(c->id);
     std::lock_guard<std::mutex> g(g_mu);
     for (SideTable& t : g_tables) {

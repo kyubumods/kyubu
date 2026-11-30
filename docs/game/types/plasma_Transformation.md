@@ -3,8 +3,26 @@
 
 [Game reference](../README.md) › [ui](../ui.md) › `plasma::Transformation`
 
-- **Kind:** class (RTTI)
-- **Status:** verified (source: RTTI)
+- **Kind:** class
+- **Status:** verified (source: kyubu)
+- **Builds:** Cube.exe only
+- **C:** `plasma_Transformation` in `cubeworld/types.h`
+- **Lua:** `cubeworld.cast("plasma_Transformation", address)`
+- **Evidence:** `xref:cube::GameController::onResize`, `probe:ui-calls-0720`
+- **Confirmed by:** [ui-calls-0720](../probes.md#ui-calls-0720)
+
+a node's place: animatable attributes, each with an index and an array of values; after a write the game calls the vtable's slot 1 (attributesChanged) with 1
+
+## Fields
+
+| Offset | Name | Type | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|
+| 0x68 | `translation_key` | `int32_t` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | an animatable attribute: the index in use at +0x20 of it and its values at +0x4C. The translation: x and y at translation_values + key * 8, less the pivot |
+| 0x94 | `translation_values` | `float*` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | float[2] per key |
+| 0xC0 | `deformation_key` | `int32_t` | verified | [ui-calls-0720](../probes.md#ui-calls-0720), [ui-calls-world-0720](../probes.md#ui-calls-world-0720) | an animatable attribute: the index in use at +0x20 of it and its values at +0x4C. The deformation: a 4x4 matrix, the identity when unchanged |
+| 0xEC | `deformation_values` | `float*` | verified | [ui-calls-0720](../probes.md#ui-calls-0720), [ui-calls-world-0720](../probes.md#ui-calls-world-0720) | float[16] per key; rows 0 and 1 scale x and y |
+| 0x170 | `pivot_key` | `int32_t` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | an animatable attribute: the index in use at +0x20 of it and its values at +0x4C. The pivot the translation is stored less |
+| 0x19C | `pivot_values` | `float*` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | float[2] per key |
 
 ## Methods
 

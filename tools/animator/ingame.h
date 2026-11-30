@@ -1,4 +1,4 @@
-// The Animator's `In game` button (openspec add-ability-animation, task 7.6; design decision 7): it drops a request file in the game's
+// The Animator's `In game` button (design decision 7): it drops a request file in the game's
 // dev-mode inbox, `<game>/kyubu/inbox/`, that holds `anim preview <clip> <t_ms>`; the capture mod (mods-dev/anim_capture/src/inbox.h)
 // runs it and answers with `<name>.reply`. Pure and header only: no windows.h, no ImGui, no game, so a unit test builds it
 // (tests/unit/test_anim_inbox.cpp).

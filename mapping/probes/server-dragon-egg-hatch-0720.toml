@@ -1,0 +1,88 @@
+# S6 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): placing and hatching an egg on Server.exe.
+# The client has an old pet (a level 5 pet of sub type 7) and uses a red egg (`dragon egg use red`: the egg's own use callback,
+# without the bags, which only the client can see; the bag half is dragon-pet-egg's): `place` goes up, the server makes the egg
+# creature and answers `placed`, and the client puts the egg body on it. A second use is refused while the egg is out. Then the
+# player hits the egg five times (pet_build_proto's `hitboss`: the server makes the player hit it, as the player's own hit would):
+# on the fifth the server sends `egg_hatch` with the client as the breaker, the client equips a level 1 red dragon pet (the old pet
+# goes to its bags), the server builds the companion (creature.pet_built), and the client plays the hatch where the egg stood.
+# The single-player twins: dragon-pet-egg, dragon-pet-hatch.
+id = "server-dragon-egg-hatch-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto",
+    "the client: `equip 7 5 0 0`, `dragon egg use red` twice, `hitboss -2 30` (the egg is the second creature made: the old pet is -1) until it hatches",
+]
+observations = [
+    "run 2 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/server-dragon-egg-hatch-0720-run2): the client used a red egg; the server made egg -2 (the old pet is -1) and the client put the egg body on it; a second use was refused (1 of 1 eggs out); five owner hits of 30 (28 after armor) a second apart counted 1 to 5 of 5, the egg hatched with hitter 1, placer 1 -> pet for 1 (threat 1: 279.00, was 222.99); the server built dragon pet -1 (a swap keeps the id) set down at the egg's place; the client equipped the level 1 red dragon pet, played the hatch, the pet stood idle, and the old pet went to the bags (type 19 sub 7: 0 -> 1 stack(s))",
+    "run 1 passed the record of then, but not as meant: `hitboss` hit for 1, which the egg's armor took to under the 0.5 hp a hit must take, so for 6.5 minutes nothing counted; then 5 hits of about 15 hp, 1.4 s apart, broke it, and the hatch named hitter 550301081605, no creature (the pet still went to the placer, 1). `hitboss` now takes a damage, and the hatch logs the egg's threat entries",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before it used the egg"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 420
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-egg-hatch-0720: joined",
+    "until client draconix: player in the world",
+    "console pet_build_proto:equip 7 5 0 0",
+    "console pet_build_proto:state st0",
+    "until client pbp: st0 done",
+    "console pet_build_proto:bags 19 7",
+    "until client bags: type 19 sub 7: -1 -> 0 stack(s)",
+    "console draconix:dragon egg use red",
+    "until client egg used: red",
+    "until place red egg",
+    "until in the map, hp",
+    "until client body on (red)",
+    "shot 01-egg-placed",
+    "console draconix:dragon egg use red",
+    "until client egg refused",
+    "console pet_build_proto:hitboss -2 30",
+    "until hit 1 of 5",
+    "until hit 5 of 5",
+    "until hatches: hitter",
+    "console pet_build_proto:hitboss 0",
+    "until client pet equipped (level 1)",
+    "until client body on the hatched dragon pet",
+    "shot 02-hatching",
+    "until client stands, idle",
+    "until client bags: type 19 sub 7: 0 -> 1 stack(s)",
+    "shot 03-hatched",
+]
+log_expect = { latest = [
+    "place red egg",
+    "in the map, hp",
+    "hit 5 of 5",
+    "broken, hp 0",
+    "hatches: hitter 1, placer 1 -> pet for 1",
+    "built for",
+], client = [
+    "egg used: red",
+    "body on (red)",
+    "egg refused",
+    "red dragon pet equipped (level 1) -> 0",
+    "body on the hatched dragon pet",
+    "stands, idle",
+    "bags: type 19 sub 7: 0 -> 1 stack(s)",
+] }
+log_reject = { latest = ["ERROR", "no companion was built", "hp not raised", "pet_combat is unavailable"], client = ["ERROR", "no dragon companion appeared", "cannot be made"] }
+script = """
+log server-dragon-egg-hatch-0720: S6 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-egg-hatch-0720: joined
+"""

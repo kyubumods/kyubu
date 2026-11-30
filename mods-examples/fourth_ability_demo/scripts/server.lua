@@ -1,5 +1,5 @@
 -- fourth_ability_demo, server side: the same ability, so that Server.exe numbers it like the client and runs the callbacks for a
--- joined player (add-skills-unleashed-multiplayer 3.2). No icon, clip or slot claim: they are presentation and the client's.
+-- joined player. No icon, clip or slot claim: they are presentation and the client's.
 local ID = "fourth_ability_demo:burst"
 
 kyubu.on("lifecycle.register", function()

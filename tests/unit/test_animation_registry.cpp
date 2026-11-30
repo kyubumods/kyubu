@@ -1,4 +1,4 @@
-// Unit tests of the clip registry (openspec add-ability-animation task 3.3). No game, no files.
+// Unit tests of the clip registry. No game, no files.
 #include "doctest.h"
 
 #include <string>
@@ -119,8 +119,7 @@ TEST_CASE("anim registry: a bad first file still owns its id") {
     CHECK(named);
 }
 
-// Task 3.3: "a bad clip rejected without touching the others".
-// covers: ability-animation/Clip validation: A bad key (task 4.4 reads it as the log line a bad clip leaves)
+//: "a bad clip rejected without touching the others".
 TEST_CASE("anim registry: a bad clip beside a good one") {
     std::vector<BuildLine> lines;
     auto set = build_clip_set({src("demo", "bad.anim.toml", kBadText), src("demo", "good.anim.toml", clip_text(250)),
@@ -312,7 +311,6 @@ TEST_CASE("anim registry: a reader on another thread sees whole sets only, and t
 }
 
 TEST_CASE("anim registry: clip_set_with adds or replaces one clip and leaves the rest and the old set alone") {
-    // covers: game-api/Define from text: Publish an in-memory clip
     auto base = build_clip_set({src("demo", "a.anim.toml", clip_text(300)), src("demo", "b.anim.toml", clip_text(400))}, nullptr, nullptr);
     REQUIRE(base->clips.size() == 2);
     const std::string base_hash = base->hash;
@@ -342,7 +340,6 @@ TEST_CASE("anim registry: clip_set_with adds or replaces one clip and leaves the
 }
 
 TEST_CASE("anim registry: clip_set_with rejects a bad clip with its errors and no new set") {
-    // covers: game-api/Define from text: A bad text
     auto base = build_clip_set({src("demo", "a.anim.toml", clip_text(300))}, nullptr, nullptr);
     std::vector<BuildLine> lines;
     CHECK_FALSE(clip_set_with(*base, src("demo", "(editor)/bad.anim.toml", kBadText), &lines));

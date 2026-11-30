@@ -1,4 +1,4 @@
--- ability_api_proto, client side (task 6.1 of add-ability-api, probe ability-api). One ability on the warrior's slot 4 (800 ms,
+-- ability_api_proto, client side (probe ability-api). One ability on the warrior's slot 4 (800 ms,
 -- mp_cost 0.3, cooldown 3500 ms at rank 1) and console commands that call the game-API ability functions on the player. A console
 -- command takes about 15 s under the replay's software rendering, so what has to happen inside one ability run happens in its
 -- callbacks: on_step reads ability_get while it runs (and, in "end" mode, calls ability_end); on_end reads the cooldown and tries
@@ -105,7 +105,7 @@ kyubu.command("ability_api_proto:smash", "ability_api_proto:smash: forces mode 5
   say(print, "ability_api_proto: forced smash: " .. describe(p))
 end)
 
--- task 5.2: the player's rank in the burst (ability_rank_get / ability_rank_set); a rank set here is written to the ranks file at once
+--: the player's rank in the burst (ability_rank_get / ability_rank_set); a rank set here is written to the ranks file at once
 kyubu.command("ability_api_proto:rankget", "ability_api_proto:rankget: ability_rank_get of the burst", function(_, print)
   local rank, why = kyubu.game.ability_rank_get(ID)
   say(print, "ability_api_proto: rank get " .. (rank and ("rank " .. rank) or ("refused: " .. tostring(why))))

@@ -1,0 +1,82 @@
+# Task 7.5 of add-dragon-pet, follow-up: the rider's seat height on the Dragon pet. The mod's hook on rider_offset lowers the seat by a number
+# of voxels, set with `dragon seat <voxels>`; a shot is taken at 0, 10, 20, 30 and 40. Native replay (fast_replay.sh) with mods-dev/auto_enter;
+# `ninja draconix emtweaks auto_enter` in toolchains/kyubu-mingw-c first. pet_build_proto:ride on writes the riding mode (106).
+id = "dragon-pet-ride-seat"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester at level 60 with one point of Pet Riding; a level 49 black Dragon pet is refused the ride, then a level 50 pet is ridden",
+    "the seat drop is set to 0, 10, 20, 30 and 40 voxels with `draconix:dragon seat`, with a shot at each",
+]
+observations = [
+    "run 1 (2026-11-23, evidence/dragon-pet-ride-seat-2026-11-23/run1) passed: the hook installed (result 0) and the ride held at every drop; shots from behind: at 0 the rider's whole body is above the wings, at 20 the rider sits on the back with head and shoulders clear, at 30 and 40 the rider sinks into the body. No side view",
+]
+
+[[confirms]]
+entry = "rider_offset"
+observed = "hooked for race 101: lowering the z of the returned vector moves the drawn rider down on the mount, by more at each larger drop"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until pride: ready",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 101 49 0 1",
+    "console pet_build_proto:ride skill 1",
+    "until black pet body on dragon pet",
+    "console pet_build_proto:state s1",
+    "until pbp: s1 done",
+    "console pet_build_proto:ride on lvl49",
+    "until ride lvl49: mode 106 -> 0",
+    "console pet_build_proto:equip 101 50 0 1",
+    "until level 50: tier 5",
+    "console pet_build_proto:state s2",
+    "until pbp: s2 done",
+    "wheel down 12",
+    "console pet_build_proto:ride on lvl50",
+    "until ride lvl50: on",
+    "until its owner rides it",
+    "until the player rides the Dragon pet",
+    "console draconix:dragon seat 0",
+    "console pet_build_proto:ride log seat0",
+    "until ride seat0: mode 106 riding",
+    "shot seat-0",
+    "console draconix:dragon seat 10",
+    "console pet_build_proto:ride log seat10",
+    "until ride seat10: mode 106 riding",
+    "shot seat-10",
+    "console draconix:dragon seat 20",
+    "console pet_build_proto:ride log seat20",
+    "until ride seat20: mode 106 riding",
+    "shot seat-20",
+    "console draconix:dragon seat 30",
+    "console pet_build_proto:ride log seat30",
+    "until ride seat30: mode 106 riding",
+    "shot seat-30",
+    "console draconix:dragon seat 40",
+    "console pet_build_proto:ride log seat40",
+    "until ride seat40: mode 106 riding",
+    "shot seat-40",
+    "console pet_build_proto:owner 77",
+    "until pride: done",
+]
+log_expect = { latest = ["rider seat hook (rider_offset) -> 0", "ride rule for the Dragon pet", "its owner rides it", "the player rides the Dragon pet", "the player rides the Dragon pet"] }
+log_reject = { latest = ["FAULTED", "cannot be made", "item_define"] }
+script = """
+log pride: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+log pride: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: done
+wait 2
+"""

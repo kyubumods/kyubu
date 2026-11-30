@@ -309,6 +309,23 @@ same day (add-skills-unleashed 11.2b, probe [ninja-scan-skip](../probes/ninja-sc
   from 1 to 0 in about 2 s at the replay's 53 steps a second (worked out, not measured: hits were landing), at once under hits.
 
 
+## Pet riding (add-dragon-pet P12 to P16, probe pet-ride-0720)
+
+A ride is the player's mode 106 and nothing else. The entries are candidates until the owner has seen the table.
+
+- **Start.** `cube::GameController::ridePromptSite` shows "[R] Ride" for the player's own pet of a ridable race
+  ([is_pet_race](../../docs/game/creatures.md)) with a Pet Riding point; `cube::GameController::rideStartSite` stores the mode.
+- **What ends it.** `cube::World::rideStepSite`: no companion, a race the test refuses, 0 points, riding stamina 0, the
+  climb key. Anything that writes the mode ends it too: an attack, a skill, eating or drinking, a dodge, the glider
+  key, and any stun (0x6184E4). **R does not get off**, and a companion at hp 0 does not end the ride.
+- **Movement.** The rider moves as a player with speed x riding_speed. `cube::World::gravityBranchSite` picks the fall (flight holds it from `cube::World::gravityStartSite`);
+  a landing is measured from `cube::Creature.fall_start_height` (`cube::World::fallDamageSite`), with no exemption for a rider.
+- **The mount.** Two loops of `cube::World::update` (0x61F990, 0x620F1B) put a pet under an owner in mode 106, for any
+  pet, with no race test. `cube::CombatBehavior::update` returns for such a pet (0x42CD68).
+- **Bar and seat.** `cube::GameController.riding_bar` has five drops, filled at `cube::GameController::ridingBarFillSite`
+  from `cube::Creature.riding_stamina`. The seat is `draw_creature_ride_seat_site`: mount height x 0.75 plus
+  rider_offset, which is zero for race 101.
+
 ## Open questions
 
 - The rest of `cube::Creature` after the creature data (+0x1178 to +0x1E60): the behaviour pointer and whatever

@@ -1,4 +1,4 @@
-"""tools/bundle_lua.py (change add-skills-unleashed, task 2.2) and the shape of mods-gameplay/skills_unleashed (task 2.1).
+"""tools/bundle_lua.py and the shape of mods-gameplay/skills_unleashed.
 
 The bundle is run in a LuaJIT when one is found (KYUBU_LUAJIT, PATH, or the luajit built next to the loader), and
 compared as text otherwise. The freshness test is the one that fails when someone edits src/ and forgets the bundler.
@@ -123,11 +123,10 @@ def manifest():
 
 @pytest.mark.skipif(not os.path.isdir(MOD), reason='SkillsUnleashed is in its own repository')
 def test_skills_unleashed_manifest():
-    # covers: skills-unleashed-mod/One package that depends on EMTweaks: EMTweaks is missing (the manifest half)
     m = manifest()
     assert m['id'] == 'skills_unleashed'
     assert m['name'] == 'SkillsUnleashed'
-    assert m['kyubu'] == '^1.4'
+    assert m['kyubu'] == '^1.6'
     assert m['sides'] == ['client', 'server']      # the server side runs the server abilities (src/server/)
     assert m['trust'] == 'full'
     assert m['dependencies'] == {'emtweaks': '^0.1'}
@@ -138,7 +137,6 @@ def test_skills_unleashed_manifest():
 
 @pytest.mark.skipif(not os.path.isdir(MOD), reason='SkillsUnleashed is in its own repository')
 def test_skills_unleashed_scripts_are_the_current_bundle():
-    # covers: skills-unleashed-mod/One generated script: A stale bundle
     assert bundle_lua.main(['--mod', MOD, '--label', 'mods-gameplay/skills_unleashed/src', '--check']) == 0, 'stale: python tools/bundle_lua.py --mod mods-gameplay/skills_unleashed'
 
 

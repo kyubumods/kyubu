@@ -1,0 +1,111 @@
+# W5 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): another player's Dragon pet, seen by the watcher on
+# Server.exe. The client's black pet (-1) and the watcher's red one (-2): each client puts the right colour and size on both. The
+# watcher sees the client's pet gallop after its owner, come back with its body after its death, take the size of levels 10, 50 and
+# 100, lose the body on a swap to a collie and get it back on the swap back. The S twin is server-dragon-pet-0720.
+id = "watch-dragon-pet-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto",
+    "both players 60 blocks north; the client equips a black Dragon pet (101 1, material 1), the watcher a red one (material 0); the client moves 40 blocks (`far tp`), its pet is killed (`root killhit`) and comes back; levels 10, 50, 100; a collie and back",
+]
+observations = [
+    "run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-pet-0720-run1): both clients put the black body on the client's pet -1 and the red on the watcher's -2, never the other way; the watcher logged the client's pet in pet_gallop after its owner (6 to 7 blocks a second), its body back after its death (#2), and the same scales as the client at each level (1: 0.0158, 10: 0.0211, 50: 0.0421, 100: 0.0685, detailed); on the swap to a collie the watcher took the body off, and on the swap back put the detailed body on again (#1)",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "2 calls: the client and the watcher"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+seconds = 540
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until watch-dragon-pet-0720: both in",
+    "until client draconix: player in the world",
+    "until watcher draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console watcher draconix:dragon tp 0 60",
+    "until watcher player moved by 0.0 60.0",
+    "console pet_build_proto:owner 100",
+    "console pet_build_proto:equip 101 1 0 1",
+    "until client black pet body on dragon pet -1 (#1",
+    "until watcher black pet body on dragon pet -1 (#1",
+    "console watcher pet_build_proto:equip 101 1 0 0",
+    "until watcher red pet body on dragon pet -2 (#1",
+    "until client red pet body on dragon pet -2 (#1",
+    "shot watcher 01-two-pets",
+    "console pet_build_proto:far tp 40 300 t40",
+    "until gait gallop",
+    "until watcher dragon pet -1 clip",
+    "until gait stand",
+    "until client pbp: far tp t40 done",
+    "console pet_build_proto:root killhit k1",
+    "until pbpr: k1 done",
+    "until client black pet body on dragon pet -1 (#2",
+    "until watcher black pet body on dragon pet -1 (#2",
+    "shot watcher 02-back-after-death",
+    "console pet_build_proto:equip 101 10 0 1",
+    "until client level 10, tier 1, scale",
+    "until watcher level 10, tier 1, scale",
+    "console pet_build_proto:equip 101 50 0 1",
+    "until client level 50, tier 5, scale",
+    "until watcher level 50, tier 5, scale",
+    "shot watcher 03-level-50",
+    "console pet_build_proto:equip 101 100 0 1",
+    "until client level 100, tier 10, scale",
+    "until watcher level 100, tier 10, scale",
+    "shot watcher 04-level-100",
+    "console pet_build_proto:equip 7 1",
+    "until watcher pet -1 is no longer a dragon: body removed",
+    "console pet_build_proto:state sw1",
+    "until client pbp: sw1 done",
+    "shot watcher 05-collie",
+    "console pet_build_proto:equip 101 100 0 1",
+    "until watcher black detailed body on dragon pet -1 (#1,",
+    "console pet_build_proto:state sw2",
+    "until client pbp: sw2 done",
+    "shot watcher 06-dragon-again",
+]
+log_expect = { latest = [
+    "built for",
+    "gait gallop",
+    "gait stand",
+    "level 10: tier 1",
+    "level 50: tier 5",
+    "level 100: tier 10",
+], client = [
+    "black pet body on dragon pet -1 (#1",
+    "red pet body on dragon pet -2 (#1",
+    "black pet body on dragon pet -1 (#2",
+    "level 100, tier 10, scale",
+], watcher = [
+    "black pet body on dragon pet -1 (#1",
+    "red pet body on dragon pet -2 (#1",
+    "dragon pet -1 clip",
+    "black pet body on dragon pet -1 (#2",
+    "level 10, tier 1, scale",
+    "level 50, tier 5, scale",
+    "level 100, tier 10, scale",
+    "pet -1 is no longer a dragon: body removed",
+    "black detailed body on dragon pet -1 (#1,",
+] }
+log_reject = { latest = ["ERROR", "pet_combat is unavailable", "cannot be made"], client = ["ERROR", "cannot be made", "item_define", "red pet body on dragon pet -1", "black pet body on dragon pet -2"], watcher = ["ERROR", "cannot be made", "item_define", "red pet body on dragon pet -1", "black pet body on dragon pet -2", "pet -2 is no longer a dragon"] }
+script = """
+log watch-dragon-pet-0720: W5 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 300 until calls @0x4257BC >= 2
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 2
+log watch-dragon-pet-0720: both in
+"""

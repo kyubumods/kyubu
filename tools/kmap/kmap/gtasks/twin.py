@@ -1,4 +1,4 @@
-"""Twin tasks inside Ghidra (add-twin-matching): import the twin's Cube.exe with its PDB into the twin's own project,
+"""Twin tasks inside Ghidra: import the twin's Cube.exe with its PDB into the twin's own project,
 and read its facts. The project is $KMAP_HOME/twin/ghidra/, never kmap's; one program per variant id."""
 import json
 import time

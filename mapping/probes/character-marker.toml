@@ -27,9 +27,9 @@ observed = "the autosaves of the world called the map's operator[] while the mar
 host = "Cube.exe"
 setup = "new-world"
 seconds = 400
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 script = """
-log character marker of level_rework (task 7.2 of add-level-rework)
+log character marker of ascent (task 7.2 of add-level-rework)
 wait world
 wait 15
 trace add character_world_map_index

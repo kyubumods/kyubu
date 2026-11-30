@@ -1,0 +1,42 @@
+# Run B on Server.exe: the sandbox run A kept (KEEP=1, copied to replay-<id>): the saved zone is generated again (task 2.5).
+id = "worldgen-load-server-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.4"
+date = "2026-11-14"
+steps = [
+    "Server.exe in a copy of the sandbox of worldgen-save-server-0720; a client joins",
+]
+observations = [
+    "run 2 (evidence/structure-generation-2026-11-14/worldgen-load-server-run2, passed; run 1 passed without the caller check): on a copy of the sandbox run A kept, one call of cube::Serializer::loadZone, returning to 0x521C2B (the only call of 0x41EE20 in Server.exe, 0x521C26, between the site 0x521B49 and computeLight 0x521C69), on one thread",
+]
+
+[[confirms]]
+entry = "cube::Serializer::loadZone"
+observed = "see observations of run 1"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-dev/worldgen_save_proto"]
+input = ["until worldgen: server traced", "shot 01-joined"]
+script = """
+log worldgen: server script up
+trace args 8
+trace add cube::World::saveZone
+trace add cube::Serializer::loadZone
+trace add cube::World::zoneGeneratedSite
+trace add cube::Zone::Zone
+trace add cube::World::computeLight
+trace start
+wait 120 until calls cube::World::zoneGeneratedSite >= 20
+wait 10
+trace stop
+trace report
+log worldgen: server traced
+expect cube::Serializer::loadZone calls cube::Serializer::loadZone >= 1
+expect cube::Serializer::loadZone from cube::Serializer::loadZone @0x521C2B
+expect cube::Serializer::loadZone threads cube::Serializer::loadZone == 1
+"""

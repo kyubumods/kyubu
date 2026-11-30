@@ -1,6 +1,6 @@
 # Installing Kyubu
 
-Kyubu is a mod loader for **Cube World Alpha v0.1.1** (the 2013-07-20 build: `Cube.exe` and `Server.exe`). It works by replacing one DLL the game already loads, `zlib1.dll`, with a proxy that forwards every zlib call to the original and loads mods. No other game file is changed.
+Kyubu is a mod loader for **Cube World Alpha v0.1.1** (the 2013-07-20 build: `Cube.exe` and `Server.exe`). It works by replacing one DLL the game already loads, `zlib1.dll`, with a proxy that forwards every zlib call to the original and loads mods. No other game file is changed, unless you accept the [4 GB option](#4-gb-of-memory-recommended).
 
 ## Requirements
 
@@ -13,7 +13,7 @@ Kyubu is a mod loader for **Cube World Alpha v0.1.1** (the 2013-07-20 build: `Cu
 
 ## Install
 
-1. Extract the release zip anywhere, for example into your Cube World folder as `Cube World\kyubu-1.0.2\`.
+1. Extract the release zip anywhere, for example into your Cube World folder as `Cube World\kyubu-1.1.0\`.
 2. Run **`install\install.cmd`**. It asks for the Cube World folder when it cannot find `Cube.exe` two levels up. You can also pass the folder: `install.cmd "C:\Games\Cube World"`.
    - Without the `.cmd` wrapper: `powershell -ExecutionPolicy Bypass -File install\kyubu_install.ps1 -Action install -GameDir "C:\Games\Cube World"`
    - With Python 3: `python install\kyubu_install.py install "C:\Games\Cube World"`
@@ -22,6 +22,18 @@ Kyubu is a mod loader for **Cube World Alpha v0.1.1** (the 2013-07-20 build: `Cu
 The installer needs an internet connection for one step: it downloads **ModManager** from the mod catalog. Offline,
 Kyubu is installed anyway and the installer says ModManager was left out; run it again when you are online to add it.
 `--no-mod-manager` / `-NoModManager` skips the download.
+
+### 4 GB of memory (recommended)
+
+The game is a 32-bit program that may use only 2 GB of memory. After installing, the installer asks whether to raise
+that to 4 GB (on 64-bit Windows), which helps against out-of-memory crashes, above all with mods. Press Enter to accept.
+
+- It sets one header flag ("large address aware") in `Cube.exe` and `Server.exe`; the game's code is not touched.
+- The originals are kept in `kyubu\backup\`, and uninstalling puts them back.
+- `--4gb` / `-LargeAddress` accepts without asking and `--no-4gb` / `-NoLargeAddress` declines. With neither and no
+  console to ask on, the executables are not changed.
+- An executable already unlocked with another 4 GB tool is accepted and left alone.
+- To add it later, run the installer again. To undo it, uninstall, then install with the option declined.
 
 The installer:
 
@@ -33,6 +45,7 @@ The installer:
 | Adds `kyubu\` | Symbol maps (`kyubu\symbols\`), `config.default.toml`, and `config.toml` if you do not have one yet. |
 | Adds `mods\` | |
 | Downloads ModManager | From the catalog at <https://kyubumods.github.io/catalog/>: the newest version that fits this loader. The catalog's `index.json` must carry the catalog key's signature and the zip must match the catalog's SHA-256, or nothing is installed. It goes to `mods\mod_manager\`; an upgrade replaces the folder (your ModManager settings are in `kyubu\config\mod_manager.toml` and stay). |
+| Offers 4 GB (recommended) | See below; nothing is written unless you accept. |
 | Verifies and records | Re-checks all hashes and writes `kyubu\install.json`. |
 
 Running the installer again upgrades the proxy, the symbol maps and ModManager in place; your `config.toml`, logs and mod
@@ -44,7 +57,8 @@ Start the game with **`Cube.exe`**, not `CubeLauncher.exe` (the old auto-updater
 
 ```
 Cube World\
-  Cube.exe, Server.exe, data1-4.db ...   unchanged
+  Cube.exe, Server.exe                   unchanged, or with the 4 GB flag set
+  data1-4.db ...                         unchanged
   zlib1.dll                              Kyubu proxy
   zlib1_vanilla.dll                      the original zlib1.dll
   mods\                                  one folder or .zip per mod
@@ -120,7 +134,17 @@ on_mod_crash = "ask"    # "ask", "disable" or "ignore"
 
 [mods.some_mod]
 enabled = false         # mods not listed are enabled
+
+[dev]
+zone_capture = ""                               # a folder (under kyubu\ unless absolute): capture generated zones; "" is off
+zone_capture_structures = ["draconix:den"]   # only the zones these structures may reach, with a zone round them; [] is all
 ```
+
+`[dev] zone_capture` is for structure makers: it writes each generated zone, as the game made it and before any mod's
+structure is built, to `<seed>_<zone x>_<zone y>.kzone` in that folder, and logs `zone_capture: wrote <file>`; after the
+structures it writes the zone again as `<seed>_<zone x>_<zone y>.built.kzone`, what the mods made of it. The
+structure preview takes such files as its ground ([dev-tools.md](dev-tools.md)). A capture is the game's terrain: keep it
+out of public repositories. It slows zone loading while on.
 
 `[abilities] placeholder` is for the fourth ability slot ([abilities.md](abilities.md)). With `true` (the default), key 4 of every class that no mod claims runs a stand-in ability that shows "not made yet". With `false`, that slot stays empty, as in vanilla, unless a mod claims it.
 
@@ -144,7 +168,7 @@ Run **`install\uninstall.cmd`** (or `kyubu_install.ps1 -Action uninstall -GameDi
 
 To uninstall by hand: delete `zlib1.dll`, then rename `zlib1_vanilla.dll` to `zlib1.dll`.
 
-Uninstalling restores vanilla exactly: the executables, `zlib1.dll` and `data1.db`-`data4.db` have the same hashes as before installing (the installer tests check this).
+Uninstalling restores vanilla exactly (executables the 4 GB option changed are put back): the executables, `zlib1.dll` and `data1.db`-`data4.db` have the same hashes as before installing (the installer tests check this).
 
 ## Troubleshooting
 

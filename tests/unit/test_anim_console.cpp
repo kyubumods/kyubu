@@ -1,4 +1,4 @@
-// Unit tests of the `anim` console commands' text (openspec add-ability-animation task 3.7). No game, no console: the commands are
+// Unit tests of the `anim` console commands' text. No game, no console: the commands are
 // pure functions of a ClipSet. The fixture clips are the ones of the kanim tests.
 #include "doctest.h"
 

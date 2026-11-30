@@ -442,7 +442,7 @@ def _shown(program, addresses, type_names):
 
 
 def task_apply_script(req):
-    """Runs mapping/ghidra/apply.py as a modder would (task 4.6): imports args['binary'] into a fresh project
+    """Runs mapping/ghidra/apply.py as a modder would: imports args['binary'] into a fresh project
     (auto-analysis optional), runs the script once per entry of args['runs'] (its arguments), and reports, per
     run, its output, whether the program changed, and what it shows at args['addresses'] and for args['types']."""
     import pyghidra

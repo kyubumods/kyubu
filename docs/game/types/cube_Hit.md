@@ -15,9 +15,9 @@ built by cube::World::hitCreature, applied by cube::World::applyHit; the step ou
 
 | Offset | Name | Type | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|
-| 0x0 | `entity_id` | `uint64_t` | candidate |  | the attacker's creature id (cuwo's name) |
+| 0x0 | `entity_id` | `uint64_t` | verified | [combat-events-client-0720](../probes.md#combat-events-client-0720) | the attacker's creature id (cuwo's name) |
 | 0x8 | `target_id` | `uint64_t` | verified | [server-guardian-0720](../probes.md#server-guardian-0720) | the target's creature id: cube::World::applyHit looks it up first |
-| 0x10 | `damage` | `float` | candidate |  | subtracted from the target's hp; negative heals |
+| 0x10 | `damage` | `float` | verified | [combat-events-client-0720](../probes.md#combat-events-client-0720) | subtracted from the target's hp; negative heals |
 | 0x14 | `critical` | `uint8_t` | candidate |  |  |
 | 0x18 | `stun_duration` | `int32_t` | verified | [world-step-hit-client](../probes.md#world-step-hit-client), [world-step-hit-server](../probes.md#world-step-hit-server) | ms; the target's data.stun_time becomes at least this, and its velocity is zeroed |
 | 0x1C | `slow_duration` | `int32_t` | candidate |  | ms; the target's data.slowed_time becomes at least this (cuwo calls it something8) |

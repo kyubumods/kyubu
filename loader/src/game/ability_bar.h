@@ -1,4 +1,4 @@
-// The fourth ability slot on the skill bar (openspec add-ability-api, design D4): the push at
+// The fourth ability slot on the skill bar: the push at
 // cube::GameController::abilityBarBuiltSite.
 #pragma once
 #include "common.h"
@@ -24,7 +24,7 @@ constexpr size_t kVanillaBarSize = 5;   // M1, M2 and the three class abilities,
 using BarPushFn = void (*)(std_vector* bar, const int* value);
 BarFill bar_fill(std_vector* bar, int class_type, int specialization, BarPushFn push);
 
-// What icon_fill did (design D7).
+// What icon_fill did.
 enum class IconFill {
     Written,       // the node of `number` held null and now holds the value of the icon ability's node
     AlreadySet,    // the node of `number` holds a value: left unchanged
@@ -61,8 +61,8 @@ uint32_t ability_icon_value(cube_GameController* gc, uint32_t number);
 // anything else is the game's: AlreadySet, untouched, as is a node that holds `value` already. Never inserts.
 IconFill icon_swap(const std_map* map, uint32_t key, uint32_t value, uint32_t prev);
 
-// The character's rank in an ability: for the player's learnable slot-4 holder it is skills[9] (design D13,
-// ability_skilltree.h); for any other number the ranks file (design D9: ability_rank_stored, ability_rank_bind.h). While
+// The character's rank in an ability: for the player's learnable slot-4 holder it is skills[9] (
+// ability_skilltree.h); for any other number the ranks file (ability_rank_stored, ability_rank_bind.h). While
 // ability_ranks is not mapped, the file's ranks all read 1.
 uint32_t ability_rank_of(uint32_t number);
 

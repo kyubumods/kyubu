@@ -5,9 +5,11 @@
 //   give_item:give <type> <sub_type> [level] [rarity] [material] [modifier]
 //   give_item:give random <level> [rarity] [category]
 //   give_item:give coins <amount> [copper|silver|gold]
+//   give_item:give pet <name|race> [level]      a pet the game lets a player ride (a pet item: type 19, the race in sub_type); `pet list` names them
 //
 // The level is the stored (vanilla) level of the item, not a mod level: the game shows the item's power, which grows with it
 // (stored 21 is power 51, stored 1981 is power 100). For the stackable types the level word is the quantity (the game stores level 1).
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -123,11 +125,72 @@ void give(const cube_ItemData& item, KyubuPrintFn print, void* ctx) {
     say(print, ctx, buf);
 }
 
+// The races the game lets a player ride (cube::isPet, 0x444760: the "Ridable" line of a pet item), by race id; a pet item is type 19 with the race in sub_type.
+struct RidablePet {
+    const char* name;
+    int race;
+};
+constexpr RidablePet kRidable[] = {
+    {"collie", 19},      {"shepherd", 20},    {"alpaca", 22},      {"brownalpaca", 23}, {"turtle", 25},     {"terrier", 26},    {"scottishterrier", 27},
+    {"wolf", 28},        {"panther", 29},     {"cat", 30},         {"browncat", 31},    {"whitecat", 32},   {"pig", 33},        {"sheep", 34},
+    {"bunny", 35},       {"porcupine", 36},   {"greenslime", 37},  {"pinkslime", 38},   {"yellowslime", 39}, {"blueslime", 40}, {"plainrunner", 63},
+    {"leafrunner", 64},  {"snowrunner", 65},  {"desertrunner", 66}, {"peacock", 67},    {"duckbill", 74},   {"crocodile", 75},  {"horse", 98},
+    {"camel", 99},       {"cow", 100},        {"barkbeetle", 102}, {"firebeetle", 103}, {"snoutbeetle", 104}, {"lemonbeetle", 105}, {"bumblebee", 151},
+};
+
+// A race given as a name from the table (any case, spaces and dashes ignored) or as a number from it. -1 when it is neither.
+int ridable_race(const char* s, const char** end_out) {
+    while (*s == ' ') ++s;
+    std::string word;
+    const char* p = s;
+    while (*p && *p != ' ') {
+        if (*p != '-' && *p != '_') word += static_cast<char>(std::tolower(static_cast<unsigned char>(*p)));
+        ++p;
+    }
+    *end_out = p;
+    if (word.empty()) return -1;
+    char* num_end = nullptr;
+    const long n = std::strtol(word.c_str(), &num_end, 10);
+    const bool numeric = *num_end == 0;
+    for (const RidablePet& r : kRidable)
+        if (numeric ? r.race == n : word == r.name) return r.race;
+    return -1;
+}
+
+// `give_item:give pet <name|race> [level]`, `give_item:give pet list`: a ridable pet item into the bags (the pet is equipped from the bags as any pet is).
+void give_pet(const char* s, KyubuPrintFn print, void* ctx) {
+    while (*s == ' ') ++s;
+    if (std::strncmp(s, "list", 4) == 0 && (s[4] == ' ' || s[4] == 0)) {
+        std::string list = "give_item: ridable pets:";
+        for (const RidablePet& r : kRidable) list += std::string(" ") + r.name + "(" + std::to_string(r.race) + ")";
+        say(print, ctx, list.c_str());
+        return;
+    }
+    const char* rest = s;
+    const int race = ridable_race(s, &rest);
+    if (race < 0) {
+        say(print, ctx, "give_item: usage: give_item:give pet <name|race> [level] | give_item:give pet list (a race the game lets a player ride)");
+        return;
+    }
+    long level = 1;
+    parse_int(rest, &level);
+    if (level < 1 || level > 32767) {
+        say(print, ctx, "give_item: the pet's level is 1 to 32767");
+        return;
+    }
+    cube_ItemData item;
+    std::memset(&item, 0, sizeof item);
+    item.type = 19;
+    item.sub_type = static_cast<uint8_t>(race);
+    item.level = static_cast<int16_t>(level);
+    give(item, print, ctx);
+}
+
 void KYUBU_CALL cmd_give(const char* args, KyubuPrintFn print, void* ctx, void*) {
     const char* s = args ? args : "";
     while (*s == ' ') ++s;
     const char* usage =
-        "give_item: usage: give_item:give <type> <sub_type> [level] [rarity] [material] [modifier] | give_item:give random <level> [rarity] [category] | give_item:give coins <amount> [copper|silver|gold]";
+        "give_item: usage: give_item:give <type> <sub_type> [level] [rarity] [material] [modifier] | give_item:give random <level> [rarity] [category] | give_item:give coins <amount> [copper|silver|gold] | give_item:give pet <name|race> [level] | give_item:give pet list";
     cube_ItemData item;
     std::memset(&item, 0, sizeof item);
     if (std::strncmp(s, "random", 6) == 0 && (s[6] == ' ' || s[6] == 0)) {
@@ -148,6 +211,10 @@ void KYUBU_CALL cmd_give(const char* args, KyubuPrintFn print, void* ctx, void*)
         reinterpret_cast<cw_item_generate_fn>(gen)(reinterpret_cast<void*>(gc + kWorldOffset), nullptr, &item, static_cast<int16_t>(level), static_cast<uint8_t>(rarity),
                                                    static_cast<int32_t>(category));
         give(item, print, ctx);
+        return;
+    }
+    if (std::strncmp(s, "pet", 3) == 0 && (s[3] == ' ' || s[3] == 0)) {
+        give_pet(s + 3, print, ctx);
         return;
     }
     if (std::strncmp(s, "coins", 5) == 0 && (s[5] == ' ' || s[5] == 0)) {
@@ -193,7 +260,7 @@ struct GiveItem {
         if (m.side() != KY_SIDE_CLIENT) return;
         g_mod = &m;
         if (m.api()->register_command(m.handle(), "give_item:give",
-                                      "give_item:give <type> <sub_type> [level] [rarity] [material] [modifier] | give_item:give random <level> [rarity] [category] | give_item:give coins <amount> [copper|silver|gold]: put an item into the local player's bags (the level is the stored level)",
+                                      "give_item:give <type> <sub_type> [level] [rarity] [material] [modifier] | give_item:give random <level> [rarity] [category] | give_item:give coins <amount> [copper|silver|gold] | give_item:give pet <name|race> [level] | give_item:give pet list: put an item into the local player's bags (the level is the stored level)",
                                       cmd_give, nullptr) != KY_OK)
             mod.warn("give_item: could not register the give command");
         mod.info("give_item: loaded");

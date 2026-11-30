@@ -180,6 +180,22 @@ The other way round, a creature can be made to forget a target and not find it a
   the end with `creature_map_erase` (0x64F6C0, the World map's erase; a threat map has the same nodes). Found in play on
   2026-10-19: written on every monster of the World, it sent all of them after the player once the stealth ended.
 
+**Erase instead of write: `unseen` on build 07-20** (task 7.2 of add-dragon-pet, probe [unseen-0720](../probes/unseen-0720.toml),
+Cube.exe; `targetScanSite` is 0x42D0EE, `creature_map_erase` 0x43EDE0, the server's twins 0x40350E and 0x40A1D0):
+
+- Each World step, for each hostile monster that holds an entry for the creature, `creature_map_erase` takes the entry out, and
+  the scan cut stays on. Five slimes at 1.7 to 3.7 blocks then had top id 0 and no entry for 12 s and landed no hit (130 hits in
+  the 12 s before; the 2 that landed came in the window's first step). Nothing is written, so no 0.01 can come back: the World
+  step lowers each entry by the time elapsed and sets a living target's entry to at least 0.01 (read in Infinite-Cubes, not
+  seen in the exe), which is the writer the Ninja's probe did not find; an erased entry has nothing to restore.
+- The erase alone does not hide the creature: the scan puts the entry back every step (888 times in 8 s) and the slime hits at
+  once. The cut alone leaves the entries a monster already holds. Both are needed.
+- A hit the creature makes puts it into the victim's map again (32 entries in 8 s with 11 hits); the next step's erase removes
+  it, and the victim landed 1 hit on the creature in that window (the first step's).
+- Off, the monsters take the creature again within a second, from the scan, with no help.
+- Not measured: `Server.exe` (the scan skip is seen there in [server-ninja-0720](../probes/server-ninja-0720.toml), the erase is
+  not), ranged and boss monsters, a pet's own AI (it does not use the threat map).
+
 ## Behaviour catalogue
 
 Static reading of every place Cube.exe builds a behaviour (task 8.1 of `add-entity-spawner`); nothing here is
@@ -250,6 +266,24 @@ RandomWalk], or the zone default), *companion* (Seq[Combat, Companion(owner id)]
 RandomWalk as the summon does), *guard* (Seq[Combat, LookAt, Walk] with a path, the villagers' record), *default*
 (the zone default with its exceptions, TARGET none) and *still*. The owner is an id, not a pointer: a creature handle
 is turned into its `cube::Creature.id`.
+
+## Pet building (07-20)
+
+The 07-02 address 0x5ED1D0 above is `cube::World::initCompanion` at **0x5EE7A0** in 07-20 (thiscall, owner id as two stack words, the creature, ret 0xC;
+it has a site `initCompanionEndSite` 0x5EEA1F on its shared tail). Probe `pet-build-0720` (task 2.5 of add-dragon-pet) read the whole path back:
+
+- *Who calls it.* The item-driven step in `cube::World::update`, once per player a step: a pet item (type 0x13) in the pet slot (Creature+0x1020) with
+  no pet id (+0x11C8) builds a new creature (call 0x60E8FC); a changed slot or Pet Taming skill (compared with the copy at +0x1D48 and the skill at
+  +0x1D44; every field counts, xp and material included) rebuilds the same creature in place (call 0x60E6B8); an empty slot clears the id and kills the
+  pet. The taming feed also calls it (0x61700D). Everything runs after `worldStepSite` (0x60CEAA) in the same step.
+- *What a new companion gets.* The id one below the lowest in the map; hostile type 5; entity type = the item's sub_type; level, xp and name from the item;
+  the owner's id (+0x198); hp = `maxHp` computed before the cap and the multipliers; the owner's position. `initCompanion` then replaces the
+  behaviour (a new object each time), resets the multipliers to 100, 1, 1, 1, 1 (a turtle gets its own), caps the level at the owner's, scales the hp
+  multiplier by the owner's Pet Taming and writes the owner's pet id. The capped level goes back into the item the same step, so a level above the
+  owner's lowers the item and costs a second rebuild.
+- *A rebuild* keeps id, position and hp, zeroes the time since ability, rewrites level, xp and name from the item and gives a new behaviour.
+- *The return.* A dead pet (hp 0) whose owner is alive comes back at 20,000 ms on its time-since-ability clock (+0x6C): same creature, same behaviour, hp =
+  maxHp, the owner's position, threat lists cleared. `initCompanion` is not called, so nothing a mod wrote at a build is lost and no build event follows.
 
 ## Depth
 

@@ -1,5 +1,5 @@
 // The mod-management permission: the check every mod-management member (API 1.2) runs first.
-// The listing, the package hash and the options of any mod (openspec add-mod-manager, design D5, D14, D15).
+// The listing, the package hash and the options of any mod.
 #include "manage.h"
 
 #include <filesystem>
@@ -231,7 +231,7 @@ struct HashEntry {
 std::mutex g_hash_mu;
 std::map<std::string, HashEntry> g_hash_cache;
 
-// The canonical listing of a folder package (D5): "<path> <size> <sha256>" per file, sorted by path.
+// The canonical listing of a folder package: "<path> <size> <sha256>" per file, sorted by path.
 std::string folder_listing(Package& pkg) {
     auto files = pkg.list("");
     std::sort(files.begin(), files.end());
@@ -259,7 +259,7 @@ KyubuResult manage_package_hash(const char* id, uint8_t out[32]) {
     if (!open_pkg(found)) return KY_E_INTERNAL;
     Package& pkg = *found->pkg;
 
-    // cached by path, size and mtime (design.md "Package hash"). A folder's stamp is the folder's own mtime,
+    // cached by path, size and mtime. A folder's stamp is the folder's own mtime,
     // which Windows does not bump when a file inside changes: such a change rehashes after the next boot or a
     // mods_rescan that reopens the package, not at once. Good enough for a mark that ModManager asks once.
     const uint64_t size = size_of(pkg);
@@ -323,8 +323,23 @@ DeclStatus read_options(Mod* m, ModConfig* out) {
     return DeclStatus::Ok;
 }
 
-// One entry of the listing: the declaration and the value in use, as TOML texts.
-void fill_option(const OptionDecl& d, const std::string& value, KyubuOptionInfo* out) {
+// The player's option number `index` of `c`, or null.
+const OptionDecl* player_option(const ModConfig& c, uint32_t index) {
+    for (auto& d : c.decls)
+        if (!d.world && index-- == 0) return &d;
+    return nullptr;
+}
+
+// The value in use of `d`: the db values the config holds (loaded mod) or what the player's file gave.
+std::string value_of(ModConfig& c, const OptionDecl& d) {
+    auto it = c.values.find(d.key);
+    return it == c.values.end() ? format_value(d.def) : format_value(it->second);
+}
+
+}  // namespace
+
+// One entry of a listing: the declaration and the value in use, as TOML texts.
+void fill_option_info(const OptionDecl& d, const std::string& value, KyubuOptionInfo* out) {
     put(out->key, sizeof out->key, d.key);
     put(out->type, sizeof out->type, opt_type_name(d.type));
     put(out->label, sizeof out->label, d.label);
@@ -340,25 +355,17 @@ void fill_option(const OptionDecl& d, const std::string& value, KyubuOptionInfo*
     out->restart = d.restart ? 1u : 0u;
 }
 
-// The value in use of `d`: the db values the config holds (loaded mod) or what the player's file gave.
-std::string value_of(ModConfig& c, const OptionDecl& d) {
-    auto it = c.values.find(d.key);
-    return it == c.values.end() ? format_value(d.def) : format_value(it->second);
-}
-
-}  // namespace
-
 uint32_t manage_option_count(const char* id) {
     if (!id || !*id) return 0;
     Mod* m = find_package(id);
     if (!m) return 0;
     if (m->config) {
         std::lock_guard<std::recursive_mutex> g(m->config->mu);
-        return (uint32_t)m->config->decls.size();
+        return (uint32_t)m->config->held();   // the player's options; a world's are not settings
     }
     ModConfig view;
     if (read_options(m, &view) != DeclStatus::Ok) return 0;
-    return (uint32_t)view.decls.size();
+    return (uint32_t)view.held();
 }
 
 KyubuResult manage_option_get(const char* id, uint32_t index, KyubuOptionInfo* out) {
@@ -368,8 +375,9 @@ KyubuResult manage_option_get(const char* id, uint32_t index, KyubuOptionInfo* o
     if (m->config) {
         ModConfig& c = *m->config;
         std::lock_guard<std::recursive_mutex> g(c.mu);
-        if (index >= c.decls.size()) return KY_E_NOT_FOUND;
-        fill_option(c.decls[index], value_of(c, c.decls[index]), out);
+        const OptionDecl* d = player_option(c, index);
+        if (!d) return KY_E_NOT_FOUND;
+        fill_option_info(*d, value_of(c, *d), out);
         return KY_OK;
     }
     ModConfig view;
@@ -377,8 +385,9 @@ KyubuResult manage_option_get(const char* id, uint32_t index, KyubuOptionInfo* o
     if (st != DeclStatus::Ok) return st == DeclStatus::None ? KY_E_NOT_FOUND : KY_E_INTERNAL;
     std::vector<std::string> warnings;
     view.load(false, warnings);         // the player's file or the defaults; nothing is written
-    if (index >= view.decls.size()) return KY_E_NOT_FOUND;
-    fill_option(view.decls[index], value_of(view, view.decls[index]), out);
+    const OptionDecl* d = player_option(view, index);
+    if (!d) return KY_E_NOT_FOUND;
+    fill_option_info(*d, value_of(view, *d), out);
     return KY_OK;
 }
 
@@ -393,7 +402,8 @@ KyubuResult find_option_decl(Mod* m, const std::string& key, ModConfig& view, Mo
         if (st != DeclStatus::Ok) return st == DeclStatus::None ? KY_E_NOT_FOUND : KY_E_INTERNAL;
         *out = &view;
     }
-    return (*out)->decl(key) ? KY_OK : KY_E_NOT_FOUND;
+    const OptionDecl* d = (*out)->decl(key);
+    return d && !d->world ? KY_OK : KY_E_NOT_FOUND;
 }
 
 KyubuResult manage_option_check(const char* id, const char* key, const char* value) {
@@ -415,7 +425,7 @@ KyubuResult manage_option_check(const char* id, const char* key, const char* val
     return KY_OK;
 }
 
-// The one place a package's options file is written when the mod is not loaded (D14, and the queue's config
+// The one place a package's options file is written when the mod is not loaded (and the queue's config
 // op): re-parse the declaration, create the file with every default when it does not exist, rewrite one key.
 // KY_E_NOT_FOUND for an unknown key, KY_E_INTERNAL when the declaration does not parse, KY_E_INVALID_ARG for a
 // value the declaration refuses.
@@ -426,7 +436,7 @@ KyubuResult write_option_file(Mod* m, const char* key, const char* value) {
     if (known != KY_OK) return known;
     const OptionDecl* d = c->decl(key);
     std::vector<std::string> warnings;
-    view.load(true, warnings);          // D14: a missing file is created with every default
+    view.load(true, warnings);          // a missing file is created with every default
     OptValue v;
     if (!parse_value_text(*d, value, &v)) {
         Log::get().write(KY_LOG_WARN, m->id, KY_SIDE_NONE,
@@ -450,7 +460,8 @@ KyubuResult manage_option_set(const char* id, const char* key, const char* value
     Mod* m = find_package(id);
     if (!m) return KY_E_NOT_FOUND;
 
-    if (m->config) {                    // D14: a loaded mod: exactly its own config_set path
+    if (m->config) {                    // a loaded mod: exactly its own config_set path
+        if (const OptionDecl* d = m->config->decl(key); d && d->world) return KY_E_NOT_FOUND;
         std::string why;
         KyubuResult r = config_set_text(m, key, value, &why);
         if (r != KY_OK)
@@ -458,10 +469,10 @@ KyubuResult manage_option_set(const char* id, const char* key, const char* value
         return r;
     }
 
-    return write_option_file(m, key, value);   // D14: the file, created with the defaults when missing
+    return write_option_file(m, key, value);   // the file, created with the defaults when missing
 }
 
-// ----------------------------------------------------------------- the queue (D2)
+// ----------------------------------------------------------------- the queue
 namespace {
 
 // One queued change as the loader keeps it; the C struct (KyubuModOp) is the API's copy.
@@ -497,7 +508,7 @@ std::string toml_str(const std::string& s) {
     return os.str();
 }
 
-// The pending file (D2): one inline table per change, in queue order, readable and editable by a player.
+// The pending file: one inline table per change, in queue order, readable and editable by a player.
 std::string pending_text(const std::vector<QueueOp>& q) {
     std::string text = "# kyubu\\pending.toml, written by mod_manager on " + now_stamp() + "\n";
     if (q.empty()) return text + "# no changes queued\n";
@@ -597,7 +608,7 @@ bool open_as_mod(const std::string& path, Mod& m) {
 }
 
 // Where the declaration of a config op comes from: a staged install of the same id in the queue, else the installed
-// package (a modpack sets the options of a mod it also installs; D2).
+// package (a modpack sets the options of a mod it also installs).
 bool config_package_path(const std::string& id, const std::vector<QueueOp>& q, std::string& out) {
     // A queued install comes first: boot writes options after the installs, so its declaration is the one that counts
     // (a pack that pins another version).
@@ -715,7 +726,7 @@ KyubuResult manage_queue_clear() {
 }
 
 
-// ----------------------------------------------------------------- the rescan (D15)
+// ----------------------------------------------------------------- the rescan
 KyubuResult manage_rescan() {
     Loader& l = L();
     ModManager& mm = ModManager::get();
@@ -753,11 +764,11 @@ KyubuResult manage_rescan() {
             m.ctx[s].mod = &m;
             m.ctx[s].side = (KyubuSide)s;
         }
-        if (man) {                          // the state `new`: nothing is loaded, it needs a restart (D15)
+        if (man) {                          // the state `new`: nothing is loaded, it needs a restart
             m.manifest = *man;
             m.id = m.manifest.id;
             m.state = ModState::New;
-        } else {                            // it does not parse: state `failed` with the error (D15)
+        } else {                            // it does not parse: state `failed` with the error
             m.manifest_ok = false;
             m.id = file_name(p);
             m.state = ModState::Failed;
@@ -780,7 +791,7 @@ KyubuResult manage_rescan() {
     return KY_OK;
 }
 
-// ----------------------------------------------------------------- applying the queue at boot (D2)
+// ----------------------------------------------------------------- applying the queue at boot
 namespace {
 
 // One package the apply moved into kyubu\backup\, for last-apply.toml.
@@ -839,7 +850,7 @@ bool backup_move(const DiskPackage& d, std::vector<MovedPackage>& moved, std::st
     return true;
 }
 
-// The replaced package's kyubu\cache\<id>-* folders go (D2); a cache entry is only an extraction of the old zip.
+// The replaced package's kyubu\cache\<id>-* folders go; a cache entry is only an extraction of the old zip.
 void remove_cache(const std::string& id) {
     const std::string dir = join_path(L().kyubu_dir, "cache");
     const std::string prefix = lower(id) + "-";
@@ -873,7 +884,7 @@ bool run_install(const QueueOp& op, std::vector<MovedPackage>& moved, std::strin
         *why = "the staged package is version " + staged.manifest.version.str() + ", not " + op.version;
         return false;
     }
-    // every package of the same id already there goes to the backup, never deleted (D2)
+    // every package of the same id already there goes to the backup, never deleted
     DiskPackage old;
     while (find_installed(op.id, &old))
         if (!backup_move(old, moved, why)) return false;
@@ -955,7 +966,7 @@ bool run_op(const QueueOp& op, std::vector<MovedPackage>& moved, std::string* wh
     return false;
 }
 
-// kyubu\backup\last-apply.toml (D2): the previous [mods] of config.toml, the previous options files, and the
+// kyubu\backup\last-apply.toml: the previous [mods] of config.toml, the previous options files, and the
 // packages that went to the backup. `config_before` is the text read before the first op (a rewrite at the end
 // must not read the state the ops left); the packages join it once they moved, so a failed move is not offered
 // for undo.
@@ -995,7 +1006,7 @@ void write_last_apply(const std::vector<QueueOp>& ops, const std::string& config
         KWARN("pending.toml: cannot write kyubu\\backup\\last-apply.toml");
 }
 
-// A boot with no pending file ends the one undo window (D2): the packages in kyubu\backup\ go. Other files
+// A boot with no pending file ends the one undo window: the packages in kyubu\backup\ go. Other files
 // there stay: boot.cpp keeps a copy of zlib1.dll in it.
 void purge_backup() {
     bool any = false;
@@ -1015,7 +1026,7 @@ void purge_backup() {
     if (any) KINFO("pending.toml: no pending file, the packages of the last apply are gone");
 }
 
-// Staged files that no pending op names are deleted at boot (D2); a named one is the op's own business.
+// Staged files that no pending op names are deleted at boot; a named one is the op's own business.
 void clean_staging(const std::vector<QueueOp>& ops) {
     std::set<std::string> named;
     for (auto& op : ops)
@@ -1099,7 +1110,7 @@ PendingResult apply_pending() {
     std::vector<MovedPackage> moved;
     write_last_apply(ops, config_before, options, moved);
 
-    // The spec's order: installs, enables and disables, deletes, then options (D2).
+    // The spec's order: installs, enables and disables, deletes, then options.
     auto pass = [&](int a, int b) {
         for (auto& op : ops) {
             if (op.kind < a || op.kind > b) continue;

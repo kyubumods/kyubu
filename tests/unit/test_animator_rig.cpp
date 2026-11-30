@@ -1,4 +1,4 @@
-// Unit tests of the Animator's rig format and solver (openspec add-ability-animation task 6.2): each step, the order of steps, a
+// Unit tests of the Animator's rig format and solver: each step, the order of steps, a
 // position carried through a rotation, `add` and `set` over a base pose, a part the rig lacks, one bad rig per message, the
 // stand-in rig, and the solver's part values against `kanim sample`. No game.
 #include "doctest.h"

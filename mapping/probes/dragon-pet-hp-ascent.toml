@@ -1,0 +1,68 @@
+# add-dragon-pet (2026-11-23): the Dragon pet's max hp by level, with Ascent (the level mod). Not a task: the user asked how a companion's health grows and how the level mod changes it.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter. `ninja draconix emtweaks ascent auto_enter` in toolchains/kyubu-mingw-c first.
+id = "dragon-pet-hp-ascent"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself; the owner is set to level 100",
+    "a black Dragon pet item (entity 101) is written at levels 1, 10, 25, 50, 75 and 100 in turn, then a red one at 50, and the companion's max hp is logged each time (pet_build_proto:stats)"
+]
+observations = [
+    "run 1 (2026-11-23) passed (evidence/dragon-pet-hp-2026-11-23/dragon-pet-hp-ascent): the same with Ascent loaded and a character with its save marker (the seed's characters.db from replay-seed-level-rework in a copy of the testworld seed, `tmp/replay-seed-hp-ascent`): max hp 100.0 at level 1, 120.6 at 10, 164.7 at 25, 277.0 at 50, 465.9 at 75, 783.6 at 100; armor and resistance 2.0, 2.4, 3.3, 5.5, 9.3, 15.7; damage 9.0, 10.9, 14.8, 24.9, 41.9, 70.5. They are 100 x 2^(3 x (level - 1) / 100): a straight line in the exponent, so +3.5% a level at any level (vanilla's curve flattens)",
+    "runs 2 and 3 (2026-11-23, after the user asked for twice the hp): max hp 200.0 at level 1, 241.2 at 10, 329.4 at 25, 554.1 at 50, 931.8 at 75, 1567.1 at 100 (and 554.1 for a red level 50 pet): exactly twice run 1, the curves of the run without the level mod crossing at level 71 as before",
+    "against the run without the level mod: Ascent's pet has less hp below level 71 (121 against 191 at level 10, 277 against 438 at 50) and more above it (784 against 564 at level 100); at level 1 they are the same",
+]
+
+[[confirms]]
+entry = "cube::CreatureData.max_hp_multiplier"
+observed = "with Ascent loaded, written 200 in place of 100 at each build: max hp exactly doubled at every level"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/ascent", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+input = [
+    "until dpg: A",
+    "console pet_build_proto:owner 100",
+    "console pet_build_proto:equip 101 1 0 1",
+    "console pet_build_proto:stats hp1",
+    "until hp1 stats",
+    "console pet_build_proto:equip 101 10 0 1",
+    "console pet_build_proto:stats hp10",
+    "until hp10 stats",
+    "console pet_build_proto:equip 101 25 0 1",
+    "console pet_build_proto:stats hp25",
+    "until hp25 stats",
+    "console pet_build_proto:equip 101 50 0 1",
+    "console pet_build_proto:stats hp50",
+    "until hp50 stats",
+    "console pet_build_proto:equip 101 75 0 1",
+    "console pet_build_proto:stats hp75",
+    "until hp75 stats",
+    "console pet_build_proto:equip 101 100 0 1",
+    "console pet_build_proto:stats hp100",
+    "until hp100 stats",
+    "console pet_build_proto:equip 101 50 0 0",
+    "console pet_build_proto:stats hpr50",
+    "until hpr50 stats",
+    "console pet_build_proto:owner 77",
+    "until dpg: done"
+]
+log_expect = { latest = ["hp1 stats", "hp100 stats", "hpr50 stats", "hp multiplier 100.0 -> 200.0"] }
+log_reject = { latest = ["FAULTED", "cannot be made", "item_define"] }
+script = """
+log dpg: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dpg: A
+wait 600 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log dpg: done
+wait 2
+"""

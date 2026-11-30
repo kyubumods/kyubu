@@ -1,4 +1,4 @@
-// The channel transport of a joined game (openspec add-skills-unleashed-multiplayer 10.4, design D10): framing, the 64 KiB limit,
+// The channel transport of a joined game: framing, the 64 KiB limit,
 // order, delivery at the next update, and no Kyubu packet without the join gate.
 #include "doctest.h"
 

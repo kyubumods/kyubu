@@ -1,0 +1,50 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh armorer-hit-0720 <out>).
+# Written 2026-11-26 for add-armorer: does the mod load, and does its hook run on a real hit without a fault?
+id = "armorer-hit-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-26"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself; the script gives the player 20,000 hp",
+    "draconix:dragon spawn red 20, only bite, tp 0 10: the dragon wakes and bites the player",
+    "armorer logs that it hooked the subtraction, and for the bite `armorer: hit of` with the protection, the share blocked and the flat result",
+]
+observations = [
+    "run 2026-11-26 (passed): the mod loads and hooks; a level 20 red dragon bite of 142.8 on a player with 2.0 armor blocked 10 %, and the player lost 128.5 hp",
+]
+
+[[confirms]]
+entry = "cube::World::hitCreature"
+observed = "armorer's mid hook at its subtraction of armor runs on a dragon's bite"
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "used on the server side for the dragon's ground"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-gameplay/armorer"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until arh: A", "console draconix:dragon spawn red 20",
+    "until body on dragon",
+    "console draconix:dragon only bite",
+    "console draconix:dragon tp 0 10",
+    "until armorer: hit of", "shot 01-hit",
+]
+log_expect = { latest = ["armorer: armor and resistance block", "armorer: hit of", "hit bite on", "damage stat"] }
+# The script has no check on a log line, so its last wait is a time limit: the wake-up and the first bite take about 30 s.
+script = """
+log arh: armorer hit
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log arh: A
+wait 60
+log arh: B
+expect cube::World::getBlock hooks == 0
+"""

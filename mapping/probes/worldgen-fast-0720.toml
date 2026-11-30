@@ -1,0 +1,45 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh):
+# mods-dev/auto_enter enters the world with no clicks.
+# Written 2026-11-25 for mods-dev/worldgen_fast, stage 1: are the zones the same when a pool of threads works out each zone's
+# 257 x 257 terrain heights before generateZone's heights loop reads them, and how much faster is a zone? The mod's options
+# come from kyubu/config/worldgen_fast.toml in the sandbox: start from a seed copy that holds one (FROM=<sandbox>) to run it
+# off (enabled = false), with verify and hash, or as it ships.
+id = "worldgen-fast-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-25"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: the saved character Tester enters the saved world testworld by itself",
+    "worldgen_fast logs one line a zone it generated: its time, whether the heights came from its table and, with hash on, a checksum of the zone's columns and blocks; with verify on, it also calls the game for each height and counts those that differ",
+    "gen_timing times the load as in gen-timing-0720 and logs 'gen_timing: done'",
+]
+observations = [
+    "runs of 2026-11-25 (evidence/worldgen-fast-2026-11-25), native, Ryzen 5 5600G (12 logical processors, so 10 helpers), the load of testworld (seed 1234): 27 zones each run, in the same order every run",
+    "verify (3 runs): every height answered from the table equalled the game's bit for bit, 66,049 a zone from the loop (1,783,323 a run) and 97,898 later calls a run (reuse); no table was dropped early",
+    "zone checksums (columns, blocks with their light, object and spawn counts): runs 2 and 3 of each kind (mod off, mod on with verify) agree on all 26 zones of testworld in every pairing. The first zone is the menu world's, cut by the change_world, and differs between any two runs. In the first pair two zones (32802 32800 and 32802 32798) differed; the later four runs never did; the checksum is read after the zone is in its region, while other threads can reach it",
+    "time (gen_timing, one run each): without the mod 978.7 ms a zone (terrainHeight 24.6%), with it 783.6 ms (terrainHeight 5.9%, 0.59 us a call); the table took 24.6 ms a zone on 11 threads; last zone 26.8 s -> 21.5 s after change_world, chunks within 3 ready 5.4 s -> 4.1 s, within 6 10.2 s -> 8.1 s",
+]
+
+[[confirms]]
+entry = "cube::World::terrainHeight"
+observed = "called from 10 helper threads at once with the new zone during generateZone, before its heights loop: every answer equal to the zone thread's own call at the loop's time (1.88 million compared a run, 3 runs)"
+
+[[confirms]]
+entry = "cube::World::generateZone"
+observed = "its first terrainHeight call with a zone is at the zone's corner, then 257 x 257 calls with x outer and y inner, never out of that order (27 zones a run)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 150
+mods = ["mods-dev/auto_enter", "mods-dev/gen_timing", "mods-dev/worldgen_fast"]
+log_expect = { latest = ["gen_timing: loaded, 14 of 14 hooks", "worldgen_fast: loaded, 2 of 2 hooks", "gen_timing: done"] }
+log_reject = { latest = ["SOME DIFFER", "worldgen_fast: could not hook"] }
+input = [
+    "until gen_timing: done", "console worldgen_fast:report", "shot 01-world",
+]
+script = """
+log worldgen-fast-0720: worldgen_fast
+wait world
+expect - hooks == 0
+"""

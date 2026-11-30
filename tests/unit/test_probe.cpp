@@ -1,5 +1,5 @@
 // kyubu_probe (mods-dev/kyubu_probe): its tools run here in-process, against the real API table, the way the mod
-// runs them in the game (add-mapping-workspace tasks 5.1 to 5.3).
+// runs them in the game.
 #include "doctest.h"
 
 #include <windows.h>
@@ -118,7 +118,6 @@ struct CreatureWorld {
 }  // namespace
 
 TEST_CASE("live-probes: dev mode off") {
-    // covers: live-probes/Dev mode off
     L().host.host = KY_HOST_CLIENT;
     L().dev_mode = false;
     Mod& m = probe_mod();
@@ -285,7 +284,6 @@ TEST_CASE("live-probes: the field finder from Lua") {
 }
 
 TEST_CASE("live-probes: bad pointer") {
-    // covers: live-probes/Bad pointer
     const KyubuApi* api = api_table();
     kprobe::Layout layout;
     layout.types = kNodeType;
@@ -339,7 +337,7 @@ TEST_CASE("live-probes: the inspector with the generated layout, and editing") {
     REQUIRE(row("hp"));
     CHECK(row("hp")->value == "250");
     CHECK(row("hp")->offset == offsetof(cube_CreatureData, hp));
-    CHECK(row("hp")->status == "verified");                      // probe:creature-fields (8.2)
+    CHECK(row("hp")->status == "verified");                      // probe:creature-fields
     CHECK(row("hp")->editable);
     REQUIRE(row("pos.x"));
     CHECK(row("pos.x")->value == "3");

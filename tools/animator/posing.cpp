@@ -358,7 +358,7 @@ PoseEditResult edit_pose_key(const std::string& text, const PoseEdit& e) {
 
     if (ti < 0) {
         // A new `add` track at the end of the file: the posed key and a zero key at each end of the clip, so the pose does not hold
-        // for the whole clip (the user's decision, 2026-10-10). A posed key at an end is that end's key.
+        // for the whole clip. A posed key at an end is that end's key.
         anim::Key posed;
         posed.v[e.axis] = std::min(limit, std::max(-limit, delta));
         res.before = 0;

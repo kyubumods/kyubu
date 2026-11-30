@@ -1,0 +1,10 @@
+id = "ui_world_proto"
+name = "interface calls probe in a world (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe ui-calls-world-0720): listens for ui.world_list_built, then copies the player's life bar and changes the copy's place, length, texts and text look with the 1.6 interface members."
+
+[scripts]
+client = "scripts/client.lua"

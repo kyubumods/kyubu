@@ -1,0 +1,50 @@
+# lifecycle.world_created: a character and a world are made from the menus, with one WorldSet row switched on before Create
+# World. The event names the new world, and the stored value is in force at its first load. The menus log nothing, so the
+# steps between them wait on time.
+id = "world-created-event-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-28"
+steps = ["Made a character, opened the creation screen's Settings window, switched the first row on, pressed OK and Create World."]
+observations = ["not run: on 2026-11-28 the headless game showed no frame, also with the previous loader build"]
+
+[[confirms]]
+entry = "cube::GameController::worldCreatedSite"
+observed = "lifecycle.world_created arrived once with the typed name"
+
+[[confirms]]
+entry = "cube::GameController.worlds"
+observed = "its first entry is the new world"
+
+[[confirms]]
+entry = "cube::GameController.selected_world"
+observed = "the loader read the new world's name through it"
+
+[[confirms]]
+entry = "cube::WorldInfo.name"
+observed = "testworld, 9 characters"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-gameplay/lovely_options", "mods-gameplay/worldset"]
+input = [
+    "click 511 457", "wait 3", "click 691 439", "wait 3",
+    "click 512 737", "type Tester", "wait 1", "key Return", "wait 1", "click 854 714", "wait 4",
+    "click 691 439", "wait 3",
+    "click 512 687", "type 1", "wait 1", "click 512 737", "type testworld", "wait 2",
+    "shot creation", "click 900 53", "until worldset: window opened", "shot window",
+    "click 672 251", "until idle_regen_enabled on", "shot switched", "click 512 491", "until worldset: window closed",
+    "click 853 711",
+]
+script = """
+log world created: script up
+wait world
+expect cube::WorldInfo.name value i32 == 9 [[[@0x76B1C8] + 0x8009DC]] + 0x18
+"""
+log_expect = { latest = [
+    "worldset: new world testworld: lovely_options idle_regen_enabled on",
+    "lovely_options: world testworld: idle_regen_enabled on",
+] }
+log_reject = { latest = ["ERROR", "FAULTED and disabled", "could not hook"] }

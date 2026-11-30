@@ -1,0 +1,16 @@
+# A test piece for structgen: a 5 x 5 x 4 tower floor with a hatch below and above (centred, so any turn stacks it)
+# and a torch from the set's table.
+tags = ["floor"]
+weight = 0
+
+[[connector]]
+name = "down"
+kind = "hatch"
+facing = "-z"
+at = [2, 2, 0]
+
+[[connector]]
+name = "up"
+kind = "hatch"
+facing = "+z"
+at = [2, 2, 3]

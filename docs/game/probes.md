@@ -843,6 +843,66 @@ Observations:
 |---|---|
 | [`cube::CreatureData.class_type`](types/cube_CreatureData.md) | 1 for the new level-1 warrior: key 4 is the probe mod's ability |
 
+## ambient-calls-client-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. ambient_proto reads the camera and the options, plays its own wav, hit.wav, a missing name and two game sound ids
+3. it sets the time to midnight, takes a picture, sets noon and starts one particle of each life and motion member
+4. it reads the controller's live particles with FFI until the colliding one is 4 s old
+
+Observations:
+
+- client-run6, 2026-11-29 (evidence/ambient-calls-2026-11-29), passed: 21 checks
+- the sound calls answered as expected; a headless run does not show that anything was heard
+- night.png: TIME 0:00 and a starry sky after world_time_set(0); the time was 8630 ms 90 steps later
+- for about 150 frames after entering a world the camera stays 100 blocks above the player, then it settles behind them
+- colliding particle: rests with vz 0 about 5 blocks below its start. Seeking: 4 blocks a second up, gone at the target
+- life 600: gone at 600 ms. scale_end: 0.258 at 1900 ms of 3999 from 0.4 to 0.1. drag 4: vx 4 to 0.17 in 807 ms. rise 2: vz 1.99 in 1 s
+- a plain effect keeps lifetime 4000 and no collision
+
+| Confirms | Observed |
+|---|---|
+| [`cube::XAudio2Engine::loadSound`](types/cube_XAudio2Engine.md) | a handle for the mod's 22-byte name and for hit.wav, 0 for a missing name |
+| [`cube::GameController.audio`](types/cube_GameController.md) | the engine at it loaded those names |
+| [`cube::GameController.sound_volume`](types/cube_GameController.md) | 1 with soundVolume 1 in options.cfg, 0 with 0 |
+| [`cube::GameController.music_volume`](types/cube_GameController.md) | 2 with musicVolume 2 in options.cfg, 0 with 0 |
+| [`cube::GameController.camera_position`](types/cube_GameController.md) | 5 blocks from the focus against camera_rotation; 100 blocks overhead while loading |
+| [`cube::GameController.camera_focus`](types/cube_GameController.md) | the player on the ground plane, 1.58 blocks above its position |
+| [`cube::GameController.camera_rotation`](types/cube_GameController.md) | the vector from it matches focus minus position at 90, 0, 180 and 120, 0, 130 (dot 1.00000) |
+| [`cube::GameController.particles`](types/cube_GameController.md) | the effects' particles were found in it with their sizes |
+| [`cube::Particle`](types/cube_Particle.md) | lifetime, block collision, velocity and size written in it took effect |
+| [`cube::World.time`](types/cube_World.md) | a write of 0 shows as TIME 0:00 and the clock goes on from it |
+
+## ambient-calls-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. native replay with fast_join: a Server.exe and a Cube.exe joined to it by mods-dev/auto_enter
+2. ambient_proto (server side) sets the server's time to 1:00 every 250 steps
+3. ambient_proto (client side): its own time_set is refused, the options, the sounds and the camera work, and it waits to read 1:00
+
+Observations:
+
+- server-run2, 2026-11-29 (evidence/ambient-calls-2026-11-29), passed: 1 server check and 19 client checks
+- the server's time was 43220690 before and 3600000 after the write; the joined client then read 3646120
+- the joined client's own world_time_set was refused
+- camera, options, sounds and every particle member behaved as in single-player
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | reached once as the client joined |
+| [`cube::World.time`](types/cube_World.md) | set to 3600000 on the server and read back; the joined client then read 1:00 and on |
+
 ## anim-bake
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -1336,6 +1396,504 @@ Observations:
 |---|---|
 | [`cube::AppearanceData.scale`](types/cube_AppearanceData.md) | a write of (8, 8, 12) at Creature+0x80 made the slime hittable by melee from 4 blocks, the default 0.8 box was not; the slime's draw and hp were otherwise normal |
 
+## armorer-enemy-res-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. native fast replay without Ascent, in the sandbox the off record left: the world's file now has the option on
+
+Observations:
+
+- run 2026-11-26 (passed): the stored true was read at lifecycle.world_enter and the same hit dealt over 0.9
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitCreature`](types/cube_World.md) | armorer's hook at its subtraction of armor takes a share off a player's hit on a monster |
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## armorer-enemy-res-ascent-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. native fast replay with Ascent, in the sandbox the off record left: the world's file now has the option on
+
+Observations:
+
+- run 2026-11-26 (passed): with Ascent as without it: true at lifecycle.world_enter, the hit dealt over 0.9
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitCreature`](types/cube_World.md) | armorer's hook at its subtraction of armor takes a share off a player's hit on a monster |
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## armorer-enemy-res-ascent-off-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. native fast replay with Ascent: mods-dev/ascent_probe spawns a level 20 slime and the player hits it for 1; then the console turns the option on
+
+Observations:
+
+- run 2026-11-26 (passed): with Ascent as without it: 0.000 damage, true stored for the next load
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitCreature`](types/cube_World.md) | armorer's hook at its subtraction of armor runs on the player's hit; the monster keeps its flat armor |
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## armorer-enemy-res-joined-hit-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a joining Cube.exe; the player attacks a level 20 slime with the left mouse button, then a level 5 slime attacks the player
+
+Observations:
+
+- run 2026-11-27, option off (control): the joined player's five attacks lowered the server slime's hp; Armorer altered none on the creature
+- run 2026-11-27, option on, passed: five attacks logged by the client, each amount left equal to what the server's slime lost; the server logged its own hits on the player
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | the modded client was accepted |
+
+## armorer-enemy-res-off-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. native fast replay without Ascent: mods-dev/ascent_probe spawns a level 20 slime and the player hits it for 1; then the console turns the option on
+
+Observations:
+
+- run 2026-11-26 (passed): the options file was written with false, the mod read false at lifecycle.world_enter, the hit dealt 0.000, and the console stored true for the next load
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitCreature`](types/cube_World.md) | armorer's hook at its subtraction of armor runs on the player's hit; the monster keeps its flat armor |
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## armorer-enemy-res-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. native replay: Server.exe and a joining Cube.exe, both with the mods; the server world's file edited to turn the option on
+
+Observations:
+
+- run 2026-11-26: run 1 (new server world) logged the option off; run 2, with the file edited, passed: the client read true from the server and its own change was refused
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | the modded client was accepted |
+
+## armorer-enemy-res-server-ascent-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. native replay: Server.exe and a joining Cube.exe, both with the mods; the server world's file edited to turn the option on
+
+Observations:
+
+- run 2026-11-26: with Ascent the same: run 1 off, run 2 passed
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | the modded client was accepted |
+
+## armorer-hit-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-26
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself; the script gives the player 20,000 hp
+2. draconix:dragon spawn red 20, only bite, tp 0 10: the dragon wakes and bites the player
+3. armorer logs that it hooked the subtraction, and for the bite `armorer: hit of` with the protection, the share blocked and the flat result
+
+Observations:
+
+- run 2026-11-26 (passed): the mod loads and hooks; a level 20 red dragon bite of 142.8 on a player with 2.0 armor blocked 10 %, and the player lost 128.5 hp
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitCreature`](types/cube_World.md) | armorer's mid hook at its subtraction of armor runs on a dragon's bite |
+| [`cube::World::getBlock`](types/cube_World.md) | used on the server side for the dragon's ground |
+
+## ascent-consumable-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent and auto_enter; native replay: a level-17 potion used from the bags and with key Q at level 10 and at level 20
+
+Observations:
+
+- passed (evidence/ascent-consumable-2026-11-26): at level 10 the level-17 potion stayed after a use as from the bags (logged as refused) and after key Q (5 of 5)
+- at level 20 key Q used it (5 to 4): it was in the list of usable consumables, which compares the raw word 2017 unless ascent answers
+- not probed: the click in the bags itself, the ring menu and the tooltip
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::useItem`](types/cube_GameController.md) | ascent's hook on it refuses a level-17 potion at level 10 |
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 10, then 20, after the XP |
+| [`collect_usable_consumables`](items.md) | with ascent's hook at its level compare, key Q offered a potion whose level word is 2017 to a level-20 character |
+
+## ascent-craft-level-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent and auto_enter; native replay: a level-1 character is given 461 XP, then the last node of the known-recipe list is read
+
+Observations:
+
+- passed (evidence/ascent-craft-level-2026-11-26/replay): level 10 after 461 XP; the newest known recipe is a weapon (type 3) with 10 at item +0x10, the character's level in the mod's scale, which item_power reads as a vanilla level (power 32)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 10 after the XP |
+| [`level_up_teach_formulas`](items.md) | the newest known recipe (the class weapon) holds level 10 at item +0x10 |
+
+## ascent-difficulty-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent 0.3.0 and auto_enter; mods-dev/ascent_probe spawns a monster, an animal and a pet-kind creature at level 20 and hits with fixed numbers
+
+Observations:
+
+- passed (evidence/ascent-numbers-2026-11-26/normal): creature hp 148.46, giant 1855.69, pet 148.46, player 265.01; a 10-damage hit cost 8 (pet 7.031); stun 3000; no hit counted with 100 or 300 ms of the roll left
+- split-ascent (ascent 0.5.0): passed (evidence/split-ascent-2026-11-26/difficulty-normal)
+- 2026-11-30: passed: 18 game-made creatures, none below its max HP at first sight (evidence/ascent-natural-hp-2026-11-30/normal)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitCreature`](types/cube_World.md) | the damage argument scaled at entry shows in the target's lost hp |
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## ascent-difficulty-change-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent 0.2.0 and auto_enter; console commands ascent:difficulty, ascent:difficulty hard, ascent:difficulty in a world with no stored difficulty
+
+Observations:
+
+- passed (evidence/ascent-2026-11-26/change and after-restart): the world stayed normal after storing hard; loaded again it read hard and its monster had 222.68 max hp (health x1.5 then)
+- passed again with health x2 (evidence/ascent-numbers-2026-11-26/change and after-restart): after the restart the monster had 296.91 max hp
+- split-ascent: passed with the loader that reads numbers in double precision (evidence/split-ascent-2026-11-26/difficulty-change); before that fix `config ascent boss_health 0.8` was refused
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## ascent-difficulty-hard-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent 0.3.0 and auto_enter; mods-dev/ascent_probe spawns a monster, an animal and a pet-kind creature at level 20 and hits with fixed numbers
+
+Observations:
+
+- passed (evidence/ascent-numbers-2026-11-26/hard, and evidence/ascent-numbers-2026-11-26/after-restart): creature hp 296.91, giant 3711.39, pet and player unchanged; damage 11.96 (pet 10.511); stun 2100; no hit counted with 100 or 300 ms left
+- split-ascent (ascent 0.5.0): passed, the older record moved to the world options (evidence/split-ascent-2026-11-26/difficulty-hard)
+- 2026-11-30: passed: 18 game-made creatures, none below its max HP at first sight (evidence/ascent-natural-hp-2026-11-30/hard)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitCreature`](types/cube_World.md) | the damage argument scaled at entry shows in the target's lost hp |
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## ascent-difficulty-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent 0.2.0; Server.exe and a joining Cube.exe, both with the mod; the second run has the server world stored as hard
+
+Observations:
+
+- passed (evidence/ascent-2026-11-26/server-hard): the server read hard, told connection 2, and the client logged hard
+- split-ascent: passed (second run): Server.exe moved the older record at start and the joining client played Hard (evidence/split-ascent-2026-11-26/server-difficulty)
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | the modded client was accepted |
+
+## ascent-difficulty-treacherous-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent 0.3.0 and auto_enter; mods-dev/ascent_probe spawns a monster, an animal and a pet-kind creature at level 20 and hits with fixed numbers
+
+Observations:
+
+- passed (evidence/ascent-numbers-2026-11-26/treacherous): creature hp 445.37, giant 5567.08, pet and player unchanged; damage 13.52 (pet 11.882); stun 2100; 21 hits counted with 100 ms of the roll left, none with 300
+- split-ascent (ascent 0.5.0): passed, the older record moved to the world options (evidence/split-ascent-2026-11-26/difficulty-treacherous)
+- 2026-11-30: passed: 18 game-made creatures, none below its max HP at first sight (evidence/ascent-natural-hp-2026-11-30/treacherous)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitCreature`](types/cube_World.md) | the damage argument scaled at entry shows in the target's lost hp |
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## ascent-giant-health-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent 0.5.0; the restart after ascent-difficulty-change-0720
+
+Observations:
+
+- split-ascent: passed: the restarted world is Hard with giants at 0.8, max HP 5938.22 (evidence/split-ascent-2026-11-26/giant-health)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitCreature`](types/cube_World.md) | the damage argument scaled at entry shows in the target's lost hp |
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## ascent-old-character-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent and auto_enter; native replay in the kept sandbox with a characters.db marked by level_rework before the rename
+
+Observations:
+
+- passed (evidence/ascent-2026-11-26/old-character): the loader copied level_rework.toml to ascent.toml, the old character was selected and the world entered at level 1; charflag.py read marker ok after the run
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level the old character was saved with |
+
+## ascent-pace-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent and auto_enter; a world with nothing stored is all off; ascent:pace stores values and the loaded world keeps its own.
+
+Observations:
+
+- passed (evidence/ascent-pace-2026-11-26/set)
+- split-ascent (lovely_options 0.1.0, ascent 0.5.0, worldset 0.1.0 loaded): passed (evidence/split-ascent-2026-11-26/options)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## ascent-pace-craft-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent and auto_enter; the crafting window opened with C, the game's craft progress started with recipe_probe:time
+
+Observations:
+
+- passed (evidence/ascent-pace-craft-2026-11-26/off): nothing stored: 1003, 1003, 1010 ms (0.0010 progress per ms), one potion each
+- passed (on): faster_crafting_enabled on: 507, 501, 510 ms (0.0020), one potion each
+- passed (on-efficient): the same with efficient_crafting installed: 502, 509, 509 ms, and all its hooks installed
+- passed (on-speed10): after the default craft_speed became 10 (user): 101, 100, 100 ms, one potion each
+- split-ascent: passed off and on (evidence/split-ascent-2026-11-26/craft-off, craft-on)
+
+| Confirms | Observed |
+|---|---|
+| [`craft_item`](items.md) | called by the game when the progress reached 1: one more of the product in the bags |
+
+## ascent-pace-other-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent and auto_enter; a second world (auto_enter world = testworl2) is untouched.
+
+Observations:
+
+- passed (evidence/ascent-pace-2026-11-26/other)
+- split-ascent: passed (evidence/split-ascent-2026-11-26/options-other)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## ascent-pace-reload-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent and auto_enter; the same world loaded again has the stored values, and the difficulty set after them did not drop them.
+
+Observations:
+
+- passed (evidence/ascent-pace-2026-11-26/reload)
+- split-ascent: passed (evidence/split-ascent-2026-11-26/options-reload)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## ascent-pace-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent 0.3.0; Server.exe and a fast-joining Cube.exe, both with the mod; the server world stored as hard with idle regen on, the client's own world with faster sleeping on
+
+Observations:
+
+- passed (evidence/ascent-pace-join-2026-11-26/server): the client logged the server's difficulty and pace, faster sleeping off
+- split-ascent: passed (second run): Server.exe moved the older record at start and the client used the server's values (evidence/split-ascent-2026-11-26/server-pace)
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | the modded client was accepted |
+
+## ascent-pace-sleep-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent and auto_enter; the probe sleeps, wakes, waits, hits a monster that then holds the player, kills it without a hit and waits, then sleeps across 04:00, also as the occupant of a bed.
+
+Observations:
+
+- passed (evidence/ascent-pace-2026-11-26/wake-off): nothing stored: clock x100 asleep, 5.00% of max health a second, no idle regen, still asleep after 03:55
+- passed (wake-on): clock x1000 (sleep_speed 10), 15.00% asleep, 5.00% idle, none while chased or 10 s after; woken at 04:00:07 twice, and sleeping again after the first held
+- bed (evidence/.../bed-before, bed-after): as a bed's occupant, still asleep at 04:11 before the fix; after it mode 0 and the bed free at 04:00:08
+- split-ascent, without Ascent: on (older record moved to the options) passed (evidence/split-ascent-2026-11-26/sleep-on): the same rates and wake as before; off gave the vanilla numbers (evidence/split-ascent-2026-11-26/sleep-off; its report fails only on the bed line, which is the on run's)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 1, the level of the seed character: the world was entered |
+
+## ascent-recipe-level-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-26
+
+Steps:
+
+1. Built ascent and auto_enter; native replay: XP to levels 5, 10 and 20, recipes listed and crafted with mods-dev/recipe_probe
+
+Observations:
+
+- passed (evidence/ascent-craft-level-2026-11-26/fix): newest recipe words 2005, 2010 and 2020 at levels 5, 10 and 20; material and level-1 recipes unchanged
+- craft_item made a potion of level 5 and weapons of level 10 and 20 (item_power), can_equip_item true; a weapon recipe written back to 20 was converted again
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.level`](types/cube_CreatureData.md) | 5, 10 and 20 after the XP |
+| [`level_up_teach_formulas`](items.md) | the newest recipe's level word, converted by ascent: 2005, 2010, 2020 |
+
+## ascent-world-menu-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-26
+
+Steps:
+
+1. ascent 0.3.0 in the play install; the user deleted worlds, opened the creation screen's settings window and created three worlds
+
+Observations:
+
+- passed (evidence/ascent-world-menu-2026-11-26): the list was rebuilt 11 times with its cards decorated and the added widgets freed; the difficulty row and the settings window were made
+- three worlds created: each got Save/world_<name>.ascent with the picked difficulty (normal, hard, treacherous) and was entered with it; all three switches were off in all three
+- the user's verdict on the same day, asked about the screens, the sky and the stars: everything is good
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::updateWorldListEndSite`](types/cube_GameController.md) | reached at each list build, also with no worlds left (0 cards) |
+| [`cube::WorldPreviewWidget::draw`](types/cube_WorldPreviewWidget.md) | the first of the mod's card widgets, placed beside the preview, was drawn on the list |
+| [`cube::World::lighting`](types/cube_World.md) | the creation screen's sky per picked difficulty, accepted by the user |
+| [`cube::GameController::render`](types/cube_GameController.md) | the Treacherous stars drawn from its hook, accepted by the user |
+| [`cube::GameController::worldCreatedSite`](types/cube_GameController.md) | the same hook at 0x482925, once per Create World |
+| [`cube::GameController.worlds`](types/cube_GameController.md) | the new world was read from this list and its name logged |
+| [`cube::GameController.selected_world`](types/cube_GameController.md) | the index of the new world at the hook |
+| [`cube::WorldInfo.name`](types/cube_WorldInfo.md) | the names of the three new worlds, as their Save files |
+
 ## auto-enter-0720
 
 - **Build:** Cube.exe (`cube-0x51EA955E`)
@@ -1383,6 +1941,52 @@ Observations:
 | Confirms | Observed |
 |---|---|
 | [`cube::GameController.characters`](types/cube_GameController.md) | after gamepilot made the character Tester, the vector's first entry is a creature whose name (data + 0x1158) starts with Test |
+
+## bossbar-lifebar
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-16
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. bossbar:test 100 Dragon, a picture once it has filled; bossbar:test 40 Dragon, a picture; a second bar, a picture; the status line
+
+Observations:
+
+- replay passed twice (evidence/bossbar-lifebar-2026-11-16): the copy shows at the top middle at 1024 x 768, the same as the player's bar (frame, HP tab, game font), named DRAGON, filled at 100 % and then at 40 % through the scale of its child bar
+- the copy's own scale (the deformation of its transformation, 1.5) enlarges the frame but not its texts: the game draws text at its own size, so BossBar keeps scale 1
+- hiding the copies from the mod's destructor faulted at the game's exit (the scene was already freed): the mod leaves them alone
+- bossbar:dump: the copy's children are background, bar (the fill), Shape (the fill's light), text (the number), frame, and the texts info, class and HP, each twice (outline, then fill); a text shape's word at +0x1EC is 1 for the centred number and 0 for the others
+- length 2.5 (evidence/bossbar-lifebar-2026-11-16/length-2.5): stretching frame, background, bar and Shape along x by the deformation, from the frame's left end, keeps the outline at its own width; the frame runs 365 to 658 (middle 511.5) and the name, centred with +0x1EC = 1 and moved to the class line, 485 to 536
+- BossBar 0.3 (evidence/bossbar-lifebar-2026-11-16/v0.3): the copy is lengthened in its middle instead: virtual 12 of each mesh shape (MeshShape::stretchPositions 0x66C8F0, ret 0x18) with identity matrices and an origin a hundredth of a pixel wide at the middle of the shape's points (+0x878 min, +0x880 max) moves the right half out; then virtual 1 (attributesChanged) with 1. Both ends keep their notched corners; the frame runs 365 to 657 (middle 511)
+- bossbar:dump land: cube::GameController +0x800758 is the region banner landname; its two text children `name` (outline, then fill) use a scalable font at 69 pixels (+0x1BC), outline radius 6.5 (+0x1C0), flags 5; a clone of each under the bar's copy, at 0.6 of that size and centred, shows the name in that font (middle 511). The reported text bounds (+0x1F4..) are centred on the anchor, not where the glyphs land: at 41.4 pixels the capitals' top is at the anchor and the baseline 19.5 pixels below
+
+| Confirms | Observed |
+|---|---|
+| [`plasma::Node::clone`](types/plasma_Node.md) | BossBar copies the player's life bar under its parent; the copy is drawn with the HUD |
+
+## bossbar-text
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-16
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. bossbar:test 100 Dragon puts up a bar; pictures 0.5 s into its fill-up, when it is full, and the status line
+
+Observations:
+
+- replay passed (evidence/bossbar-text-2026-11-16): the name DRAGON is drawn in the game's font with its black outline, centred over the bar at 1024 x 768, 343 draws, no crash
+- first try drew from the end of cube::ChatWidget::draw: that draw is not reached in play (0 names). Calling plasma::FontEngine::drawText (0x639B30) with the font engine read from engine+0x34 works; passing engine+0x34 itself crashed in getFont
+- the y of drawText is the text's baseline: the glyphs lie above it
+
+| Confirms | Observed |
+|---|---|
+| [`plasma::ScalableFont::drawText`](types/plasma_ScalableFont.md) | called by BossBar from a mid hook at the end of cube::ChatWidget::draw, once for the outline and once for the fill (see the pictures) |
 
 ## bow-model
 
@@ -1656,6 +2260,143 @@ Observations:
 |---|---|
 | [`character_select_click`](saves.md) | the controller's selected index (+0x800A04) is 0 after SELECT on the vanilla card and 1 after SELECT on the marked card (the mod hooks the handler, so the probe cannot trace it) |
 
+## combat-events-client-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. combat_event_proto, server side: a still level 1 slime with 20,000 hp, hit with damage 200 in seven cases
+3. then an attacking slime at the player: the hit_defense, hit and hit_applied events of its hits are counted
+
+Observations:
+
+- native run 4, 2026-11-29 (evidence/combat-events-2026-11-29/client-run4), passed: all seven cases and the monster's hits
+- damage 200 on a level 1 slime: 2 taken off, 198 listed and lost; written to 0, 200 listed and lost; KY_HIT_IGNORE_DEFENSE raised no hit_defense and lost 200
+- combat.hit written to damage 5 and stun 700: the slime lost 5 and its stun timer read 700; a write in hit_applied changed nothing
+- magic: the flag in hit_defense and hit; no attacker: no hit_defense, attacker_id 0, the full 200 lost
+- creature_hit from inside combat.hit was refused; the client side's subscriptions got nothing in single-player
+- a monster's three hits on the player: three of each event, the listed and applied damage equal
+- not covered: a block, a mana shield, an immune target, the damage number on screen
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitDefenseSite`](types/cube_World.md) | XMM1 held 2 for a level 1 slime; written to 0 the whole 200 reached the hp, unwritten 198 did |
+| [`cube::Hit.entity_id`](types/cube_Hit.md) | the attacker's creature id for the player's and the monster's hits, 0 with no attacker |
+| [`cube::Hit.damage`](types/cube_Hit.md) | read as the amount the hp fell; written to 5 at the list site, the hp fell by 5 |
+
+## combat-events-joined-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. the joined Cube.exe of probe combat-events-server-0720, with combat_event_proto
+2. a monster's hits on its player are forwarded by the server and read where cube::GameController::update handles them
+
+Observations:
+
+- native run 2 of combat-events-server-0720, 2026-11-29 (client.log), passed: 'combat events: received hits installed'
+- the first three hits received from a slime had the damage the server listed for them
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::receivedHitSite`](types/cube_GameController.md) | combat.hit_applied there once per hit the server sent for the joined player, with the server's damage |
+
+## combat-events-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. native replay: Server.exe and a joined Cube.exe, both with combat_event_proto
+2. the server runs the seven cases of combat-events-client-0720 on its own slime
+3. a level 1 slime attacks the joined player; the player attacks it with the left mouse button
+
+Observations:
+
+- native run 2, 2026-11-29 (evidence/combat-events-2026-11-29/server-run2), passed: the seven cases on Server.exe, as in single-player
+- a monster's hits on the joined player: three of each event on the server, their damage equal to the three the client received
+- the joined player's attack: the client's combat.hit_defense (2 taken, written 0) and combat.hit (20.919, written 41.838); the server applied 41.838
+- not covered: the damage number on screen, a block
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitDefenseSite`](types/cube_World.md) | on Server.exe, 2 taken off a level 1 slime; written to 0 the whole 200 reached the hp |
+| [`Net::acceptJoinSite`](network.md) | one call for the joined client |
+
+## creature-calls-client-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. creature_call_proto (server side) calls the 1.6 creature API on two still level 1 slimes and the player
+3. creature_rule_proto triples the max hp of creatures with health factor 7
+4. creature_call_proto (client side): the player state, 5,000 xp, a pet item equipped, a name tag rule; a slime held on the crosshair
+
+Observations:
+
+- native run 8, 2026-11-29 (evidence/creature-calls-2026-11-29/client-run8), passed: 14 server and 3 client checks
+- a spawned level 1 slime: max hp 100 at health factor 100; factor 200 gives 200; factor 7 with the tripling rule gives 21
+- stats damage/armor/resistance: slime 3/2/2, level 1 warrior 9/2/2; player and slime are enemies, two slimes and the player with itself are not
+- 5,000 xp: level 1 to 17 with 190 xp left, hp full (660.2)
+- 40 steps after writing hit flash 1, stealth 0.8 and roll 5000: flash 0.056, stealth 0.61, roll 4618
+- the equipped Dragon item: pet id -3, a type 5 creature whose owner is the player
+- client-run7/tag.png: the slime on the crosshair reads SLIME [CC] with the rule that appends [cc]
+- not covered: the wall bit, the climbing and gliding bits (flags bits mapped before)
+
+| Confirms | Observed |
+|---|---|
+| [`creature_damage`](combat.md) | 3 for a level 1 slime, 9 for a level 1 warrior with its sword |
+| [`creatures_are_enemies`](combat.md) | true for the player and a hostile slime; false for two slimes and for the player with itself |
+| [`creature_level_up`](combat.md) | after 5,000 added xp: level 1 to 17, 190 xp left, hp equal to max hp |
+| [`cube::Creature::armor`](types/cube_Creature.md) | 2 for the level 1 slime and the level 1 warrior |
+| [`cube::Creature::resistance`](types/cube_Creature.md) | 2 for the level 1 slime and the level 1 warrior |
+| [`cube::CreatureData.physics_flags`](types/cube_CreatureData.md) | bit 0 set for a standing slime and player; bit 1 set alone for a creature in water (server record) |
+| [`cube::CreatureData.body_pitch`](types/cube_CreatureData.md) | a written 15 read back, and a slime that was not written held a small lean of its own |
+| [`cube::Creature.hit_flash`](types/cube_Creature.md) | written 1, 0.056 after 40 World steps |
+| [`cube::Creature.stealth`](types/cube_Creature.md) | written 0.8, 0.61 after 40 World steps |
+| [`cube::Creature.pet_id`](types/cube_Creature.md) | 0 for a slime and a player without a pet; -3 after equipping a pet, the id of the built companion |
+| [`cube::GameController::lookAtNameSite`](types/cube_GameController.md) | the kind line Slime of the creature on the crosshair, replaced on screen by the rule |
+
+## creature-calls-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. native replay: Server.exe and a joined Cube.exe, both with creature_call_proto and creature_rule_proto
+2. the server side calls the 1.6 creature API on its own slimes; the client side on the joined player
+
+Observations:
+
+- native run 2, 2026-11-29 (evidence/creature-calls-2026-11-29/server-run2), passed: 14 server and 3 client checks
+- the join spawn point is in water: contact reads water, not ground, for the player and the slimes
+- the joined player on the server: damage 10.52, armor 5.04, resistance 5.04; slime 3/2/2
+- the joined client: 5,000 xp to level 17, a pet equipped and built by the server, the name tag rule called
+
+| Confirms | Observed |
+|---|---|
+| [`creatures_are_enemies`](combat.md) | on Server.exe: true for the joined player and a slime; false for two slimes and for the player with itself |
+| [`creature_level_up`](combat.md) | on Server.exe: a slime given 5,000 xp went from level 1 to 17 with 190 left |
+| [`creature_damage`](combat.md) | on Server.exe: 3 for a level 1 slime, 10.52 for the joined player |
+| [`cube::Creature::armor`](types/cube_Creature.md) | on Server.exe: 2 for a slime, 5.04 for the joined player |
+| [`cube::Creature::resistance`](types/cube_Creature.md) | on Server.exe: 2 for a slime, 5.04 for the joined player |
+| [`Net::acceptJoinSite`](network.md) | one call for the joined client |
+
 ## creature-collection
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -1706,7 +2447,7 @@ Observations:
 - at the menu +8 holds the uint64 1, the player's key in World.creatures; +0x10 on matches cuwo's EntityData
 - menu values at +0x10: pos near the world centre, hp 100, level 1, class 1, appearance scales, name Wollay
 - in the world, data.hp (Creature+0x16C) reads 265, what the HUD shows (265/265) for a level 1 warrior
-- the finder ranked +0x18 first (data.pos.y), then data.body_pitch (+0x2C) and data.velocity (+0x34, y 10.4)
+- the finder ranked +0x18 first (data.pos.y), then data.body_roll (+0x2C) and data.velocity (+0x34, y 10.4)
 - data.pos.y changed 30 times in 5.2 s of walking; render ran 21 times in those 5 s: a new position each frame
 - data.pos.x stayed at the world centre: gamepilot's character spawns facing +y (body_yaw 0) and walks along y
 - inspect player shows id and every data.* row with its [V] or [C] marker; the tracer left 0 hooks
@@ -1750,7 +2491,7 @@ Observations:
 | [`cube::CreatureData.pos`](types/cube_CreatureData.md) | walking and turning moved data.pos: y 176 and x 101 changes in 45 s (low halves of the int64 x and y) |
 | [`cube::CreatureData.velocity`](types/cube_CreatureData.md) | velocity.y changed 289 times while walking and stopping (8.1 saw about 10.4 at walking speed) |
 | [`cube::CreatureData.body_yaw`](types/cube_CreatureData.md) | turning (the cursor moved right) changed body_yaw 18 times, in degrees: -102.2 to -123.2 |
-| [`cube::CreatureData.body_pitch`](types/cube_CreatureData.md) | changed 300 times while walking, but only by noise (about 1e-38); not shown to mean pitch |
+| [`cube::CreatureData.body_roll`](types/cube_CreatureData.md) | changed 300 times while walking, but only by noise (about 1e-38): a straight walk has no side lean |
 | [`cube::CreatureData.hp`](types/cube_CreatureData.md) | editing HP: set to 132.5 (half of 265), both HP bars show 132/265 and half full; stays until changed |
 | [`cube::CreatureData.mp`](types/cube_CreatureData.md) | set to 0.5, the MP bar shows 42/100 a second later: a 0..1 fraction that drains (warrior rage) |
 | [`cube::CreatureData.max_hp_multiplier`](types/cube_CreatureData.md) | 100 for the player; set to 200, the HUD maximum went from 265 to 525; back to 100, 265 |
@@ -2142,6 +2883,754 @@ Observations:
 | [`cube::GameController::createParticles`](types/cube_GameController.md) | called from the site with the quiver model, the player's head matrix (world blocks, absolute) and a red colour: red voxel cubes appear and rest on the ground; one burst, no crash |
 | [`creature_death_burst_site`](creatures.md) | reached every frame for a creature with hp <= 0; ESI the creature, EDI the GameController; writing 0 to [ESI+0x1D10] at its first visit skipped the game's own burst (no cubes of the player's parts) |
 
+## den-entrance-capture-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-18
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter, with [dev] zone_capture on: each zone a den may reach is written before and after the structures
+2. the console runs draconix:den list, then draconix:den visit <n> for dens 10 to 15: the player is put high over each den's anchor (under its hood), so the zones round it are made
+
+Observations:
+
+- run 1 (evidence/den-entrance-2026-11-18/run4), passed, no ERROR: dens 11 to 13 refused by the hood's zone rule (2 to 24 blocks from a zone's edge); the hoods of dens 10, 14 and 15 laid on ground +1, +48 and 0, sills +11, +49 and +23, each clear in front and walked into down the hole (kyubu-mapping/tmp/den_entrance_measure on the captures)
+- written from den-terrain-capture-0720 (2026-11-18), whose run 1 of the new entrance (evidence/den-entrance-2026-11-18/run1) laid 6 hoods of its 10 dens; this one covers dens 10 to 15 (the den list keeps 16: draconix:den visit 16 is refused)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::zoneGeneratedSite`](types/cube_World.md) | run 1: zone generations traced after the world was entered (9 by the time the script stopped tracing) |
+
+## den-terrain-capture-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-16
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter, with [dev] zone_capture on: each zone a den may reach is written before and after the structures
+2. the console runs draconix:den list, then draconix:den visit <n> and draconix:den visit <n> room for the ten nearest dens: the player is put high over the den's mouth, then its room, so the zones round both are made
+
+Observations:
+
+- run 1 (evidence/den-terrain-2026-11-16/run1), passed, no ERROR: 24 dens within 4,096 blocks; 192 captures written (96 zones, each before and after the structures), 439 ms a capture on average (972 at most), about 1.1 MB and 1,345 plants a zone
+- den visit numbered the dens by distance from the player at each call, so after the first teleport some room visits went to another den (the command now keeps the numbering of the last den list)
+- 2026-11-18, the new entrance (add-dragon-den D10; evidence/den-entrance-2026-11-18/run3), passed, no ERROR: 9 hoods laid on ground +0 to +70 over the terrain height (one over the 64 the design assumed: its sill is held at 64), all 9 clear in front of the opening and walked into down the hole with no climb; den 0 refused by the hood's zone rule, den 3 not placed by the loader
+- kyubu-structures built 13 dens on the captures with the mod's DLL: in the 40 zones built both there and in the game, no block differs in shape or type; only the colour of the rock under columns grown downward differs (the game tints it by a noise the capture does not hold)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::zoneGeneratedSite`](types/cube_World.md) | run 1: zone generations traced after the world was entered (9 by the time the script stopped tracing) |
+
+## dragon-attacks
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself; the script gives the player 20,000 hp
+2. draconix:dragon spawn red 20, then draconix:dragon only bite (the brain uses that attack alone) and draconix:dragon tp 0 10: the player stands 20 blocks from the dragon, inside the wake radius, and stays there
+3. the dragon wakes, charges and bites: `draconix: bite of` (the moment, the players in reach) and `draconix: hit bite on` (the hit's result and the hp before and after)
+4. draconix:dragon only flame: it backs off or closes in and breathes fire: `hit flame on` every 0.25 s while the player is in the cone
+5. draconix:dragon only leap, and the player moved 26 blocks further: it leaps, marks the landing spot, lands and slams: `will land at`, `comes down at`, `slam of`, `hit slam on`
+6. the server side's `draconix: state <id> ... clip <clip> seq <n> ... target <id>` against the client side's `draconix: dragon <id> plays <clip> ... seq <n> target <id>`
+7. screenshots of each attack and its effects
+
+Observations:
+
+- written before its first run: the observations of the runs replace this line
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::getBlock`](types/cube_World.md) | used on the server side for the dragon's ground |
+
+## dragon-black-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-16
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. draconix:dragon spawn black 20 wake 1 puts a sleeping black dragon 30 blocks ahead, needing one player to wake (3 without `wake`)
+3. the server side logs `spawn black level 20 (wake 1)`, `named Black Dragon` (cube::CreatureData.name at Creature + 0x1168) and its hp x60; the client `black body on dragon`
+4. the player walks toward it (w held) into the wake radius of 24 blocks: `sleeping -> waking`, `waking -> engaged`
+5. screenshots asleep, waking and fighting: black-purple pieces, the name plate's own-name line
+
+Observations:
+
+- written before its first run: the observations of the runs replace this line
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::getBlock`](types/cube_World.md) | used on the server side for the dragon's ground |
+| [`cube::CreatureData.name`](types/cube_CreatureData.md) | the black dragon's name written by the mod is shown on its name plate |
+
+## dragon-brain-wake
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. draconix:dragon spawn red 20 puts a sleeping dragon 30 blocks ahead; the player walks toward it (w held) into the wake radius of 24 blocks
+3. the log lines `draconix: brain <id> <state> -> <state>` (server side) give the brain's states; `is vulnerable` and `is invulnerable` the creature flag
+4. draconix:dragon tp 0 -130 takes the player out of the leash (60 blocks from the dragon's home): after 8 s the dragon walks home, lies down and sleeps
+5. screenshots at each state
+
+Observations:
+
+- written before its first run: the observations of the runs replace this line
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::getBlock`](types/cube_World.md) | used on the server side for the dragon's ground |
+
+## dragon-den-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-16
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter; mods-gameplay/draconix loads assets/structures/den.structure.toml (grid placement) and registers its generator
+2. the console runs draconix:den list (structure_find), then teleport:tp structure draconix:den (to a random checked den within 4,096 blocks, 4 blocks in front of its arch); the screenshot after the landing shows the arch
+3. the console runs draconix:den go (onto the room's floor, south of its centre) and draconix:den dragon (a sleeping dragon of the den's type at the centre); screenshots of the room, near and zoomed out
+
+Observations:
+
+- run 1 (evidence/dragon-den-2026-11-16/run1), passed, no ERROR: 24 dens within 4,096 blocks (2 of the 8 listed black); teleport:tp structure went to the den at 8396557 8395560 z 262 (1,417 blocks away)
+- zone 32799 32795 built it: 2 pieces, 39,280 blocks, 11 of 11 torches, 9,563 rock blocks recoloured, stamped in 11.85 ms (over the 5 ms budget); zone 32798 32795 10,654 blocks; one other den laid in 5.98 ms
+- 01-arch: the stone arch and the tunnel's mouth in a grass hill; 02-room, 03-room-far: the dark room, square pillars to the roof, torches on posts, gold piles on the floor
+- den go put the player at 8396557 8395641 233, 17 blocks south of the centre; den dragon spawned a red dragon at the centre (8396557 8395658 233), which woke at once (the player was within its wake radius) and fought
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::zoneGeneratedSite`](types/cube_World.md) | run 1: at least 9 zone generations traced after the world was entered; the den was stamped at the site in zone 32799 32795 |
+
+## dragon-den-quest-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-25
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter, with draconix (its den claims every ordinary dungeon, share 1.0, area 330)
+2. the inspector reads the area record of the den of zone 32796 32795 (anchor 8395904 8395648, the den of dragon-den-room's run 6): region 512 512 (World.regions at controller + 0x2E4 + 0xBC + 4 * (512 * 1024 + 512)), records index 27 (zones x 32792 to 32799, y 32792 to 32799)
+3. the game draws two areas a day for quests, so the probe gives this one a dungeon quest by hand: mission_kind 5, mission_progress 0
+4. the player goes to the den (teleport:tp to its anchor), into its room (den go), then 30 blocks north to wake its dragon; the server starts the quest when the player is inside the area (progress 1)
+5. the dragon bites only; dragon hurt 1000 twice (a player's hit each): it dies, and the game completes the area's quest (progress 2)
+
+Observations:
+
+- run 1 (kyubu-mapping/tmp/out-dragon-den-quest-1), failed on the probe's reads only: it read the region slot at world entry, before the game World made region 512 512 (the 277 widened areas logged first include the world map's own copies of far regions), so it set no quest; the loader widened zone 32796 32795 from 150 to 400 and the dragon spawned as its quest target and died
+- run 2 (kyubu-mapping/tmp/out-dragon-den-quest-2), passed, no ERROR: the record of zone 32796 32795 in the game World's region 512 512 read radius 400 and kind 14; the probe set quest kind 5; progress went to 1 when the player reached the den and to 2 when the dragon died of two hurt 1000 hits
+- 01-room-tag.png: the quest tag ('Defeat the ruler in the Catacombs of Kurmi.', the vanilla text) under the banner 'Kurmi Den'; 02-completed.png: the game's quest rewards ('You receive 1 x Platinum Coin', 'Unwieldy Iron Shoulder Armor +4'), the player from level 1 to 3
+
+| Confirms | Observed |
+|---|---|
+| [`region_generate`](world.md) | detoured on Cube.exe: after it, the den's area record of region 512 512 has radius 400 (the game's 150) |
+| [`cube::MissionData.size`](types/cube_MissionData.md) | 150 written by the game for the den's castle record, 400 after the loader widened it |
+| [`cube::MissionData.place_category_id`](types/cube_MissionData.md) | 14 in the den's record: the area of a dungeon site |
+| [`cube::MissionData.mission_kind`](types/cube_MissionData.md) | set to 5 by the probe: the quest the server starts and the dragon's death completes |
+| [`cube::MissionData.mission_progress`](types/cube_MissionData.md) | 0, then 1 when the player entered the area, then 2 when the den's dragon died |
+| [`cube::CreatureData.start_chunk`](types/cube_CreatureData.md) | the den's zone 32796 32795 set by creature_spawn: the dragon's death completed that zone's area quest |
+| [`cube::Creature.dungeon_mission_target`](types/cube_Creature.md) | set to 1 by creature_spawn: the game counted the dragon's death for the dungeon quest |
+
+## dragon-den-quest-name-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-25
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter, with draconix (its den claims every ordinary dungeon, share 1.0, title '@ Den')
+2. the inspector waits for the den's area record of zone 32796 32795 in the game World's region 512 512 (records index 27, as dragon-den-quest-0720) and gives it a dungeon quest: mission_kind 5, mission_progress 0
+3. the player goes to the den (teleport:tp to its anchor 8395904 8395648), and into its room (den go); the quest starts (progress 1) and the quest tag shows its objective
+4. the loader's cube::World::addScenery detour logs the sentence's '@scenery_' forms that held the game's name, and the title it gave them
+
+Observations:
+
+- run 1 (kyubu-mapping/tmp/out-dragon-den-quest-name-1), passed, no ERROR: the detour installed on cube::World::addScenery; the quest started (progress 1) when the player reached the den
+- the loader logged one '@scenery_' form holding the game's name, 'Catacombs of Kurmi', for zone 32796 32795, and gave it 'Kurmi Den'; the walk of the variables found no broken node
+- 01-quest-tag.png: the tag reads 'Defeat the ruler in the Kurmi Den.' (dragon-den-quest-0720 showed 'the Catacombs of Kurmi'), under the banner 'Kurmi Den'
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::addScenery`](types/cube_World.md) | detoured (3 stack arguments, ret 0xC): the quest tag's sentence took its site form from it, and the game ran on |
+| [`cube::SpeechContext.variables`](types/cube_SpeechContext.md) | the tree at context + 8 held '@scenery_' = 'Catacombs of Kurmi'; the title written there showed in the tag |
+| [`cube::MissionData.mission_progress`](types/cube_MissionData.md) | 1 when the player reached the den: the quest started and its tag showed |
+
+## dragon-den-room-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-25
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter; the player goes to a den (teleport:tp structure draconix:den), onto its room's floor (den go, about 43 blocks south of the centre), then 30 blocks north, near its sleeping dragon
+2. the server side finds the den round the den dragon's spawn spot and gives it the room's ellipse (log: fights in the room of the den); the player about 13 blocks south of the centre wakes it
+3. it bites only (no leap lifts it out of earshot); once it fights, dragon hurt 30 takes 30 % of its hp, and its groan is heard in the room
+4. the player goes 80 blocks straight up (teleport:tp rel 0 0 80), over the room's roof, into the rock under the ground; dragon hurt 10: its groan is silent there (den.hpp room_hearing), though 80 blocks is inside the sound's 90
+5. the dragon has nobody in its room (the one over the roof does not count): it gives up (engaged -> returning) and its hp is full again at once (refilled), before it lies down
+
+Observations:
+
+- runs 1 to 5 shaped the record (no observations, the wake radius, the second hurt too late, the den's dragon spawning only after den go); run 2 already showed the room found and the refill
+- run 6 (kyubu-mapping/tmp/out-dragon-den-room-6), passed, no ERROR: den at 8395904 8395648 268, room centre 8395821 8395530, half axes 90 x 79, height 168 to 217; woken 13 blocks from the centre; groan in the room volume 0.73 played; 80 blocks up (z 255, over the roof) the groan is volume 0.00; engaged -> returning with 0 players seen, hp 2050.8 -> 3402.9 at that tick; home, lying down, asleep
+- runs 7 to 9 passed on two other dens (half axes 91 x 96 and 95 x 88): each refilled at the tick it gave up
+- run 4 (den at 8397952 8393600, level 52, hp 6680): everything but the refill; no refill line and no warning at any tick after, cause unknown; the state-change line now logs hp, full hp and the refill wait to tell
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::getBlock`](types/cube_World.md) | used on the server side for the den dragon's ground through the fight and the walk home |
+
+## dragon-gait-walk
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-06
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. draconix:dragon spawn red 20 puts a sleeping dragon 30 blocks ahead
+3. draconix:dragon walk 0 8: the server side walks it toward a point 8 blocks north of the player; the client side switches the sleep to the idle, fades the gait in and logs `draconix: gait` every 120 frames (steps, worst miss in voxels)
+4. draconix:dragon walk 0 -30 once it arrived: it walks on, away from the player (run 1)
+5. from run 2: draconix:dragon walk 15 20 instead: it turns about 90 degrees on the spot and walks across the view (the legs seen from the side); then draconix:dragon walk -15 26: it turns about 180 degrees and walks back
+6. screenshots asleep, walking, arrived, turning and walking back
+
+Observations:
+
+- run 1 (evidence/dragon-gait-walk-2026-11-06/run1): the gait came on (`gait on`, the four sole points and lat_c logged), the sleeping dragon stood up into the idle when it moved and the gait faded in; 50 steps over the 21.6-block walk. Facing the camera, so the legs are hard to see; the logged miss (13.7 voxels) still counted the feet in the air
+- run 2 (run2, walk 15 20 then walk -15 26): it turned on the spot (52 deg/s logged), walked across the view and back, 128 steps in all; the worst miss of a planted foot was 2.4 voxels (0.2 block) walking over the blocky ground and 0.5 standing; 03/07 show it from the side, legs apart mid-stride. The body still draws black here (as in dragon-walk-ground), so the look waits for the user's play-test. `wait 1` in the input only spaces two screenshots of one walk
+- run 3 (after the user's play-test: it floated 9.1 and 3.1 blocks or sank, the spawn height kept as a lift): the creature kept at the ground's height and walking at 1.5 blocks/s, turning at 40 deg/s; still drawn black although it stood on the ground
+- run 4: the creature kept 1.08 blocks over the ground (where the game's physics rested it in dragon-sleep-spawn, z 218.08 over 217) and the body drawn that much lower (the rig's root moved down): render pos z 218.08, chest at 217.01; drawn red and lit (07-walking-back.png), feet on the ground mid-stride; 200 steps, worst planted miss 2.1 voxels. The black was the game lighting the creature from inside the ground block
+- run 5: walk_speed 1.0 and a longer stride; passed, worst planted miss 7.75 voxels on bumps. The user's play-test then showed it far too fast: KyubuFrameData.dt is in milliseconds (loader runtime.cpp) and the mod read seconds, clamped to 0.1 s, so it walked and stepped 10 times too fast in every run before this one
+- run 6 (dt read as milliseconds): 5.07 blocks in 5.08 s, so 1.0 block/s; about one step per foot every 1.2 s; worst planted miss 0.4 to 0.8 voxels on flat ground, 5.7 to 6.4 on bumps
+- run 7 (after the user's second play-test: feet slid forward without lifting, the legs snapped on landing): the legs solved in two stages (planted feet, then each leg in the air on its own two joints), swing arc eased at both ends with the foot lifting before it moves, 0.5 s swings, front elbows folding to 110 degrees, the body dipping 0.08 block mid-step; passed, worst planted miss 0.6 voxels on flat ground (median), up to 6.8 on bumps
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::getBlock`](types/cube_World.md) | used on both sides for the dragon's ground and its feet (4.3) |
+
+## dragon-leap-despawn-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-30
+
+Steps:
+
+1. native replay: Tester enters testworld, hp raised; a red level 20 dragon is spawned, told to only leap, and wakes
+2. at the start of the first leap the player is made unseen (no threat entry is left) and moved 150 blocks off, then the leap is let run to its slam
+
+Observations:
+
+- without the flag (evidence/dragon-leap-despawn-2026-11-30/before): the dragon was gone 2.5 s after the player was made unseen and moved off, in the middle of its first leap
+- with the flag (evidence/dragon-leap-despawn-2026-11-30/after): the same steps, the dragon stayed, came down 144 blocks from home and slammed
+- not probed: Server.exe (the field is at the same offset there: constructor and despawn loop, read statically)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::creatureDespawnSite`](types/cube_World.md) | the despawn the dragon is spared from in the hang |
+| [`cube::Creature.despawn_distance`](types/cube_Creature.md) | raised out of reach while the dragon was in the air, it was not deleted past 220 blocks |
+
+## dragon-pet-boss-bite
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-24
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: a level 100 black Dragon pet is equipped, a boss is spawned awake, the owner hits the boss
+2. the pet's bites on the boss are logged: jaw, enemies in reach, hits
+
+Observations:
+
+- 4 runs (2026-11-24, evidence/dragon-pet-boss-bite-2026-11-24, -24b, -24c, -24d), 7 bites each, all passed: the first two logged no enemy in reach at any bite; the last two logged the boss touched and in reach at all 7, none refused
+
+| Confirms | Observed |
+|---|---|
+| [`creatures_are_enemies`](combat.md) | no hit refused for the Dragon pet against the spawned black boss: 14 bites with the boss in the jaw's reach over two runs, 0 refused |
+
+## dragon-pet-climb
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself; a level 1 black Dragon pet item is put in the pet slot
+2. the player runs forward, jumping, with the climb key held, until something to climb stops them
+
+Observations:
+
+- run 1 (2026-11-23) passed (evidence/dragon-pet-flight-2026-11-23/climb-run1): 40 s of running and jumping with the climb key held; the server side saw the owner on a wall once, for about 40 ms, and logged no take-off for a climb (the 0.25 s rule filtered that touch); the pet took off once, for water
+- not probed: a sustained climb up a cliff, gliding, a joined client, Server.exe
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.flags`](types/cube_CreatureData.md) | bit 0 (the climb key) read on the server side copy of the owner, with physics_flags bit 2 (at a wall) and bit 0 clear, during a touch of a wall |
+
+## dragon-pet-climb-dragon
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with auto_enter: Tester at level 60 with a Dragon (black, level 20) pet
+2. W, D, S, A are held in turn (about 40 s): the pet follows over the terraced ground; the trace logs its heights each frame
+
+Observations:
+
+- calibration record. Saved traces (2026-11-23, evidence/dragon-pet-climb-2026-11-23): dragon2, 1,874 frames, data.pos z from 214.94 to 238.94 on the terraced ground, the drawn position (Creature+0x1350, not mapped) up to 1.1 blocks from it, the step offset (+0x1180) 0 in every frame; dragon1, 269 frames, the pet did not move
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.pos`](types/cube_CreatureData.md) | on a Dragon pet the mod moves over terraced ground, z follows the ground from 214.94 to 238.94 blocks, read each drawn frame |
+
+## dragon-pet-climb-horse
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with auto_enter: Tester at level 60 with a collie pet
+2. W, D, S, A are held in turn (about 40 s): the pet follows over the terraced ground; the trace logs its heights each frame
+
+Observations:
+
+- calibration record. Saved traces (2026-11-23, evidence/dragon-pet-climb-2026-11-23): collie1 (1,271 frames), horse1 (278) and horse2 (1,299, both an earlier horse variant of this record): the pet's x and y never changed while the owner walked, so no climb was recorded; the drawn position equalled data.pos and the step offset was 0
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.pos`](types/cube_CreatureData.md) | a game pet put on by pet_build_proto kept its x and y in every drawn frame while its owner walked away |
+
+## dragon-pet-drop
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself; the client side defines the two egg items at lifecycle.register
+2. dragon egg 1; dragon spawn red 20 wake 1; hold w; dragon hurt 200 kills it once it is engaged
+3. the server side logs `egg roll ... an egg drops (red dragon)` and `egg dropped: red at x y z` from sim.world_step
+4. the player walks to the egg and presses E: the consumable bag's slot 1 holds type 1, sub_type 64, one item
+5. the same with a black dragon: sub_type 65 in slot 2; screenshots of the egg on the ground and of the bags with both names
+
+Observations:
+
+- run 3 (2026-11-22) passed, 90 s (evidence/dragon-pet-egg-drop-2026-11-22/run3): egg chance 1.00; a red dragon (level 20) killed by dragon hurt 200 rolled 0.880 and the egg was dropped at its place at the first World step (8396928.0 8396951.8 220.5); E picked it up (consumable slot 1: type 1, sub_type 64, count 1; 'YOU RECEIVE RED DRAGON EGG +1'); the black dragon the same (8396928.0 8397008.0 224.5, slot 2: sub_type 65, count 1)
+- runs 1 and 2 failed for the probe's own reasons: a hit of 100 % of the full hp leaves about 5 hp (4131 -> 5.5; the game's defence), and a hurt sent while the dragon slept was lost; `dragon hurt` now waits for an engaged dragon and takes up to 1000 %
+- screenshots 03 to 05: both eggs in the bags with their models and names ('BLACK DRAGON EGG +1' in the tooltip)
+- not probed: the default 20 % in game, a joined client, Server.exe
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::dropItem`](types/cube_World.md) | the mod's world_drop_item put the egg on the ground where a dragon died, from sim.world_step |
+
+## dragon-pet-egg
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself; the client side defines the egg items and their use callbacks at lifecycle.register
+2. dragon egg give red; five Q presses drink the potions, the sixth uses the egg: `egg used`, the server side logs `place red egg`, `in the map`, the client `body on`
+3. a second egg is given and Q used while the first is out: `egg refused`, the stack stays at 1 (in slot 0)
+4. mouse1 hits the egg: `hit 1 of 5` to `hit 5 of 5`, a few flakes on each hit (shots), at the fifth `broken`, the burst of flakes, then `broken, hp 0`
+
+Observations:
+
+- run 5 (2026-11-22) passed, 95 s (evidence/dragon-pet-egg-2026-11-22/run5): five Q presses drank the potions, the sixth ran the egg's use callback (`egg used: red at x y z`), the stack was cleared the game's way; the server side spawned the Egg creature 1.5 blocks ahead of the player (`place red egg ... spawn 0 flags 0 box 0`), raised its hp 10000 times (`in the map, hp 1000000.0`), and the client put the body on (`body_define dragon_egg -> 0`, `body on (red)`): the shot shows the red scaled egg in front of the player
+- a second egg given while the first stood: Q ran the callback and it answered `egg refused: 1 of 1 eggs already out`; the stack stayed at one egg in slot 0
+- five hits of mouse1 (a level-1 warrior, 14 to 20 damage each) logged `hit 1 of 5` to `hit 5 of 5` on the server (each hit healed back to full) and `hit n` and a chip of 6 flakes on the client; the fifth told `broken`, the client threw 24 flakes and made the body 1e-4 blocks a voxel, 0.3 s later `broken, hp 0`, and the creature was `gone (broken)` a second after. Shot 06 shows the red pieces flying, shot 07 no egg, no loot on the ground and the xp bar at 0/50
+- the loader's body burst ran on the 1e-4 body (`creature body: burst 1 pieces`): nothing could be seen of it in the shots; the game's own burst of the egg's parts was kept off by the body
+- runs 1 to 4 (the log of each in its folder) failed for the probe's own reasons: the bag click does not use the item (it took the slot's stack, no callback), then the second egg went to slot 0 (the emptied potion slot), then an egg placed on the player's own feet cannot be seen; the egg is now set down 1.5 blocks ahead
+- not probed: the wobble itself (the offset calls return no error; the angle is a unit-tested function; the 0.8 s motion is not in any shot), the return of an unbroken egg (unit test only), another player's view, a joined client, Server.exe, the egg's hit by anything but the player
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::useItem`](types/cube_GameController.md) | the egg's use callback runs from the bag click and takes one egg from the stack |
+
+## dragon-pet-fight
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself; the owner is set to level 40; a level 29 black Dragon pet item is put in the pet slot
+2. a still slime is spawned 6 blocks north of the player and hit by the owner: the pet walks to it, stands, faces it and bites; the bites' hits are logged with the slime's hp
+3. the same with a level 30 pet: it breathes fire at the slime as it comes into its band, then bites
+4. shots of a bite and of the fire
+
+Observations:
+
+- run 1 (2026-11-22) passed, about 70 s (evidence/dragon-pet-fight-2026-11-22/run1): a level 29 black Dragon pet (owner level 40) walked to a still slime 6 blocks north that its owner hit for 1 every 50 steps (`starts a bite on -2 (level 29): 1.69 blocks off, -15 degrees off its line`), stood, and bit four times 2.9 s apart (the 1.7 s clip, then the 1.2 s cooldown): the snap at 700 to 708 ms of the clip (`pet bite of -1 at 707 ms: jaw -0.32 0.94 -0.16 from it, 1 enemy(ies) in reach, 0 refused (damage stat 30.3)`), a hit through creature_hit each time (`hit pet bite on -2 damage 30.3 -> 0 landed 1 hp 100.0 -> 71.7`: 28.3 after armour; 71.7, 43.5, 15.2, 0): the slime died on the fourth bite and the bite in progress ended (`its target is gone`); no flame at level 29 (its log has no `starts a flame`)
+- the same with a level 30 pet (item level 30, owner level 40): it breathed fire at once as the slime came into its band (`starts a flame on -2 (level 30): 3.36 blocks off, -7 degrees off its line`, the band is 1.13 to 3.42 blocks), 13 ticks 0.25 s apart from 1556 to 4552 ms of the clip, each a hit (`hit pet flame on -2 damage 7.7 landed 1 hp 100.0 -> 94.3`, 5.7 a tick after resistance, 74 of the slime's 100 hp in all), the cone from the mouth `from -0.37 0.77 0.21 toward -0.43 0.90 0.06` (blocks from the pet, aimed down at the target by the look), then the walk in (`the flame is over`) and a bite 1.71 blocks off that killed it; the pet stood still through each clip
+- the clients played the clips and the sounds: db_lunge.wav at the bite's start and db_chomp.wav on each landed bite (volume 0.93 to 0.94, pitch 1.00: the boss's own sounds unpitched), db_inhale.wav and db_flame.wav at the flame's markers; shots 01 to 04 show the black pet beside the slime and, in 04, the fire's particles (small at pet scale)
+- numbers: the damage stat creature_damage called through its symbol read 30.3 for the level 29 pet and 30.8 for the level 30 pet (owner level 40: the level 1 pet's was 9.0 in pet-stats-0720); creatures_are_enemies called through its symbol held for the slime (type 1) against the pet (0 refused); the pet's reach 0.96 blocks from the body's centre to the jaws at the snap, the flame band 1.13 to 3.42 (the boss's measured numbers times the scale ratio 0.125); the pet's level read from the companion (`info.level`)
+- run 2 (the same record with a `state k1` after the first kill; evidence/dragon-pet-fight-2026-11-22/run2) passed too: the companion's xp read 0 before the fight and 1 after the slime's death by the fourth bite (`pbp: k1 companion: ... level 29 xp 1`): a kill by the pet's hit is credited to the pet
+- not probed: a creature that is not an enemy standing in the cone (a player, another pet, an egg: the code skips types 0 and 5 and eggs before it asks the game), a target the pet cannot reach (the give-up after 8 s), a target beyond 20 blocks, the owner more than 40 blocks away, a pet in the air, a second player in the flame (no server replay yet), a joined client, Server.exe, the stun (250 ms on a bite: a guess, not read back from the slime)
+
+| Confirms | Observed |
+|---|---|
+| [`creatures_are_enemies`](combat.md) | called with the pet's and a still slime's creature pointers from the bite's and the fire's hits: true for the slime (hostile type 1) against a Dragon pet (type 5), 0 refused at each of the 20 bite and fire moments (18 hits) |
+| [`creature_damage`](combat.md) | called on the companion before each hit: 30.3 at level 29 and 30.8 at level 30 with the owner at level 40 |
+
+## dragon-pet-fly
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld at level 60 with one point of Pet Riding and a level 50 black Dragon pet, and the riding mode is written
+2. Space held: the dragon takes off and climbs
+3. W held: it flies forward; A held: it moves to the side; S held twice: the second interval shows no backward move
+4. the bar is set near 0 and W held: it glides; Space held in the glide does not climb; it reaches the ground and lands
+5. the bar is set to 0.5, Space takes off again, R in the air: it goes down, lands, and the rider gets off
+
+Observations:
+
+- run 4 (2026-11-23) passed (evidence/dragon-pet-fly-2026-11-23/run4). Space took off from the ground; W flew 44.5 blocks in the 3 s hold and its ease; A moved 24.8 blocks to the left; with S held, the second 3.2 s moved 0.00 along the camera, 0.00 across, 0.00 up (no backward move, a level hover)
+- the bar: 1.000 to 0.900 in the 3 s climb (twice the rate), 0.850 after 3 s forward, 0.816 after 2 s to the side, unchanged through 6.5 s of hover. Set to 0.01 with W held: `out of stamina: the dragon glides`, clip glide, bar 0.000. Space held 2 s in the glide: 46.9 blocks forward and 9.5 down in 3.25 s (14.4 and 2.9 blocks a second), no climb
+- the glide reached the ground and landed, clip land for 2.33 s, no hp lost (20000). Bar at 0.5, Space took off again. R in the air: it went down, landed, played land, and the rider got off when the clip ended (2.33 s after the landing)
+- runs 2 and 3 found two bugs: a vertical velocity written at gravityStartSite is lost to the flag's own save at that site (the dragon rose at 9.4 blocks a second for the whole of run 2), so it is written at the World step; the speed left from the flight cut the land clip after 10 ms (run 3), so a movement key cuts it instead. Run 1 stopped before the Direct3D device was created, in no code of this task; run 2 started normally with the same build
+- not probed: a stun in the air, water, a dead pet in the air, eating in the air, the chat box's focus, more Pet Riding points than 1, another client watching, Server.exe
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::gravityStartSite`](types/cube_World.md) | a horizontal velocity written here is the one flown, past the game's speed cap: 14.4 blocks a second in the glide, and the height follows the velocity written at the World step |
+
+## dragon-pet-follow
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself; a level 1 black Dragon pet item (sub_type 101, material 1) is put in the pet slot
+2. the game builds the companion (creature.pet_built): the mod roots it and starts walking it; the client puts the black body on it
+3. the player is written 20 blocks east: the pet gallops to it and stands within the follow distance; 60 blocks east: it is put down beside the player
+4. the companion's hp is set to 10: the mod gives the regeneration back; set to 0: the game's 20 s return brings it back and the client puts the body on again
+5. shots while it stands, gallops, has arrived and after the return
+
+Observations:
+
+- run 4 (2026-11-22) passed, about 70 s (evidence/dragon-pet-follow-2026-11-22/run4; runs 1 and 2 failed on the body after the return, run 3 passed with the player facing the other way so that its shots show no pet): a level 1 black Dragon pet item (material 1) built a companion (`dragon pet -1 built for 1 (item level 1 material 1)`), the mod walked it from its place and the client put the black body on it (`black body on dragon pet -1 (#1, hp 100.0)`)
+- with the player written 20 blocks east the pet galloped (`gait gallop: 20.0 blocks from its owner`, the clip speed read on the client 8.9 and 6.7 blocks a second in run 4, 15.7 in run 3; the order's gallop speed is 15), braked onto its goal and stood 3.4 blocks from the player (`gait walk: 3.4 blocks, speed 0.84`, then `gait stand: 3.4 blocks, speed 0.06`); before the fix it slid on to 0.5 blocks from the player (run 2: the order was dropped at 3.75 blocks), with it the stop is on the goal 3 blocks short
+- with the player written 60 blocks east the pet was put down beside the player at the next tick (`put down beside its owner (was 43.3 blocks off)`: the catch-up fires beyond 40; and again from 62.0 blocks when the player came back, the pet standing where it was put down); the black pet stands beside the player in shots 04 and 05 (montage.png)
+- its hp set to 10 the mod gave the regeneration back: `regenerates: hp 10.1 of 100.0 (max from the game)` (Creature::maxHp called through its symbol), then `regeneration done: hp 10.0 -> 100.0 in 9.0 s`: a tenth of the max hp a second, as CompanionBehavior does, which a rooted pet does not run
+- its hp set to 0: the loader burst the body (`creature body: burst 26 pieces`) and keeps a burst body hidden for good, so the client puts a new one on when the pet has hp again (`black body on dragon pet -1 (#2, hp 100.0)` 10 ms after the game's return 20 s later, `REVIVED`); the mod walked it again from the owner's place (`walks from`)
+- not probed: a walk over real obstacles (steps, water, a cliff: the unit tests use flat ground), the owner running at 12 blocks a second while the pet keeps up (unit test only), the look at the owner, the pet in the air or the owner gliding, a joined client, Server.exe, the speeds against a real player's walk (6 and 12 are the game's constants read from Infinite-Cubes)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::initCompanionEndSite`](types/cube_World.md) | a Dragon pet the mod moves every tick (creature_teleport with the owner's ground, rooted) stands where it is written: the game's rooted cut does not undo it, and the companion keeps its id, hp and the 20 s return |
+
+## dragon-pet-grow
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself; the owner is set to level 100; a level 1 black Dragon pet item is put in the pet slot
+2. the item's level is set to 10, 50 and 100 in turn: each crossing of a tier sets the pet up for its size and puts its body on again at the tier's scale with a puff
+3. shots of each size, the camera behind the owner
+
+Observations:
+
+- run 1 (2026-11-23) passed, about 45 s (evidence/dragon-pet-grow-2026-11-23/run1): owner level 100, a black Dragon pet item written at levels 1, 9, 10, 50 and 100 in turn; the companion kept its id (-1) through each rebuild and the server side set it up each time (`level 10: tier 1 (was -1), 4.0 blocks long, scale 0.0211, box 1.60 x 1.50, bite reach 1.27 +2.00 at rate 1.90, flame 1.51 to 4.56`): 3.0 blocks at levels 1 and 9 (tier 0: no change), 4.0 at 10, 8.0 at 50 (scale 0.0421, box 3.20 x 3.01, rate 1.50), 13.0 at 100 (scale 0.0685, box 5.20 x 4.89, bite reach 4.14, rate 1.00)
+- the client put the body on again at each new tier with the tier's scale (`body on dragon pet -1 (#2, hp 145.8, level 10, tier 1, scale 0.0211)`, #3 at 50, #4 at 100; none at level 9) and a puff of 18 flakes each time (`egg flakes 18 pieces`, not at the first attach); shots 01 to 04 show the pet growing (03 at level 50, 04 at level 100 fills the view); the owner's level 100 kept the game's cap off the pet
+- not probed: the puff's look (the shots were taken after it), a tier change in a fight or in flight, a pet that levels up by xp, a joined client, Server.exe
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::initCompanion`](types/cube_World.md) | a changed pet item level rebuilt the same companion: its id stayed -1 at levels 1, 9, 10, 50 and 100 |
+
+## dragon-pet-hatch
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself; a level 5 pet (sub_type 7, five upgrade entries) is put in the pet slot
+2. dragon egg give red; five Q presses drink the potions, the sixth uses the egg; five mouse1 hits break it
+3. the server side names the breaker from the egg's threat map, tells the clients; the breaker's client equips the pet item (type 19, sub_type 101, material 0, level 1)
+4. the game builds the companion (creature.pet_built): the mod roots it, sets its box and puts it where the egg stood; the client puts the dragon body on it and plays hatch, then idle
+5. shots at the start, 2 s and 6 s into the hatch, and when it stands; the old pet is read in the pets tab
+
+Observations:
+
+- run 5 (2026-11-22) passed, about 70 s (evidence/dragon-pet-hatch-2026-11-22/run5; runs 1 to 4 differed only in the probe's own steps): with a level 5 pet (sub_type 7, five upgrade entries, id -1) equipped and a red egg placed, the fifth hit logged `egg -2 hatches: hitter 1, placer 1 -> pet for 1` (the egg's threat map: the creature whose threat grew in the tick of the break), the clients were told, the breaker's client called creature_pet_item_equip (`red dragon pet equipped (level 1) -> 0`)
+- the game built the companion in the same step (`dragon pet -1 built for 1 (item level 1 material 0): box 0 rooted 0`) and the mod set it down at the egg's feet plus its stand lift (`8396928.0 8396926.5 214.6 yaw 180 -> teleport 0 yaw 0`); the client put the red dragon body on it at pet_scale and played hatch (`body on the hatched dragon pet -1, hatch (5500 ms) -> 0`), and 5.5 s later switched to idle (`stands, idle -> 0`)
+- the pet slot then held type 19, sub_type 101, material 0, level 1, no upgrades (`st1`), and the old level 5 pet stood in the pets tab (bags tab 3, slot 0): type 19, sub_type 7 (script `expect`)
+- shots 02 to 05 (montage.png of run 5): the dragon lies asleep among the egg's red flakes at the break and 0.7 s into the clip, has lifted its head 2.9 s in, and stands after the clip; the camera was zoomed out with `wheel down 12` before the hits, and the shots lag the game by 0.7 to 7 s, so a shot is placed by a log line and the steps before it
+- the companion's id was -1, as the old pet's (a rebuild keeps the id): the owner's Creature+0x11C8 is negative for a runtime creature, so a test `> 0` skips it
+- not probed: a hit by a pet (breaker_of's pet branch is unit-tested only), another player breaking an egg (a server with two clients), a black egg, the unequip and re-equip of the Dragon pet (its body is not put back: 5.5), the companion's hp and the box in a later frame, Server.exe
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::initCompanionEndSite`](types/cube_World.md) | creature.pet_built fires for the Dragon pet equipped by the mod's own creature_pet_item_equip, and the mod's writes at the event (rooted, box, position) stand |
+
+## dragon-pet-hp
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself; the owner is set to level 100
+2. a black Dragon pet item (entity 101) is written at levels 1, 10, 25, 50, 75 and 100 in turn, then a red one at 50 (hurt to 10 hp and regenerated, then killed and returned after 20 s), and the companion's max hp is logged each time (pet_build_proto:stats)
+
+Observations:
+
+- run 1 (2026-11-23) passed (evidence/dragon-pet-hp-2026-11-23/dragon-pet-hp): a black Dragon pet (entity 101) with its owner at level 100, `pet_build_proto:stats` after each equip: max hp 100.0 at level 1, 190.7 at 10, 310.9 at 25, 437.8 at 50, 514.0 at 75, 564.0 at 100; armor and resistance 2.0, 3.8, 6.2, 8.8, 10.3, 11.3; damage 9.0, 17.2, 28.0, 39.4, 46.3, 50.8. They are the game's formula: max hp = 100 x 2^(3 x (1 - 1/(0.05 x (level - 1) + 1))), an asymptote of 800; nothing of the pet's is added by the mod (the sizes in the same lines are its box)
+- runs 2 to 4 (2026-11-23, after the user asked for twice the hp; evidence/dragon-pet-hp-2026-11-23/run2..run4): max hp 200.0 at level 1, 381.3 at 10, 621.8 at 25, 875.7 at 50, 1028.0 at 75, 1128.1 at 100, and 875.7 for a red level 50 pet: exactly twice run 1 (`hp multiplier 100.0 -> 200.0` at each build); run 4 also hurt the pet to 10 hp (regeneration a tenth of the max a second), killed it and it came back after 20 s at `hp 875.70 max 875.70` (no second build: the game fills it at the raised multiplier); runs 1 and 2 are the game's own numbers and the first version's hp scaling, see notes.md
+- not probed: a pet of another race (pet-stats-0720 found entity 101 changes no stat), a pet below its owner's level, gear (a pet wears none)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::Creature::maxHp`](types/cube_Creature.md) | a level 1 to 100 Dragon pet read 100.0, 190.7, 310.9, 437.8, 514.0, 564.0 at levels 1, 10, 25, 50, 75, 100 |
+| [`cube::CreatureData.max_hp_multiplier`](types/cube_CreatureData.md) | written 200 in place of the 100 the game sets at each build: max hp exactly doubled at every level |
+
+## dragon-pet-hp-ascent
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself; the owner is set to level 100
+2. a black Dragon pet item (entity 101) is written at levels 1, 10, 25, 50, 75 and 100 in turn, then a red one at 50, and the companion's max hp is logged each time (pet_build_proto:stats)
+
+Observations:
+
+- run 1 (2026-11-23) passed (evidence/dragon-pet-hp-2026-11-23/dragon-pet-hp-ascent): the same with Ascent loaded and a character with its save marker (the seed's characters.db from replay-seed-level-rework in a copy of the testworld seed, `tmp/replay-seed-hp-ascent`): max hp 100.0 at level 1, 120.6 at 10, 164.7 at 25, 277.0 at 50, 465.9 at 75, 783.6 at 100; armor and resistance 2.0, 2.4, 3.3, 5.5, 9.3, 15.7; damage 9.0, 10.9, 14.8, 24.9, 41.9, 70.5. They are 100 x 2^(3 x (level - 1) / 100): a straight line in the exponent, so +3.5% a level at any level (vanilla's curve flattens)
+- runs 2 and 3 (2026-11-23, after the user asked for twice the hp): max hp 200.0 at level 1, 241.2 at 10, 329.4 at 25, 554.1 at 50, 931.8 at 75, 1567.1 at 100 (and 554.1 for a red level 50 pet): exactly twice run 1, the curves of the run without the level mod crossing at level 71 as before
+- against the run without the level mod: Ascent's pet has less hp below level 71 (121 against 191 at level 10, 277 against 438 at 50) and more above it (784 against 564 at level 100); at level 1 they are the same
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.max_hp_multiplier`](types/cube_CreatureData.md) | with Ascent loaded, written 200 in place of 100 at each build: max hp exactly doubled at every level |
+
+## dragon-pet-ride
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld at level 60 with one point of Pet Riding and a level 49 black Dragon pet
+2. the riding mode is written: the game's riding step asks the mod's rule, which says no for level 49, and clears it
+3. a level 50 pet is equipped and the mode written again: it holds; the pet's server side notes its owner rides it
+4. W is held for 2 s: the pet shows a walking gait for the rider's speed; the left button is held 0.6 s: the ride is still on (the rider is disarmed)
+5. R is pressed: the client sets the mode to 0 and the pet notes that its owner got off
+
+Observations:
+
+- run 4 (2026-11-23) passed, about 75 s (evidence/dragon-pet-ride-2026-11-23/run4): the mod's ride rule (`ride rule for the Dragon pet (from level 50) -> 0`) refused a level 49 pet (the written mode 106 was cleared at the next step: `ride lvl49: mode 106 -> 0`) and kept a level 50 pet ridden (`ride held: mode 106 riding`); the pet's server side noted `its owner rides it (level 50, scale 0.0421, box height 3.01)` and the client `the player rides the Dragon pet`
+- W held 2 s: the pet showed `ridden: gait walk at 0.45 blocks a second`, then gallop at 2.5 (the clip choice follows the owner's speed with the walk-to-gallop rule), back to walk, and stand when the owner stopped; the clients played `pet_gallop` and `walk` from the speed the game shows (13 blocks a second seen at the peak); shot 02 shows the rider on the black dragon
+- left button held 0.6 s: still riding (`ride attack: mode 106 riding`; without the disarmed flag the attack block ends the ride, as `pet-ride-0720` showed)
+- R (key down and up one frame apart): the client got off after 0.12 s (`the rider gets off -> 0`), the pet noted `its owner got off after 6.8 s`, and the mode stayed 0. Two earlier runs got off at the press (run 2) and at the release (run 3) and the game's own R handler mounted again within 15 ms, so the mod waits 0.12 s after the release
+- not probed: the crosshair prompt (not aimed headless), the Pet Riding skill at 0, the pet dying under the rider, a stun, the seat's height against the body's `seat` point (the game seats the rider at its own formula from the box), another player's pet, a joined client, Server.exe
+
+| Confirms | Observed |
+|---|---|
+| [`is_pet_race`](creatures.md) | with the mod's rule installed, the ride of a level 49 Dragon pet is cleared at the next step and that of a level 50 pet holds |
+
+## dragon-pet-ride-seat
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester at level 60 with one point of Pet Riding; a level 49 black Dragon pet is refused the ride, then a level 50 pet is ridden
+2. the seat drop is set to 0, 10, 20, 30 and 40 voxels with `draconix:dragon seat`, with a shot at each
+
+Observations:
+
+- run 1 (2026-11-23, evidence/dragon-pet-ride-seat-2026-11-23/run1) passed: the hook installed (result 0) and the ride held at every drop; shots from behind: at 0 the rider's whole body is above the wings, at 20 the rider sits on the back with head and shoulders clear, at 30 and 40 the rider sinks into the body. No side view
+
+| Confirms | Observed |
+|---|---|
+| [`rider_offset`](creatures.md) | hooked for race 101: lowering the z of the returned vector moves the drawn rider down on the mount, by more at each larger drop |
+
+## dragon-pet-seen
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself; pet_build_proto:equip 7 5 0 0 writes a level 5 pet (sub_type 7, id -1) into the pet slot
+2. draconix:dragon spawn red 20 makes a dragon, so the server side reads the players and their pets each tick and logs how many pets it can target
+
+Observations:
+
+- run 1 (2026-11-22) passed, about 40 s (evidence/dragon-pet-seen-2026-11-22/run1): with a level 5 pet (sub_type 7, id -1) equipped and a dragon spawned, the server side logged `1 pet(s) the dragons can target`: the owner's Creature+0x11C8 now names the runtime companion. Not compared with the build before the fix (its test `> 0` cannot pass for id -1), and not probed: a dragon actually attacking the pet
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::initCompanionEndSite`](types/cube_World.md) | a companion the game builds at run time has the negative id -1, and its owner's pet-id field names it, so a reader of that field must accept negative ids |
+
+## dragon-sleep-spawn
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-06
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. the console command draconix:dragon spawn red sends the request to the server side, which spawns a Dragon creature 30 blocks ahead, unstoppable and invulnerable
+3. the client side attaches the body and plays the sleep loop; screenshots of the sleeping dragon
+
+Observations:
+
+- run 1 (evidence/dragon-sleep-spawn-2026-11-06/run1): `draconix:dragon spawn red 20` made a level 20 Dragon creature 30 blocks ahead; the client defined the body (26 pieces, 8 clips) and attached it with the sleep loop; 01-sleep.png shows the red dragon lying down with the name plate DRAGON; no fault. The server side read id -1 from creature_get in the step that spawned it (the creature enters the map after the step), and the client attached to find(-1): it worked but the id is not reliable
+
+| Confirms | Observed |
+|---|---|
+| [`creature_draw_site`](creatures.md) | the hook is the loader's; reached for the dragon: its own parts were hidden and the 26 pieces drawn (01-sleep.png) |
+
+## dragon-stage5
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-16
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself; the script gives the player 20,000 hp
+2. draconix:dragon spawn red 20, only bite, tp 0 10: the dragon wakes (the roar's sound line) and bites: `attack bite 1 of <id> starts` (the target's distance and angle), `bite of ... (bite 1)`, `hit bite on ... (bite hit 1)`
+3. three moves of the player behind and beside the dragon (tp 0 12, tp 0 -14, tp 9 5): a bite follows each (`(bite 2)` to `(bite 4)`); the state lines give the yaw it turned through and the times
+4. the 5th bite: the player rolls forward (W + the middle button) as it starts: `bite of ... player 1 rolled through it (bite 5)`, no hit
+5. tp 0 -25, only flame: it closes in to the fire's reach and breathes (`attack flame 1 of`, `hit flame on`); tp 0 -30 while the fire is on: the `flame of ... toward x y z` lines keep z below 0 (the fire comes down, not up)
+6. only leap: `leap of ... will land` comes leap_hang_s - leap_mark_s after the take-off's end, `landing spot marked for 0.3 s` (0.3 s before the slam since the second round of changes), `slam of ... within 11.0 blocks`
+7. only bite: a bite 75 blocks or so from its home (`attack bite 6 ... from its home`); draconix:dragon hurt 20 takes a fifth of its hp
+8. tp 0 -60 (past the leash; 300 unloaded the dragon's zone in the second run): with nobody to fight it heads home, `engaged -> returning` 3 s later, `returning -> lying_down` at home, `lying_down -> sleeping`, then `asleep: hp ... (refilled)` and no fault
+9. the client side's `sound <file> of dragon <id> (<clip>) ... -> played` lines through all of it
+
+Observations:
+
+- run 3 (2026-11-16) passed: every log_expect found, no FAULTED, NOT LOADED or not refilled; evidence/dragon-stage5-2026-11-16/run3
+- bites from the reach: 8.2 blocks off at 0 degrees (charging, speed 6.0), 8.2 at -55 degrees after the player went behind, 5.8 at -17, 8.2 at 2; each bite hit
+- flame 1 started 18.2 blocks off, 1 degree off its line; the fire's way z was -0.03 to -0.05 on the target's ground and at most +0.05 (3 degrees, under fire_up) once the player stood 30 blocks further on higher ground
+- the leap's mark came 3.1 s after the take-off began (landing spot marked for 1.2 s); slam within 11.0 blocks hit the player
+- bite 5 at 74.6 blocks from home; hurt 20 took 55.1 of 275.4 hp and the groan played
+- tp 0 -60: engaged -> returning 3.0 s later, home from 75 blocks in 15.5 s, lying_down -> sleeping 5 s later, asleep: hp 225.8 -> 275.4 (refilled)
+- round2b (2026-11-16, task 5.14) passed: hp 275.4 -> 2754.0 (x10, hp multiplier 100 -> 1000) and kept, bite damage 68.9 as before; fastest speed 11.2 (7.45 in run 3); the mark 0.3 s before the slam, the fall 0.31 s; evidence/dragon-stage5-2026-11-16/round2b
+- run 2 used tp 0 -300: the dragon's zone was unloaded at once (dragon gone), so the leash steps never came; the record now moves 60
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::getBlock`](types/cube_World.md) | used on the server side for the dragon's ground |
+
+## dragon-two
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-16
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself; the script gives the player 20,000 hp
+2. draconix:dragon spawn red 20 puts a sleeping dragon 30 blocks ahead (north); draconix:dragon tp 0 -100 takes the player 100 blocks south, and a second spawn puts the second dragon 30 blocks ahead of that place
+3. the player walks north (w held) into the second dragon's wake radius: `draconix: brain <second id> sleeping -> waking`, then `waking -> engaged` and a hit on the player
+4. draconix:dragon tp 0 85 takes the player next to the first dragon: `brain <first id> sleeping -> waking`, `waking -> engaged`
+
+Observations:
+
+- written before its first run: the observations of the runs replace this line
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::getBlock`](types/cube_World.md) | used on the server side for the dragons' ground |
+
+## dragon-walk-curve
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. draconix:dragon spawn red 20 puts a sleeping dragon 30 blocks ahead, facing the player
+3. draconix:dragon walk 0 45 sets a goal 15 blocks behind the dragon: the server side steers on the walk clips' arc and tells the clip pick, the client side plays it at the speed it sees
+4. draconix:dragon back 3, then draconix:dragon gallop 25 10
+5. screenshots at each clip change; the log lines `draconix: move` (server side) and `draconix: dragon ... plays` (client side) give the picks
+
+Observations:
+
+- runs 1 to 3 (evidence/dragon-walk-curve-2026-11-15): the sleeping dragon faced the player; walk 0 45 played walk_left from the sleep and the dragon came round about 200 degrees at 25 degrees a second on a circle about 7 blocks wide, never turning while it stood; walk started at the time walk_left had reached (297 ms in run 2), and it arrived half a block from the goal and played the idle
+- back 3 played walk_back at 0.75 block a second with the yaw unchanged; gallop 25 10 played gallop_right at 35 degrees a second and 6.77 blocks a second, then gallop from 605 ms, and stopped 1.3 blocks from the goal
+- the client side set the clip rate from the speed it saw: 1.00 to 1.03 at speed, 0.5 in the first frames of a start; the screenshots show the head turned to the player
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::getBlock`](types/cube_World.md) | used on the server side for the dragon's ground (4.5) |
+
+## dragon-walk-ground
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-06
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. draconix:dragon spawn red 20 puts a sleeping dragon 30 blocks ahead; the server side tells the id once the creature is in the map
+3. draconix:dragon walk 0 8 sets a goal 8 blocks north of the player; each tick the server side steers, reads the ground with getBlock, teleports the dragon and sets its yaw
+4. screenshots at the start and at the end; the log lines `draconix: walk` give position and ground z
+
+Observations:
+
+- run 4 (evidence/dragon-walk-ground-2026-11-06/run4): the dragon spawned at id -1 (runtime ids are negative: the map, not the sign, says whether it is in), was found in the map one tick later, and walked 21.6 blocks toward the goal in about 10 s; the ground z the server side read under it went 216.33, 215.33, 214.67, 214.33 (the terrain falls about 2 blocks on that line) and the position set each tick followed it; arrived at the goal. 02-arrived.png shows it closer than 01-start.png. Runs 1 to 3: no move (a wrong id test, then float coordinates: the world is 8.4 million blocks out and a float step of 0.06 vanishes, so steering runs from an origin)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::getBlock`](types/cube_World.md) | used on the server side for the dragon's ground (4.2) |
+
 ## draw-arg5
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -2164,6 +3653,107 @@ Observations:
 | Confirms | Observed |
 |---|---|
 | [`draw_creature`](creatures.md) | argument 5 is read from GameController + 0x8006E0 and logged per frame with the frame's dt |
+
+## draw-calls-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. draw_calls_proto counts the two draw stages and the lighting event, then paints the sky and fog and draws the frame at night
+3. it spawns an effect and cancels a second one in particle.push
+4. it tints the player, draws two copies and a mark, reads part transforms, freezes the pose and ends all of it
+
+Observations:
+
+- run6, 2026-11-29 (evidence/draw-calls-2026-11-29), passed: 15 checks
+- after-world callback once for each plant pass; render_model_draw refused there
+- painted.png: sky and fog in the mod's colours and the frame drawn at night; the time went on from 9:00
+- a mod's own effect was reported and a cancelled one was not spawned
+- visuals.png: the player green, a plain copy and a black see-through one beside them, a mark model above
+- head and right hand within 1.5 blocks of the player, voxel 0.087; a frozen pose did not move in a swing, 0.107 after
+- with the map screen open (M) no plant pass ran in 120 steps
+- not seen: the pass for a stealthed creature, a mark on a creature the game itself stuns, a joined game
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::lighting`](types/cube_World.md) | writes to the three sky colours and the fog were drawn; all four numbers of each read back as 1 |
+| [`step_output_push_particle`](world.md) | a detour above the other hooks saw a mod's effect and could drop it |
+| [`creature_draw_site`](creatures.md) | another colour pointer there tinted the player alone; draw_creature called there drew copies |
+| [`draw_creature`](creatures.md) | a second call with a moved matrix drew the player again, and the record put back left the player unchanged |
+| [`draw_creature_join_site`](creatures.md) | the saved record words written back held the pose through a swing |
+| [`stun_mark_gate_site`](creatures.md) | a faked stun time drew the mark on the unstunned player |
+| [`stun_mark_model_site`](creatures.md) | the model returned there was drawn as the mark |
+| [`cube::GameController.map_open`](types/cube_GameController.md) | 1 after the M key opened the map, 0 before |
+
+## draw-calls-lua-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. draw_calls_lua_proto reads and writes particle.push and render.lighting and calls the six creature visual functions
+
+Observations:
+
+- lua1, 2026-11-29 (evidence/draw-calls-2026-11-29), passed: 11 checks
+
+| Confirms | Observed |
+|---|---|
+| [`step_output_push_particle`](world.md) | the effect a mod asked for was reported with its count, colour and position, and a cancelled one passed the event |
+
+## dungeon-biome-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter; worldgen_claim_proto's structure (every biome's pool, weight 100) takes the dungeon sites, and the log names each claimed site's biome
+2. worldgen_cells_proto calls nearestRegionRecord, blendedFirelands and blendedTemperature at every dungeon cell of each region met and checks the game's rule: style 4 or 5 exactly where the temperature is above 0.8
+
+Observations:
+
+- run tour2 (evidence/dungeon-biome-2026-11-29/tour2), passed: testworld, 8 region lists, 128 dungeon cells, 0 broken; temple or pyramid exactly where the temperature is above 0.8
+- snow region 510 512 temperature 0.028; jungle 510 513 0.961 (16 temples); desert 510 511 0.995 (16 pyramids); ocean 514 512 record height below 0 on all 16; lava 514 514 firelands above 0.5 on 15 of 16
+- claimed zones logged their biome (normal)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::dungeonCellSite`](types/cube_World.md) | ESI the World at the site: the climate functions were called with it |
+| [`cube::World::blendedTemperature`](types/cube_World.md) | called at the dungeon cells of seven regions of testworld: the values match the region's climate and the style rule |
+| [`cube::World::nearestRegionRecord`](types/cube_World.md) | called at the dungeon cells of seven regions of testworld: the values match the region's climate and the style rule |
+| [`cube::World::blendedFirelands`](types/cube_World.md) | called at the dungeon cells of seven regions of testworld: the values match the region's climate and the style rule |
+
+## emtweaks-draw-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. emtweaks_swap_proto makes two rings that hold still, then marks the blocks round the player as metal
+3. the console starts the trace, makes two particle effects, dumps the trace and shows the status
+
+Observations:
+
+- 2026-11-29, native replay before and after the swap (evidence/emtweaks-swap-2026-11-29), both passed
+- after: rings drawn from the after-world stage look the same, with the same view matrix; the map screen shows none
+- after: metal through the Kyubu symbol: 726 blocks, 8 slices built, no read failure, the same shimmer
+- after: the particle.push trace counted a mod's two effects as the old hook did; a game's own push was not seen
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CubeShader::setMatrices`](types/cube_CubeShader.md) | a mod's hook of it saw the chunk matrices: the marked slices were found and drawn again |
 
 ## entity-spawner
 
@@ -2323,6 +3913,106 @@ Observations:
 | Confirms | Observed |
 |---|---|
 | [`cube::CreatureData.class_type`](types/cube_CreatureData.md) | 1 for the new level-1 warrior: key 4 is the probe mod's ability |
+
+## flag-disarmed-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay: Tester at level 60 with a pet, on the ride (mode 106, raw); the left button changes the mode (the control)
+2. disarmed set: left and right button holds leave the mode at 106 and the build-mode byte at 0
+3. disarmed cleared: the left button changes the mode again
+
+Observations:
+
+- control: the left button takes the ride's mode 106 to 57
+- disarmed set with creature_set_flags: left and right button holds keep mode 106; the build byte reads 0 afterwards
+- disarmed cleared: the left button takes mode 106 to 57 again
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::attackBlockEndSite`](types/cube_GameController.md) | the loader's hook puts the build byte back here: it reads 0 after the disarmed holds |
+| [`cube::GameController.build_mode`](types/cube_GameController.md) | the loader sets it at attackInputSite: no attack starts until the flag is cleared |
+
+## flag-flying-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. control: the player is lifted 12 blocks with no hold and falls
+2. flying set with creature_set_flags, a written vertical velocity of 0, lifted 12 blocks: the height stays
+3. written velocity +4: the player climbs at that speed; 0 again: the height stays
+4. lifted well above the ground, written velocity -8 down to the ground: no hp lost
+5. flying cleared, lifted 30 blocks: the same kind of landing takes hp (the control of the landing)
+
+Observations:
+
+- control, no flag: lifted 12 blocks, the player falls back to the ground (z 227.08 to 215.08)
+- flying set with creature_set_flags, velocity 0 written each World step: z stayed at 227.081 for 3 s, and at 237.067 for 0.5 s after the climb
+- written +4: 3.96 blocks a second over 1 s
+- written -8 from 50 blocks above the ground: stopped at the ground by the game's collision (215.083), hp 265 to 265
+- flag cleared, 30 blocks: the landing took hp 265 to 198
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::gravityStartSite`](types/cube_World.md) | the loader saves the velocity here: with the flag the height holds and the written speed is the one flown |
+| [`cube::World::gravityEndSite`](types/cube_World.md) | the loader writes the velocity and fall start back here: a landing from 50 blocks takes no hp, and without the flag it does |
+
+## flag-unseen-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay: Tester enters testworld, max hp x10000 and hp 20000, five GREEN_SLIMEs put in front of the player
+2. windows of game time, each counting the hits on the player: control, the flag set, the flag cleared
+
+Observations:
+
+- control, 8 s: 84 hits on the player from five slimes
+- the flag set from the server side, 12 s: 0 hits
+- the flag cleared, 8 s: 107 hits, so the monsters take the player again
+- limits: Cube.exe only; GREEN_SLIME monsters, no ranged or boss monsters
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CombatBehavior::targetScanSite`](types/cube_CombatBehavior.md) | the loader's hook keeps a flagged player out of the scan: 0 hits in 12 s, 84 in the 8 s control |
+| [`creature_map_erase`](creatures.md) | the loader's step hook erased the flagged player's threat entries with no fault |
+
+## flight-raw-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. control: the player is lifted 12 blocks with no hold and falls
+2. hold on with a written vertical velocity of 0, lifted 12 blocks: the height stays
+3. written velocity +4: the player climbs at that speed; 0 again: the height stays
+4. lifted well above the ground, written velocity -8 down to the ground: no hp lost
+5. hold off, lifted 30 blocks: the same kind of landing takes hp (the control of the landing)
+
+Observations:
+
+- control, no hold: lifted 12 blocks, the player falls back to the ground (z 227.08 to 215.08)
+- held with a written velocity of 0: z stayed at 227.080 for 3 s; hold2 the same for 0.5 s at 237.09
+- written +4: 3.96 blocks a second over 1 s
+- written -8 from 50 blocks above the ground: stopped at the ground by the game's collision (215.115), hp 265 to 265
+- control, no hold, 30 blocks: the landing took hp 265 to 197
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::gravityStartSite`](types/cube_World.md) | runs before the step's gravity with the creature at [EBP-0x2B14]: the velocity saved here holds the player in the air |
+| [`cube::World::gravityEndSite`](types/cube_World.md) | the saved velocity and the fall start written here: no fall in the air and no landing damage; without them both return |
 
 ## game-access-client
 
@@ -2536,6 +4226,34 @@ Observations:
 |---|---|
 | [`cube::GameController.quit_requested`](types/cube_GameController.md) | game_restart wrote 1 here on 07-20 (offset 0x1A0); the game left through its normal exit and the restarted process read 0 |
 
+## gen-timing-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-25
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: the saved character Tester enters the saved world testworld by itself
+2. gen_timing times from that change_world until the zone thread has passed 100 times with nothing to generate and the chunks within 6 of the camera are meshed, then logs its report and 'gen_timing: done'
+
+Observations:
+
+- run 1 (evidence/gen-timing-2026-11-25/run1), native, Ryzen 5 5600G (6 cores, 12 threads), 97 fps: the load of testworld (seed 1234) from auto_enter's change_world; the setup was done (new seed in) after 969 ms
+- 27 zones in 27.5 s on the zone thread: 1,020 ms each, the slowest 1,363 ms, strictly one after another. Spans of a zone: the terrain (entry to the last terrainHeight before the first sprite or house) 608 ms, sites, plants and creatures 192 ms, saved state, sunlight and lists 220 ms
+- exclusive time: generateZone's own code 52.8% (538 ms a zone), terrainHeight 24.1% (78,000 calls a zone, 3.15 us each, timing included), computeLight 21.6% (220 ms a zone), generateHouse 0.6%, Zone::Zone 0.1%, placeSprite and refreshZonePopulation under 0.1%; no dungeon and no saved zone in this load
+- the chunks within 3 chunks of the camera held the new meshes 5.3 s after change_world, within 6 at 10.7 s, within 10 at 11.2 s
+- the threads' sleeps last what they ask on this PC (the timer runs at 1 ms): Sleep(20) 20.66 ms on average (2.6 s over 126 passes), Sleep(5) 5.63 ms (11.7 s over 2,081 passes). Chunk passes: 843 under 0.5 ms (nothing to mesh yet), 1,238 of 0.5 ms or more (meshing) for 18.1 s
+- terrainHeight was also called 175,500 times outside generateZone (other threads) in the window
+- one zone was already being generated for the menu world when change_world came: the timeline's first-zone time is before change_world (printed as a huge number); the totals include that zone
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::zoneThreadSleepSite`](types/cube_GameController.md) | reached once per pass on the zone thread (127 passes), each followed by its Sleep(20) (20.66 ms on average) |
+| [`cube::GameController::chunkThreadSleepSite`](types/cube_GameController.md) | reached once per pass on the chunk thread (2,081 passes), each followed by its Sleep(5) (5.63 ms on average) |
+| [`cube::World::terrainHeight`](types/cube_World.md) | called about 78,000 times a zone from inside generateZone on the zone thread, 3.15 us a call; 24% of a zone's time |
+| [`cube::World::computeLight`](types/cube_World.md) | called once a zone from generateZone, after cube::World::zoneGeneratedSite, 220 ms a zone |
+
 ## give-item
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -2558,6 +4276,25 @@ Observations:
 |---|---|
 | [`cube::World.joined`](types/cube_World.md) | 0 in single-player |
 | [`cube::Inventory.coins`](types/cube_Inventory.md) | 0 before, 5,000,000 after 500 gold coins given through creature_give_item |
+
+## give-pet
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter and give_item: Tester enters testworld
+2. `give_item:give pet list`, `pet horse 5`, `pet 99`, `pet Brown-Cat` and a wrong name are run through the console; the bags are opened
+
+Observations:
+
+- run 1 (2026-11-23, evidence/give-pet-2026-11-23/run1): `pet list` named the 35 races; `pet horse 5`, `pet 99` and `pet Brown-Cat 3` each gave a type 19 item (sub_type 98, 99, 31; levels 5, 1, 3) that landed in bag 3, slots 0 to 2 (the pet tab); `pet unicorn` printed the usage and gave nothing. The run reported 'failed' only because the first reject word matched the probe's own '0 failed' line; the word is now 'creature_give_item failed'. Not seen: the pet tab (the shot shows the equipment tab), the pets equipped or ridden
+
+| Confirms | Observed |
+|---|---|
+| [`inventory_add`](items.md) | reached through creature_give_item: three pet items (type 19, sub_type 98, 99, 31) went into bag 3, slots 0 to 2 |
 
 ## hit-authority
 
@@ -2985,6 +4722,31 @@ Observations:
 |---|---|
 | [`stat_scale`](items.md) | through the mod's hook: stored levels 21, 100, 500, 1981 (vanilla) and 2002, 2061 (mod) give 2^(3*(M-1)/100) with M the power or the mod level, seen as the character sheet's weapon rating (283, 562, 736, 784, 102, 348%) |
 
+## item-text-model-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world; give_item put type 1 sub_type 64 and 65 and type 19 sub_type 101 (material 0 and 1) into the bags
+
+Observations:
+
+- the third run passed (evidence/dragon-pet-mapping-2026-11-21/item-text-model-0720): give_item put type 1 sub_type 64 and 65 into the consumable bag (slots 1 and 2) and type 19 sub_type 101 with material 0 and 1 into bag 3 (the pet tab, slots 0 and 1); the Lua mod item_text_model_proto hooked item_name and ModelLoader::itemModel
+- name: the hook calls the game's item_name, then overwrites its out wstring with wstring_assign_cstr when the item is marked. The bag tooltips read RED EGG +1 and BLACK EGG +1 (the +1 is the caller's power suffix, not part of item_name), and PET: BLACK DRAGON with the game's LVL 1 and XP 0/50 lines for the pet item; the quick-item box after the drop read RED EGG +1 too
+- model: a hook that returns ModelLoader::get(slot) for a marked item drew the mod's red and black egg in the bag cells, the tooltips, the pet tab, the cursor, the quick-item box and, after a click outside the bags, the dropped egg at the player's feet (04, 05, 07, 08). The first try showed the missing-model checkerboard: the slot numbers read at lifecycle.game_ready (red 2570, black 2569) were renumbered by the world's id map (the log: black 2569->2570, red 2570->2571); reading them again on registry.remapped fixed it
+- itemModel was asked about a marked item from the bags, from the cursor and from an address outside both (the ground item): the ground draw is the function at 0x42F910, which calls itemModel on the zone item at this+0x16C (return address 0x42F975) and falls back to the model at index 0x95C when the result is null
+- item_name has eight call sites (static: 0x430D0A blueprint preview, 0x481333 item_received_message, 0x48B564 and 0x497CD3 GameController, 0x4A2A63 item_tooltip, 0x4C42A2 and 0x4C4792, 0x598ADB its own recursion for formulas); the tooltip, bag and quick-item box were seen in the probe, the received line was read from the call site only
+- item_name's type 0x13 branch builds the name from the sub_type (call 0x59AA60 with the sub_type, then the 0x71D554 text and the join 0x58D730), not from the material: the game's own text for a pet item of an unknown sub_type was not probed
+- not probed: the received line, a shop, the ring menu, the other 2.2 lead (a key in the map at World+0x800134)
+
+| Confirms | Observed |
+|---|---|
+| [`item_name`](items.md) | a detour that runs the game's function and then overwrites the out string for a marked item changed the name in the bag tooltips and the quick-item box; the pet branch's text was replaced the same way |
+| [`ModelLoader::itemModel`](items.md) | a detour returning ModelLoader::get(mod slot) for a marked item drew a mod model for a consumable and a pet item in the bags, tooltips, on the cursor and on the ground (the zone item draw at 0x42F910) |
+
 ## iterating-creatures
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -3406,6 +5168,76 @@ Observations:
 |---|---|
 | [`cube::GameController::startMenuShownSite`](types/cube_GameController.md) | ModManager's mid hook draws the Install tab from the catalog it fetched |
 
+## mod-item
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world; give_item put type 1 sub_type 64 and 65 and type 19 sub_type 101 (material 0 and 1) into the bags; the mod defined them with item_define at lifecycle.register
+
+Observations:
+
+- passed (evidence/dragon-pet-mapping-2026-11-21/mod-item, 61 s): the Lua dev mod mods-dev/mod_item_proto called kyubu.game.item_define at lifecycle.register for 1/64 'Red Dragon Egg', 1/65 'Black Dragon Egg', 19/101/0 'Red Dragon' and 19/101/1 'Black Dragon', each with an egg model of its own namespace (mod_item_proto:egg_red / egg_black); the loader logged 'mod items: the name and model detours are installed' at the first call, and every call returned true
+- refusals in the same run: item_define of the game's own consumable 1/5 answered 'the game names consumable sub_type 5 itself (0 to 9)', and of a weapon (type 3) 'only consumables (type 1) and pet items (type 19) can be defined'; nothing was defined for either
+- names: the tooltips read RED DRAGON EGG +1 (02) and BLACK DRAGON EGG +1 (03), and the pet tab's read PET: RED DRAGON (05) and PET: BLACK DRAGON (06) with the game's LVL 1 and XP 0/50 lines: the loader keeps the game's text up to its ': ' and adds the mod's name
+- models: the egg models show in the consumable and pet bag cells, in the tooltips, on the cursor (07) and in the quick-item box (08); the registry id is read on each draw, so the renumbering the log shows (egg_black 2569->2570, egg_red 2570->2571) needed no event handler in the mod, which the first probe of 2.3 did
+- the dropped egg on the ground at the player's feet was not told apart in 08 (the quick-item box covers it); the ground draw goes through the same ModelLoader::itemModel detour, as item-text-model-0720 showed with the mod's own hook
+- not probed: the received line, a shop, the ring menu, a save and load of a mod item (probes pet-material-reload-0720 and unknown-consumable-reload-0720 covered the items themselves), Server.exe (item_define is client-only)
+
+| Confirms | Observed |
+|---|---|
+| [`item_name`](items.md) | the loader's detour of item_name overwrote the name of a defined item (bags tooltips and the quick-item box), and for a pet item kept the game's 'Pet: ' prefix before the mod's name |
+| [`ModelLoader::itemModel`](items.md) | the loader's detour of ModelLoader::itemModel returned the model of the mod's registry id for a defined item in the bags, tooltips, on the cursor and on the ground |
+
+## mod-item-pet
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world; give_item put type 19 sub_type 101 (material 0 and 1) and type 19 sub_type 5 (a game pet) and a plain consumable 1/64 (its slot is the signal that the gives are done) into the bags; the mod named the first two with item_define and no model
+
+Observations:
+
+- passed (evidence/dragon-pet-icons-2026-11-22/mod-item-pet, about 60 s): the Lua dev mod mods-dev/mod_item_pet_proto called kyubu.game.item_define for 19/101/0 'Red Dragon' and 19/101/1 'Black Dragon' with no model; both calls returned true
+- the pets tab (01) shows the game's pet box in all three cells; the tooltips read PET: BLACK DRAGON (03) with LVL 1, XP 0/50 and the pet box as the picture, and the game's own pet 19/5 (04) draws the same box: a pet item defined with a name only keeps the game's icon
+- not probed: the pet item on the ground (the game draws the same box there), a joined client
+
+| Confirms | Observed |
+|---|---|
+| [`ModelLoader::itemModel`](items.md) | with no mod model given for a pet item, the loader's detour of ModelLoader::itemModel left the game's pet box in the bags and the tooltip |
+
+## mod-item-use
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: mods-dev/auto_enter entered the saved world; give_item put 2 of type 1 sub_type 64 and 1 of sub_type 65 in the consumable bag; mods-dev/mod_item_use_proto defined both and set a use callback on each with item_on_use (64 takes one, 65 takes none)
+2. Q was held 0.3 s nine times; before the ninth the script set the player's stun_time to 60000
+
+Observations:
+
+- passed (evidence/dragon-pet-mapping-2026-11-21/mod-item-use, 14 s): the Lua dev mod defined 1/64 and 1/65 with item_define and set a callback on each with item_on_use; the loader logged 'mod items: the use detour is installed (cube::GameController::useItem)' at the first item_on_use, and both calls returned true
+- refusals in the same run: item_on_use of 1/66 (never defined) answered 'this mod has not defined that key with item_define', and of the pet item 19/101 'type is 19: only a consumable (type 1) is used from the bags'
+- presses 1 to 5 drank the potions (slot 0 counted 4, 3, 2, 1, 0) and left Creature+0x1E8 at type 1, sub_type 1; the callback did not run for them
+- press 6 ran the 1/64 callback once (count 2 given, level 1) and the stack went from 2 to 1; press 7 ran it again (count 1) and the slot was cleared the game's way (count 0, type 0, sub_type 0); after both, Creature+0x1E9 still read 1: no eat action started and the action item was not overwritten with sub_type 64
+- press 8 ran the 1/65 callback once (count 1), which took none: the stack stayed at 1 and Creature+0x1E9 stayed 1
+- press 9 with stun_time 60000 ran no callback (the log has one call of 1/65 only) and changed nothing: the game's stun test comes first
+- the 3 s waits after presses 8 and 9 are the only timed waits: neither press changes any value to wait on
+- not probed: the bag click (0x47D72B) and the ring menu (0x497E76) callers go through the same function, so the detour sees them; they were not pressed
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::useItem`](types/cube_GameController.md) | the loader's detour of useItem ran a mod's callback instead of the eat or drink action for a defined consumable, took one from the stack only when the callback asked, cleared an emptied slot, left a stunned press without a callback, and passed the game's own items on |
+
 ## mod-list
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -3801,6 +5633,131 @@ Observations:
 | [`step_output_push_particle`](world.md) | (to fill in after the run) |
 | [`cube::ParticleData`](types/cube_ParticleData.md) | (to fill in after the run) |
 
+## pet-build-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world (owner level 1, Pet Taming 0); pet_build_proto wrote a Dragon pet item (type 0x13, sub_type 101) into the pet slot Creature+0x1020 from the worldStepSite mid-hook, one job per World step
+2. The mid-hook initCompanionEndSite logged every build (EDI the companion, the caller from [EBP+4]); a per-step watch logged the owner's pet id (+0x11C8), the companion's hp and time since ability
+3. Jobs: equip level 1; the same with xp 700; with material 1; level 3 at owner level 1; owner level 5 and level 3 again; the companion's hp set to 0; unequip; equip again
+
+Observations:
+
+- run 2 passed (evidence/dragon-pet-mapping-2026-11-21/pet-build-0720, about 50 s; run 1 only missed a log line because the exe loads at a random base and the mod compared unshifted return addresses): the step builds the companion from the pet slot at the next World step, after worldStepSite
+- new companion: a new Creature with the id one below the lowest id in the map (-1 each time here), hostile type 5 (+0x60), entity type = the item's sub_type (+0x64 = 101), level and xp from the item (+0x190, +0x194), owner id (+0x198 = 1, the player's), placed at the owner (the position was the player's), hp = maxHp (100.00 at level 1, entity 101), then initCompanion 0x5EE7A0 from the call at 0x60E8FC. The owner's +0x11C8 held -1 at once
+- initCompanion's result for entity 101: multipliers 100, 1, 1, 1, 1 at +0x178 to +0x188 (the hp multiplier 100 is the default of every pet), class bytes 0000, a new behaviour (Seq of combat and companion, a new pointer at every build), hostile 5, the owner id in +0x198. Pet Taming was 0, so the owner's skill bonus on the hp multiplier was not exercised
+- rebuild (call at 0x60E6B8): any change of the pet slot rebuilds the same creature object in place (same pointer, same id): xp 0 to 700 rebuilt, material 0 to 1 rebuilt, level 1 to 3 rebuilt; the creature keeps its id, position and hp, its time since ability is zeroed, its behaviour is a new object, and the item's level, xp and material are copied into it (+0x190, +0x194, the name). So a mod's write to the item (material included) does a full rebuild and a new pet_built
+- the level cap: with the owner at level 1 a level 3 item built a level 1 pet (initCompanion caps at the owner's level) and the step then copied the pet's level back into the item (slot level 1 afterwards), which differed from the saved copy at +0x1D48 and caused a second rebuild five milliseconds later (two builds for one equip). With the owner at level 5 the level 3 item stayed 3 (max hp 120.81 at level 3). The stored item level is lowered to the owner's, as the 07-02 pet-levels record showed
+- hp at a build: a new companion gets hp = maxHp computed before the cap and the multipliers; a rebuild leaves hp alone (100 with the new max 120.81, regenerated to 114.97 in 1.25 s at the game's tenth of max a second); the material written with the item (1) was still in the slot after the build it caused (only that one case)
+- the 20 s return: a companion set to hp 0 stayed dead and came back with hp = max hp 20010 ms on its time-since-ability clock (+0x6C), at the same creature pointer, same id, same behaviour object and no call of initCompanion, so a revived pet raises no pet_built and keeps what a mod wrote at the build. The clock was not reset by my hp write (2499 ms at death), so the return came 17.5 s after the kill; a kill by a hit is not probed. From the code: the return needs the owner alive, copies the owner's position into the pet and clears both threat lists
+- removal: unequip (slot type 0) cleared the owner's +0x11C8 at the next step; the next equip built a new creature (a new pointer, id -1 again, hp 100 at level 1) with a build from 0x60E8FC
+- not probed: the taming feed caller 0x61700D; a pet item with Pet Taming above 0; the pet's end (the removed creature's deletion); a joined client or Server.exe (task 8.1); a kill by a hit; the save and load of the slot (2.8); the stored level when the owner levels up
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::initCompanion`](types/cube_World.md) | called from the item-driven step for 7 builds (2 new, 5 rebuilds); hostile 5, owner id, level cap and multipliers 100/1/1/1/1 read back |
+
+## pet-built
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world; pet_build_proto:equip 101 1 writes a level-1 Dragon pet item: one build, one creature.pet_built
+2. Two still slimes are spawned (the owner hits the first every 50 steps); root target t1 logs creature_combat_target of the rooted pet for 600 steps
+3. owner level 5 and equip 101 3: a rebuild of the same creature, one more event; unequip and equip 101 1 again: a new creature, one more event
+
+Observations:
+
+- passed (evidence/dragon-pet-mapping-2026-11-21/pet-built, about 3 min; run 1 and 2 failed on my own faults: the primitive was off while hit_counts and parent_owner were candidates, then a Lua nil in the logger)
+- creature.pet_built came once per build, three in all: equip 101 1 (a new pet, id -1, owner 1, item type 19 sub 101 level 1), equip 101 3 at owner level 5 (the rebuild of the same creature, level 3), unequip and equip 101 1 (a new creature, id -4); never a fourth, and the item in the payload was the owner's slot as built
+- a write in the handler stands: the rooted flag set inside the event read back as rooted in the handler and 30 steps later, for each of the three builds (a rebuild included)
+- creature_combat_target of the rooted pet answered -3 at every 60th step for 600 steps (11 samples): the slime the owner hit (the owner hits the first live slime of the same list every 50 steps), not the other slime, -2, and no 0; the game's own AI step is held by rooted, so this is the loader's own reading of the owner's hit_counts
+- the hit box was read as 0.96 x 0.96 x 2.16 in the handler; no call lets a mod write it (creature_state_set never writes box), so a write that stands was not probed: task 5.5 and 6.1 need a writer
+- not probed: the taming feed's caller being left out (no feed run), the threat-map branch in game, a pet whose owner is in the ride-pet ability, Server.exe and a joined client (8.1)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::initCompanionEndSite`](types/cube_World.md) | the mid hook with its caller filter raised creature.pet_built once for each of the three builds (new, rebuild, new again) and for no other; EDI the companion, [EBP+8] the owner id, [EBP-0x14] the World |
+| [`cube::Creature.hit_counts`](types/cube_Creature.md) | creature_combat_target for a rooted pet gave the slime the owner hit, id -3, at all 11 samples, with a second live slime (-2) in the World |
+| [`cube::CreatureData.parent_owner`](types/cube_CreatureData.md) | the companion's owner id was read from the creature's field at the filtered build: owner 1 in the payload of all three events |
+
+## pet-despawn-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: the server side spawns a still slime (entity 38, hostile) 6 blocks north of the player; nobody hits it
+2. The player is written 218 blocks east (the slime is 218.1 away) for 300 World steps, the slime is checked; then 222 blocks east (222.1 away) for 300 steps and checked again; then back
+
+Observations:
+
+- run passed (evidence/dragon-pet-mapping-2026-11-21/pet-despawn-0720, about 20 s). The server side spawned a still hostile slime (creature_spawn, entity 38, behavior still); no one hit it. The player was written 218 blocks east of the slime's place for 300 World steps (6 s): the slime was still in the World (it is 218.1 blocks away); written 222 blocks east for 300 steps (222.1 away): the slime was gone
+- this is the despawn rule: a creature that is neither a player (hostile 0) nor a pet (hostile 5), has hp above 0 and is not fighting a player within 512 blocks of its origin, is deleted when its distance to the nearest player is more than its despawn distance (Creature+0x1D2C, 200.0 from the constructor at 0x43BB5C, a mod's spawn does not change it) plus 20.0 (constant at 0x6FCD74), compared squared in blocks; read in the loop of cube::World::update from 0x60E014 to 0x60E3CB (the delete at creatureDespawnSite). The threat map test (0x60E0C2 to 0x60E15A) keeps a creature that has a player in its threat map with a positive value and is within 512 blocks (262144.0 squared, 0x703A1C) of its origin (+0x1C0), so an egg a player has hit stays while that player is within about 220 blocks or the egg is within 512 of its origin
+- world quit (static, Infinite-Cubes): zone saves write the items, block changes, spawn respawn times and objects; no creature is saved except the character's, so a mod's creature has no record and is gone at the next load; World::~World deletes the map
+- not probed: the same rule on Server.exe (task 8.1); a hit egg (threat map) out of range; whether the exempt test also sees a mod creature's origin (+0x1C0, set by the spawn)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::creatureDespawnSite`](types/cube_World.md) | a mod-spawned still slime nobody fights was deleted here when the only player was 222 blocks away and kept at 218: the rule is the creature's despawn distance (200) plus 20 blocks |
+
+## pet-equip-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world; pet_build_proto:equip 7 5 0 0 raw-writes a level 5 pet item, pet_build_proto:mark gives it five upgrade entries of 0x5A bytes (a stand-in for a name)
+2. pet_build_proto:swap 101 1 0 1 sw1 calls creature_pet_item_equip (c:equip_pet) with a Dragon pet item: the slot and the pets tab (tab 3) are logged before and after, and then pet_build_proto:state st1 shows the companion
+3. pet_build_proto:fillbag fills every empty slot of the pets tab, pet_build_proto:mark re-marks the slot, pet_build_proto:swap 102 1 0 0 sw2 equips again with no room in the tab; st2 shows the companion
+
+Observations:
+
+- passed (evidence/dragon-pet-equip-2026-11-22/pet-equip-0720, about 35 s): with a level 5 pet item (sub_type 7, five 0x5A upgrade entries: the companion's name shows as 'ZZZZZ') in the slot and the pets tab empty, c:equip_pet{type=19, sub_type=101, material=1} returned true; the slot read type 19, sub_type 101, material 1, level 1, no upgrades, and the pets tab had 1 used slot
+- that bag stack held the old item whole: type 19, sub_type 7, level 1, five upgrade entries (the name carrier), every byte the same as the slot item had except the padding bytes (offsets 2, 3, 0xF, 0x12, 0x13: the game's copy leaves what the stack held)
+- the game's World step rebuilt the companion in the same step (initCompanionEndSite from the rebuild caller 0x60E6BD): same creature id -1, entity 7 became 101, name 'ZZZZZ' became '', hp 100, time since ability 0
+- with all 50 slots of the pets tab used (pet_build_proto:fillbag), the second c:equip_pet{type=19, sub_type=102} also returned true: the old item (sub_type 101, five upgrade entries) was appended as a 51st stack, equal to the slot item outside the padding, and the companion was rebuilt as entity 102. The game's insert never reports a full bag: it grows the tab
+- not probed: the bag widget's scroll with a 51st slot (no screenshot), a joined client's server copy of the slot, a pet equipped while the owner glides (no companion is created then, per Infinite-Cubes)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.equipment`](types/cube_CreatureData.md) | after c:equip_pet the slot at P + 0x1020 held the new pet item (sub_type 101, then 102) and the old item, upgrades included, was in the pets tab; the game rebuilt the companion from the slot each time |
+
+## pet-item-read
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world; the pet slot is empty and pet_build_proto:read r0 reads it on both sides
+2. pet_build_proto:equip 101 1 700 1 writes a Dragon pet item (type 19, sub_type 101, modifier 700, material 1, level 1) into the slot; pet_build_proto:read r1 reads it on both sides
+3. pet_build_proto:unequip and read r2: the slot is empty again
+
+Observations:
+
+- passed (evidence/dragon-pet-mapping-2026-11-21/pet-item-read, about 40 s): with the slot empty creature_pet_item_get returned type 0 and every other field 0 on the client side and on the server side
+- after pet_build_proto:equip 101 1 700 1 (raw slot: type 19, sub_type 101, modifier 700, material 1, level 1) both sides read exactly that item (rarity 0), the Lua function and the c:pet_item() method alike
+- after unequip both sides read type 0 again; the call never answered nil
+- single-player's server side holds its own copy of the player: it read the same item as the client side after the equip's next step
+- not probed: another player's slot on a joined client (needs two clients; 8.1)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CreatureData.equipment`](types/cube_CreatureData.md) | creature_pet_item_get returned the item written at P + 0x1020 (slot 12) with its sub_type, modifier, material and level, and type 0 for an empty slot, on the client side and the server side |
+
 ## pet-levels
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -3828,6 +5785,210 @@ Observations:
 | [`cube::World.joined`](types/cube_World.md) | 0 in single-player |
 | [`cube::CreatureData.level`](types/cube_CreatureData.md) | the pet troll: 1 with the owner at level 1 (the item held 600), 100 with the owner at level 100, 100 after a kill |
 | [`cube::CreatureData.current_xp`](types/cube_CreatureData.md) | 0 for the level-100 pet after a kill |
+
+## pet-material-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world; pet_build_proto equipped a Dragon pet item (101) with material 1 and read the slot and the companion back after each step
+2. A kill by the pet's own hit (the kill record writes the item's level and xp), then an item of level 3 at owner level 1 (the game's cap rewrites the item), then the final item (level 1, xp 7, material 1) the character is saved with
+
+Observations:
+
+- run passed first time (evidence/dragon-pet-mapping-2026-11-21/pet-material-0720, about 25 s). A Dragon pet item (type 19, sub_type 101) written with material 1 into the slot Creature+0x1020: the game built the companion (new companion, caller 0x60E901) and the item still read material 1, level 1, modifier 0
+- kill record: the owner hit a still slime and the pet's own hit killed it: the item's modifier (xp) went 0 to 1 and the companion's xp 0 to 1; material stayed 1 (the game writes only level and xp back, as Infinite-Cubes' WorldUpdate does for the local player)
+- the owner's level cap: an item of level 3 written at owner level 1 was rebuilt twice (caller 0x60E6BD) and the game lowered the item's level to 1 and its modifier to 0; the material stayed 1
+- the final item (level 1, modifier 7, material 1) after a rebuild still read material 1; the script's expects held (type 19, sub_type 101, material 1, modifier 7 at slot+0, +1, +0xD, +4)
+- so the game keeps `material` through an equip, a kill record, the level cap and rebuilds; the whole 0x118-byte item is the unit it copies. From the source (Infinite-Cubes, not read in the binary): the character save and the network field copy the whole item and the whole Equipment, and the only code that rewrites a pet item is the level and xp write for the local player, the cap, and the egg (id 24, level above 1) to turtle (id 25) swap, which a sub_type 101 item does not meet
+- not probed: Pet Taming above 0; the taming feed (it builds a new item and would clear material); a joined client and Server.exe (task 8.1: the server writes the pet's level and xp back only for the local player of a client, so a pet on a server may not level, as the design's multiplayer risk says)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::initCompanion`](types/cube_World.md) | a pet item with material 1 is built as a companion from the slot and keeps material 1 through the kill record's xp write, a rebuild and the owner's level cap |
+
+## pet-material-reload-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay from the kept sandbox of pet-material-0720: auto_enter loaded the saved character; nothing was equipped; the slot, the pet id and the companion were read back
+
+Observations:
+
+- run passed (evidence/dragon-pet-mapping-2026-11-21/pet-material-reload-0720, started from the kept sandbox of pet-material-0720 with no equip): auto_enter loaded the saved character, owner level 5, and the slot held type 19, sub_type 101, modifier 7, material 1, level 1, the item the first run ended with, so the character save keeps a pet item's material, sub_type and xp
+- the game built the companion from the loaded item at once (new companion, level 1, xp 7, hp 100, the same multipliers 100/1/1/1/1)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::initCompanion`](types/cube_World.md) | a pet item loaded from the saved character (type 19, sub_type 101, material 1, modifier 7) builds the companion in the first steps after the world loads |
+
+## pet-ride-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld at level 60 with a level 50 collie in the pet slot and 1 point of Pet Riding
+2. the riding mode (106) is written, since aiming the crosshair at the pet is not reliable headless; then one input at a time is tried on the ride
+
+Observations:
+
+- run 1 passed (evidence/dragon-pet-ride-2026-11-23/pet-ride-run1). Holding W for 2 s kept mode 106 and took the riding stamina from 1 to 0.9960 (0.002 a second)
+- R while riding: still mode 106, the game has no R to get off. Space (a jump): still riding
+- the ride ended on: left button (mode 57), right button (59 then 60), Q (80, a potion), dodge (0), the climb key (0), riding stamina 0 (0), 0 Pet Riding points (0), and the stun of a landing (0)
+- a 35 block drop while riding took 471.1 of 1233.7 hp (the formula gives 462.6 for exactly 35 blocks) and a stun, which ended the ride
+- the companion set to hp 0 did NOT end the ride: the rider stayed in mode 106 through the 20 s until it came back
+- a Dragon pet (race 101): mode 106 was cleared at the next step, and equipping it ended the running ride
+- the riding bar showed 5, 3 and 1 drops at stamina 1, 0.5 and 0.1 (shots riding-collie, bar-half, bar-low), also when not riding; the [R] Ride prompt showed with the crosshair on the collie and not while riding
+- not probed: pressing R on the prompt (the mode was written), the seat on a Dragon, gravity under a held position, the glider key, a real killing hit on the pet, a joined client
+
+| Confirms | Observed |
+|---|---|
+| [`is_pet_race`](creatures.md) | a collie (19) is ridden; a Dragon pet (101) has mode 106 cleared at the next step |
+| [`riding_speed`](creatures.md) | 0 Pet Riding points end the ride at the next step, 1 point keeps it |
+| [`cube::World::rideStepSite`](types/cube_World.md) | the ride ends at riding stamina 0, at 0 points, on the climb key and for a Dragon pet, and goes on with the companion at hp 0 |
+| [`cube::World::rideIsPetCallSite`](types/cube_World.md) | a race the test refuses (101) ends the ride at the next step |
+| [`cube::World::fallDamageSite`](types/cube_World.md) | a 35 block drop while riding costs 471.1 of 1233.7 hp and a stun, and the stun ends the ride |
+| [`cube::Creature.riding_stamina`](types/cube_Creature.md) | 1 to 0.9960 in 2 s of walking while riding; written 0, the ride ends |
+| [`cube::Creature.fall_start_height`](types/cube_Creature.md) | follows the height on the ground and through a jump; the landing damage after a 35 block drop is measured from it |
+| [`cube::Creature::primaryAttack`](types/cube_Creature.md) | the left button replaces mode 106 with attack mode 57 |
+| [`cube::GameController::ridePromptSite`](types/cube_GameController.md) | [R] Ride shows with the crosshair on the owner's collie and not while riding (shots) |
+| [`cube::GameController::attackInputSite`](types/cube_GameController.md) | the left and right buttons start their modes over a running ride |
+| [`cube::GameController::ridingBarFillSite`](types/cube_GameController.md) | 5, 3 and 1 drops at riding stamina 1, 0.5 and 0.1 (shots) |
+| [`cube::GameController.riding_bar`](types/cube_GameController.md) | the row of drops under the companion's bars, shown with a companion, riding or not (shots) |
+
+## pet-ride-rule-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld at level 60 with a level 50 Dragon pet (race 101) in the pet slot and 1 point of Pet Riding
+2. no rule: the riding mode (106) is written and the game's test ends it at the next step (the known result of pet-ride-0720)
+3. rule yes: the mode is written again and holds; the rule is asked with race 101 and the companion's id and handle
+4. rule no: the mode is written again and the game's own answer ends it; rule off: it ends again; the rule is asked no more
+
+Observations:
+
+- no rule: mode 106 on a Dragon (101) is cleared at the next step
+- rule yes: the ride holds about 500 steps; the rule is asked with race 101, a pet handle and the companion's id (-1)
+- rule no: the ride is cleared at once; rule off: cleared too, and the ask count stays at 1417
+- the crosshair prompt was not aimed headless: it calls the same detoured function
+
+| Confirms | Observed |
+|---|---|
+| [`is_pet_race`](creatures.md) | detoured: a yes from a mod's rule keeps a Dragon (101) on the ride, a no ends it |
+
+## pet-rooted-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world; pet_build_proto equipped a level-1 Dragon pet item and the server side wrote the pet's position (creature_state_set) 10 blocks east of the owner, first without the rooted flag (control), then with it
+2. A walk of 240 World steps (0.15 blocks east each step) read the pet's position at the start of each step to find what the move step left of the previous write
+3. Two still slimes with the owner hitting one: does a rooted pet start its own attacks; then a kill by the pet's own hit, to read the pet's xp
+4. A rebuild (owner level 5, item level 3), a kill by a hit and the 20 s return, each followed by a read of the flags and a hold
+
+Observations:
+
+- run 2 passed (evidence/dragon-pet-mapping-2026-11-21/pet-rooted-0720, about 90 s; run 1 passed too but its fight test was void: the walk had left the pet 45 blocks from the slimes). Level-1 Dragon pet (entity 101), owner level 1, built by initCompanion as before
+- control, not rooted: a position written 10 blocks east of the owner (creature_state_set at sim.world_step) was undone by the game's AI: the pet walked back and stood 1.7 blocks from the owner after 180 steps (about 1.7 s)
+- rooted (creature_set_flags rooted): the same write stands for 300 steps, 0.00 blocks from the written point and 10.00 from the owner, with the owner never fetched, no walk and no teleport; z settles on the ground (217.08 for a written 215.08: the move step still does its fall and the collision lift)
+- walk: a position written at every sim.world_step (0.15 blocks east each step, 240 steps, 36 blocks) and read at the start of the next step: the largest x/y gap between a write and the next read is 0.0000 blocks, so the mod's write stands after moveStepSite (z 216.18 to 217.09 against a written 215.08: the ground, so a mod that wants its height must write z from the ground)
+- attacks: with the pet rooted and held 1 block from a still slime (the owner hitting a slime every 50 steps, 2200 steps = 21 s), neither slime lost hp: the rooted pet starts none of the game's attacks, as the wolf and Dragon pets of pet-stats-0720 did when not rooted
+- kill record: after the owner hit a slime and the pet hit it for 1e6 (creature_hit with the pet as the attacker), the slime died and the pet's xp went 0 to 1 and the pet item's modifier (xp) 0 to 1, level 1: the game credits the killer's pet by the owner's place in the victim's threat map, not by who struck last, and a rooted pet is credited like any other
+- rebuild: owner level 5 and an item of level 3 rebuilt the same creature (same pointer and id, max hp 120.81, a new behaviour object, hp left at 100): the rooted flag was still set afterwards (the loader keeps it by creature), and a position write at once after it stood for 180 steps
+- death by a hit: creature_hit of 1e6 with no attacker left hp 0 and the clock +0x6C at 0 (a hit resets it, unlike an hp write); the companion came back after 20.0 s (the clock read 16.0 s at the last 4 s sample), hp 120.81 = max, the same creature, still rooted, at the owner's position; a hold after the return stood for 180 steps
+- not probed: a kill of the pet by a real hostile; a rooted pet whose owner dies (the owner's death sets the pet's hp to 0 in the game's step, not tested); Server.exe and a joined client (task 8.1); the stun
+
+| Confirms | Observed |
+|---|---|
+| [`kill_record_apply`](combat.md) | a kill by the pet's own hit, the owner in the victim's threat map: the pet's xp 0 to 1 and its item's xp 0 to 1 (the pet is credited through the owner's kill record) |
+
+## pet-stats-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world (owner level 1, Pet Taming 0); pet_build_proto equipped a Dragon pet item (type 0x13, sub_type 101, level 1), logged the companion's stats through the game's own functions, then spawned two still hostile slimes (entity 38, level 1) 6 blocks north of the player with kyubu.game.creature_spawn, made the owner hit one of them for 1 every 50 World steps (a companion fights what its owner fights) and logged the hp of each whenever it changed 6 blocks north of the player with kyubu.game.creature_spawn and logged their hp whenever it changed
+2. The same with a Wolf pet item (sub_type 28)
+
+Observations:
+
+- run 4 passed (evidence/dragon-pet-mapping-2026-11-21/pet-stats-0720, about 70 s; runs 1 to 3 fixed the probe: a channel name must start with the mod id, and without a hit by the owner the pet does not fight; slimes with the monster behaviour hit the pet and the owner instead): a level-1 Dragon pet (entity 101) and a level-1 Wolf pet (entity 28), owner level 1, Pet Taming 0, both built by initCompanion with multipliers 100/1/1/1/1
+- the stats are the same: max hp 100.000, armor 2.000, resistance 2.000 and the damage stat (creature_damage) 9.0000 for both, so entity 101 changes none of the numbers of a pet (they come from level, multipliers and the unarmed bite; Infinite-Cubes' formulas have no entity term)
+- what 101 does change: is_giant_creature reads 1 for the Dragon pet and 0 for the Wolf pet; the appearance flags (+0x7E) read 0x0033 against 0x0031 (one more bit); the size (+0x80) reads 0.96 x 0.96 x 2.16 for the Dragon (no size of its own: the player-sized default) and 1.52 x 1.52 x 3.23 for the Wolf
+- the boss rules in hitCreature (static, 07-20 code; constants read from the exe): a boss target's stun chance is x0.15 (float 0.15 at 0x6FCDB8); an attacker that is not a boss and not a player has its stun chance x0.1 (0x6FCB7C), so a Dragon pet's own hits would stun ten times as often as a wolf's; the kill xp x20 (0x6FCD74) and the walk speed 8 against 6 (0x745E70) do not matter for a pet (a pet's xp is not paid, its speed is 12 or the mod's)
+- fight: the owner hit a still slime for 1 every 50 steps; the pet then hit it (the owner's 1 damage after armor shows no hp change). Wolf pet: a hit every 1.45 s, 5.4 to 10.8 damage (about 9 times 0.6 to 1.2), a slime dead after 14 hits in 18.9 s. Dragon pet (the game's own AI for race 101): 6 hits in 25 s, 5.5 to 8.2 damage, 1.4 to 7 s apart; the same damage range, a slower rhythm. The mod drives a rooted Dragon pet itself (D8), so the game's rhythm does not matter
+- not probed: the stun itself (no stun test); a kill of a Dragon pet by a hostile (the xp x20 goes to the killer, which is no player); Pet Taming above 0; the Dragon pet's hit box against the mod's 1.2 x 1.2 x 1.0 guess (task 3.5)
+
+| Confirms | Observed |
+|---|---|
+| [`is_giant_creature`](combat.md) | read 1 for a Dragon pet (entity 101) and 0 for a Wolf pet (entity 28), called on the companion |
+
+## plant-draw-site
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-21
+
+Steps:
+
+1. Native replay: auto_enter enters the saved world
+2. plant_draw_proto hooks the model draw of renderPlant and the end of the plant pass
+3. At the pass end it compares the plant matrices and draws model 0x347 six blocks in front of the camera
+
+Observations:
+
+- native replay run 3 passed (evidence/dragon-den-plant-draw-2026-11-21/run3): the pass end was reached at most once a frame, and in all 332 frames compared its view and projection were the pointers renderPlant had used (36917 plant draws)
+- model 0x347 drawn at the pass end with setOpacity, setColour, setMatrices and Model::draw appears on the crosshair, six blocks ahead of the camera, behind the nearer player (01-model.png)
+- run 1: the loader refused a hook on the call at 0x4BE725 (relative call); the probe hooks the next instruction, 0x4BE72A
+
+| Confirms | Observed |
+|---|---|
+| [`Model::draw`](rendering.md) | called at the end of the plant pass, it drew model 0x347 at the matrix set, in front of the camera and depth-tested |
+| [`cube::GameController::renderPlant`](types/cube_GameController.md) | its model draw ran 36917 times in the replay, with the frame's view and projection |
+| [`cube::GameController::renderPlantDrawSite`](types/cube_GameController.md) | reached after each plant's Model::draw; EBP+0x1C and +0x20 held the view and projection pointers |
+| [`cube::GameController::plantPassEndSite`](types/cube_GameController.md) | reached at most once a frame; ESP+0x79C and +0x74C were the plants' view and projection in 332 of 332 frames |
+
+## player-stamina-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay: Tester at level 60 with a Dragon pet, on the ride (mode 106, written raw); the stamina is full and its bar hidden
+2. the value is held at 0.5, then 0.1, each written every step: the bar shows that fill and the value stays put against the game's refill
+3. the hold ends: the game refills the bar by itself and hides it at 1
+
+Observations:
+
+- full: 1.000, stamina bar hidden
+- held every step at 0.5 and 0.1 while riding: read 0.501 and 0.101, the bar shows half and low (shots)
+- let go at 0.1: 0.526 about 4.25 s later, the game's refill of 0.1 a second; the ride stays on (mode 106)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::Creature.stamina`](types/cube_Creature.md) | a value written each step shows on the HUD stamina bar; the game refills it 0.1/s |
 
 ## pose-axes
 
@@ -3902,6 +6063,87 @@ Observations:
 | Confirms | Observed |
 |---|---|
 | [`draw_creature`](creatures.md) | a write of one vector of the record at 0x41F135 is drawn: the hand's picture changes with the vector written (screenshots per phase, measured in fist-measure.txt) |
+
+## progression-calls-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. planned: progression_proto raises and writes each event and calls each function
+
+Observations:
+
+- run6, 2026-11-29 (evidence/progression-calls-2026-11-29), passed: client 9 checks, server 9
+- character.select and loaded fired at SELECT; xp 5 written in character.loaded stood; character.saving fired on the autosave
+- 33 creature_level events, 7 creatures at level 77; 555 area_level events; the eight compares took 40, 60, 80, 95 and were put back
+- a kill raised sim.xp_reward and the written 7 was gained; kill drops raised item.generate, spawn loot did in far zones (run4)
+- a dropped platinum coin of 5 raised reward_paid with 50; the written 2 took the player to the next level exactly
+- use rule yes let Q use a level 100 item at level 1, no kept Q from it; the equip rule was asked once on a bags click
+- formulas: 11 counted, one written to level 77 and read back
+- not seen: a mission reward (questQuantitySite), item sources reward and area, the ring menu, a rule answer from can_equip_item
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::killXpSite`](types/cube_World.md) | the written experience was gained |
+| [`cube::GameController::itemXpSite`](types/cube_GameController.md) | 50 for 5 units; the written 2 was added |
+| [`creature_level_range`](creatures.md) | creatures spawned at the written level 77 |
+| [`cube::World::regionAreaLevelSite`](types/cube_World.md) | raised during world load |
+| [`cube::GameController::useItem`](types/cube_GameController.md) | item.use raised with the item, cancelled item stayed |
+| [`cube::GameController::quickUseLevelSite`](types/cube_GameController.md) | a yes there let Q use an item above the level |
+| [`cube::GameController::usableListLevelSite`](types/cube_GameController.md) | a no there left the items out of the list Q takes from |
+| [`can_equip_item`](items.md) | the equip rule was asked on a click on a weapon in the bags |
+| [`cube::Creature.character_style`](types/cube_Creature.md) | the formula list read and written through it |
+| [`load_character`](saves.md) | character.loaded with the player |
+
+## progression-calls-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. progression_proto on Server.exe with a joined client: the simulation events, net.player_update and net_disconnect
+
+Observations:
+
+- server-run1, 2026-11-29, passed: 13 checks
+- 8337 net.player_update events on the connection thread; the written level 9 was the level the server held
+- net_disconnect ended the joined connection and refused a number that is no client
+- creature_level, area_level, the +N levels, xp_reward and item.generate ran as in single-player
+
+| Confirms | Observed |
+|---|---|
+| [`creature_update_level_site`](network.md) | the written level was kept |
+| [`cube::World::killXpSite`](types/cube_World.md) | the written experience was gained by the joined player |
+
+## progression-chars-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. progression_char_proto logs the character events while a character is created and then selected twice
+
+Observations:
+
+- chars-run3, 2026-11-29, passed
+- a new character raised character.created, then character.saving with new true
+- a cancelled character.select left the list; the second SELECT loaded the character
+- not seen: a cancelled character.saving
+
+| Confirms | Observed |
+|---|---|
+| [`create_character`](saves.md) | the first save inside it raised character.created |
+| [`save_character`](saves.md) | character.saving raised from it |
+| [`character_select_click`](saves.md) | cancelled once, then run |
+| [`cube::GameController.characters`](types/cube_GameController.md) | the selected creature read from the list |
+| [`cube::GameController.selected_character`](types/cube_GameController.md) | slot 0 read from it |
 
 ## projectile-hit-client-0720
 
@@ -4118,6 +6360,28 @@ Observations:
 | [`cube::World.joined`](types/cube_World.md) | 0 in single-player |
 | [`region_generate`](world.md) | replaced in part by level_rework: only even counters 0 to 62 reached the area-level store, with vanilla levels 1 to 621; the mod's ladder (1 to 100) and the patched +p compares gave vanilla's +p ranges on all 9 regions |
 
+## rider-flags-raw-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay: Tester at level 60 with a Dragon pet; the riding mode is written, then the left button is held 0.6 s: the mode changes to the attack's (the known result of pet-ride-0720)
+2. disarm on (the build-mode byte set at attackInputSite, put back at attackBlockEndSite): the same hold leaves the mode at 106, and the byte is 0 again after
+
+Observations:
+
+- baseline: the left button leaves the ride (mode 106 to 57)
+- disarmed: left and right button holds keep mode 106; the build byte reads 0 afterwards
+- an earlier run of this record also tried the flight hook: gravityBranchSite is refused (displaced short je at +0x21AB8C)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::attackBlockEndSite`](types/cube_GameController.md) | every path out of the attacks block arrives here: the build byte is put back to 0 |
+| [`cube::GameController.build_mode`](types/cube_GameController.md) | set to 1 at attackInputSite: left and right button start no attack on the ride |
+
 ## rig-read
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -4272,6 +6536,285 @@ Observations:
 |---|---|
 | [`cube::World::abilityDispatchSite`](types/cube_World.md) | the dispatch site reaches the server's Uppercut: the mod's callbacks and the deferred strike run from it |
 
+## server-creature-build-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client, no gameplay mod
+2. traced the creature build's calls while the server populated the zones around the joined player
+
+Observations:
+
+- run 1, 2026-11-26, failed on the record: the `from` addresses lacked their @, so they were compared unrebased; the report showed the right callers
+- native run 2, 2026-11-26 (evidence/dragon-server-twins-2026-11-25/server-creature-build-0720-run2), passed: 7 creatures built in 10 s around the joined player, each call returning to its place in the build (map slot 10, maxHp 10 there, 332 in all)
+- CompanionBehavior, WalkPathBehavior and WaypointVector::push_back were not called (no pet, no town guard built): they stay candidate
+
+| Confirms | Observed |
+|---|---|
+| [`cube::SequentialBehavior::SequentialBehavior`](types/cube_SequentialBehavior.md) | called from the creature build (returns to 0x53600C) |
+| [`cube::CombatBehavior::CombatBehavior`](types/cube_CombatBehavior.md) | called from the creature build (returns to 0x536049) |
+| [`cube::LookAtPlayerBehavior::LookAtPlayerBehavior`](types/cube_LookAtPlayerBehavior.md) | called from the creature build (returns to 0x53608B) |
+| [`cube::RandomWalkBehavior::RandomWalkBehavior`](types/cube_RandomWalkBehavior.md) | called from the creature build (returns to 0x536107) |
+| [`std::list::push_back`](types/std_list.md) | appends the three children: returns to 0x53606C, 0x5360AE and 0x53612A |
+| [`cube::Creature::maxHp`](types/cube_Creature.md) | called from the creature build before the hp store (returns to 0x53617F) |
+| [`creature_map_slot`](creatures.md) | called from the creature build for the new creature's slot (returns to 0x535DC5) |
+
+## server-dragon-black-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client, both with emtweaks and draconix
+2. the client: `dragon spawn black 1 wake 1`, walks in by `dragon tp`, then `dragon only leap` for a slam and its circle
+
+Observations:
+
+- native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-black-0720-run1), failed on the record: the server named it Black Dragon and gave it 6000 hp (x60), but the client's new name line read the server side's World (world_ptr needs getBlock), found no creature and never logged, so the input stopped there
+- run 2 (the line now logs after 5 s whatever it reads): `(none) ... no creature in the World's map`, the same mistake; the client read now takes its own World from the game controller. Its slam circle was sent and shown
+- native run 3, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-black-0720-run3), passed: the client reads `Black Dragon, hp 6000.0` off its own copy of the creature (the game sends both in its entity updates), puts the black body on, the dragon wakes for one player (wake 1), leaps, and its slam circle shows on the client; despawned when the player went 450 blocks off
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before it asked for the dragon |
+
+## server-dragon-den-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client, both with emtweaks and draconix
+2. the client: `den list`, `den visit 0`, then `den go` once its room is made
+
+Observations:
+
+- native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-den-0720-run1), failed on the record only: it refused `not built`, which is the normal line of a game dungeon the den claims. Both games built the den at 8395904 8397696 111 with the same counts: zone 32796 32803 388402 blocks written, 58316 recoloured, zone 32796 32804 262269 and 25227; the server queued the den's red dragon (level 23) and made it, the client put the body on it and listed 143 coins, and `den go` stood the player in the room
+- native run 2, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-den-0720-run2), passed with the counts as expectations on both logs
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before it went to the den |
+
+## server-dragon-egg-drop-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto
+2. the client: `dragon egg 1`, `dragon spawn red 1 wake 1`, `dragon tp 0 60` (dry ground: a lake lies north of the start), `dragon only bite`, `dragon spawn red 1 wake 1`, `dragon tp to 1` (the spawn is ahead of where the player faces), at its first bite `dragon hurt 200`, `dragon tp to 0` (onto the dead dragon's place: the bite knocks the player back) (the egg drops on the ground below the dragon, and E takes an item 4 blocks off at most), then E
+
+Observations:
+
+- run 5 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/server-dragon-egg-drop-0720-run5): egg chance 1.00 on the server; the level 1 red dragon, killed at its first bite (`dragon hurt 200`), rolled an egg and Server.exe dropped it with the game's dropItem (world_drop_item) at 8396928.0 8397018.0 at the first World step; the joined client saw it, E took it (the server's pickup), 'YOU RECEIVE RED DRAGON EGG +1', and the bag watch logged type 1 sub 64: 0 -> 1 stack(s). The dragon also left the game's own loot (dropLoot)
+- run 1: `dragon tp 0 40` walked past the dragon, which is made ahead of where the player faces (here east-north-east); `dragon tp to` added
+- run 2: the egg dropped (world_drop_item on Server.exe), but the dragon died in a leap above a lake: the game drops the item to the lake bed, out of E's 4 blocks
+- run 3: killed at its first bite beside the player, but the dragon had walked into the same lake (the player underwater, the egg on the bed); the fight now starts 60 blocks north, on grass
+- run 4: on grass, but the bite knocked the player 9 blocks a second away before the kill; `dragon tp to 0` now puts the player where the dead dragon was
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before the drop |
+
+## server-dragon-egg-hatch-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto
+2. the client: `equip 7 5 0 0`, `dragon egg use red` twice, `hitboss -2 30` (the egg is the second creature made: the old pet is -1) until it hatches
+
+Observations:
+
+- run 2 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/server-dragon-egg-hatch-0720-run2): the client used a red egg; the server made egg -2 (the old pet is -1) and the client put the egg body on it; a second use was refused (1 of 1 eggs out); five owner hits of 30 (28 after armor) a second apart counted 1 to 5 of 5, the egg hatched with hitter 1, placer 1 -> pet for 1 (threat 1: 279.00, was 222.99); the server built dragon pet -1 (a swap keeps the id) set down at the egg's place; the client equipped the level 1 red dragon pet, played the hatch, the pet stood idle, and the old pet went to the bags (type 19 sub 7: 0 -> 1 stack(s))
+- run 1 passed the record of then, but not as meant: `hitboss` hit for 1, which the egg's armor took to under the 0.5 hp a hit must take, so for 6.5 minutes nothing counted; then 5 hits of about 15 hp, 1.4 s apart, broke it, and the hatch named hitter 550301081605, no creature (the pet still went to the placer, 1). `hitboss` now takes a damage, and the hatch logs the egg's threat entries
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before it used the egg |
+
+## server-dragon-fight-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client, both with emtweaks and draconix
+2. the client: `dragon spawn red 1`, `dragon only bite`, walks in by `dragon tp`; then `only flame`, `only leap`, `only all` until the dragon kills the player
+
+Observations:
+
+- native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-fight-0720-run1), passed, with draconix:struck new: on Server.exe the game passes a hit on a player to its client (World::applyHit returns early with no local player), which took the damage and the exact stun the loader wrote into the hit (bite 600, slam 800 ms) but no knock: the client now takes the knock from draconix:struck (bite 9 back and 3 up, slam 14 out and 7 up)
+- run 1 also: hp on the client fell with each hit (bite 31.5, flame 5 a tick, slam 73.5); the server's own copy of the remote player keeps its hp (the client owns it); clips bite, flame, leap_jump, leap_land, the roar, chomp, flame sounds, ring_slam and the landing ring at their markers, and the boss music, all on the client
+- run 1: the player sent 150 blocks off was still inside the leash (400 from home) and the dragon chased and killed it; run 2 sent it 450 off: the game despawned the dragon, more than 220 blocks from every player (`dragon gone`), so no walk home. The record now lets the dragon kill the player
+- native run 3, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-fight-0720-run3), passed: woke for the player, every bite and slam told and taken (knock and stun as sent; the stun gated on the server's copy of the stun timer), the player died at 4.7 -> 0 and the dragon went returning, lying_down, sleeping with 0 players; the music ended on the client
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before it asked for the dragon |
+
+## server-dragon-gate-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-25
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client, both with emtweaks and draconix
+2. traced the join branch of server_accept_loop; read both logs for the mod's two sides and the gate
+
+Observations:
+
+- native run 1, 2026-11-25 (evidence/dragon-mp-2026-11-25/server-dragon-gate-0720), passed: the client joined through the gate (version 0x0791EEAC in force for draconix 0.2.1 on both games), the server side ready on Server.exe and the client side on the client, no ERROR. Server.exe warns that 22 primitives are not mapped there, among them spawn, behavior, creature_flags, pet_combat (so creature.pet_built is not subscribed), pet_ride, creature_stamina, creature_flying, creature_disarmed, creature_unseen, world_drop, pet_equip, item_use
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client with draconix gets past the gate's version compare |
+
+## server-dragon-gate-vanilla-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-25
+
+Steps:
+
+1. native replay: Server.exe with draconix and emtweaks, then a client without mods that tries to join with a new character
+2. traced the join branch and the wrong-version reply of server_accept_loop
+
+Observations:
+
+- native run 1, 2026-11-25 (evidence/dragon-mp-2026-11-25/server-dragon-gate-vanilla-0720), passed: the client without mods was refused (0 joins, 1 wrong-version reply), the server side ready, no ERROR
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 0 calls: a client without draconix does not get past the version compare |
+| [`Net::acceptWrongVersionReplySite`](network.md) | at least 1 call: the refusal of the client without the mod |
+
+## server-dragon-pet-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto
+2. the client: `dragon tp 0 60` (onto grass: the start is at a lake, where the pet flies), `equip 101 1 0 1`, `far tp` 20 and 250 blocks, `root hurthit 10`, `root killhit`, `equip` at 10, 50, 100, `equip 7 1` and back
+
+Observations:
+
+- run 4 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/server-dragon-pet-0720-run4): the server built dragon pet -1 for player 1 and the client put the black pet body on it; it galloped after its owner 20 blocks off and stood 3.4 off; from 233.1 blocks it was put down beside its owner; `root hurthit 10` took it to 10 hp on the server and it regenerated to 200 in 9.5 s; `root killhit` killed it and 20 s later it was back with its body (#2); levels 10, 50, 100 gave tiers 1, 5, 10 on the server (boxes 1.60, 3.20, 5.20) and the client's scales 0.0211, 0.0421, 0.0685; a swap to sub type 7 and back to the dragon (shots 06, 07)
+- run 1: a wrong wait (the client logs 'black pet body on'); run 2: the start is at a lake, so the pet took off over water and flew (no gait lines); the record now starts 60 blocks north, on grass (as server-dragon-egg-drop-0720)
+- run 3: walk, gallop (20.0 blocks off) and stand (3.4) on the server; at 43 blocks it galloped back, as the rule of now is: put down at once beyond 200 (kLostBeyond), else after 20 s of no gain; the jump is now 250 blocks
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before it equipped the pet |
+
+## server-dragon-pet-fight-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto
+2. the client: `dragon tp 0 60` (onto grass: the start is at a lake), `equip 101 29 0 1`, `slime 38 1 1`; `equip 101 30 0 1`, `slime 38 1 1`; then `dragon spawn red 1 wake 1`, walks in, `hitboss` on it
+
+Observations:
+
+- run 2 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/server-dragon-pet-fight-0720-run2): on Server.exe the level 29 black pet (-1) bit the slime its owner hit four times (30.3 damage, 28.3 after armor, 100 -> 0 in 6.4 s, each bite 'touched'); at level 30 it breathed fire on the next slime (7.7 a tick, magic); then the red boss (-2, level 1) woke, leapt and slammed: the slam landed on the player (73.5, the knock sent to the client) and on the pet (684.7 -> 618.1); the boss took the pet as its target (`target -1`) and flamed it (5.0 a tick, nothing after the level 30 pet's resistance); the pet flamed the boss (1500 -> 1402.8) and bit it twice (box 10.00 10.00 9.00 touched; 1402.8 -> 1373.9 -> 1345.1)
+- run 1 passed the record of then, but its boss check was void: the slimes were -2 as well (each made after the last one was gone), so `until hit pet bite on -2` matched the slime fight and the run ended a second into the boss fight; the boss steps now wait for the boss targeting the pet (`target -1 at`) and for a pet bite aimed at a 10 x 10 x 9 box (the boss's; a slime's is 0.80)
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before its pet fought |
+
+## server-dragon-pet-water-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto
+2. the client, at the lake: `equip 101 29 0 1`, `slime 38 1 1`; `equip 101 30 0 1`, `slime 38 1 1`; then `dragon tp 0 60`
+
+Observations:
+
+- swim1, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-pet-water-0720-swim1), passed with swimming instead of flying: the pet floated at 85.1 in water 83.0 to 86.0, dived to the slime and killed it with four bites, burned and bit the next, and left the water on the way to its owner; passed again in the rerun of eight records. The observations below are of the flying build
+- run 3, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-pet-water-0720-run3), passed: the pet flew to the slime (from 86.7, its feet at 83.1), four bites took it 100 -> 0 in 7 s; at level 30 it bit and breathed fire on the next; it landed after the owner went ashore. The -water rerun after the last edit passed too
+- run 2 failed: the pet hovered over the surface and every bite missed a slime about 3 blocks under it (the fire hit); it now dives to the target's depth
+- run 1: no verdict, the client kept failing to connect and no logs were kept
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before its pet fought |
+
+## server-dragon-ride-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto
+2. the client: `dragon tp 0 60` (onto grass: the start is at a lake), `owner 60`, `equip 101 49`, `ride on` (refused), `equip 101 50`, `ride on`, W, Space, `dragon fly stamina 0.01`, Space (a climb in place: a forward flight came down in the lake, and the dragon takes off from the ground only), Space, R
+
+Observations:
+
+- run 3 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/server-dragon-ride-0720-run3): a level 49 Dragon pet is refused (mode 106 -> 0); at level 50 the client rides it and the server sees its owner ride it (walk at 1.75 blocks a second); Space takes off (flight 1, the server plays climb and hover), a bar set to 0.01 runs out and the dragon falls and lands; Space takes off again (flight 2, stamina 0.61), R in the air brings it down to land, then the rider gets off and the server sees it (shot 02: the rider in the air with the stamina bar)
+- run 1: the ride was refused at level 49 and ridden at 50 (walk on the server), it took off, ran out of stamina and fell, but the forward flight (W) had carried it over the lake: it landed in water, where Space does not take off (on the ground only, as in single player); the record now climbs in place
+- run 2: all of it, but the record looked for the server's `ridden: flight clip climb` in the client's log; moved
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before it rode |
+
+## server-dragon-spawn-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client, both with emtweaks and draconix
+2. the client: `dragon spawn red 20`, then (once the body is on) `dragon walk 0 20` and `dragon stop`
+
+Observations:
+
+- native run 2, 2026-11-25 (evidence/dragon-mp-2026-11-25/server-dragon-spawn-0720-run2), FAILED as expected before boss 6.1: the client asked over draconix:spawn and the server side got it, but creature_spawn returned -5 (spawn not mapped for Server.exe), so no reply and no body. The request carried z 0.0 (the client player 0.5 s after its join, not yet on the ground?): check it once spawn works. Run 1 typed `dragon spawn` (unknown command): the command is `draconix:dragon`
+- native run 3, 2026-11-26 (evidence/dragon-mp-2026-11-25/server-dragon-spawn-0720-run3), after 6.1: creature_spawn worked on Server.exe (-> 0, id -1, in the map), the client put the red body on it; the walk failed: the server side had no World (world_ptr read the game controller, which Server.exe lacks), so no box, no hp raise, no step, no state. The request still had z 0.0: the client was on PLEASE WAIT 1 s after its join
+- runs 4 to 6 (2026-11-26/27) are not about the record: Shift held at startup (safe mode), then the PC stopped presenting frames (a control, watch-join-quit-0720, failed the same way)
+- native run 7, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-spawn-0720-run7), passed, after two mod fixes (the server side keeps the World of sim.world_step; the client logs `player in the world`, which the record now waits for): spawn at z 84.1 -> 0, box 10 x 10 x 9, hp 275.4 -> 4131 (x15), lift -4.91 to ground 89.33; it woke (1 player within 24), walked, and the client played sleep, walk, idle from draconix:state. The shots face south and the dragon is 30 blocks north: no body in frame
+- native run 8, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-spawn-0720-run8), passed after 6.2 (state, circles and the spawn's announcement go to every client): spawn at z 73.2 -> 0, hp 4131, the client put the body on and played sleep, walk_left, walk, idle. The record now moves the player 60 blocks north (`dragon tp 0 60`) before the shots, so the south-facing camera has the dragon 30 blocks ahead, and walks it to `0 -20` (between the player and the spot it slept on): it shows far off in the fog in 02-walking; the sleeping body lies too low to see in 01
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before it asked for the dragon |
+
 ## server-fire-mage-0720
 
 - **Build:** Server.exe (`server-0x51EA94D5`)
@@ -4366,6 +6909,30 @@ Observations:
 |---|---|
 | [`cube::Hit.target_id`](types/cube_Hit.md) | the server's cut log read the taunted monster and the taunting player at the Hit's +0x0 and +0x8, the ids of its taunt_on |
 | [`cube::World::abilityDispatchSite`](types/cube_World.md) | the dispatch site runs on the server while a joined client's Taunt runs |
+
+## server-hit-sites-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. native replay: Server.exe with world_step_proto and a fast-joined client
+2. traced the five effect sites of the server's applyHit while world_step_proto hit a monster three times (stun and knock up)
+
+Observations:
+
+- native run 1, 2026-11-26 (evidence/dragon-server-twins-2026-11-25/server-hit-sites-0720), passed: world_step_proto's three hits (stun 300, 400, 500 ms, knock up 4) landed with the exact stun
+- the push, the velocity reset, its end and the stun write were each passed 3 times, once per hit; the slow site 0 times (no hit sets Hit+0x1C); no ERROR on either game
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::hitPushSite`](types/cube_World.md) | passed at least once per hit with a knock up |
+| [`cube::World::hitVelocityResetSite`](types/cube_World.md) | passed at least once per hit with a stun |
+| [`cube::World::hitVelocityResetEndSite`](types/cube_World.md) | passed after each reset |
+| [`cube::World::hitStunSite`](types/cube_World.md) | passed at least once per hit with a stun |
+| [`cube::World::hitSlowSite`](types/cube_World.md) | not passed: no hit sets Hit+0x1C, so the jle before it skips it |
 
 ## server-kill-drop-sites
 
@@ -4533,6 +7100,61 @@ Observations:
 | [`cube::World::abilityDispatchSite`](types/cube_World.md) | the dispatch site runs on the server while a joined client's Flash Bomb runs |
 | [`cube::CombatBehavior::targetScanSite`](types/cube_CombatBehavior.md) | the server's scan site skips the stealthed player (the mod's log line from the hook) |
 
+## server-pack-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a joined client and a watcher, all three with every release mod (armorer, ascent, bossbar, draconix, emtweaks, lovely_options, mod_manager, skills_unleashed, title_plus, worldset) and mp_fill, su_rank, su_dummy
+2. the clients join by fast_join with a character made with level_rework (KMAP_FAST_JOIN_SAVE)
+3. the client made itself a Fire Mage (su_rank options), held key 4 for 1.2 s and let go
+
+Observations:
+
+- regression run (regress2), 2026-11-27 (evidence/dragon-mp-2026-11-25/server-pack-0720-regress2), passed with KMAP_FAST_JOIN_SAVE set (the first regression run had it unset: Ascent refused the seed character and nobody joined): gate 0x94FDDA40 for ascent 0.5.0, draconix 0.2.1, skills_unleashed 0.1.5
+- written 2026-11-09 after the first two-PC play of the pack: the client's log there had `join gate: ... the gate is NOT in force` and `remote does not support channels` (level_rework 0.1.1 of the catalog); runs follow
+- run 1, 2026-11-09 (evidence/pack-mp-2026-11-09/server-pack-0720-run1), passed, with level_rework 0.1.2 and skills_unleashed 0.1.4 built from the repository (the files the release publishes): join gate 0x93306B08 in force on the server, the client and the watcher, both clients accepted; `link: the channels work` on the server and the client; the server took the cast (charge 0.89, radius 9.4) 1.5 s after the link check and its circle made 100 hits on su_dummy's monster, whose hp fell on both clients (111.38, 111.12, 110.85, ...); the watcher drew the cast 23 ms after the server took it; no ERROR line in any of the three logs
+- the clients' character: a --keep run of server-protocol-modded-0720 (client version 1522461076, level_rework alone), its client's Save/characters.db copied to kyubu-mapping/tmp/replay-seed-level-rework/Save/
+- limits: one ability (the Fire Mage: a message each way); the gate-off guard of lib/link (abilities cancelled without channels) is checked only in test_link.cpp, since a replay cannot stage another build of a mod than the build folder's
+- run 2, 2026-11-09 (evidence/su-bystander-2026-11-09/server-pack-0720-run1), passed with skills_unleashed 0.1.5: the server's first circle tick on su_dummy's monster was 2.7 damage with its resistance 2.6 read through cube::Creature::resistance on Server.exe and added (lib/combat hit_through), 43 hits; no ERROR in the three logs
+- native run 3, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-pack-0720-run3), passed with draconix 0.2.1 added and ascent 0.5.0 (KMAP_FAST_JOIN_SAVE: the client save of a kept server-protocol-modded-0720 run): gate 0x94FDDA40 in force on all three games for ascent 0.5.0, draconix 0.2.1 and skills_unleashed 0.1.5; draconix's server and both client sides ready; the Fire Mage cast and its circle as before; no ERROR
+- native run, 2026-11-30, passed with every release mod (armorer 0.3.0, ascent 0.5.0, bossbar 0.3.0, draconix 0.2.1, emtweaks 0.1.5, lovely_options 0.1.0, mod_manager 0.1.4, skills_unleashed 0.1.5, title_plus 0.1.1, worldset 0.1.0): join gate 0xB8B73F96 in force on all three games; no ERROR line
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::abilityDispatchSite`](types/cube_World.md) | the dispatch site runs on the server while a joined client of the whole pack casts the Fire Circle |
+
+## server-pet-twins-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with pet_build_proto
+2. the client: `pet_build_proto:equip 101 1`, then `pet_build_proto:slime 5 1 3` for the pet to fight; the server traces the twins
+
+Observations:
+
+- run 3 (regress2), 2026-11-27 (evidence/dragon-mp-2026-11-25/server-pet-twins-0720-regress2), passed from 60 blocks north: initCompanionEndSite 1, CompanionBehavior 1, gravity start and end 27209 each, targetScanSite 133479, creature_map_erase 3 and dropItem 2 (the slimes died and dropped their loot)
+- regression run, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-pet-twins-0720-regress), failed: at the fast-join start (a lake) draconix's server walker held the pet on the lake bed (ground 80) and it could not reach the slimes on the water (z 84): `cannot get to its target in 20 s` four times, so no slime died and creature_map_erase and dropItem were never called. Run 2 passed before draconix walked pets on the server (the game's own companion killed one in 44 s). The record now starts 60 blocks north on grass, as the other dragon records do; the pet's reach of a target on water is a finding of its own
+- native run 1, 2026-11-27 (evidence/dragon-pet-server-twins-2026-11-27/server-pet-twins-0720-run1), failed on the record: initCompanionEndSite 1, CompanionBehavior 1, gravity start and end 137435 each, targetScanSite 429639 held; the slimes were never made (no gate mod, so `remote does not support channels`), so no map erase and no dropItem; is_pet_race 0 (never asked on a server)
+- native run 2, 2026-11-27 (evidence/dragon-pet-server-twins-2026-11-27/server-pet-twins-0720-run2), passed with draconix's gate: initCompanionEndSite 1 and CompanionBehavior 1 (the server built the client's Dragon pet), gravity start and end 47861 each, targetScanSite 152012, the three slimes made; the pet's hits took slime -3 from 100 to 0 in 43 s on the server, then creature_map_erase (3 calls) and dropItem (1, its loot); is_pet_race, inventory_add, WalkPathBehavior and its push_back 0 (none of them is asked on a server here)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::initCompanionEndSite`](types/cube_World.md) | passed when the server built the joined player's companion |
+| [`cube::CompanionBehavior::CompanionBehavior`](types/cube_CompanionBehavior.md) | called for the joined player's companion |
+| [`cube::World::gravityStartSite`](types/cube_World.md) | passed by the server's creature steps |
+| [`cube::World::gravityEndSite`](types/cube_World.md) | passed by the server's creature steps, as often as the start |
+| [`cube::CombatBehavior::targetScanSite`](types/cube_CombatBehavior.md) | passed by the monsters' target scans |
+| [`creature_map_erase`](creatures.md) | called when the slimes died |
+| [`cube::World::dropItem`](types/cube_World.md) | called for the slimes' loot |
+
 ## server-projectile-packet-0720
 
 - **Build:** Server.exe (`server-0x51EA94D5`)
@@ -4671,6 +7293,7 @@ Observations:
 - fast_join run, 2026-11-08 (evidence/fast-join-2026-11-08/all-run1/server-sniper-0720), passed in 26 s: the clients joined by auto_enter with the seed save's character, no menu clicks
 - run 1 2026-11-08 passed (evidence/sniper-mp-2026-11-08/server-sniper-0720-run1): the server saw the run end done with the bow held (3214 ms), then the client's hold of mouse1 and flew its own arrow: charge 1.00, damage 189.0 (21 x the damage stat 9, the same number the client logged), direction 1.00, -0.02, 0.09 (the game's aim from the ray_hit the client sends), and hit su_dummy's monster 2.0 blocks out for 189.0. The arrow ended at server_range (120 blocks) with no block. No 'dropped a hit' line: the client's own arrow hit did not reach the server (the monster was already hit, or the client sent none), so the receivedHitSite filter is covered by the unit test only, not by the game
 - on_start took 70.5 ms once (the first use installs the received-hit hook inside the World step)
+- bystander run, 2026-11-09 (evidence/su-bystander-2026-11-09/server-sniper-0720-run1), passed with skills_unleashed 0.1.5: the watcher logged `watched summoning of player 1` and `watched arrow of player 1` (the arrow of light taken as the mod's by lib/bow, drawn as an arrow, its release sound and swirl); its 03 frame shows the charge's white particles round the caster; no ERROR, no bow warning in the three logs. The arrow in flight is in no frame
 
 | Confirms | Observed |
 |---|---|
@@ -4719,6 +7342,7 @@ Observations:
 - 10.7 run 1 failed: creature_state was unavailable on both exes, because cube::AppearanceData is a candidate struct (its scale is verified); the loader now judges a field entry by the field's own status. Run 2 passed but one until step had the wrong text (the 'server:' of the log line), so its last steps were skipped
 - fast_join run, 2026-11-08 (evidence/fast-join-2026-11-08/all-run1/server-water-mage-0720), passed in 20 s: the clients joined by auto_enter with the seed save's character, no menu clicks
 - run 1 2026-11-08 (evidence/water-mage-mp-2026-11-08/server-water-mage-0720-run1): the server cast the pulse 1 (rank 3, snare 2.3 s) and snared creature 550301081601 at 3.0 blocks for 2.3 s, the ring ended 'done' after 48 steps and 1006 ms; the client cast its pulse too. The record's own expectation had the wrong specialization number (0, it is 1): fixed, not a game failure
+- bystander run, 2026-11-09 (evidence/su-bystander-2026-11-09/server-water-mage-0720-run1), passed with skills_unleashed 0.1.5: the watcher logged `watched pulse of player 2` at the caster's feet (the ring EMTweaks draws and the cast sound, quieter with distance), then the server's snare as before; no ERROR line
 
 | Confirms | Observed |
 |---|---|
@@ -5222,6 +7846,90 @@ Observations:
 | [`plasma::D3D9Engine.cursor_x`](types/plasma_D3D9Engine.md) | the cursor's client x while it rests on Start Game |
 | [`plasma::D3D9Engine.cursor_y`](types/plasma_D3D9Engine.md) | the cursor's client y while it rests on Start Game |
 
+## structure-demo-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter; mods-examples/structure_demo's structures/cellar.structure.toml loads (grid placement)
+2. the console runs teleport:tp structures structure_demo:cellar (the instances near the player, structure_find), then teleport:tp structure structure_demo:cellar (to a random checked one within 4,096 blocks: beside its box in run 3, in front of its start piece since run 4; the nearest until run 2)
+3. the console runs structure_check_proto:compare structure_demo:cellar: structure_check_proto takes the nearest instance, reads its pieces with structure_layout, works the stamped blocks out again with the loader's structgen sources from the mod's files, and reads each one back with world_block once its zones are loaded; since run 6 it also reads the clearing (terrain.clear) round the start piece, which must be air
+
+Observations:
+
+- run 2 (evidence/structure-demo-game-2026-11-15/run2), passed, no ERROR: teleport:tp structures listed 14 instances of structure_demo:cellar within 4,096 blocks, the nearest checked one anchored at 8398429 8396055 z 195 (1,736 blocks from the spawn); teleport:tp structure moved the player beside its box (x 8398408, y 8396031) to hover and land
+- zone 32806 32797 built it: 12 pieces, 11,531 blocks (the fills and the pieces), 22 of 22 props, 2.04 ms for the zone (stamping 1.78 ms, laying 0 ms: structure_find had laid it); zone 32806 32796 lists it (within its reach) but holds none of its blocks (0 pieces, 0 blocks: the box starts at y 8396037, in zone 32797)
+- structure_check_proto: box 8398383..8398433, 8396037..8396075, 185..203; 12 pieces, 22 props, 12 fills; the 4,443 blocks the pieces stamp all equal the layout (colour and solid type) through world_block on the client's World, 0 differ; the 2,645 cells of the pieces' boxes no voxel writes are all air
+- run 3 (evidence/structure-demo-game-2026-11-15/run3), passed after teleport:tp structure became a random pick: it went to pick 5 of 14 checked, the instance at 8399485 8395888 z 189 (2,760 blocks away); structure_check_proto: 6 pieces, 20 props, 6 fills, 3,291 of 3,291 blocks match, 2,069 open cells all air
+- run 4 (evidence/structure-demo-game-2026-11-15/run4), passed after teleport:tp structure began landing 4 blocks in front of the start piece and skipping failed layouts: 14 checked, 0 failed skipped; the instance at 8400203 8396239 z 158, landed at 8400203 8396231 (the hut's -y side, rotation 0; the box's south middle would have been 15 blocks east); structure_check_proto: 15 pieces, 23 props, 5,261 of 5,261 blocks match, 2,979 open cells all air
+- run 6 (evidence/structure-demo-game-2026-11-15/run6), passed after cellar.structure.toml took terrain.clear = 3 and placement.rise = 4 and structure_check_proto began judging the clearing: still 14 instances within 4,096 blocks; the instance at 8400797 8395234 z 160 (zone 32815 32793: 15 pieces, 15,478 blocks, 22 props, 2.49 ms); 16 fills (15 carves and the clearing), 5,278 of 5,278 piece blocks match, 2,962 open cells all air, the clearing's 1,512 cells outside the pieces all air (run 5 passed the same before the clearing was judged)
+- run 1 failed only because the check's command was named structure_check:compare, which the loader refuses (a command starts with its mod's id); renamed structure_check_proto:compare
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::zoneGeneratedSite`](types/cube_World.md) | 9 calls traced after the world was entered, one per generated zone; the structure was stamped at the site in zone 32806 32797 |
+
+## structure-title-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter; structure_demo's cellar_dungeon.structure.toml (placement vanilla_dungeon, share 1, title "@ Cellar") loads, and the loader detours cube::World::generateDungeon and cube::Speech::regionName
+2. the console runs teleport:tp dungeon 1 (the nearest level 1 dungeon, the castle of zone 32803 32796 in worldgen-cells-0720); the place banner names the site on arrival
+3. the key M opens the world map, whose labels name the sites; the probe traces cube::World::randomName and wstring_assign_cstr (the loader calls both from its detour), with their arguments
+
+Observations:
+
+- run 2 (evidence/structure-title-2026-11-15/run2), passed, no ERROR: the loader installed the generateDungeon and regionName detours; zone 32803 32796 was claimed by structure_demo:cellar_dungeon
+- the loader logged once: zone 32803 32796 titled 'Duralan Cellar' (the game's 'Duralan Castle', name 'Duralan'); the banner and the top-right place name read "Duralan Cellar" (02-landed.png), the world map's label "DURALAN CELLAR" (03-map.png); the game's name of that site was "Duralan Castle" in structure-title-calls-0720
+- 01-banner.png shows the loading screen: the name is built while the zone loads, before the banner shows
+- run 1 ran with the earlier cellName detour, refused as the entries were candidates (a dungeon cell has no name of its own, structure-title-calls-0720)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::Speech::regionName`](types/cube_Speech.md) | the loader's detour (ret 0xC) ran the banner and the map without fault; its title replaced the game's name in both |
+| [`cube::World::randomName`](types/cube_World.md) | called by the loader with the record's seed and race -1, it gave 'Duralan', the name in the game's 'Duralan Castle' |
+| [`wstring_assign_cstr`](ui.md) | the loader assigned 'Duralan Cellar' into the game's built name; the banner and the map drew it |
+
+## structure-title-calls-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter, with structure_demo (its cellar_dungeon claims the dungeon sites; the label entries are candidates, so the loader leaves the names alone)
+2. the probe traces cube::Speech::cellName, its (World*, x, y) overload at 0x4E5C10, cube::Speech::regionName and cube::World::randomName at their first instruction, with five stack arguments
+3. the console runs teleport:tp dungeon 1 (the castle of zone 32803 32796); after landing the key M opens the world map
+4. the inspector reads the castle's record in the World's region 512 512 (World.regions, Region.records index 35: zones x 32 to 39, y 24 to 31 of the region) and compares its fields with the zone
+
+Observations:
+
+- run 2 (evidence/structure-title-2026-11-15/calls-run2), passed, no ERROR: after the teleport the banner read "Duralan Castle"; the map opened by M labelled the site "DURALAN CASTLE" (01-landed.png, 02-map.png of run 1, same world)
+- cube::Speech::cellName ran 1,664 times, every call from the (World*, x, y) overload (return 0x4E5C7A) with x 0x802380, y 0x801C80 (zone 32803 32796, the claimed castle), and never called randomName: a dungeon cell has no name of its own
+- cube::Speech::regionName ran 2,045 times: 1,561 from 0x4E53FE (the banner's landscape name) and 484 from 0x4CAC22 (the world map's area labels, after M); its third argument was the record the inspector read
+- cube::World::randomName: 2,045 calls from 0x4E56D4 inside regionName, ECX the World, arguments (out, 0x642, -1): the record's seed and race -1
+- the inspector read the record at World.regions[512 * 1024 + 512] + Region.records + 35 * 0x68: kind 14, style 0 (castle), seed 1602 (0x642), area_level 1, origin_x 0x80_23800000 and origin_y 0x80_1C800000 (blocks 0x802380, 0x801C80 times 65536: the claimed zone's centre)
+- run 1 (calls-run1) failed only on its expectations' return addresses, written without @ (runtime addresses): the calls were the same
+
+| Confirms | Observed |
+|---|---|
+| [`cube::Speech::regionName`](types/cube_Speech.md) | 2,045 calls from the banner (0x4E53FE) and the map (0x4CAC22) with (out, World, record); it calls randomName with the record's seed |
+| [`cube::World::randomName`](types/cube_World.md) | called from regionName at 0x4E56D4 with ECX the World and (out, record seed 0x642, -1); the name shown was Duralan |
+| [`cube::MissionData.place_category_id`](types/cube_MissionData.md) | 14 in the castle's record of zone 32803 32796 |
+| [`cube::MissionData.seed`](types/cube_MissionData.md) | 1602, the seed randomName got for the castle's name |
+| [`cube::MissionData.style`](types/cube_MissionData.md) | 0 (castle) in the castle's record; the zone's cell has style 0 |
+| [`cube::MissionData.origin_x`](types/cube_MissionData.md) | 0x8023800000: block 0x802380 (zone 32803's centre) times 65536 |
+| [`cube::MissionData.origin_y`](types/cube_MissionData.md) | 0x801C800000: block 0x801C80 (zone 32796's centre) times 65536 |
+| [`cube::MissionData.area_level`](types/cube_MissionData.md) | 1, the castle's level (the zone's cell level 1) |
+
 ## su-armor-compare
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -5513,6 +8221,237 @@ Observations:
 |---|---|
 | [`creature_draw_site`](creatures.md) | the stack argument 9 of draw_creature at [ESP+0x20] (hide mask) set to 0xFFFFFFFF hides the creature; the colour vec4 at [ESP+0x14] alpha only darkens |
 
+## ui-calls-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. ui_calls_proto reads the 26 game nodes, copies the black panel template and the creation screen's Back button, changes the copies, connects a click, makes a widget that draws two lines, and adds two title rows
+2. the input hovers and clicks both rows (the second hides every row), shows them again, clicks the copied button, removes everything, clicks the button again, then adds one row and clicks the loader's Exit
+
+Observations:
+
+- title-run3, 2026-11-29 (evidence/ui-calls-2026-11-29), passed: 37 checks; the screenshots show the added rows, the highlight, the hidden menu and the texts
+- every key resolved; the HUD nodes sit in the templates group at depth 2, the black panel template outside the tree
+- the panel's mesh went from 106 to 166 wide for add_width 60, the template's stayed 106
+- a copy of a hidden node is hidden
+- a click on the loader's Exit row closed the game (lifecycle.shutdown)
+- window.focus was not seen: a headless game is never deactivated
+
+| Confirms | Observed |
+|---|---|
+| [`plasma::Node::clone`](types/plasma_Node.md) | copies of the templates under the start scene, with their widgets |
+| [`plasma::Node::setParent`](types/plasma_Node.md) | a node moved to the last child of its parent |
+| [`plasma::Node::setText`](types/plasma_Node.md) | the copied button read "Probe button" |
+| [`plasma::Widget::setPosition`](types/plasma_Widget.md) | the corner read back as written |
+| [`plasma::Widget::setSize`](types/plasma_Widget.md) | 320 x 90 read back |
+| [`plasma::Widget::getPosition`](types/plasma_Widget.md) | 40, 300 after the write |
+| [`plasma::Widget::getSize`](types/plasma_Widget.md) | as written; the title menu's width for the rows |
+| [`plasma::Widget::getCursor`](types/plasma_Widget.md) | a cursor in the button's frame; the hovered row |
+| [`plasma::Widget::Widget`](types/plasma_Widget.md) | a widget on a new node that the game drew every frame |
+| [`plasma::create_node`](ui.md) | the widget's node, named after the mod |
+| [`operator_new`](core.md) | the widget and the connection the game keeps |
+| [`IntMap::operator[]`](library.md) | the click connection took; a second one was refused by the filled slot |
+| [`plasma::FontEngine::renderText`](types/plasma_FontEngine.md) | both lines seen where asked |
+| [`plasma::FontEngine::getFont`](types/plasma_FontEngine.md) | the font for the widths |
+| [`plasma::ScalableFont::measureText`](types/plasma_ScalableFont.md) | Hello 74.25 at 18, half at 9 |
+| [`plasma::ScalableFont.base_size`](types/plasma_ScalableFont.md) | the widths scale with the size |
+| [`plasma::ScalableFont::drawText`](types/plasma_ScalableFont.md) | the added rows and Exit drawn as the game's rows |
+| [`plasma::Node.shape`](types/plasma_Node.md) | the mesh and text shapes of the copies |
+| [`plasma::Node.transformation`](types/plasma_Node.md) | anchor read and written |
+| [`plasma::Node.widget`](types/plasma_Node.md) | widgets found and clicked |
+| [`plasma::Display.key`](types/plasma_Display.md) | hide and show |
+| [`plasma::Display.visible_values`](types/plasma_Display.md) | hide and show |
+| [`plasma::Transformation`](types/plasma_Transformation.md) | anchor and scale |
+| [`plasma::Transformation.translation_key`](types/plasma_Transformation.md) | anchor |
+| [`plasma::Transformation.translation_values`](types/plasma_Transformation.md) | anchor moved by 10, 6 and the corner with it |
+| [`plasma::Transformation.pivot_key`](types/plasma_Transformation.md) | anchor |
+| [`plasma::Transformation.pivot_values`](types/plasma_Transformation.md) | anchor |
+| [`plasma::Shape`](types/plasma_Shape.md) | its type told texts and meshes apart |
+| [`plasma::Shape.type`](types/plasma_Shape.md) | 2 for the panel's mesh, 3 for the texts |
+| [`plasma::TextShape`](types/plasma_TextShape.md) | the button's text |
+| [`plasma::TextShape.pixel_size`](types/plasma_TextShape.md) | 14 to 20, seen larger |
+| [`plasma::TextShape.stroke`](types/plasma_TextShape.md) | 3 |
+| [`plasma::TextShape.flags`](types/plasma_TextShape.md) | centred |
+| [`plasma::SmoothMeshShape`](types/plasma_SmoothMeshShape.md) | the panel |
+| [`plasma::SmoothMeshShape::vftable`](ui.md) | the panel's mesh holds it |
+| [`plasma::SmoothMeshShape.bounds_min`](types/plasma_SmoothMeshShape.md) | the width measured |
+| [`plasma::SmoothMeshShape.bounds_max`](types/plasma_SmoothMeshShape.md) | the width measured |
+| [`plasma::Widget`](types/plasma_Widget.md) | the widget made |
+| [`plasma::Widget.node`](types/plasma_Widget.md) | the draw's node |
+| [`plasma::Widget.connections`](types/plasma_Widget.md) | the click's connection |
+| [`plasma::Widget::Connection`](types/plasma_Widget_Connection.md) | the game called its one slot at a click |
+| [`plasma::Widget::Connection.enabled_only`](types/plasma_Widget_Connection.md) | 1, and the click arrived |
+| [`plasma::D3D9Engine.fonts`](types/plasma_D3D9Engine.md) | text drawn and measured through it |
+| [`plasma::D3D9Engine.world_view`](types/plasma_D3D9Engine.md) | the identity for a widget at the origin; the lines landed at their window places |
+| [`cube::StartMenuWidget`](types/cube_StartMenuWidget.md) | the title menu |
+| [`cube::StartMenuWidget.hover`](types/cube_StartMenuWidget.md) | 16 and 17 over the added rows, 15 over the loader's Exit, -1 hidden |
+| [`cube::StartMenuWidget.node`](types/cube_StartMenuWidget.md) | the start menu node's widget |
+| [`cube::StartMenuWidget.engine`](types/cube_StartMenuWidget.md) | the menu draws through it |
+| [`cube::StartMenuWidget::draw`](types/cube_StartMenuWidget.md) | its hover over the game's rows kept |
+| [`cube::StartMenuWidget::drawEndSite`](types/cube_StartMenuWidget.md) | the added rows drawn each frame |
+| [`cube::title_label_start_game`](ui.md) | blank while hidden, back after |
+| [`cube::title_label_options`](ui.md) | blank while hidden, back after |
+| [`cube::title_label_exit`](ui.md) | blank with rows added; the game's Exit back after they were removed |
+| [`cube::GameController.quit_requested`](types/cube_GameController.md) | the loader's Exit closed the game |
+| [`cube::GameController::startMenuShownSite`](types/cube_GameController.md) | ui.title_update once a frame with visible true |
+| [`cube::GameController.logo`](types/cube_GameController.md) | the node cubeworld |
+| [`cube::GameController.start_scene`](types/cube_GameController.md) | parent of the copies |
+| [`cube::GameController.start_menu_node`](types/cube_GameController.md) | carries the menu widget |
+| [`cube::GameController.templates`](types/cube_GameController.md) | 86 children, hidden, under root |
+| [`cube::GameController.character_select`](types/cube_GameController.md) | a hidden panel under root |
+| [`cube::GameController.world_select`](types/cube_GameController.md) | a hidden panel under root |
+| [`cube::GameController.world_create`](types/cube_GameController.md) | a hidden panel under root |
+| [`cube::GameController.options_panel`](types/cube_GameController.md) | a blackwidget in the start scene |
+| [`cube::GameController.blackwidget_template`](types/cube_GameController.md) | a blackwidget outside the tree |
+| [`cube::GameController.creation_back_button`](types/cube_GameController.md) | a button with the game's own click |
+| [`cube::GameController.character_name`](types/cube_GameController.md) | the node charactername |
+| [`cube::GameController.server_name`](types/cube_GameController.md) | the node serverName |
+| [`cube::GameController.world_seed`](types/cube_GameController.md) | the node worldSeed |
+| [`cube::GameController.world_name`](types/cube_GameController.md) | the node worldName |
+| [`cube::GameController.life_bar`](types/cube_GameController.md) | the node lifebar |
+| [`cube::GameController.land_name`](types/cube_GameController.md) | the node landname |
+| [`cube::GameController.minimap`](types/cube_GameController.md) | the node minimap |
+| [`cube::GameController.riding_bar`](types/cube_GameController.md) | the node ridingbar |
+| [`cube::GameController.landscape`](types/cube_GameController.md) | the node landscape |
+| [`cube::GameController.info`](types/cube_GameController.md) | the node info |
+| [`cube::GameController.quest_tag`](types/cube_GameController.md) | the node questtag |
+| [`cube::GameController.small_quest_tag`](types/cube_GameController.md) | the node smallquesttag |
+| [`cube::GameController.crosshair`](types/cube_GameController.md) | the node crosshair |
+| [`cube::GameController.text_fx`](types/cube_GameController.md) | the node textFX |
+| [`cube::GameController.wait`](types/cube_GameController.md) | the node wait |
+| [`cube::GameController.picroma`](types/cube_GameController.md) | the node picroma |
+
+## ui-calls-world-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-29
+
+Steps:
+
+1. native replay with auto_enter: ui_world_proto reads the world list's cards at ui.world_list_built, makes a widget on one, and in the world copies the life bar, moves it, lengthens it, changes a text, halves its fill and draws a line under it
+
+Observations:
+
+- world-run3, 2026-11-29 (evidence/ui-calls-2026-11-29), passed: 21 checks; copy.png shows the longer half-filled copy, its class text and the line
+- updateWorldList called twice more: the game freed the old cards with the mod's widget and clicked button on them, the widget's handle ended, no fault
+- the first world list is built by the controller's constructor, before cube::game_controller is stored: the loader hands the controller to the calls for the event
+- the life bar has no child named "name": setting it changes nothing
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::updateWorldListEndSite`](types/cube_GameController.md) | ui.world_list_built with two cards |
+| [`cube::GameController.world_rows`](types/cube_GameController.md) | two card nodes named blackwidget |
+| [`cube::WorldPreviewWidget::draw`](types/cube_WorldPreviewWidget.md) | told each card's preview widget apart |
+| [`cube::WorldPreviewWidget`](types/cube_WorldPreviewWidget.md) | the card's preview |
+| [`cube::WorldPreviewWidget.world_info`](types/cube_WorldPreviewWidget.md) | testworld on its card, null on New world |
+| [`cube::WorldInfo.name`](types/cube_WorldInfo.md) | testworld |
+| [`plasma::Node::setChildText`](types/plasma_Node.md) | the copy's class text read "Probe class" |
+| [`plasma::Transformation.deformation_key`](types/plasma_Transformation.md) | the fill's scale |
+| [`plasma::Transformation.deformation_values`](types/plasma_Transformation.md) | the fill halved, the source bar unchanged |
+| [`cube::GameController.life_bar`](types/cube_GameController.md) | the player's bar, copied |
+
+## unknown-consumable-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-21
+
+Steps:
+
+1. Native replay: mods-dev/auto_enter entered the saved world as Tester; give_item put type 1 sub_type 65, 64, 64 and 10 (level 1) into the bags
+
+Observations:
+
+- the fourth run passed (evidence/dragon-pet-mapping-2026-11-21/unknown-consumable-0720): give_item put type 1 sub_type 65, 64, 64 and 10 (level 1) into the bags with no mod hook; they landed in slots 1, 2 (count 2: the two 64 stack) and 3 of the consumable bag
+- 01-bags.png: every unknown sub_type is drawn with the same purple mushroom model (the default model slot, 0x34B, read from ModelLoader::itemModel's consumable function at 0x4EC370: sub_types above 9 all give it)
+- 02 to 04 (tooltips): the name line reads only "+1", the box shows POWER 1 and the same mushroom, and no "HP +" line (the life potion's tooltip, 05, reads "LIFE POTION +1", "POWER 1", "HP +200"); item_heal returns 0 for a sub_type outside 1 to 9 (read from 0x4C6E10)
+- item_name's consumable branch asks the key lookup 0x59FBF0, which finds no (1, sub_type) entry in the map at World+0x800134 and returns an empty key; the empty name is why the box reads "+1"
+- use: the Q key took the five Life Potions first, then the sixth press used the sub_type 65 item: the stack was emptied, the action item at Creature+0x1E8 copied it (type 1, sub_type 65), current_mode went to 81 (eat), the game went on to the end of the run with no crash, and the quick-item box showed the next unknown item (06-after-use.png)
+- item_value reads only the type for a consumable (sub_type independent, read from 0x4C76E0); a shop sale was not probed
+- not probed: the bag click and ring-menu use paths, dropping and picking up (task 2.4), selling; sub_types above 65 other than 64, 65 and 10 are not tried, but no code in the five functions read treats 10 and 64 differently
+
+| Confirms | Observed |
+|---|---|
+| [`item_heal`](items.md) | a type 1 item with sub_type 10, 64 or 65 gets no "HP +" line in its tooltip and the eat mode heals nothing extra; the function returns 0 outside sub_types 1 to 9 |
+| [`item_name`](items.md) | with no mod hook a type 1 item with an unknown sub_type is named "+1": the base name is empty |
+
+## unknown-consumable-reload-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-21
+
+Steps:
+
+1. Native replay from the kept sandbox of unknown-consumable-0720: auto_enter loaded the saved character Tester; no item was given
+
+Observations:
+
+- run passed (evidence/dragon-pet-mapping-2026-11-21/unknown-consumable-reload-0720): started from the kept sandbox of unknown-consumable-0720 with no give; the saved character's bags held the type 1 sub_type 64 stack (count 2) and the sub_type 10 item (count 1), and the emptied slots were still empty, so a save and load keeps an unknown consumable sub_type
+- the Q key used the sub_type 64 item after the load: its count went from 2 to 1 (02-after-use.png)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::Creature.inventory`](types/cube_Creature.md) | the bags saved with the character keep a type 1 item with an unknown sub_type (64, 10) and its stack count across a save and load |
+
+## unseen-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-23
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld, max hp x10000 and hp 20000, five GREEN_SLIMEs put in front of the player
+2. windows of game time, each logged by the mod: control (nothing), erase + cut, erase only, release, erase + cut while the player swings (hold mouse1)
+
+Observations:
+
+- run 1, 2026-11-23 (evidence/dragon-pet-unseen-2026-11-23/unseen-run1), passed: all five hooks installed by name, creature_map_erase and creature_map_slot resolved; five slimes stood 1.7 to 3.7 blocks from the player in every window
+- control (nothing written), 12.0 s: 130 hits on the player; the player was a scan candidate 2107 times
+- erase + cut, 12.0 s: 2 hits, both in the window's first step (an attack already under way: the log shows `its threat for the player none, its top id 0` for them); the erase found 5 entries in that first step and 0 in the other steps; the cut skipped 3607 of 3607 passes with the player as candidate; every slime read top id 0, top value 0.00 and no entry for the player in each second's report, and stood 1.7 to 3.7 blocks away without a hit for 12 s
+- erase only, 8.0 s (no cut): 77 hits, and the erase found 888 entries: the first-target scan put the entry back about every step and the slime hit at once, so the erase alone does not hide the player
+- release, 10.0 s: 105 hits, entries back (none found by the erase, which was off): the monsters pick the player up again within a second, from the scan, so the game's own targeting works after the flag goes
+- erase + cut while the player swung a sword (hold mouse1 5 s), 8.0 s: 11 hits by the player on the slimes, 1 hit on the player (in the first step, a stale one: its top id read 0 and its entry none), the erase found 32 entries: applyHit puts the attacker into the victim's map, and the next World step's erase removes it; no slime kept or acted on it in between. With the recipe off again (`w-after`, 8.0 s) there were 93 hits
+- nothing was written to any map, so the 0.01 the ninja probe saw come back was never created. Read in Infinite-Cubes, not seen in the exe: the World's step lowers each entry of a monster's map by the elapsed time and sets a living target's entry to at least 0.01, which is why a written -1 comes back and an erased entry does not
+- limits: Cube.exe only (the server's twins of both sites exist and the Ninja's server probe saw the scan skip there, nothing was erased on Server.exe); GREEN_SLIME monsters, no ranged or boss creature; the player swung a sword and no shot was in the air; the shots show the player but no slime (look is not judged)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::CombatBehavior::targetScanSite`](types/cube_CombatBehavior.md) | EBX was the player in 3607 passes of the erase + cut window, all skipped; no slime put the player in its map again in 12 s, and without the cut (erase only) the scan put it back 888 times in 8 s |
+| [`creature_map_erase`](creatures.md) | called on the nodes of five slimes' threat maps (+0x13A4) from the World step, 925 entries over three windows (5, 888, 32) with no fault: the entry was gone at the next read (top id 0, no entry) and the map stayed valid (the slimes took the player again when it stopped) |
+| [`cube::Creature::topThreat`](types/cube_Creature.md) | a map without the player's entry gives no target: top id 0, top value 0.00 for each slime, and they hit nothing for 12 s; with the entry back (release) the player was the top id again within a second |
+
+## use-item-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-21
+
+Steps:
+
+1. Native replay (fast_replay.sh, 35 s): mods-dev/auto_enter entered the saved world testworld as Tester (level 1); the script traced useItem (0x4A2780) and watched current_mode
+2. The seed's bag 1 holds 5 Life Potions in slot 0 (type 1, sub_type 1); the console command give_item:give 1 0 1, twice, put 2 cookies (type 1, sub_type 0) in slot 1
+3. Key Q (the quick item) was held for 0.3 s seven times: five uses took the potions, the sixth a cookie, and before the seventh the script set the player's stun_time to 60000
+
+Observations:
+
+- run 3 passed, 42 of 42 (evidence/dragon-pet-mapping-2026-11-21/use-item-0720): every call returned to 0x49213B, the instruction after the call at 0x492136 in update, so key Q is a caller and calls the function once per press
+- the potion stack counted 5, 4, 3, 2, 1 after each use and 0 after the fifth, when its slot was cleared (type 0, sub_type 0); the count drops by one inside the call
+- a potion use set current_mode to 80 (drink) and copied the item to Creature+0x1E8 (type 1, sub_type 1); the cookie use set it to 81 (eat) and copied type 1, sub_type 0; the stack went from 2 to 1
+- with stun_time 60000 the function was still called (7 calls) and nothing changed: the cookie stack stayed at 1, so the stun test is inside it
+- earlier runs of the same record: the first cookie given at level 2 landed in its own slot (level is part of the stack key, and a consumable's level is not its count), and the game's quick item is the first usable slot in bag order, here the seed's potions
+- not probed: the bag click (0x47D72B) and the ring menu (0x497E76) callers and the bomb branch (sub_type 7) are read from the code only
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::useItem`](types/cube_GameController.md) | called from the Q site once per press; takes one from the stack, clears an emptied slot, starts mode 80 (potion) or 81 (cookie), copies the item to Creature+0x1E8, and a stunned player still calls it with no effect |
+
 ## vc110-layouts
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -5589,6 +8528,280 @@ Observations:
 | Confirms | Observed |
 |---|---|
 | [`cube::World::abilityDispatchSite`](types/cube_World.md) | the dispatch site runs on the server while a joined client's Uppercut runs and a second client watches it |
+
+## watch-dragon-den-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a late watcher, all with emtweaks and draconix
+2. the client: `den list`, `den visit 0 room`; then the watcher joins and does the same
+
+Observations:
+
+- native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-den-0720-run1), passed: all three games logged the same per-zone counts; the server queued and made one dragon (red, level 23); the client and the late watcher both put the body on id -1 and listed 143 coins; no second dragon
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-egg-drop-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto
+2. both players 60 blocks north (the start is at a lake); `dragon egg 1`, `only bite`, `spawn red 1 wake 1`, the client next to it; `hurt 200`; both clients wait for the egg on their ground (`dragon ground`); the client stands on it and presses E; the watcher waits for none
+
+Observations:
+
+- run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-egg-drop-0720-run1): one roll on the server for the one dragon (0.825 against 1.00), one egg dropped; the client's World held it 8.2 blocks off and the watcher's 9.8 (`dragon ground`, the zone's ground items, cube::Zone+0x30); the client took it with E (bags 0 -> 1) and both Worlds then held none; the watcher's bags were untouched (its shots face away from the egg)
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-egg-race-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto
+2. both players 60 blocks north; `dragon egg 1`, `only bite`, `spawn red 1 wake 1`; `hurt 200`; both stand on the egg (`dragon tp to 0`) and press E in turn, five times each
+
+Observations:
+
+- run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-egg-race-0720-run1): one roll, one egg; both clients' Worlds held it (8.3 and 9.9 blocks off), both players stood on it and pressed E in turn; the client's first press took it (bags 0 -> 1), the watcher's five presses got nothing, no one had two, and both Worlds then held none. The presses are a second apart (the harness sends one key step at a time), so a press in the very same frame is left to the hand check
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-fight-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a late watcher, all with emtweaks and draconix
+2. the client asks for the dragon; the watcher walks in, then the client; `only bite`, `only leap`, `only flame`; the watcher quits; the client leaves
+
+Observations:
+
+- native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-fight-0720-run1), passed: it woke when the watcher walked in (target 2, the client 30 blocks off) and bit the watcher only; with both near, the slam (2 players within 11 blocks) and the flame hit both, and both clients played leap_jump and flame and took the knock and stun
+- run 1: after `quit watcher` the hits on player 2 stopped and the dragon's first bite on the client came 3 s later; when the client went 450 blocks off the game despawned the dragon (`dragon gone`); no ERROR, nobody died
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-hatch-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto
+2. both players 60 blocks north; the client equips a collie and places a red egg (`dragon egg use red`); the watcher hits it 5 times for 30 (`hitboss -2 30` on the watcher's console)
+
+Observations:
+
+- run 2 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-hatch-0720-run2): the client placed egg -2 and both clients put its red body on; the watcher's five hits broke it, `hatches: hitter 2, placer 1 -> pet for 2` (the client was player 1, the watcher 2); only the watcher's client equipped the red pet (-> 0), the client's collie and bags stayed; both clients put the body on the hatched pet -3 and played the hatch, then idle
+- run 1: the same, but the server named the placer by the player nearest the egg (both stood on one spot: the watcher); the placer is now the placing connection's player (creature id + 1); the record's player ids came out of its expectations, as which game joins first decides them
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-late-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a late watcher, all with emtweaks and draconix
+2. the client: `dragon spawn red 1`, `only flame`, walks in; the watcher joins while it fights, then `only leap`
+
+Observations:
+
+- native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-late-0720-run1), passed: the watcher joined while the dragon fought the client, put the body on id -1 from the announcement and played the clip of the moment (idle, seq 4, between two flames), then flame and leap_jump with the client and its landing ring; when the leap took the dragon out of its view and back, the body went on again
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-late-pet-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a late watcher, all with emtweaks, draconix and pet_build_proto
+2. the client 60 blocks north equips a level 50 black Dragon pet; the watcher joins and comes 60 blocks north too; the client moves 40 blocks (`far tp`)
+
+Observations:
+
+- run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-late-pet-0720-run1): the watcher joined after the client's pet was level 50; its first and only body on the pet was the level 50 one (#1, tier 5, scale 0.0421, hp 875.7, as on the client), and it saw the pet gallop after its owner (pet_gallop at 12.3 to 12.6 blocks a second)
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-leave-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto
+2. both players 60 blocks north at level 40 (the client healed to full); the watcher equips a level 30 red Dragon pet; the client asks for a level 1 dragon (`only bite`, `wake 1`) and stays 30 blocks off; the watcher walks in (`dragon tp to 3`); the watcher quits; the boss comes to the client; the watcher joins again
+
+Observations:
+
+- regression run 2 (regress2), 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-leave-0720-regress2), passed: the pet waited for its owner, and on the rejoin the server built the companion again under the same id -1, its owner back; both clients drew it
+- regression run, 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-leave-0720-regress): the same up to the rejoin; then the server built a new pet -3 for the returning owner and dropped -1 (run 2 had given -1 back): which one happens is the game's, so the record now takes any id. The new pet appeared at z 41, 82 blocks from its owner (built before the owner's position came), took off and was beside its owner 11 s later
+- run 2 (2026-11-27, evidence/dragon-mp-2026-11-25/watch-dragon-leave-0720-run2): all of it happened: the boss bit the watcher (player 1) and its pet; after the quit the server logged pet -1 waiting for owner 1, the boss's next bite was on the client (player 2, healed to 1032.9); the client still drew the pet (`pets away`: pet -1 of 1, idle); the watcher joined again as player 1, the server logged its owner back, the watcher put the body on pet -1 again and the client read it beside its owner. The record failed only on its own reject of `left this World`, which the client logged 0.8 s before its shutdown, as the replay closed the games; the reject is gone
+- run 1 (2026-11-27, evidence/dragon-mp-2026-11-25/watch-dragon-leave-0720-run1) failed on the record: the boss bit the watcher, and after the quit walked 41 blocks to the client and bit it (to 0 hp: the client was level 1); the record waited for the client to lose the watcher's pet, but the pet stayed on the server and the client until the end (9 min). That is the game's rule (a pet never despawns; a returning owner takes it back), so the record now checks that the pet waits and comes back, and the client is level 40 with full hp
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 3 calls: the client, the watcher, the watcher again |
+
+## watch-dragon-pet-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto
+2. both players 60 blocks north; the client equips a black Dragon pet (101 1, material 1), the watcher a red one (material 0); the client moves 40 blocks (`far tp`), its pet is killed (`root killhit`) and comes back; levels 10, 50, 100; a collie and back
+
+Observations:
+
+- run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-pet-0720-run1): both clients put the black body on the client's pet -1 and the red on the watcher's -2, never the other way; the watcher logged the client's pet in pet_gallop after its owner (6 to 7 blocks a second), its body back after its death (#2), and the same scales as the client at each level (1: 0.0158, 10: 0.0211, 50: 0.0421, 100: 0.0685, detailed); on the swap to a collie the watcher took the body off, and on the swap back put the detailed body on again (#1)
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-pet-fight-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto
+2. both players 60 blocks north at level 40 with a level 30 Dragon pet (the client's black, the watcher's red); the watcher spawns and fights a slime; the watcher moves 3 west and 5 north (next to where the client's slime stands); the client spawns and fights a slime
+
+Observations:
+
+- run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-pet-fight-0720-run1): (a) the watcher's slime: only the watcher's pet -2 attacked it (flame from 6.7 blocks, then bite), and the client logged -2's flame and bite; (b) the client's slime: only the client's pet -1 attacked; (c) the watcher stood 1 block south of that slime, on the pet's line: every flame tick and the bite counted 1 enemy (the slime), the server logged no hit on a player or a pet, the watcher's hp read 265.0 before and after, and the watcher played -1's flame and bite clips and their sounds (inhale, flame, lunge, chomp)
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-ride-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto
+2. both players 60 blocks north; the client equips a level 50 black Dragon pet and rides it; W; Space for 3 s (a climb in place); `ride off` in the air
+
+Observations:
+
+- run 2 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-ride-0720-run2): the watcher played the client's pet's climb (pet z 91.5, rider 91.1) and hover (108.7, 108.3) and read it in the air at z 110.9 under its rider at 110.5 (`dragon pets`); `ride off` at 109.3 ended the flight in the air, the server dropped the pet from 109.6 to the ground at 89.0 and logged it down; the watcher then read it at z 90.5, its rider at 90.1, clip idle
+- run 1 (2026-11-27) passed, before the record read the pet's height on the watcher (evidence/dragon-mp-2026-11-25/watch-dragon-ride-0720-run1): the server saw its owner ride it (walk, then the flight clips climb and hover); the watcher played climb with the pet at z 91.5 and its rider at 91.1, then hover at 108.6 and 108.2; `ride off` at z 109.3 ended the flight in the air on the client, the server saw its owner get off after 6.7 s and walked the pet on from the ground at 89.0. The record's wait for that walk matched the first one, before the ride, so the fall and the watcher's view of it are now read: `falls from`, `is down from its drop` and `dragon pets` on the watcher
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-ride-swap-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-27
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto
+2. both players 60 blocks north; the watcher equips a level 50 black Dragon pet and rides it; the watcher's W, Space for 3 s (a climb in place), R in the air
+
+Observations:
+
+- run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-ride-swap-0720-run1): the watcher rode its level 50 black pet with its own keys (the server: its owner rides it, gait walk, flight clips climb, hover, land, idle), took off with Space, and R in the air brought it down to land before the rider got off; the client put the body on at level 50 (scale 0.0421) and played climb (pet z 91.7, rider 91.3), hover (108.9, 108.4) and land (90.5, 90.1). The server's ridden walk read 0.44 blocks a second (S9: 1.75), the first sample of a 2 s W
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-spawn-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-25
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a late watcher, all with emtweaks and draconix
+2. the client spawned a red dragon; the watcher joined, saw it, saw it walk, quit and joined again
+
+Observations:
+
+- recorded 2026-11-25, not yet run: the spawn on Server.exe is still unmapped (server-dragon-spawn-0720 run 2: -5)
+- native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-spawn-0720-run1), passed, after boss 6.2 (state, circles and the spawn's announcement go to every client): 3 joins. The watcher joined after the spawn and heard of dragon -1 from the server's announcement (draconix:spawned to every client each second), put the red body on and played sleep from 9091 ms, then walk and idle within 25 ms of the client; after `quit watcher` and `join watcher` it put the body on again (idle, seq 1). The shots miss the dragon: the watcher's `tp 0 60` ran before its player was placed (z 30), and 03 is PLEASE WAIT
+- native run 2, 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-spawn-0720-run2), passed the same way (sleep from 8831 ms, walk and idle). The record now waits for the watcher's `player in the world` before its tp and its last shot; the shots still miss: that line came at z 0.2 (the mod logs any z other than 0, which a joined player passes on its way down before the server places it), so 02 is under water, and 03 is still PLEASE WAIT 1 s after the line. The logs are the verdict; better pictures need a firmer `player in the world` (ground under the player)
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 3 calls: the client, the watcher's late join and its join after the quit |
+
+## watch-join-quit-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-25
+
+Steps:
+
+1. native replay: Server.exe, a fast-joined client and a late watcher (watcher_join = "late"), all with emtweaks
+2. the watcher joined, walked (hold w), quit, and joined again; the server's join branch was traced
+
+Observations:
+
+- native run 1, 2026-11-25 (evidence/dragon-mp-2026-11-25/watch-join-quit-0720), passed: 3 joins on the server; the watcher got its W and space presses (headless input vk 0x57, 0x20 in its log); watcher.log holds session-1.log and the second game; no ERROR on any game
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 3 calls: the client's join, the watcher's late join and its join after the quit |
 
 ## weapon-swap
 
@@ -5716,6 +8929,135 @@ Observations:
 | [`cube::Field.size`](types/cube_Field.md) | the server's world_block gave the same blocks as Server.exe's getBlock (22032, 0 differ) and as the joined client's world_block (81 tops equal) |
 | [`cube::Block.type`](types/cube_Block.md) | the server's world_block gave the same blocks as Server.exe's getBlock (22032, 0 differ) and as the joined client's world_block (81 tops equal) |
 | [`cube::World::getBlock`](types/cube_World.md) | the server's world_block gave the same blocks as Server.exe's getBlock (22032, 0 differ) and as the joined client's world_block (81 tops equal) |
+
+## world-card-draw-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.2
+- **Date:** 2026-11-25
+
+Steps:
+
+1. Built mods-dev/world_card_proto 0.1.0 (ninja world_card_proto); replayed natively in a kept sandbox with six saved worlds, setup menu: Start Game, the character's Select, then the world list
+2. Read the log lines the mod writes for each distinct card (name, seed, size, the engine transform, the origin two ways) and the screenshots of the list at rest and after scrolling it
+
+Observations:
+
+- the hook on the entry of cube::WorldPreviewWidget::draw (0x605AE0, by RVA, so it survives the exe's relocation) ran once per card per frame: about 6 world cards and 1 'New world' card per frame (draws 6146, cards 5268, new-world cards 878 in one reading), with this = the widget and the WorldInfo at this+0x160 (null for the 'New world' card); the six saved worlds were seen as six distinct WorldInfo (name at +0x8 as an MSVC std::string, seed int32 at +0x20)
+- the card's frame is the engine's current transform (D3D9Engine+0x224, row-vector, 1:1 pixels at 1024 x 768): m0 = m5 = 1, origin (212, y), and plasma::Widget::getCursor gives the same origin (engine cursor minus the widget-frame cursor) to the pixel; getSizeWidth/Height gave 600 x 220 for every card; the cards are 230 px apart; while the list slid in from y 46 to y 10 the drawn frames followed it with no lag
+- quads drawn at the entry with DrawPrimitiveUP (XYZRHW\|DIFFUSE, alpha blended, the device from the global d3d9_device, states saved and restored) lie over the game's panel and under the game's thumbnail, name, explored area and seed: the coloured 3 px frame, left stripe, glow, particles, pennant and pixel icon all showed, the text stayed on top and unharmed; the glow's left edge is a hard line because it fades only downwards
+- the game's own text from there needs the bracket FontEngine::renderText makes: engine vtable +0x40 (begin text drawing) and +0x44 (end), argument 0; without it getFont and drawText ran and nothing was drawn (runs 1 to 8); with it the tier name drew centred on the pennant with the game's font, outlined for Hard and Treacherous
+- the 1024 x 768 window puts the 'Multiplayer Worlds...' button over the right end of the first card (it is placed from the window's right edge), and a pennant 66 px from the card's right edge reaches under it; the pennant is cosmetic and the button's clicks are unaffected, but a final layout should keep clear of the button at 1024 wide
+- not exercised: the list did not scroll to a wheel in the headless replay (wheel down 15 at the list), so a real scroll was not seen, only the slide-in; the 'Multiplayer Worlds' list (online_ worlds) was not opened; no thumbnails or state of the game's own drawing were altered (the 3D preview model drew as before)
+
+| Confirms | Observed |
+|---|---|
+| [`plasma::Widget::getCursor`](types/plasma_Widget.md) | engine cursor minus its result gave the card's origin, equal to the engine transform's translation to 0.1 px, for all six cards |
+| [`plasma::FontEngine::getFont`](types/plasma_FontEngine.md) | returned a font for the wide string resource1.dat (pointer form, 13 characters) from inside the widget's draw |
+| [`plasma::ScalableFont::drawText`](types/plasma_ScalableFont.md) | drew the tier name on the pennant (size 11, outline 3 then fill, flag 1) when called between the engine's text-drawing begin and end calls; nothing showed without them |
+| [`d3d9_device`](rendering.md) | the global held the live device: DrawPrimitiveUP with the saved and restored states drew quads in each card, and the game's own drawing after them was unaffected |
+
+## world-card-plasma-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.2
+- **Date:** 2026-11-25
+
+Steps:
+
+1. Built mods-dev/world_card_proto 0.2.0 (ninja world_card_proto); replayed natively in a kept sandbox with six saved worlds: Start Game, the character's Select, then the world list
+2. Read the mod's log (cards decorated at the list's end, first draw), the node tree of the first card (world_card_proto:tree) and screenshots of the list
+
+Observations:
+
+- the hook at cube::GameController::updateWorldListEndSite ran once at start-up with the six saved worlds' cards in world_rows (each a blackwidget clone whose last child is the cube::WorldPreviewWidget node): the mod made a node there with plasma::create_node, a plasma::Widget on the game's operator new and constructor, and its own copy of the widget vtable with draw (slot 1) and the deleting destructor (slot 0) replaced; the engine then called that draw once per card per frame (2220 to 2300 draws by the tree dump)
+- a node appended to the card with an identity transformation draws in the template's frame (the card's mesh lies at -253 to -147 and is deformed to 600 x 220 by the card's widget): the first run's pennant landed 250 px right and down. Attached with plasma::set_node_widget(card's own name, widget, fit), as updateWorldList attaches the preview, the draw's transform is the card's frame, 1:1 px from its top left; plasma::Node::setParent(preview, card) then put the preview back last, so the flair is drawn after the panel and under the thumbnail and the text
+- the card's nodes: the card (blackwidget, a plasma::SmoothMeshShape of 106 px in the template, its own Display) is the black outline; its child Shape (100 px, the template's mesh and Display, shared with every panel) is a dark fill with a light stroke, the 3 px edge that shows. Setting the card's Display fill to a colour changed nothing visible (it multiplies black)
+- the edge in a tier's colour: the Shape node's mesh cloned (virtual 13), set with plasma::Node::setShape, its strokeColors attribute (found by its name; values 0x28 after it, changed flag 0x24 after it) multiplied by the colour and attributesChanged(1) called: the six cards' edges drew purple, light grey and red with their stepped corners, symmetric, the dark fill unchanged, and the Back and Multiplayer Worlds panels stayed white
+- the flair: an elliptic gradient with a transparent outer ring (no hard line anywhere), the plate behind the thumbnail, the embers, motes and twinkles, and the light sweep (seen crossing the Treacherous card with the clock held at 0 s and the Hard card at 2 s, world_card_proto:time) are clipped inside the edge with a scissor rectangle within the engine's own; the pennant overhangs the top edge; the tier name is drawn with plasma::FontEngine::renderText, which needs no other call around it
+- a list rebuild (the Multiplayer Worlds button and back, run 7): updateWorldList destroyed the cards and the engine freed the mod's six widgets through their vtable slot 0 (the mod's, which calls the game's deleting destructor), then the hook decorated the one online_ world's card, and on the way back freed it and decorated the six again (built 13, freed 7, live 6); the game went on drawing, nothing faulted. The New world card stays vanilla
+- not exercised: a real scroll; a world created or deleted (the same rebuild); the 1024 px window still puts the Multiplayer Worlds button over the first card's pennant
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::updateWorldListEndSite`](types/cube_GameController.md) | a mid hook there ran once at start-up with edi the controller and the six cards in world_rows |
+| [`plasma::set_node_widget`](ui.md) | attaching the mod's widget to the card by the card's name fitted it to the card: its draw got the card's frame |
+| [`plasma::Node::setShape`](types/plasma_Node.md) | gave the card's Shape node its own mesh copy; recoloured strokes showed on that card only |
+| [`plasma::FontEngine::renderText`](types/plasma_FontEngine.md) | drew the tier name (outline pass, then fill) from a widget's draw with no other call around it |
+| [`cube::GameController::updateWorldList`](types/cube_GameController.md) | rebuilt the cards at each Multiplayer Worlds toggle, freeing the old cards' nodes, shapes and widgets |
+| [`plasma::Widget::Widget`](types/plasma_Widget.md) | on 0x16C bytes from operator_new: registered the widget and set it as the node's widget; the engine drew it |
+
+## world-created-event-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-28
+
+Steps:
+
+1. Made a character, opened the creation screen's Settings window, switched the first row on, pressed OK and Create World.
+
+Observations:
+
+- not run: on 2026-11-28 the headless game showed no frame, also with the previous loader build
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::worldCreatedSite`](types/cube_GameController.md) | lifecycle.world_created arrived once with the typed name |
+| [`cube::GameController.worlds`](types/cube_GameController.md) | its first entry is the new world |
+| [`cube::GameController.selected_world`](types/cube_GameController.md) | the loader read the new world's name through it |
+| [`cube::WorldInfo.name`](types/cube_WorldInfo.md) | testworld, 9 characters |
+
+## world-drop-item
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.5
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world; the console command world_drop_proto:drop 1 0 2 ran
+2. The client side called world_drop_item and was refused; the server side called it from a channel handler (outside a step) and was refused, then from sim.world_step into an unloaded zone (refused) and two blocks east of the player (dropped)
+3. key E picked the item up: the consumable bag's slot 1 went from empty to one cookie (type 1, sub_type 0)
+
+Observations:
+
+- passed 3 runs of 3 (evidence/dragon-pet-mapping-2026-11-21/world-drop-item, 40 s each): the client side's world_drop_item was refused ('server-only'), the server side's call from a channel handler was refused ('not inside a World step'), a drop 4000 blocks east was refused ('the zone 32816, 32800 is not loaded'), and the drop at the player's place was accepted from sim.world_step
+- the player's own zone 32800, 32800 was reported not loaded at the first step after the command (1.4 s after the script's ready) and accepted at the fourth step (30 ms later): right after the world is entered the zone is still streaming in, so a caller must treat KY_E_NOT_FOUND as 'try again next step'; two earlier runs without a retry failed on exactly that
+- key E picked the cookie up: the consumable bag's slot 1 went from empty (count 0) to one cookie (type 1, sub_type 0), after the seed's five potions in slot 0
+- not probed: a drop seen by a joined client, the save of the zone, the first moment the item can be picked up (the 2 s wait is longer than dropTime)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::dropItem`](types/cube_World.md) | the loader's world_drop_item called it inside the World step with the step's changed-zone set, for a loaded zone only, and key E picked the item up |
+
+## world-drop-item-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-22
+
+Steps:
+
+1. Native replay: auto_enter entered the saved world; give_item put a cookie (1/0) and the unknown consumable (1/64) into the bags
+2. drop_item_proto:drop queued World::dropItem; at the next worldStepSite the mod called it with a copy of the item, 2 blocks east, and logged the zone's item vector and the changed-zone set before and after
+3. key E picked the item up; the bag count went from 1 to 2 (the drop copies, it does not take from the bag)
+
+Observations:
+
+- run 5 passed (evidence/dragon-pet-mapping-2026-11-21/world-drop-item-0720, 61 s): drop_item_proto:drop copied a cookie (1/0) and the unknown consumable (1/64) out of the bags and called World::dropItem from the mid-hook cube::World::worldStepSite, with the step's own changed-zone set at EBP-0x2BE8 and the World from [EBP-0x2B18] (equal to GameController+0x2E4)
+- convention: thiscall, ECX the World, five stack arguments, ret 0x14: the item (a pointer to the 0x118-byte ItemData), the position (a pointer to three int64, 65,536 to the block), the rotation (float, replaced by a random one: asked 45, got 351.8 and 310.3), the scale (float, 1.0 gave 0.0714 = 1/14) and the std::set<cube::Zone*>* of changed zones
+- the position: the player's z was 215.08, the item landed at 214.0 on the block column two blocks east (the function lowers z until the block is solid and adds one); no check that the area is free; dropItem returns at once for a zone that is not loaded
+- the zone: cube::World::getZone(zx, zy) gave the zone, its item vector at Zone+0x30 grew from 2952 to 3280 bytes, so a cube::Zone::ZoneItem is 0x148 bytes (item 0x118, three int64 position 0x118, rotation 0x130, scale 0x134, flags 0x138, dropTime 0x13C, hiddenTime 0x140, dropDay 0x144); the new element was the last one
+- dropTime was 511 and 616 straight after the drop (500 to 799 in the code) and 0 in the next listing seven seconds later, so it counts down in milliseconds; dropDay was 0 (World+0x800160, the world day); the generated items of the zone have dropTime 0, dropDay -1, flags 2 and scale 0.1
+- the set: empty (size 0) before the call and size 1 after, so dropItem inserts the zone into it. The game's own loop over that set (it marks the zone modified for the save and queues the item list for the clients) was not found in Cube.exe's World::update and not probed: it is read from Infinite-Cubes (World::update ends with it) and is why a mod's drop must use the step's set, not a set of its own
+- pickup: with the item two blocks away and the camera not on it, key E (hold 0.3 s) took it: the bag count went from 1 to 2 for both items (the drop copies; the mod did not take the item out of the bag), the zone's vector went back to 2952 bytes, the game said YOU RECEIVE COOKIE +1 and the pick-up box showed the item (01, 02); the unknown consumable 1/64 behaves the same as a cookie
+- callers (static, objdump): dropLoot 0x59B180 (nine calls, one caller applyHit 0x59622E), the zone loot at 0x610F50 and the interaction drop at 0x611A03, both inside cube::World::update (0x60C510); the interaction drop is skipped when World+0xB4 (a joined client) is set. In single-player the World is the client's own (GameController+0x2E4), so there is one dropItem; a server's twin is task 8.1
+- not probed: that the zone is saved and a joined client sees the item (server twin, 8.1; single-player save and reload was not run), the first moment a dropped item can be picked up (the 6 s wait was longer than dropTime), the pickup of an item the player cannot take, a drop into an unloaded zone (static: nothing happens)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::dropItem`](types/cube_World.md) | called from the worldStepSite mid-hook with the step's set: the zone's item vector grew by one 0x148-byte ZoneItem at the asked place (fallen to solid ground), the set gained the zone, and key E picked the item up (bag count +1, vector back) |
 
 ## world-ground-height
 
@@ -5875,6 +9217,24 @@ Observations:
 | [`cube::GameController::lookListFillSite`](types/cube_GameController.md) | reached once a frame; a creature whose hp was written 0 here was not the look-at target and had no name or health bar |
 | [`cube::GameController::lookListFilledSite`](types/cube_GameController.md) | reached once for every pass of lookListFillSite; the hp written back here read unchanged for the rest of the frame |
 
+## world-options-menu-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-26
+
+Steps:
+
+1. native replay that stays in the title menu: the console shows and tries to set Armorer's world option
+
+Observations:
+
+- run 2026-11-26 (passed): both commands answered that no world is loaded; nothing was written
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::getBlock`](types/cube_World.md) | carries no hook in the title menu: no world is entered (the record's checks are the log lines) |
+
 ## world-step-hit-client
 
 - **Build:** Cube.exe (`cube-0x51EA955E`)
@@ -5936,6 +9296,463 @@ Observations:
 | [`cube::World::hitListSite`](types/cube_World.md) | the stun timer after each hit equalled the asked 300, 400, 500 ms |
 | [`cube::Hit.stun_duration`](types/cube_Hit.md) | the stun timer after each hit equalled the asked 300, 400, 500 ms |
 | [`cube::Hit.hit_dir`](types/cube_Hit.md) | written with the stun at the list site; its effect, the knockback, was not measured |
+
+## worldgen-blocks-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself
+2. the zones around the player are generated; the proto stamps one cube in each and checks 20 of them after generation
+
+Observations:
+
+- run 1 (evidence/worldgen-blocks-2026-11-15/run1) passed: 21 events (the boot world's first zone, then testworld), each stamp wrote 64 and clipped 0, and its 64 blocks read back inside the event; after generation 20 of 20 cubes read back with world_block (64 of 64, type 0x41 and the colour)
+- the block one column outside each zone refused (nil, outside) 21 of 21, the fill across the west border wrote 2 and clipped 2 in 21 of 21; the loader logged 3 writes not made per zone; in the western zones that were loaded the 3 cells were not the proto's block (21 clean, 0 written, 39 in zones not loaded)
+- worldgen_block_set from sim.tick was refused with KY_E_PHASE, reason 'only inside worldgen.zone'; 1859 setBlock calls in all (the game's and the loader's)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::setBlock`](types/cube_World.md) | called by the loader for every block a worldgen call writes (64 of a stamp, 2 of a fill per zone), besides the game's own |
+
+## worldgen-cells-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter; worldgen_cells_proto hooks cube::World::dungeonCellSite and zoneGeneratedSite (server side)
+2. the console runs teleport:tp dungeons 1, then teleport:tp dungeon 1 (the nearest level 1 dungeon)
+3. the mod lists each region's dungeon cells from cube::Region.cells when the region is first met, and checks the generated zones' copies
+
+Observations:
+
+- run 1 (evidence/worldgen-cells-2026-11-15/run1), passed: testworld's region 512 512 lists 16 dungeon cells (kind 3), 0 palaces, 5 portals and 4 city quarters from cube::Region.cells (the boot world's region before it: 16, 0, 5, 0); styles 0 to 3, levels 1 to 621, rarity 0 to 4
+- teleport:tp dungeon 1 went to the level 1 castle 1,280 blocks away: zone 32803 32796, cell 2268 = (32803 % 64) * 64 + 32796 % 64; the zone's copy (tile_kind 3, tile_style 0, tile_seed 4058, level 1, power_base 0) equals the listed cell, and all 16 bytes equal the array's at the site
+- the built castle zone: 1,235,431 stored blocks, 103 objects, 48 spawns, 42 of them with appearance flag 0x1000; generateDungeon called once (zone, the region 23F8B168, x and y the zone's first block plus 0x20, large 0)
+- region_generate traced 269 calls; dungeonCellSite 30 calls, 0 bad
+
+| Confirms | Observed |
+|---|---|
+| [`region_generate`](world.md) | filled testworld's cells: 16 dungeon cells per region, each with a style, seed, level and rarity that generateZone copies |
+| [`cube::Region.cells`](types/cube_Region.md) | the array at +0x18, index (x % 64) * 64 + y % 64, held the cell each generated zone copied (30 zones, 0 bad) |
+| [`cube::RegionCell`](types/cube_RegionCell.md) | 0x10 bytes: kind +0, style +1, seed +4, level +8, rarity +0xC, matching the zone's copy of a level 1 castle |
+| [`cube::Zone.tile_seed`](types/cube_Zone.md) | 4058, the castle cell's seed |
+| [`cube::World::dungeonCellSite`](types/cube_World.md) | ECX the region, EAX 0x10 * cell index, EDI the zone with its copy made, on every generated zone (30) |
+| [`cube::World::generateDungeon`](types/cube_World.md) | called once, for the castle cell's zone, with large 0 |
+
+## worldgen-cells-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. Server.exe starts with worldgen_cells_proto (server side: dungeonCellSite and zoneGeneratedSite); a client joins by auto_enter with the seed character
+2. the client's console runs teleport:tp dungeons 1, then teleport:tp dungeon 1 (the nearest level 1 dungeon)
+3. the mod lists each region's dungeon cells from cube::Region.cells when the region is first met, and checks the generated zones' copies
+
+Observations:
+
+- run 1 (evidence/worldgen-cells-2026-11-15/server-run1), passed: Server.exe's region 512 512 lists 16 dungeon cells, 0 palaces, 5 portals, 4 city quarters
+- the joined client's teleport:tp dungeon 1 went to the nearest level 1 dungeon (5,753 blocks): zone 32812 32819, catacombs (style 2), seed 15234; its copy matches the listed cell
+- built: 2,868,283 stored blocks, 51 objects, 85 spawns, 71 with the dungeon flag (the zone of worldgen-dungeon-join-0720)
+- region_generate traced 117 calls; dungeonCellSite 13, generateDungeon 1; 0 bad, no ERROR
+
+| Confirms | Observed |
+|---|---|
+| [`region_generate`](world.md) | filled the server world's cells (16 dungeon cells in region 512 512) |
+| [`cube::Region.cells`](types/cube_Region.md) | the array held each generated zone's cell (13 zones, 0 bad) |
+| [`cube::RegionCell`](types/cube_RegionCell.md) | the same layout on Server.exe: the catacombs cell matched the zone's copy |
+| [`cube::Zone.tile_seed`](types/cube_Zone.md) | 15234, the catacombs cell's seed |
+| [`cube::World::dungeonCellSite`](types/cube_World.md) | ECX the region, EAX 0x10 * index, EDI the zone, on Server.exe |
+| [`cube::World::generateDungeon`](types/cube_World.md) | called once, for the catacombs zone |
+| [`cube::World::blendedTemperature`](types/cube_World.md) | 2026-11-29: called at the 16 dungeon cells of region 512 512 on Server.exe; the style rule held on all |
+| [`cube::World::nearestRegionRecord`](types/cube_World.md) | 2026-11-29: called at the 16 dungeon cells of region 512 512 on Server.exe; the style rule held on all |
+| [`cube::World::blendedFirelands`](types/cube_World.md) | 2026-11-29: called at the 16 dungeon cells of region 512 512 on Server.exe; the style rule held on all |
+
+## worldgen-cells-skip-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter; worldgen_cells_proto hooks cube::World::dungeonCellSite and zoneGeneratedSite (server side)
+2. the console runs teleport:tp dungeons 1, then teleport:tp dungeon 1 (the nearest level 1 dungeon)
+3. the mod lists each region's dungeon cells from cube::Region.cells when the region is first met, and checks the generated zones' copies; worldgen_skip_proto hooks generateDungeon and returns for large 0 (the kind-3 call)
+
+Observations:
+
+- run 2 (evidence/worldgen-cells-2026-11-15/skip-run2), passed, no ERROR: worldgen_skip_proto returned from generateDungeon for zone 32803 32796 (large 0), the same castle as worldgen-cells-0720
+- the skipped zone: 604,900 stored blocks (1,235,431 built), 2 objects (103), 2 spawns (48), 0 with the dungeon flag 0x1000 (42); no other zone had flagged spawns
+- the zone's copied cell is unchanged (tile_kind 3, the castle's seed and level), so the world map still shows the game's dungeon there
+- run 1 (skip-run1) gave the same counts but kyubu_probe's trace of generateDungeon failed (its entry already held the Lua hook's jump); the record no longer traces it
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::dungeonCellSite`](types/cube_World.md) | seen before the skipped call with the castle's cell; skipping generateDungeon there (large 0) left the zone without dungeon blocks, objects or flagged spawns |
+| [`region_generate`](world.md) | traced again; the same 16 cells as worldgen-cells-0720 |
+
+## worldgen-claim-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter; worldgen_claim_proto's structures/claim.structure.toml (the grow_set test pieces, placement vanilla_dungeon, share 1) loads, and the loader detours cube::World::generateDungeon
+2. the console runs teleport:tp dungeons 1, then teleport:tp dungeon 1 (the nearest level 1 dungeon, the castle of zone 32803 32796 in worldgen-cells-0720), then teleport:tp dungeon 30 4 (the castle of zone 32804 32788, level 30 +4)
+3. worldgen_cells_proto lists the region cells and the dungeon zones' blocks, objects and flagged spawns; worldgen_claim_proto logs worldgen_site (claimed, structure) at worldgen.zone and checks a claimed zone's dungeon-flag spawns against the zone's level and +N
+
+Observations:
+
+- run 2 (evidence/worldgen-claim-2026-11-15/run2), passed, no ERROR: the loader detoured generateDungeon at boot; zone 32803 32796 (castle, level 1 +0) and zone 32739 32756 (style 3, level 30 +4) were each claimed by worldgen_claim_proto:claim, the game's dungeon not built, the instance built at the zone's centre (23 pieces, 5,102 blocks, 7 of 7 props in the first; 0.61 and 0.36 ms)
+- zone 32803 32796 claimed: 607,442 stored blocks, 4 objects, 4 spawns, 2 with the dungeon flag 0x1000 (the skipped zone of worldgen-cells-skip-0720 had 604,900, 2, 2, 0; the game's dungeon 1,235,431, 103, 48, 42)
+- the flagged spawns (the structure's benches as skeletons) have the zone's level and +N in both zones: 1 +0 and 30 +4
+- worldgen_site in worldgen.zone gave claimed true, structure worldgen_claim_proto:claim, dungeon false, the cell unchanged (kind 3, style, level, +N); the game's label (Andar Palace) still shows (02-claimed-level-30.png)
+- the same world without the mod (worldgen-cells-0720 rerun, evidence/worldgen-claim-2026-11-15/without-mod): no detour, zone 32803 32796 has the game's dungeon again, 1,235,431 blocks, 103 objects, 48 spawns, 42 flagged
+- run 1 failed only on a log_expect line worded wrongly (the structure's path is assets/structures/...); fixed in the record
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::dungeonCellSite`](types/cube_World.md) | 30 calls traced; the claimed zones' cells matched their copies, unchanged by the claim |
+| [`cube::World::generateDungeon`](types/cube_World.md) | the loader's function detour on it returned without calling the game for two claimed kind-3 zones (large 0, x / 256 the zone); those zones had no dungeon blocks, lists or flagged spawns of the game's |
+
+## worldgen-dungeon-join-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-14
+
+Steps:
+
+1. Server.exe starts with mods-dev/worldgen_proto; a client joins by auto_enter with the seed character
+2. the client runs teleport:tp dungeons, then teleport:tp dungeon 1 (client-side mod, the server follows)
+3. server trace counts generateDungeon and the site; the client log shows its own generateDungeon via worldgen_proto (dungeon zones read at the site)
+
+Observations:
+
+- run 2 (evidence/structure-generation-2026-11-14/worldgen-dungeon-join-run2), passed: the joined client ran teleport:tp dungeons 1 and teleport:tp dungeon 1 (the nearest, 5753 blocks away); Server.exe called cube::World::generateDungeon once, for zone 32812 32819 (tile kind 3, 51 objects, 1,392 plants, 85 spawns)
+- the client's worldgen_proto read the same zone at its own site in client/kyubu/logs/latest.log: kind 3, 51 objects, 1,392 plants, 85 spawns, the same object and plant type counts as the server, 0 outside, 0 bad, on the thread of its other zones (28 zones in all)
+- run 1 failed only because the input waited for 'connected to', which is in the client log, not the server's; the script now logs 'worldgen: server zones' after 10 site calls
+- not covered: the client's own generateDungeon call count (the probe traces the server only); the client's dungeon zone is shown by its site and lists
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::generateDungeon`](types/cube_World.md) | called once on Server.exe for the dungeon zone the joined client teleported to; the client built the same zone at its own site |
+
+## worldgen-event-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself
+2. the zones around the player are generated; the hash mod logs the first 25
+
+Observations:
+
+- run 1 (evidence/worldgen-event-2026-11-15/worldgen-event-run1) passed, after the raise of cube::Zone.zone_x, zone_y and cube::World.seed: 25 site passes, 25 events, 0 mismatched; every payload equal to the zone's own fields; generation seed matches (testworld seed 1234 gives 4068)
+- every event on the zone thread (29076, main 37440); world_block inside refused with KY_E_PHASE (25 of 25), on the frame thread it passed the guard; cube::World.lock owned by nobody at the site (owner 0, 25 of 25)
+- the 24 testworld zones hash the same as in worldgen-event-base-0720 runs 5 and 6 (blocks, plants, objects, spawns): an idle subscriber changes nothing
+
+| Confirms | Observed |
+|---|---|
+| [`cube::Zone::Zone`](types/cube_Zone.md) | called once for each new zone while the player enters the world (25 or more) |
+
+## worldgen-event-base-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself
+2. the zones around the player are generated; the hash mod logs the first 25
+
+Observations:
+
+- run 1 (evidence/worldgen-event-2026-11-15/worldgen-event-base-run1) failed on its own count: a standing player gets 27 zones, the record asked 40; lowered to 25. The loader logged worldgen off: cube::Zone.zone_x is a candidate
+- the first site pass is the boot world (a time-seeded world the game makes before auto_enter loads testworld): another World.seed each run and other hashes; zone 32800 32800 then comes again for testworld
+- World.seed (+0x800164) and generation_seed (+0x800188) at the first site pass: srand(seed) then rand() % 100000 equals the generation seed in runs 1 to 6 (35212488 gives 6295, 35500881 gives 30562)
+- runs 3 and 4: blocks and spawns equal for every testworld zone, plants and objects not: the unmapped word at +4 of a plant and of an object is uninitialised. The hash now takes only the mapped fields
+- runs 5 and 6 passed: all 24 testworld zones equal (blocks, plants, objects, spawns); hashing 3 to 23 ms a zone. The baseline for worldgen-event-0720
+
+| Confirms | Observed |
+|---|---|
+| [`cube::Zone::Zone`](types/cube_Zone.md) | called once for each new zone while the player enters the world (25 or more) |
+| [`cube::Zone.zone_x`](types/cube_Zone.md) | runs 1 to 6: the 25 zones around the player, x 32798 to 32802, the same zones in every run |
+| [`cube::Zone.zone_y`](types/cube_Zone.md) | runs 1 to 6: y 32798 to 32802 around the player, the same zones in every run |
+| [`cube::World.seed`](types/cube_World.md) | runs 1 to 6: srand(seed) then rand() % 100000 equals World.generation_seed (35212488 gives 6295) |
+
+## worldgen-event-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. Server.exe starts with mods-dev/worldgen_event_proto and mods-dev/worldgen_hash_proto; a client joins with the seed character
+2. the server generates the zones around the joined player; the event mod checks the first 25
+
+Observations:
+
+- run 1 (evidence/worldgen-event-2026-11-15/worldgen-event-server-run1) passed: Server.exe raised 25 events for 25 site passes on the server side, on its zone thread, payloads and seed (26879 gives 22278) ok, world_block refused inside 25 of 25, cube::World.lock owned by nobody at the site
+- the joined client raised worldgen.zone on its client side for its own zones: 26 events (its boot world's first zone, then 25), phase refused 26 of 26, on its zone thread
+
+| Confirms | Observed |
+|---|---|
+| [`cube::Zone::Zone`](types/cube_Zone.md) | called once for each new zone around the joined player (25 or more) |
+
+## worldgen-fast-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.1
+- **Date:** 2026-11-25
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: the saved character Tester enters the saved world testworld by itself
+2. worldgen_fast logs one line a zone it generated: its time, whether the heights came from its table and, with hash on, a checksum of the zone's columns and blocks; with verify on, it also calls the game for each height and counts those that differ
+3. gen_timing times the load as in gen-timing-0720 and logs 'gen_timing: done'
+
+Observations:
+
+- runs of 2026-11-25 (evidence/worldgen-fast-2026-11-25), native, Ryzen 5 5600G (12 logical processors, so 10 helpers), the load of testworld (seed 1234): 27 zones each run, in the same order every run
+- verify (3 runs): every height answered from the table equalled the game's bit for bit, 66,049 a zone from the loop (1,783,323 a run) and 97,898 later calls a run (reuse); no table was dropped early
+- zone checksums (columns, blocks with their light, object and spawn counts): runs 2 and 3 of each kind (mod off, mod on with verify) agree on all 26 zones of testworld in every pairing. The first zone is the menu world's, cut by the change_world, and differs between any two runs. In the first pair two zones (32802 32800 and 32802 32798) differed; the later four runs never did; the checksum is read after the zone is in its region, while other threads can reach it
+- time (gen_timing, one run each): without the mod 978.7 ms a zone (terrainHeight 24.6%), with it 783.6 ms (terrainHeight 5.9%, 0.59 us a call); the table took 24.6 ms a zone on 11 threads; last zone 26.8 s -> 21.5 s after change_world, chunks within 3 ready 5.4 s -> 4.1 s, within 6 10.2 s -> 8.1 s
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::terrainHeight`](types/cube_World.md) | called from 10 helper threads at once with the new zone during generateZone, before its heights loop: every answer equal to the zone thread's own call at the loop's time (1.88 million compared a run, 3 runs) |
+| [`cube::World::generateZone`](types/cube_World.md) | its first terrainHeight call with a zone is at the zone's corner, then 257 x 257 calls with x outer and y inner, never out of that order (27 zones a run) |
+
+## worldgen-ground-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself
+2. the zones around the player are generated; the proto asks the ground of 100 columns per zone and the site, then logs a verdict after 9 zones
+
+Observations:
+
+- run 1 (evidence/worldgen-ground-2026-11-15/run1) passed; zone 32800 32800 came twice with other heights, which run 2 explains: the first event is another seed's world
+- run 2 (run2) passed: 9 zones of seed 1234 (and one of seed 44330036 first, before testworld); on 900 columns the block at worldgen_ground_height is solid and the one above not (broken 0)
+- column ground minus terrain ground (floor(terrainHeight) + 1): 0 on 445 of 900 columns (plain ground), 1 to 64 above it on 405 (trees, rocks, houses), 1 to 7 below it on 48 (cliffs and rivers cut later)
+- the terrain answer for a column was the same asked from its own zone and from a neighbouring zone, generated before or after, 1,700 of 1,700; no column of a neighbour was refused (all in region 512 512); a column of another zone without the flag gave 'outside' 36 of 36
+- from sim.tick both calls refused with KY_E_PHASE ('only inside worldgen.zone'); worldgen_site answered 'unavailable' (cube::Region.records a candidate)
+- run 3 (run3), after the raise of cube::Region.records and place_category_id: passed; worldgen_site answered 9 of 9, its cell kind and style equal to the zone's own copy (+0x78, +0x79) 9 of 9; records: 1 (settlement) x3 (zones 32800 32800, 32801 32800, 32800 32801 of testworld, and 32801 32801 after the verdict), 14 x3, 2 x2, 5 (ruins) x1 (zone 32800 32800 of the first world, seed 44937511); every cell 0 (no dungeon near the spawn); the ground figures as in run 2 (900 of 900, 1,700 of 1,700)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::terrainHeight`](types/cube_World.md) | run 2: called by the loader with no zone for 9 zones' 500 columns each; 76,727 calls traced after the world was entered (the game's and the loader's); same answer from every zone |
+
+## worldgen-lists-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-14
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself
+2. teleport to the settlement's centre so its zones are generated; worldgen_proto logs the lists at the site of each
+
+Observations:
+
+- run 1 (evidence/structure-generation-2026-11-14/worldgen-lists-run1): teleported to the settlement centre; generateHouse ran once; the zone 32803 32803 held 256 objects (tile kind 1, style 3): doors (type 1, 12 of them, box 2 x 1 x 3, state 1, rotation 0 to 3), one big door (type 2, 3 x 1 x 4), windows (3, x46), tables, stools, benches, beds, cupboards, shelves, vases, barrels and sacks, all with state 1 and no link
+- no object of any zone generated in the run had a link (linked_index -1 throughout); no gate (5), lever (9) or chest (10) object was made: a dungeon's chests are spawns (hostile type 6, entity 143), its torches plants (type 54), its guards spawns (hostile 1)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::generateHouse`](types/cube_World.md) | run 1: called while the settlement's zones were generated |
+| [`ZoneObjectVector::push_back`](library.md) | the zone's object vector it fills dumped in run 1: 256 objects of types 0 to 64 inside the zone (raised 2026-11-15, 5.3) |
+| [`PlantList::push_back`](library.md) | the zone's plant list it fills dumped in run 1: 1,768 plants inside the zone, torches type 54 (raised 2026-11-15, 5.3) |
+
+## worldgen-lists-add-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-15
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld by itself
+2. the zones around the player are generated; the proto adds a chest, a torch and a skeleton to each, then finds 5 skeletons
+
+Observations:
+
+- run 1 failed on the proto's own refusal test (a light with scale 0 raises in Lua, as documented, instead of returning nil); the calls themselves held: 6 zones, a chest, a torch and a skeleton in each, 5 skeletons made
+- run 2 (evidence/worldgen-lists-2026-11-15/run2) passed: 6 events, 6 chests (index 1 in zone 32800 32800 after the game's own object), 6 torches, 6 spawns, 0 bad; the chest one column west and the torch one column south refused (nil, outside) 6 of 6
+- the game made 5 creatures from the added spawns, each found by the id the call returned (key + 255, e.g. 550301081855 for zone 32800 32800): type 17 (skeleton), level 7, hostile 1; worldgen_object_add from sim.tick refused with KY_E_PHASE
+
+| Confirms | Observed |
+|---|---|
+| [`cube::ZoneObject::ZoneObject`](types/cube_ZoneObject.md) | run 2: the loader built 6 chests with it, the game kept them (2 calls traced after the world was entered) |
+| [`cube::Spawn::Spawn`](types/cube_Spawn.md) | run 2: 6 spawns built with it from the game's allocator; the game made creatures of the asked type and level from 5 |
+| [`spawn_equipment`](items.md) | run 2: called on each added spawn; the creatures made from them were normal skeletons at level 7, no fault |
+
+## worldgen-load-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-14
+
+Steps:
+
+1. native replay with mods-dev/auto_enter in a kept sandbox (the sandbox of worldgen-load-save-0720)
+
+Observations:
+
+- run 6 (evidence/structure-generation-2026-11-14/worldgen-load-run6, passed; run 5 first failed on a wrong expectation of mine): on a copy of the sandbox run A left, one call of cube::Serializer::loadZone, from 0x5EDE46 (returns to 0x5EDE4B), on the zone thread; with no saved zone it was never called (worldgen-site-0720, 26 zones)
+- ECX of the call is a temporary cube::Serializer built from the zone's database key (0x44A8A0 at 0x5EDE3F), not the World: the World and the Zone are the stack arguments (push edi = Zone, push esi = World, so the prototype stands)
+- order in generateZone: zoneGeneratedSite 0x5EDD69, then (a saved state for the zone) loadZone 0x5EDE46, then computeLight 0x5EDE84
+
+| Confirms | Observed |
+|---|---|
+| [`cube::Serializer::loadZone`](world.md) | called once for the one zone with saved state, from 0x5EDE46, after the site; its ECX is a Serializer, not the World |
+
+## worldgen-load-save-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-14
+
+Steps:
+
+1. native replay with mods-dev/auto_enter in a kept sandbox (copy of the seed save)
+
+Observations:
+
+- run 3 (evidence/structure-generation-2026-11-14/worldgen-load-run3): at the site of the 9th zone (32799 32801) worldgen_save_proto put a block 4 above the column top with cube::World::setBlock and called cube::World::saveZone(world, zone); the world save grew from 13,312 to 16,384 bytes
+- run 2: with zone+0x75 = 0 and zone+0x68 = zone+0x6C = 0 saveZone wrote nothing (the save stayed 13,312 bytes) and setBlock changed neither field, so the probe sets zone+0x75 = 1 first; saveZone also returns at once when World+0xA4 (the database) is 0
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::zoneGeneratedSite`](types/cube_World.md) | 12 calls, one per generated zone; the 9th zone was saved from the site on the zone thread without a fault |
+| [`cube::World::saveZone`](types/cube_World.md) | called with the World and the Zone from the site; wrote the zone to the world save (13,312 to 16,384 bytes) once zone+0x75 was set, nothing before |
+
+## worldgen-load-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-14
+
+Steps:
+
+1. Server.exe in a copy of the sandbox of worldgen-save-server-0720; a client joins
+
+Observations:
+
+- run 2 (evidence/structure-generation-2026-11-14/worldgen-load-server-run2, passed; run 1 passed without the caller check): on a copy of the sandbox run A kept, one call of cube::Serializer::loadZone, returning to 0x521C2B (the only call of 0x41EE20 in Server.exe, 0x521C26, between the site 0x521B49 and computeLight 0x521C69), on one thread
+
+| Confirms | Observed |
+|---|---|
+| [`cube::Serializer::loadZone`](world.md) | see observations of run 1 |
+
+## worldgen-save-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-14
+
+Steps:
+
+1. Server.exe with mods-dev/worldgen_save_proto, a client joins; the mod saves one zone at the site
+
+Observations:
+
+- run 1 (evidence/structure-generation-2026-11-14/worldgen-save-server-run1, passed): Server.exe called cube::World::saveZone once (on one thread) for the zone the mod saved at the site; world_server_*.db grew from the empty file to 4,096 bytes; the mod sets zone+0x75 = 1 as on the client
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::saveZone`](types/cube_World.md) | see observations of run 1 |
+
+## worldgen-site-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-14
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself; the trace starts at the menu, before any zone is generated
+2. traced cube::Zone::Zone, the generators, the block write, the tail calls of generateZone and the site while the zones round the player are generated
+3. mods-dev/worldgen_proto hooks the site and logs each zone's lists and the terrain comparison
+
+Observations:
+
+- run 5 (evidence/structure-generation-2026-11-14/worldgen-site-run5): 10 of 10 expectations held; the site ran once per cube::Zone::Zone, always on the zone thread, ESI the World ([game_controller] + 0x2E4), EDI the new Zone (the argument refreshZonePopulation had just got)
+- generateDungeon ran once after the teleport, from 0x5E84C3, with (zone, region, 0x802320, 0x801C20, variant 0, large 0): x and y are the zone's first column plus 32
+- generateHouse (zone, record) from 0x5E9672; placeSprite 127 calls with (sprite, position, rotation 1 or 3, block type 6, style 1, zone, 0, margins); setBlock 7.5 million calls in run 1 with (x, y, z, block, zone)
+- worldgen_proto: 24 zones, 44,557 plants, 141 objects, 300 spawns read with the mapped layouts, none outside its zone's square, no value out of range, list size equal to the nodes walked
+- the dungeon zone 32803 32796 (castle): objects of types 4, 7, 12, 16, 35 to 37, 65; plants 50 (chain) and 54 (yellow torch: scale 0.0625, colour 0.8 0.7 0.2, flags 1); spawns hostile 1 (guards) and hostile 6 entity 143 (chests). 01-dungeon-room.png shows the torch on the wall, the stools and two guards at the dumped places
+- terrainHeight gives the same value with the zone and with a null zone on 100 columns; a plain column's top (base_z + size) is floor(terrainHeight) + 2, higher under trees and buildings; ground_z is floor(terrainHeight) - 8 on plain columns, so it is not the surface
+- run 7 (evidence/structure-generation-2026-11-14/worldgen-site-run7), task 2.4: at the site the zone's scenery record read as region (getRegion) + 0x14018 + 0x68 * ((zone_x / 8 % 8) * 8 + zone_y / 8 % 8): 26 zones gave kinds 1 (x1), 2, 3, 14 (x22); the one kind 1 zone (32800 32800, centre 8397824 8397824 blocks, radius 532) is the one zone for which generateHouse ran once; the dungeon zone (tile_kind 3) lies in a kind 14 record
+- not covered: cube::Serializer::loadZone was never called (testworld has no saved zone state); no door or lever was in this dungeon; Server.exe and a joined client (tasks 2.5, 2.6)
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::zoneGeneratedSite`](types/cube_World.md) | once per generated zone on the zone thread, ESI the World and EDI the Zone; a Lua mid hook read the zone's lists there without a fault |
+| [`cube::World::refreshZonePopulation`](types/cube_World.md) | every call from generateZone returned to the site, with the World as this and the Zone as its argument |
+| [`cube::World::generateDungeon`](types/cube_World.md) | called once for the dungeon zone from 0x5E84C3 with the zone, the region, the zone's first column plus 32, variant 0, large 0 |
+| [`cube::World::generateHouse`](types/cube_World.md) | called from 0x5E9672 with the zone and a record, once per settlement record of a zone |
+| [`cube::World::placeSprite`](types/cube_World.md) | 127 calls on the zone thread with the World as this; rotation 1 or 3, block type 6, style 1, the zone being generated |
+| [`cube::World::setBlock`](types/cube_World.md) | called with block x, y, z, a block pointer and the zone; 3,049 calls came from placeSprite's write at 0x5F4A79 |
+| [`cube::World::terrainHeight`](types/cube_World.md) | called from generateZone with x, y and the zone; called by the dev mod with a null zone it returned the same heights |
+| [`cube::World::computeLight`](types/cube_World.md) | called once per zone from 0x5EDE84 with the zone's block square, after the site |
+
+## worldgen-site-server-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.4
+- **Date:** 2026-11-14
+
+Steps:
+
+1. Server.exe starts with mods-dev/worldgen_proto; a client joins by auto_enter with the seed character
+2. traced cube::Zone::Zone, the generators, the block write, terrainHeight, the light pass and the site while the server generates zones
+3. worldgen_proto logs each zone's lists and the terrain comparison on the server and on the client (client.log)
+
+Observations:
+
+- run 2 (evidence/structure-generation-2026-11-14/worldgen-site-server-run2, passed) added traces: ZoneObjectVector::push_back 261 calls, PlantList::push_back 36,504, IntVector::push_back 3,282 during 25 generated zones; run 1 counted cube::World::generateHouse 9 calls, placeSprite 270, setBlock 10,616,296; generateDungeon 0 calls (no dungeon zone near the spawn: left to 2.6)
+- run 1 (evidence/structure-generation-2026-11-14/worldgen-site-server-run1), passed: Server.exe called cube::World::zoneGeneratedSite 25 times, once per cube::Zone::Zone, every call on one thread (the zone thread); a client joined by auto_enter with the seed character
+- the callers held as recorded: refreshZonePopulation returned to 0x521B49 (the site), terrainHeight to 0x518A5A, computeLight to 0x521C69; 1,651,225 terrainHeight calls came from generateZone and the generators
+- worldgen_proto on the server read 25 zones, 36,608 plants, 304 objects, 226 spawns with the mapped layouts: 0 outside their zone's square, 0 bad
+- the joined Cube.exe generated zones itself: client.log has 27 zones read at its own site (39,167 plants, 308 objects, 247 spawns, 0 outside, 0 bad), all on one thread, so D10 holds for ordinary and village zones
+- no zone of either run had a tile kind other than 0, so no dungeon was generated and the answer for the client's dungeon generator is still open
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::zoneGeneratedSite`](types/cube_World.md) | see observations of run 1 |
+| [`cube::World::refreshZonePopulation`](types/cube_World.md) | see observations of run 1 |
+| [`cube::World::terrainHeight`](types/cube_World.md) | see observations of run 1 |
+| [`cube::World::computeLight`](types/cube_World.md) | see observations of run 1 |
+| [`cube::World::generateHouse`](types/cube_World.md) | see observations of run 1 and run 2 |
+| [`cube::World::placeSprite`](types/cube_World.md) | see observations of run 1 and run 2 |
+| [`cube::World::setBlock`](types/cube_World.md) | see observations of run 1 and run 2 |
+| [`ZoneObjectVector::push_back`](library.md) | see observations of run 1 and run 2 |
+| [`PlantList::push_back`](library.md) | see observations of run 1 and run 2 |
+| [`IntVector::push_back`](library.md) | see observations of run 1 and run 2 |
 
 ## worn-gear
 

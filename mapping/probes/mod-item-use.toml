@@ -1,0 +1,115 @@
+# Task 3.2 of add-dragon-pet: the loader's item_on_use (mods-dev/mod_item_use_proto, a Lua dev mod) runs a callback in place of the game's eat
+# or drink action when a defined consumable is used (the detour of cube::GameController::useItem, 0x4A2780, mapped by use-item-0720).
+# Native replay (fast_replay.sh) with auto_enter and give_item. The seed's bag 1 holds 5 Life Potions in slot 0; the console gives 2 of
+# type 1 sub_type 64 (slot 1) and 1 of sub_type 65 (slot 2). Key Q is held for 0.3 s nine times: it uses the first usable slot in bag order,
+# so presses 1 to 5 drink the potions, 6 and 7 use 1/64 (the callback takes one each), 8 uses 1/65 (the callback takes none) and, with the
+# player stunned, 9 uses 1/65 again (the callback must not run). P is the player's cube::Creature; its item stack in bag 0 slot k is a count
+# word and the item, 0x11C bytes each, from [[[P + 0x11DC]] + 12]; Creature+0x1E8 is the item of the game's last eat or drink action.
+id = "mod-item-use"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "Native replay: mods-dev/auto_enter entered the saved world; give_item put 2 of type 1 sub_type 64 and 1 of sub_type 65 in the consumable bag; mods-dev/mod_item_use_proto defined both and set a use callback on each with item_on_use (64 takes one, 65 takes none)",
+    "Q was held 0.3 s nine times; before the ninth the script set the player's stun_time to 60000",
+]
+observations = [
+    "passed (evidence/dragon-pet-mapping-2026-11-21/mod-item-use, 14 s): the Lua dev mod defined 1/64 and 1/65 with item_define and set a callback on each with item_on_use; the loader logged 'mod items: the use detour is installed (cube::GameController::useItem)' at the first item_on_use, and both calls returned true",
+    "refusals in the same run: item_on_use of 1/66 (never defined) answered 'this mod has not defined that key with item_define', and of the pet item 19/101 'type is 19: only a consumable (type 1) is used from the bags'",
+    "presses 1 to 5 drank the potions (slot 0 counted 4, 3, 2, 1, 0) and left Creature+0x1E8 at type 1, sub_type 1; the callback did not run for them",
+    "press 6 ran the 1/64 callback once (count 2 given, level 1) and the stack went from 2 to 1; press 7 ran it again (count 1) and the slot was cleared the game's way (count 0, type 0, sub_type 0); after both, Creature+0x1E9 still read 1: no eat action started and the action item was not overwritten with sub_type 64",
+    "press 8 ran the 1/65 callback once (count 1), which took none: the stack stayed at 1 and Creature+0x1E9 stayed 1",
+    "press 9 with stun_time 60000 ran no callback (the log has one call of 1/65 only) and changed nothing: the game's stun test comes first",
+    "the 3 s waits after presses 8 and 9 are the only timed waits: neither press changes any value to wait on",
+    "not probed: the bag click (0x47D72B) and the ring menu (0x497E76) callers go through the same function, so the detour sees them; they were not pressed",
+]
+
+[[confirms]]
+entry = "cube::GameController::useItem"
+observed = "the loader's detour of useItem ran a mod's callback instead of the eat or drink action for a defined consumable, took one from the stack only when the callback asked, cleared an emptied slot, left a stunned press without a callback, and passed the game's own items on"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/give_item", "mods-dev/mod_item_use_proto"]
+input = [
+    "until miu: ready",
+    "console give_item:give 1 64 1",
+    "console give_item:give 1 64 1",
+    "console give_item:give 1 65 1",
+    "until miu: given",
+    "until miu: press 1",
+    "hold q 0.3",
+    "until miu: press 2",
+    "hold q 0.3",
+    "until miu: press 3",
+    "hold q 0.3",
+    "until miu: press 4",
+    "hold q 0.3",
+    "until miu: press 5",
+    "hold q 0.3",
+    "until miu: press 6",
+    "hold q 0.3",
+    "until miu: press 7",
+    "hold q 0.3",
+    "until miu: press 8",
+    "hold q 0.3",
+    "until miu: press 9",
+    "hold q 0.3",
+    "until miu: done"
+]
+script = """
+log miu: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log miu: ready
+wait 60 until value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 4
+expect - value u8 == 65 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 5
+expect - value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+expect - value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value i32 == 5 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log miu: given
+log miu: press 1
+wait 10 until value i32 == 4 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - value i32 == 4 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log miu: press 2
+wait 10 until value i32 == 3 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - value i32 == 3 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log miu: press 3
+wait 10 until value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log miu: press 4
+wait 10 until value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log miu: press 5
+wait 10 until value i32 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - value i32 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1E8
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1E9
+log miu: press 6
+wait 10 until value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+expect - value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1E9
+log miu: press 7
+wait 10 until value i32 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+expect - value i32 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+expect - value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+expect - value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1E9
+log miu: press 8
+wait 3
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238
+expect - value u8 == 65 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 5
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1E9
+inspect player [@0x76B1C8]
+inspect set data.stun_time 60000
+log miu: press 9
+wait 3
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238
+expect - value u8 == 65 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 5
+log miu: done
+wait 2
+"""

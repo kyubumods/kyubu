@@ -1,4 +1,4 @@
--- clone_proto, client side (task 10.2a of add-skills-unleashed, probe shadow-clone-draw). The question: can the Assassin's shadow
+-- clone_proto, client side (probe shadow-clone-draw). The question: can the Assassin's shadow
 -- clones be the player drawn again, with no creature of their own? At creature_draw_site (ESI the creature, draw_creature's ten
 -- arguments on the stack) the player's draw is followed by extra calls of draw_creature with:
 --   matrix    a copy of argument 2 (the creature's matrix) moved by (dx, dy, dz) as render moves the dash's trail copies (0x424A60)

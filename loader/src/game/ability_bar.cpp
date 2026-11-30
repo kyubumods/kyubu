@@ -1,4 +1,4 @@
-// The push onto the skill bar (design D4).
+// The push onto the skill bar.
 #include "ability_bar.h"
 
 #include <atomic>
@@ -121,7 +121,7 @@ IconFill icon_fill(const std_map* icons, uint32_t number, uint32_t icon_number) 
 uint32_t ability_rank_of(uint32_t number) {
     if (g_rank_source) return g_rank_source(number);
     uint32_t tree = 0;
-    if (skilltree_rank_get(number, &tree)) return tree;   // the holder's rank is skills[9] (design D13)
+    if (skilltree_rank_get(number, &tree)) return tree;   // the holder's rank is skills[9]
     return ability_rank_stored(number);   // the ranks file: 1 while ability_ranks is unavailable
 }
 

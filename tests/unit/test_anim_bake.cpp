@@ -1,5 +1,5 @@
 // Unit tests of `anim rig` and `anim bake`: the words, the model slots and the rig's pose.json, and the bake's thinning, its clip text (read
-// back by the loader's own validator and evaluator) and the difference check (openspec add-ability-animation, task 7.4;
+// back by the loader's own validator and evaluator) and the difference check (
 // mods-dev/anim_capture). No game and no Direct3D.
 #include "doctest.h"
 

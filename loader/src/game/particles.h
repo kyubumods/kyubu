@@ -1,15 +1,16 @@
-// The particles primitive (openspec add-particle-effects, D1): the game's own particle effects, on the World step's output.
+// The particles primitive: the game's own particle effects, on the World step's output.
 #pragma once
 
 namespace kyubu::game {
 
-// Pushes the effects mods asked for (particle_spawn) onto the output of the World step that has just run, the way the game's own
-// sites do. `step_out` is that step's `step_out` argument. A no-op when nothing is queued, the primitive is unavailable or
-// `step_out` is null. Called by the cube::World::update detour on Cube.exe, under the World's lock.
-void flush_particles(void* step_out);
+// Called by the cube::World::update detour on Cube.exe, under the World's lock, after the step of `dt_ms` has run. First steers the
+// live particles of effects with their own life or motion (particle_spawn's 1.6 members), then pushes the effects mods asked for
+// onto that step's output (`step_out`, may be null), the way the game's own sites do. A no-op when there is nothing to do.
+void flush_particles(void* step_out, int dt_ms);
 
-// Tests only: how many effects wait for the next step; and empties the queue.
+// Tests only: how many effects wait for the next step, how many live particles are followed; and forgets all of both.
 unsigned queued_particles_for_test();
+unsigned followed_particles_for_test();
 void clear_particles_for_test();
 
 }  // namespace kyubu::game

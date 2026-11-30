@@ -1,0 +1,11 @@
+id = "worldgen_ground_proto"
+name = "worldgen ground height and site probe (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe worldgen-ground-*): the ground of 100 columns per zone both ways, and the zone's site."
+
+[scripts]
+client = "scripts/main.lua"
+server = "scripts/main.lua"

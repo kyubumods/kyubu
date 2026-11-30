@@ -174,12 +174,12 @@ reconnaissance, reviewed 2026-09-30
 
 ## Level rework sites
 
-The `level_rework` mod keeps modded and vanilla games apart with a protocol version of its own, and the server checks a player's level
-(change `add-level-rework`, design D7; tasks 3.6 and 8.3). The rules and the texts are in the `level_rework` repository.
+The `ascent` mod keeps modded and vanilla games apart with a protocol version of its own, and the server checks a player's level
+(change `add-level-rework`, design D7; tasks 3.6 and 8.3). The rules and the texts are in the `ascent` repository.
 Addresses are `Cube.exe`, then `Server.exe`; all are `candidate`.
 
 - **Client.** The version is the immediate of the store in [client_connect](../../docs/game/network.md) (`Net::connectVersionSite`,
-  0x470159 +6): the mod patches it from 3 to `0x4B4C0001` (mod symbol `level_rework:protocol_version_send`, 0x47015F). Three observation
+  0x470159 +6): the mod patches it from 3 to `0x4B4C0001` (mod symbol `ascent:protocol_version_send`, 0x47015F). Three observation
   points follow the reply switch: `Net::connectJoinSite` (0x470286, reached once per join), `Net::connectMismatchSite` (0x4709AA, the
   version error of reply 17) and `Net::connectUnknownReplySite` (0x4701FD, "Connection error": any reply other than 16, 17 and 18).
 - **Server.** In [server_accept_loop](../../docs/game/network.md):

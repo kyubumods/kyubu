@@ -1,0 +1,56 @@
+# Calibration of the climb look (add-dragon-pet 7.5, the user 2026-11-23: the dragon snaps up and down steps, a horse glides): the owner walks forward over the test world's
+# terraced grass with a Dragon (black, level 20) pet; the loader's dev trace (KYUBU_TRACE_PET=1) logs each frame's real and drawn height of the pet. Native replay (fast_replay.sh) with auto_enter.
+id = "dragon-pet-climb-dragon"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with auto_enter: Tester at level 60 with a Dragon (black, level 20) pet",
+    "W, D, S, A are held in turn (about 40 s): the pet follows over the terraced ground; the trace logs its heights each frame",
+]
+observations = [
+    "calibration record. Saved traces (2026-11-23, evidence/dragon-pet-climb-2026-11-23): dragon2, 1,874 frames, data.pos z from 214.94 to 238.94 on the terraced ground, the drawn position (Creature+0x1350, not mapped) up to 1.1 blocks from it, the step offset (+0x1180) 0 in every frame; dragon1, 269 frames, the pet did not move",
+]
+
+[[confirms]]
+entry = "cube::CreatureData.pos"
+observed = "on a Dragon pet the mod moves over terraced ground, z follows the ground from 214.94 to 238.94 blocks, read each drawn frame"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+input = [
+    "until pclimb: ready",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 101 20 0 1",
+    "console pet_build_proto:state s1",
+    "until pbp: s1 done",
+    "until black pet body on dragon pet",
+    "hold w 6",
+    "hold d 6",
+    "hold s 12",
+    "hold a 6",
+    "hold w 6",
+    "hold a 6",
+    "console pet_build_proto:state s2",
+    "until pbp: s2 done",
+    "console pet_build_proto:owner 77",
+    "until pclimb: done",
+]
+log_expect = { latest = ["pettrace t"] }
+log_reject = { latest = ["FAULTED"] }
+script = """
+log pclimb: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+log pclimb: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pclimb: done
+wait 2
+"""

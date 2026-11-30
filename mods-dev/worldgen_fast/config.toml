@@ -1,0 +1,26 @@
+[options.enabled]
+type = "bool"
+default = true
+description = "Work out each new zone's terrain heights on several cores. Off: the game does it alone, as in the base game."
+
+[options.workers]
+type = "int"
+default = 0
+min = 0
+max = 31
+description = "Helper threads beside the zone thread. 0: as many as the logical processors, less two."
+
+[options.reuse]
+type = "bool"
+default = true
+description = "Also answer the zone's later height calls (paths, rivers) from the same table."
+
+[options.verify]
+type = "bool"
+default = false
+description = "Also work out each height the game's way and compare the two bit for bit. The game keeps its own; slower."
+
+[options.hash]
+type = "bool"
+default = false
+description = "Log a checksum of each new zone's columns and blocks, to compare runs with and without the mod. Slower."

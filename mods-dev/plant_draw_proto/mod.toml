@@ -1,0 +1,9 @@
+id = "plant_draw_proto"
+name = "Plant pass draw prototype"
+version = "0.1.0"
+kyubu = "^1.1"
+sides = ["client"]
+description = "Development only (probe plant-draw-site): draws one game model at a set matrix at the end of the plant pass."
+
+[native]
+common = "bin/plant_draw_proto.dll"

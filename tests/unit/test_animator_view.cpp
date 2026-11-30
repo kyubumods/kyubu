@@ -1,4 +1,4 @@
-// Unit tests of the Animator's view code (openspec add-ability-animation task 6.3): the camera and its two fixed views, a ray through
+// Unit tests of the Animator's view code: the camera and its two fixed views, a ray through
 // a pixel, the `.cub` mesher, and the play controls. No window, no game.
 #include "doctest.h"
 

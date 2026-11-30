@@ -1,4 +1,4 @@
-// Unit tests of the Animator's parity check (openspec add-ability-animation task 7.5): the capture reader, the rig's `[capture]` table
+// Unit tests of the Animator's parity check: the capture reader, the rig's `[capture]` table
 // and `slot` keys, the compare, the table, the edit that marks a rig file, and the `--parity` command. No game, no window: the captures
 // are made up here from a made-up rig by the inverse of the compare's conversion, so what a game would write is never needed.
 #include "doctest.h"

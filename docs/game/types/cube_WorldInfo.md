@@ -3,8 +3,20 @@
 
 [Game reference](../README.md) › [world](../world.md) › `cube::WorldInfo`
 
-- **Kind:** class (RTTI)
-- **Status:** verified (source: RTTI)
+- **Kind:** class, 0x24 bytes
+- **Status:** candidate (source: kyubu)
+- **Builds:** Cube.exe only
+- **C:** `cube_WorldInfo` in `cubeworld/types.h`
+- **Lua:** `cubeworld.cast("cube_WorldInfo", address)`
+- **Evidence:** `xref:world_select_click`
+
+one saved world of the list; size is a lower bound: only the members read so far
+
+## Fields
+
+| Offset | Name | Type | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|
+| 0x8 | `name` | [`std::string`](std_string.md) | verified | [ascent-world-menu-0720](../probes.md#ascent-world-menu-0720), [ui-calls-world-0720](../probes.md#ui-calls-world-0720), [world-created-event-0720](../probes.md#world-created-event-0720) | the world's name, as in Save/world_<name>.db |
 
 ## Methods
 

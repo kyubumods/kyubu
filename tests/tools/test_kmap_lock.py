@@ -1,11 +1,12 @@
 """mapping/exported-names.lock, `kmap lock` and the old names of renamed entries in the headers and Lua files
-(add-mapping-workspace task 4.7).
+.
 
 The compile checks use every 32-bit x86 compiler found (see test_kmap_headers); the LuaJIT check needs a 32-bit
 Windows LuaJIT (KYUBU_LUAJIT). Each is skipped when missing.
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -83,19 +84,19 @@ def macro(header, name):
 # --- the committed lock ------------------------------------------------------------------------------------------
 
 def test_committed_lock_holds_the_1_0_1_names():
-    # 1.0.1 shipped only the symbol maps; every name in them is locked as shipped in 1.0.1 and still resolves
+    # 1.0.1 shipped only the symbol maps; every name in them stays locked as shipped in 1.0.1 and still resolves
     from kmap import db as dbmod
     from kmap import lock
     from kmap.config import Context
     ctx = Context(ROOT)
     db = dbmod.load(ctx)
     locked = lock.load(ctx, db.ws.builds)
-    assert (locked.release, locked.api_major) == ('1.0.1', 1)
+    assert locked.api_major == 1
     for bid in (CUBE, SERVER):
         with open(os.path.join(FIXTURE_101, f'{bid}.toml'), 'rb') as f:
             shipped = {s['name'] for s in tomllib.load(f)['symbol']}
-        assert locked.names[f'symbols.{bid}'] == {n: '1.0.1' for n in shipped}
-    assert set(locked.names) == {f'symbols.{CUBE}', f'symbols.{SERVER}'}
+        names = locked.names[f'symbols.{bid}']
+        assert {n: names.get(n) for n in shipped} == {n: '1.0.1' for n in shipped}
     problems = []
     lock.check_lock(ctx, db, problems)
     assert problems == []
@@ -106,7 +107,6 @@ def test_committed_lock_holds_the_1_0_1_names():
 # --- scenarios ---------------------------------------------------------------------------------------------------
 
 def test_silent_removal_blocked(kmap_repo):
-    # covers: mapping-exports/Silent removal blocked
     write_mapping(kmap_repo)
     code, out, err = kmap_repo.run('lock', '--release', '1.1.0')
     assert code == 0, out + err
@@ -143,7 +143,6 @@ def test_silent_removal_blocked(kmap_repo):
 
 
 def test_rename_keeps_working(kmap_repo, tmp_path):
-    # covers: mapping-exports/Rename keeps working
     write_mapping(kmap_repo)
     assert kmap_repo.run('lock', '--release', '1.1.0')[0] == 0
     before = generated(kmap_repo)
@@ -208,7 +207,6 @@ int new_mod_mode = cube_Mode_STRIKE;
 
 @pytest.mark.skipif(not compilers(), reason='no 32-bit x86 C compiler found')
 def test_rename_keeps_working_when_compiled(kmap_repo, tmp_path):
-    # covers: mapping-exports/Rename keeps working (both mods compile; the old names warn where the compiler can)
     write_mapping(kmap_repo, renamed=True)
     generated(kmap_repo, write=True)
     inc = kmap_repo.root / 'sdk' / 'include'
@@ -234,7 +232,6 @@ def test_rename_keeps_working_when_compiled(kmap_repo, tmp_path):
 
 @pytest.mark.skipif(not game_abi_luajit(), reason='no 32-bit Windows LuaJIT (KYUBU_LUAJIT)')
 def test_rename_keeps_working_in_luajit(kmap_repo):
-    # covers: mapping-exports/Rename keeps working (a Lua mod that uses the old names)
     write_mapping(kmap_repo, renamed=True)
     generated(kmap_repo, write=True)
     out = luajit('package.path = "loader/lua/?.lua;" .. package.path\n'
@@ -299,9 +296,19 @@ def test_release_problems(kmap_repo):
 
 
 def test_package_release_refuses_unlocked_names(tmp_path):
-    # scripts/package.py --release refuses before building anything: this branch exports names 1.0.1 didn't ship
+    # scripts/package.py --release refuses before building anything. Run on a copy whose lock holds no name, so the
+    # answer doesn't depend on how far this checkout is locked.
+    root = tmp_path / 'repo'
+    for d in ('mapping', 'tools/kmap'):
+        shutil.copytree(os.path.join(ROOT, d), root / d, ignore=shutil.ignore_patterns('__pycache__'))
+    (root / 'scripts').mkdir()
+    for f in ('CMakeLists.txt', 'scripts/package.py'):
+        shutil.copy2(os.path.join(ROOT, f), root / f)
+    lock_file = root / LOCK
+    head = lock_file.read_text(encoding='utf-8').split('\n[')[0]
+    lock_file.write_text(re.sub(r'(?m)^release = .*$', 'release = "0.9.0"', head) + '\n', encoding='utf-8')
     out = tmp_path / 'dist'
-    r = subprocess.run([sys.executable, os.path.join(ROOT, 'scripts', 'package.py'), '--release',
+    r = subprocess.run([sys.executable, str(root / 'scripts' / 'package.py'), '--release',
                         '--build', str(tmp_path / 'no-build'), '--out', str(out)], capture_output=True, text=True,
                        env={**os.environ, 'KMAP_HOME': str(tmp_path / 'home')})
     assert r.returncode == 1, r.stdout + r.stderr

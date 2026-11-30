@@ -1,4 +1,4 @@
-// start_menu_row: a "Mods" row between Options and Exit on the title screen (add-mod-manager, tasks 2.3 and 2.4, decision D11).
+// start_menu_row: a "Mods" row between Options and Exit on the title screen.
 //
 // The title screen's rows are not nodes: cube::StartMenuWidget::draw writes each as two text calls (a black 4 px outline,
 // then the fill) in the font resource1.dat, at y 30, 80 and 130. The third row is Exit, whose label is the wide string literal
@@ -10,7 +10,7 @@
 // sets cube::GameController.quit_requested, +0x198, as the game's own click does). The hook runs only while the game draws the widget, so on the options panel and in character creation
 // nothing is drawn, and a click is accepted only soon after a draw.
 //
-// Task 2.5 (D9): a click on Mods opens an empty page in the game's style, the way Options replaces the title. The page is
+//: a click on Mods opens an empty page in the game's style, the way Options replaces the title. The page is
 // built once from the game's own nodes with plasma::Node::clone: a blackwidget panel (the kept template), a Back button and a
 // Test button (clones of character creation's Back button, whose clones carry no click connection). Everything that touches
 // the scene runs in a mid hook at cube::GameController::startMenuShownSite, in the game's update right after it shows the logo
@@ -36,7 +36,7 @@ constexpr float kRowY = 180.0f;            // the rows are at 30, 80, 130 in the
 constexpr float kBandTop = 160.0f, kBandBottom = 190.0f;
 constexpr DWORD kRecentMs = 500;           // a draw this long ago still counts as "the menu is showing"
 
-// plasma::ScalableFont::drawText: thiscall on the font, 13 stack arguments, popped by the callee (task 2.2).
+// plasma::ScalableFont::drawText: thiscall on the font, 13 stack arguments, popped by the callee.
 using DrawTextFn = void(__attribute__((thiscall)) *)(void* font, const void* text, float x, float y, float size, float outline, float glyph_space,
                                                       float line_space, float wrap, const float* fill, const float* outline_colour,
                                                       const float* third_colour, int flags, int snap);
@@ -56,7 +56,7 @@ struct WString {
 WString g_text = {L"Exit", 4, 7};
 
 volatile uint32_t g_draws = 0;
-volatile bool g_open = false;               // the Mods page (task 2.5) is showing
+volatile bool g_open = false;               // the Mods page is showing
 volatile uint32_t g_draws_while_open = 0;  // menu draws while the page is open (should stay 0)
 volatile uint32_t g_clicks = 0;        // clicks on Mods
 volatile uint32_t g_exit_clicks = 0;
@@ -92,7 +92,7 @@ void KYUBU_CALL draw_site(KyubuCpuContext* ctx, void*) {
     if (g_open) g_draws_while_open = g_draws_while_open + 1;
 }
 
-// --- the page (task 2.5) ------------------------------------------------------------------------------------------------
+// --- the page ------------------------------------------------------------------------------------------------
 
 constexpr uint32_t kStartScene = 0x800874;      // cube::GameController.start_scene
 constexpr uint32_t kLogo = 0x800878;            // cube::GameController.logo
@@ -285,7 +285,7 @@ void KYUBU_CALL cmd_state(const char*, KyubuPrintFn print, void* ctx, void*) {
     g_mod->info("%s", line);
 }
 
-// task 3.6: game_restart from the console; the replay calls it at the start menu
+//: game_restart from the console; the replay calls it at the start menu
 void KYUBU_CALL cmd_restart(const char*, KyubuPrintFn print, void* ctx, void*) {
     const KyubuResult r = g_mod->api()->game_restart(g_mod->handle());
     char line[96];
@@ -358,7 +358,7 @@ struct StartMenuRow {
                 if (global && mod.api()->mem_read(global, &gc, sizeof gc) == KY_OK && gc) mod.api()->mem_write(mod.handle(), gc + kQuitOffset, &one, 1);
             }
         });
-        // the page (task 2.5): optional; without its symbols the row still works and a click only logs
+        // the page: optional; without its symbols the row still works and a click only logs
         g_gc_global = m.symbol("cube::game_controller");
         const uintptr_t shown = m.symbol("cube::GameController::startMenuShownSite");
         g_clone = reinterpret_cast<CloneFn>(m.symbol("plasma::Node::clone"));
@@ -381,7 +381,7 @@ struct StartMenuRow {
         if (m.api()->register_command(m.handle(), "start_menu_row:state", "start_menu_row:state: print the draw and click counters of the Mods row", cmd_state,
                                       nullptr) != KY_OK)
             m.warn("start_menu_row: could not register the state command");
-        if (m.api()->register_command(m.handle(), "start_menu_row:restart", "start_menu_row:restart: call game_restart (task 3.6)", cmd_restart, nullptr) != KY_OK)
+        if (m.api()->register_command(m.handle(), "start_menu_row:restart", "start_menu_row:restart: call game_restart", cmd_restart, nullptr) != KY_OK)
             m.warn("start_menu_row: could not register the restart command");
         m.info("start_menu_row: loaded, row hooked at %p, page %s", reinterpret_cast<void*>(site), g_page_ok ? "ready" : "off");
     }

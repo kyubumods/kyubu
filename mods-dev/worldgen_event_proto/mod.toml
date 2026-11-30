@@ -1,0 +1,11 @@
+id = "worldgen_event_proto"
+name = "worldgen.zone probe (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe worldgen-event-*): an idle worldgen.zone handler that counts zones and checks thread, lock and phase."
+
+[scripts]
+client = "scripts/main.lua"
+server = "scripts/main.lua"

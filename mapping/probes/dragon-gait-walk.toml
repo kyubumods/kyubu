@@ -1,0 +1,62 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh dragon-gait-walk <out>).
+# Written 2026-11-06 for task 4.3 of add-dragon-boss. Question: does the draconix mod's client-side gait run in the game while the server
+# side walks the dragon: the sleeping dragon stands up into the idle, its feet step (the step count rises), the legs' solve keeps its
+# misses small, and it turns on the spot before walking back? The look is the user's to judge, not this record's.
+id = "dragon-gait-walk"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-06"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "draconix:dragon spawn red 20 puts a sleeping dragon 30 blocks ahead",
+    "draconix:dragon walk 0 8: the server side walks it toward a point 8 blocks north of the player; the client side switches the sleep to the idle, fades the gait in and logs `draconix: gait` every 120 frames (steps, worst miss in voxels)",
+    "draconix:dragon walk 0 -30 once it arrived: it walks on, away from the player (run 1)",
+    "from run 2: draconix:dragon walk 15 20 instead: it turns about 90 degrees on the spot and walks across the view (the legs seen from the side); then draconix:dragon walk -15 26: it turns about 180 degrees and walks back",
+    "screenshots asleep, walking, arrived, turning and walking back",
+]
+observations = [
+    "run 1 (evidence/dragon-gait-walk-2026-11-06/run1): the gait came on (`gait on`, the four sole points and lat_c logged), the sleeping dragon stood up into the idle when it moved and the gait faded in; 50 steps over the 21.6-block walk. Facing the camera, so the legs are hard to see; the logged miss (13.7 voxels) still counted the feet in the air",
+    "run 2 (run2, walk 15 20 then walk -15 26): it turned on the spot (52 deg/s logged), walked across the view and back, 128 steps in all; the worst miss of a planted foot was 2.4 voxels (0.2 block) walking over the blocky ground and 0.5 standing; 03/07 show it from the side, legs apart mid-stride. The body still draws black here (as in dragon-walk-ground), so the look waits for the user's play-test. `wait 1` in the input only spaces two screenshots of one walk",
+    "run 3 (after the user's play-test: it floated 9.1 and 3.1 blocks or sank, the spawn height kept as a lift): the creature kept at the ground's height and walking at 1.5 blocks/s, turning at 40 deg/s; still drawn black although it stood on the ground",
+    "run 4: the creature kept 1.08 blocks over the ground (where the game's physics rested it in dragon-sleep-spawn, z 218.08 over 217) and the body drawn that much lower (the rig's root moved down): render pos z 218.08, chest at 217.01; drawn red and lit (07-walking-back.png), feet on the ground mid-stride; 200 steps, worst planted miss 2.1 voxels. The black was the game lighting the creature from inside the ground block",
+    "run 5: walk_speed 1.0 and a longer stride; passed, worst planted miss 7.75 voxels on bumps. The user's play-test then showed it far too fast: KyubuFrameData.dt is in milliseconds (loader runtime.cpp) and the mod read seconds, clamped to 0.1 s, so it walked and stepped 10 times too fast in every run before this one",
+    "run 6 (dt read as milliseconds): 5.07 blocks in 5.08 s, so 1.0 block/s; about one step per foot every 1.2 s; worst planted miss 0.4 to 0.8 voxels on flat ground, 5.7 to 6.4 on bumps",
+    "run 7 (after the user's second play-test: feet slid forward without lifting, the legs snapped on landing): the legs solved in two stages (planted feet, then each leg in the air on its own two joints), swing arc eased at both ends with the foot lifting before it moves, 0.5 s swings, front elbows folding to 110 degrees, the body dipping 0.08 block mid-step; passed, worst planted miss 0.6 voxels on flat ground (median), up to 6.8 on bumps",
+]
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "used on both sides for the dragon's ground and its feet (4.3)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 260
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dgw: A", "console draconix:dragon spawn red 20",
+    "until body on dragon", "wait 2", "shot 01-asleep",
+    "console draconix:dragon walk 15 20",
+    "until moves: idle", "until result 2 at", "shot 02-turning",
+    "until result 1 at", "wait 1", "shot 03-walking", "wait 1", "shot 04-walking",
+    "until result 0 at", "shot 05-arrived",
+    "console draconix:dragon walk -15 26",
+    "until result 2 at", "shot 06-turning",
+    "until result 1 at", "wait 1", "shot 07-walking-back",
+    "until result 0 at", "shot 08-back",
+    "until dgw: B",
+]
+script = """
+log dgw: draconix gait
+wait world
+wait 15
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dgw: A
+wait 70
+log dgw: B
+expect cube::World::getBlock hooks == 0
+"""

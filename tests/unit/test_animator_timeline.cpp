@@ -1,4 +1,4 @@
-// Unit tests of the Animator's timeline (openspec add-ability-animation task 6.5): the rows, the time axis (snap, zoom, pan), the
+// Unit tests of the Animator's timeline: the rows, the time axis (snap, zoom, pan), the
 // selection, and keys added, moved, deleted, copied and pasted in the clip's text. No window, no game.
 #include "doctest.h"
 
@@ -517,7 +517,6 @@ TEST_CASE("cliptext: one key replaced, and a key removed from the end of a list 
 }
 
 TEST_CASE("timeline: a generator track has no keys, and a key is not added into it") {
-    // covers: animation-editor/Procedural tracks (a track of a generator shows in the timeline as a row with no keys)
     const std::string text = R"(duration = 1000
 [[track]]
 part = "hand_r"

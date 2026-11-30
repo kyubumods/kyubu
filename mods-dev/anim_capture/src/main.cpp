@@ -1,28 +1,28 @@
-// anim_capture: the game side of the Animator (openspec add-ability-animation, section 7; design D7). A dev mod with full trust and no
-// window. It draws nothing itself: the game draws, and the mod supplies the clip and the clock through the editor's calls (3.5).
-// Task 7.1 gives `anim preview <clip> <t_ms>` and `anim preview off`; task 7.3 gives `anim capture <clip> [times_ms] [views]`; task 7.4
+// anim_capture: the game side of the Animator (section 7). A dev mod with full trust and no
+// window. It draws nothing itself: the game draws, and the mod supplies the clip and the clock through the editor's calls.
+// It gives `anim preview <clip> <t_ms>` and `anim preview off`; `anim capture <clip> [times_ms] [views]`; and
 // gives `anim rig` and `anim bake <pose id> [duration_ms]`.
 //
 // The loader's `anim` builtin hands a subcommand it does not know to the console command `<mod id>:anim.<subcommand>`, so this mod
 // registers `anim_capture:anim.preview` and `anim_capture:anim.capture` and the author types `anim preview ...`.
 //
-// Capture (D11). A job walks the steps (a time, a view) one after the other. A step sets the preview clock and the player's yaw, waits
+// Capture. A job walks the steps (a time, a view) one after the other. A step sets the preview clock and the player's yaw, waits
 // kSettleMs of real time and a draw (the game eases its pose vectors), then, inside `render.overlay`, which runs before the overlay's
 // own draw, reads the back buffer, crops the character and keeps the vectors and matrices of the player's last draw. When the last step is
 // done the preview and the yaw are given back and `sheet.png` and `pose.json` are written to <game>/kyubu/capture/<clip>-<stamp>/.
 // The vectors are read by a mid hook at the join site (so after the clip's tracks were written there: the loader's detour puts the game's
-// values back when the draw returns), the matrices by a function hook on draw_creature after the original returns (7.2).
+// values back when the draw returns), the matrices by a function hook on draw_creature after the original returns.
 //
-// Rig (D12). The same job with one step (the front view, no clip): the pose.json frame also holds `models`, the model table index of each
+// Rig. The same job with one step (the front view, no clip): the pose.json frame also holds `models`, the model table index of each
 // slot of the draw record, and `appearance`. The index is the loader slot; the private `catalog.csv` of the pose library names its file.
 //
-// Bake (D12). The pose is a vanilla pose id, played by a generated clip with a `[borrow]` table on the preview clock: this mod advances
+// Bake. The pose is a vanilla pose id, played by a generated clip with a `[borrow]` table on the preview clock: this mod advances
 // the clock by real time (a vanilla mode would need an ability and a forced mode, and 65 and 83 stop the game; the clock also makes the
 // run repeatable). Every draw of the local player is a frame of pose.json. Then the draws are thinned to 30 a second, written as a clip of
 // `set` tracks and played back the same way; the replay's vectors are compared with the bake's, and both are in the sheet (top row the
 // game's pose, bottom row the replay). This is the check that the baked vectors reproduce the pose.
 //
-// File inbox (task 7.6, decision 7). A request file `<game>/kyubu/inbox/<name>.txt` holds one console line; it must be one of this mod's
+// File inbox (decision 7). A request file `<game>/kyubu/inbox/<name>.txt` holds one console line; it must be one of this mod's
 // own `anim` words (inbox.h). The poll runs in the render.overlay handler, every 500 ms and only while no job runs; the file is removed
 // before it is run and the reply is written beside it as `<name>.reply`. The Animator's `In game` button writes such a file.
 //
@@ -65,7 +65,7 @@ void say(KyubuPrintFn print, void* ctx, const std::string& text) {
     g_mod->info("%s", text.c_str());   // the log keeps it too: replays read the log
 }
 
-// The line that ended the last job (task 7.6): the log has it, and an inbox reply gets it as its last line.
+// The line that ended the last job: the log has it, and an inbox reply gets it as its last line.
 std::string g_last_outcome;
 
 void outcome(bool ok, const std::string& text) {
@@ -108,7 +108,7 @@ struct Snapshot {
 // ---- the bake
 constexpr int kBakePics = 4;              // pictures per phase, at 0, 1/4, 2/4 and 3/4 of its duration
 constexpr double kKeyGapMs = 1000.0 / 30; // the keys of the replay clip: 30 a second
-constexpr double kPosLimit = 0.25;        // voxels; the mimic gate's tolerance (task 1.3), also the bake's replay check
+constexpr double kPosLimit = 0.25;        // voxels; the mimic gate's tolerance, also the bake's replay check
 constexpr double kRotLimit = 1.0;         // degrees
 constexpr int kTailSlot = 0xD4;           // the record's tail model slot: empty for a creature with no tail
 
@@ -684,7 +684,7 @@ void KYUBU_CALL cmd_bake(const char* args, KyubuPrintFn print, void* ctx, void*)
     say(print, ctx, b);
 }
 
-// ---- the file inbox (task 7.6; design decision 7)
+// ---- the file inbox (design decision 7)
 // <game>/kyubu/inbox/<name>.txt holds one console line (inbox.h). Every kInboxPollMs, when no job runs, the oldest request by name is read,
 // removed (so a crash or a long job cannot run it twice) and run through the command above, with the print function collecting the reply.
 // The reply is <name>.reply beside it: the request, what the command answered, and, for a job that takes time, a last line `result: ...`

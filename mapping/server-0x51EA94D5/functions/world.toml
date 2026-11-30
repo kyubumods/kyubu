@@ -24,8 +24,8 @@ name = "cube::World::saveZone"
 address = 0x4D81B0
 convention = "thiscall"
 subsystem = "world"
-status = "candidate"
-evidence = ["correlated:cube-0x51EA955E:cube::World::saveZone", "string:\"zone\"", "correlated:server-0x51D2CE9B:cube::World::saveZone"]
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::saveZone", "string:\"zone\"", "correlated:server-0x51D2CE9B:cube::World::saveZone", "probe:worldgen-save-server-0720"]
 source = "kyubu"
 
 [[function]]
@@ -146,11 +146,12 @@ notes = "ECX is a dead creature (hp <= 0, not a player, 1000 ms or more in its c
 name = "region_generate"
 address = 0x50E080
 convention = "thiscall"
+prototype = "void __thiscall region_generate(cube::World* this, int32_t grid_row, int32_t grid_column)"
 subsystem = "world"
-status = "candidate"
-evidence = ["xref:cube::Region::Region", "manual:builds a region's 64 missions (areas) and its zone tiles", "correlated:server-0x51D2CE9B:region_generate"]
+status = "verified"
+evidence = ["xref:cube::Region::Region", "manual:builds a region's 64 missions (areas) and its zone tiles", "correlated:server-0x51D2CE9B:region_generate", "probe:worldgen-cells-server-0720"]
 source = "kyubu"
-notes = "a counter i runs 0-63 over the sorted missions (Region+0x14018, 0x68 each); only EVEN i get an area level from level_from_power_fraction(i/64); (i>>1) odd is a dungeon (zone tile kind 3). Each rolls a +N (0-4) from its vanilla level. Corrected 2026-10-03 (Cube.exe twin 0x5DA280)"
+notes = "ret 8 (0x5104B6), called with ECX the World and two pushes (0x5186E1). A counter i runs 0-63 over the sorted missions (Region+0x14018, 0x68 each); only EVEN i get an area level; (i>>1) odd is a dungeon (zone tile kind 3). Cube.exe twin 0x5DA280"
 
 [[function]]
 name = "level_from_power_fraction"
@@ -207,14 +208,16 @@ source = "kyubu"
 notes = "read in part: a position's distance to the mission relative to its size, where <= 1 counts as inside"
 
 [[function]]
-name = "site_generate"
+name = "cube::World::generateHouse"
 address = 0x4E28E0
 convention = "thiscall"
+prototype = "bool __thiscall cube::World::generateHouse(cube::World* this, cube::Zone* zone, void* record)"
 subsystem = "world"
-status = "guess"
-evidence = ["xref:creature_level_range", "manual:builds cube::Spawn records with hostile type 5 and the mission's +N", "correlated:server-0x51D2CE9B:site_generate"]
+status = "verified"
+evidence = ["xref:creature_level_range", "manual:builds cube::Spawn records with hostile type 5 and the mission's +N", "correlated:server-0x51D2CE9B:site_generate", "correlated:cube-0x51EA955E:cube::World::generateHouse", "manual:one caller, 0x51D452 in generateZone; 24 placeSprite calls; ret 8", "probe:worldgen-site-server-0720"]
 source = "kyubu"
-notes = "a large generator (about 8,400 decompiled lines) read only in part: it rolls creature_level_range for the spawns it builds and copies the covering mission's +N (dword28) into their power_base"
+aliases = ["site_generate"]
+notes = "the settlement generator (about 8,400 decompiled lines): houses from kit models, furniture, signs and residents; it rolls creature_level_range for the spawns it builds and copies the covering mission's +N (dword28) into their power_base"
 
 [[function]]
 name = "cube::Dungeon::Dungeon"
@@ -236,14 +239,27 @@ evidence = ["rtti:cube::Dungeon", "manual:restores the vtable and frees the cell
 source = "kyubu"
 
 [[function]]
-name = "dungeon_generate"
+name = "cube::World::generateDungeon"
 address = 0x500300
 convention = "thiscall"
+prototype = "void __thiscall cube::World::generateDungeon(cube::World* this, cube::Zone* zone, cube::Region* region, int32_t x, int32_t y, int32_t variant, bool large)"
 subsystem = "world"
-status = "candidate"
-evidence = ["xref:cube::World::generateZone", "manual:only for zone tiles of kind 3 and 5; builds the layout and spawns", "correlated:server-0x51D2CE9B:dungeon_generate"]
+status = "verified"
+evidence = ["xref:cube::World::generateZone", "manual:only for zone tiles of kind 3 and 5; builds the layout and spawns", "correlated:server-0x51D2CE9B:dungeon_generate", "correlated:cube-0x51EA955E:cube::World::generateDungeon", "manual:two callers, 0x51C2A3 and 0x51C2D7; ret 0x18", "probe:worldgen-dungeon-join-0720"]
 source = "kyubu"
-notes = "every monster gets the zone's level (Zone+0x80, at least 1), its +N (Zone+0x84, into power_base) and appearance flag 0x1000, which keeps it out of the 1% elite roll. Chests (entity 143, TARGET) get the level and spawn_add_loot"
+aliases = ["dungeon_generate"]
+notes = "every monster gets the zone's level (Zone+0x80, at least 1), its +N (Zone+0x84, into power_base) and appearance flag 0x1000, which keeps it out of the 1% elite roll. Chests (entity 143, TARGET) get the level and spawn_add_loot. Arguments as in Cube.exe"
+
+[[function]]
+name = "cube::World::dungeonCellSite"
+address = 0x51C282
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateZone", "manual:kind-3 test; generateDungeon calls 0x51C2A3 (large 0), 0x51C2D7 (palace)", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "the test of cube::RegionCell.kind for 3: ECX the Region, EAX 0x10 * cell index, EDI the Zone (tile_kind copied), ESI the World. 5-byte compare, no relative operand. To skip the kind-3 build, hook generateDungeon and return when large is 0 (its two callers are here)"
 
 [[function]]
 name = "spawn_add_loot"
@@ -262,8 +278,8 @@ convention = "cdecl"
 kind = "site"
 sig_len = 7
 subsystem = "world"
-status = "candidate"
-evidence = ["xref:region_generate", "correlated:cube-0x51EA955E:cube::World::regionAreaLevelSite", "correlated:server-0x51D2CE9B:cube::World::regionAreaLevelSite"]
+status = "verified"
+evidence = ["xref:region_generate", "correlated:cube-0x51EA955E:cube::World::regionAreaLevelSite", "correlated:server-0x51D2CE9B:cube::World::regionAreaLevelSite", "probe:progression-calls-server-0720"]
 source = "kyubu"
 notes = "in region_generate, the 7-byte store of the area level into mission+0x24: EAX = vanilla level, ESI = even counter. Twin of Cube.exe's (0x5DACB1). The 0x50F9B4 of the design is the call just before it. The +p compares are in 8.2's symbol file."
 
@@ -302,3 +318,258 @@ status = "verified"
 evidence = ["correlated:cube-0x51EA955E:cube::World::getBlock", "manual:the same code as Cube.exe 0x42F860, through 0x405FD0", "probe:world-block-server"]
 source = "kyubu"
 notes = "Block at x, y, z (int64 units, 65536 per block) + flag 0. Out of range or no column: a static solid block. Read it under cube::World.lock (the World step holds it)"
+
+# World generation (add-structure-generation, section 2): the twins of the Cube.exe entries.
+
+[[function]]
+name = "cube::World::placeSprite"
+address = 0x524540
+convention = "thiscall"
+prototype = "void __thiscall cube::World::placeSprite(cube::World* this, void* sprite, const cube::IntVector3* position, int32_t rotation, int32_t block_type, int32_t style, cube::Zone* zone, bool foundation, const int32_t* margins, void* updates)"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::placeSprite", "xref:cube::World::generateHouse", "manual:the only ret 0x24 callee of generateHouse, 24 calls there", "probe:worldgen-site-server-0720"]
+source = "kyubu"
+notes = "stamps a cube::Sprite as blocks, as in Cube.exe: position the lowest corner, rotation quarter turns, marker colours become objects for styles 1 to 7 and 9 to 15"
+
+[[function]]
+name = "cube::World::setBlock"
+address = 0x41FF00
+convention = "thiscall"
+prototype = "void __thiscall cube::World::setBlock(cube::World* this, int32_t x, int32_t y, int32_t z, const cube::Block* block, cube::Zone* zone)"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::setBlock", "xref:cube::World::getField", "manual:getField, the 0x5F test, cube::Field::setBlock twice; ret 0x14", "probe:worldgen-site-server-0720"]
+source = "kyubu"
+notes = "writes one block at block x, y, z, as in Cube.exe: nothing for a missing column or air above it; a column grows to hold z, with rock of type 6 between z and the old base"
+
+[[function]]
+name = "cube::Field::setBlock"
+address = 0x41FE60
+convention = "thiscall"
+prototype = "void __thiscall cube::Field::setBlock(cube::Field* this, int32_t index, const cube::Block* block)"
+subsystem = "world"
+status = "candidate"
+evidence = ["correlated:cube-0x51EA955E:cube::Field::setBlock", "xref:cube::World::setBlock", "manual:both calls of setBlock; ret 8"]
+source = "kyubu"
+notes = "stores a block at blocks[index], growing the column for a negative index or one past size"
+
+[[function]]
+name = "cube::World::terrainHeight"
+address = 0x4F9B70
+convention = "thiscall"
+prototype = "float __thiscall cube::World::terrainHeight(cube::World* this, int32_t x, int32_t y, cube::Zone* zone)"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::terrainHeight", "xref:region_generate", "manual:callers as in Cube.exe: region_generate 6, generateZone 3; ret 0xC", "probe:worldgen-site-server-0720"]
+source = "kyubu"
+notes = "the terrain surface height (blocks) at a block column from the seed and the regions' records; zone may be null"
+
+[[function]]
+name = "cube::World::refreshZonePopulation"
+address = 0x50D260
+convention = "thiscall"
+prototype = "void __thiscall cube::World::refreshZonePopulation(cube::World* this, cube::Zone* zone)"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::refreshZonePopulation", "xref:cube::World::generateZone", "manual:called at 0x521B44 right after Zone+0xA0 gets the spawn count; ret 4", "probe:worldgen-site-server-0720"]
+source = "kyubu"
+notes = "deletes the zone's spawns from base_spawn_count on and adds the mission population again"
+
+[[function]]
+name = "cube::Serializer::loadZone"
+address = 0x41EE20
+convention = "thiscall"
+prototype = "void __thiscall cube::Serializer::loadZone(void* this, cube::World* world, cube::Zone* zone)"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::Serializer::loadZone", "xref:cube::World::generateZone", "manual:called at 0x521C26 after the database read of the zone's key succeeded", "probe:worldgen-load-server-0720"]
+source = "kyubu"
+notes = "applies a zone's saved state (block changes, items, object state bytes), as in Cube.exe"
+
+[[function]]
+name = "cube::World::computeLight"
+address = 0x4D1A70
+convention = "thiscall"
+prototype = "void __thiscall cube::World::computeLight(cube::World* this, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t margin, cube::Zone* zone)"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::computeLight", "xref:cube::World::generateZone", "manual:called at 0x521C64 with the zone's block square, margin 0 and the zone", "probe:worldgen-site-server-0720"]
+source = "kyubu"
+notes = "the sunlight pass over a square of block columns; generateZone runs it after the saved state"
+
+[[function]]
+name = "cube::World::zoneGeneratedSite"
+address = 0x521B49
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::zoneGeneratedSite", "xref:cube::World::generateZone", "manual:same 7-byte compare after refreshZonePopulation; ESI World, EDI Zone", "probe:worldgen-site-server-0720"]
+source = "kyubu"
+notes = "once per generated zone, on the generating worker thread: after the game's generators, before the saved-state load and the light pass. Same frame as Cube.exe"
+
+[[function]]
+name = "cube::World::dropItem"
+address = 0x4D2810
+convention = "thiscall"
+prototype = "void __thiscall cube::World::dropItem(cube::World* this, void* item, int64_t* position, float rotation, float scale, void* changed_zones)"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::dropItem", "manual:same 0x40 bytes as Cube.exe 0x59AEB0 (calls, addresses masked)", "probe:server-pet-twins-0720"]
+source = "kyubu"
+notes = "appends a ZoneItem to the zone, as Cube.exe 0x59AEB0: ret 0x14, item and position are pointers; inserts the zone into changed_zones. Cube.exe twin 0x59AEB0"
+
+[[function]]
+name = "cube::World::initCompanionEndSite"
+address = 0x5227FF
+convention = "cdecl"
+kind = "site"
+subsystem = "ai"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::initCompanionEndSite", "manual:same 0x30 bytes round it as Cube.exe 0x5EEA1F (calls, addresses masked)", "probe:server-pet-twins-0720"]
+source = "kyubu"
+notes = "the shared tail of initCompanion, as Cube.exe 0x5EEA1F (EDI the companion). Cube.exe twin 0x5EEA1F"
+
+[[function]]
+name = "cube::World::gravityStartSite"
+address = 0x5408BE
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::gravityStartSite", "manual:same 0x30 bytes round it as Cube.exe 0x61AAFE (calls, addresses masked)", "probe:server-pet-twins-0720"]
+source = "kyubu"
+notes = "before this step's gravity, on every path, as Cube.exe 0x61AAFE (the creature at [EBP-0x2B14] there: check the frame). Cube.exe twin 0x61AAFE"
+
+[[function]]
+name = "cube::World::gravityEndSite"
+address = 0x540A07
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::gravityEndSite", "manual:same 0x30 bytes round it as Cube.exe 0x61AC47 (calls, addresses masked)", "probe:server-pet-twins-0720"]
+source = "kyubu"
+notes = "the first instruction after this step's gravity, ESI the creature, as Cube.exe 0x61AC47. Cube.exe twin 0x61AC47"
+
+[[function]]
+name = "cube::World::plusCompareDungeon1"
+address = 0x50ED3E
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "`cmp eax, 5; jge` of the +p roll in region_generate, the dungeon copy, compare 1 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareDungeon2"
+address = 0x50ED52
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "`cmp eax, 10; jge` of the +p roll in region_generate, the dungeon copy, compare 2 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareDungeon3"
+address = 0x50ED75
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "`cmp eax, 15; jge` of the +p roll in region_generate, the dungeon copy, compare 3 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareDungeon4"
+address = 0x50ED91
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "`cmp eax, 19; jge` of the +p roll in region_generate, the dungeon copy, compare 4 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareMission1"
+address = 0x50F1D9
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "`cmp eax, 5; jge` of the +p roll in region_generate, the mission copy, compare 1 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareMission2"
+address = 0x50F1EB
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "`cmp eax, 10; jge` of the +p roll in region_generate, the mission copy, compare 2 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareMission3"
+address = 0x50F200
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "`cmp eax, 15; jge` of the +p roll in region_generate, the mission copy, compare 3 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareMission4"
+address = 0x50F218
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-server-0720"]
+source = "kyubu"
+notes = "`cmp eax, 19; jge` of the +p roll in region_generate, the mission copy, compare 4 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::blendedTemperature"
+address = 0x4F8B40
+convention = "thiscall"
+prototype = "float __thiscall cube::World::blendedTemperature(cube::World* this, int32_t x, int32_t y)"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::blendedTemperature", "xref:region_generate", "manual:same > 0.8 style test", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "the climate temperature at a block column, 0 to 1 (Cube.exe twin 0x5C4DD0)"
+
+[[function]]
+name = "cube::World::nearestRegionRecord"
+address = 0x42E090
+convention = "thiscall"
+prototype = "void* __thiscall cube::World::nearestRegionRecord(cube::World* this, int32_t x, int32_t y)"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::nearestRegionRecord", "xref:region_generate", "manual:two calls from region_generate as in Cube.exe; ret 8", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "the climate record nearest a block column (Cube.exe twin 0x477E10)"
+
+[[function]]
+name = "cube::World::blendedFirelands"
+address = 0x522E20
+convention = "thiscall"
+prototype = "float __thiscall cube::World::blendedFirelands(cube::World* this, int32_t x, int32_t y)"
+subsystem = "world"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::blendedFirelands", "manual:two tests of the record flag at +8; ret 8", "probe:worldgen-cells-server-0720"]
+source = "kyubu"
+notes = "the fire lands share at a block column, 0 to 1 (Cube.exe twin 0x5EF040)"

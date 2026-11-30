@@ -23,7 +23,8 @@ Events& Events::get() {
 
 void Events::set_unavailable(const std::string& name, const std::string& why) {
     std::lock_guard<std::recursive_mutex> g(mu_);
-    unavailable_[name] = why;
+    if (why.empty()) unavailable_.erase(name);   // an empty reason makes the event available again (tests)
+    else unavailable_[name] = why;
 }
 
 KyubuResult Events::subscribe(Mod* mod, const std::string& name, KyubuSide side, int32_t priority, KyubuEventFn fn,

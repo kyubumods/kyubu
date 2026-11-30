@@ -1,4 +1,4 @@
-// Unit tests of the Animator's checks panel (openspec add-ability-animation task 6.7): the validator's findings, the clip that is
+// Unit tests of the Animator's checks panel: the validator's findings, the clip that is
 // longer than the ability's length, and the part the rig has no node for. No game, no window.
 #include "doctest.h"
 

@@ -1,0 +1,9 @@
+id = "gen_timing"
+name = "World load timing"
+version = "0.1.0"
+kyubu = "^1.1"
+sides = ["client"]
+description = "Development only (probe gen-timing-0720): times one world load from change_world: each step of cube::World::generateZone, the zone and chunk threads' work and real Sleep lengths, and when the chunks near the camera are meshed. It logs a report and changes nothing."
+
+[native]
+common = "bin/gen_timing.dll"

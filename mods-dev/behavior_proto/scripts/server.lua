@@ -1,6 +1,6 @@
 -- behavior_proto, server side (the game thread, at frame begin: outside a World step): spawns slimes through
 -- kyubu.game.creature_spawn (no behaviour: KY_SPAWN_STILL), then builds the zone's default behaviour for some of them
--- by calling the game's constructors and the list append through cubeworld's function types (task 6.1's prototype of
+-- by calling the game's constructors and the list append through cubeworld's function types (a prototype of
 -- what KY_SPAWN_MONSTER will do). Cube.exe only: it reads the World through cube::game_controller.
 local ffi = require("ffi")
 local cw = require("cubeworld")
@@ -109,7 +109,7 @@ kyubu.on("sim.tick", function()
 end)
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- Task 8.2 (probe spawn-behavior-all): every behaviour class attached by hand, one per friendly slime (hostile type 3,
+-- Probe spawn-behavior-all: every behaviour class attached by hand, one per friendly slime (hostile type 3,
 -- which the player cannot hurt), then a hostile slime with a lone CombatBehavior (no sequence). Messages:
 -- `behavior_proto:cases` { kind = "all" | "combat" | "kill" }.
 -- ---------------------------------------------------------------------------------------------------------------------

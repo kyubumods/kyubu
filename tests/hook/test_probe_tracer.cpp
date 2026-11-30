@@ -1,5 +1,5 @@
 // kyubu_probe's call tracer on the hook-test functions of test_hooks.cpp, through the real API table and hook
-// engine, and the probe driven the way a replay drives it: a script (add-mapping-workspace tasks 5.1, 5.4).
+// engine, and the probe driven the way a replay drives it: a script.
 #include "doctest.h"
 
 #include <windows.h>
@@ -78,7 +78,7 @@ uintptr_t method_address(void (Stepper::*m)(int, int*, int)) {
 }  // namespace
 
 TEST_CASE("live-probes: a detour pops the prototype's stack arguments") {
-    // add-game-api task 2.1: a pass-through detour with the prototype's argument count runs; the game's code keeps
+    // A pass-through detour with the prototype's argument count runs; the game's code keeps
     // working, so a wrong count (which would unbalance the stack at once) is ruled out.
     const KyubuApi* api = api_table();
     Mod& m = tracer_mod();
@@ -127,7 +127,6 @@ TEST_CASE("live-probes: a detour pops the prototype's stack arguments") {
 }
 
 TEST_CASE("live-probes: the call tracer on the hook-test functions") {
-    // covers: live-probes/Clean stop
     const KyubuApi* api = api_table();
     Mod& m = tracer_mod();
     kprobe::Tracer tracer(api);

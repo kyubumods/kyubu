@@ -1,0 +1,11 @@
+id = "worldgen_claim_proto"
+name = "Dungeon claim probe (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe worldgen-claim-0720): a structure claims every dungeon site; checks the build and levels."
+
+[scripts]
+client = "scripts/main.lua"
+server = "scripts/main.lua"

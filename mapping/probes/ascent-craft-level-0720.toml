@@ -1,0 +1,46 @@
+# Task 5.1 of add-ascent-rebalance: the level written into a recipe taught on level-up is the character's level in the mod's scale. Run it with
+# FROM=seed-ascent-normal (a marked level-1 character and the world testworld) through kyubu-mapping/tmp/fast_replay.sh. 461 XP takes level 1
+# to level 10 exactly.
+# Ran before the fix of task 5.4: with it the word reads 2010 and this record no longer passes (see ascent-recipe-level-0720).
+id = "ascent-craft-level-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-26"
+steps = [
+    "Built ascent and auto_enter; native replay: a level-1 character is given 461 XP, then the last node of the known-recipe list is read",
+]
+observations = [
+    "passed (evidence/ascent-craft-level-2026-11-26/replay): level 10 after 461 XP; the newest known recipe is a weapon (type 3) with 10 at item +0x10, the character's level in the mod's scale, which item_power reads as a vanilla level (power 32)",
+]
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "10 after the XP"
+
+[[confirms]]
+entry = "level_up_teach_formulas"
+observed = "the newest known recipe (the class weapon) holds level 10 at item +0x10"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent"]
+input = [
+    "until ascent craft: world entered",
+    "console config ascent dev_commands true",
+    "console ascent:levels xp 461",
+]
+script = """
+log ascent craft: script up
+wait world
+wait 3
+log ascent craft: world entered
+wait 60 until value i32 == 10 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect cube::CreatureData.level value i32 == 10 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 3
+expect level_up_teach_formulas value u8 == 3 [[[[[@0x76B1C8] + 0x8006D0] + 0x1D28] + 0x14] + 4] + 0x8
+expect level_up_teach_formulas value i16 == 10 [[[[[@0x76B1C8] + 0x8006D0] + 0x1D28] + 0x14] + 4] + 0x18
+console ascent:levels
+wait 3
+"""

@@ -1,4 +1,4 @@
-"""kmap twin: a debug build of Infinite-Cubes matched to Cube.exe (openspec change add-twin-matching).
+"""kmap twin: a debug build of Infinite-Cubes matched to Cube.exe.
 
   kmap twin init [--variant <id>] [--rebuild]   import the twin's Cube.exe with its PDB and analyse it
   kmap twin survey [--variant <id>]             facts, PDB names, source files, RTTI, strings and struct types
@@ -228,7 +228,7 @@ CALLGRAPH_FACTOR = 0.85
 WEAK_BELOW = 0.5
 SIZE_RATIO = {'string': 0.4, 'constants': 0.4, 'callgraph': 0.5}
 # The callgraph skips functions shorter than this many bytes on either side. Off (0): in the second hand sample the pairs
-# it removed were about as often right as the ones it kept (task 1.4), and they included the lock and unlock helpers.
+# it removed were about as often right as the ones it kept, and they included the lock and unlock helpers.
 CALLGRAPH_TINY = 0
 STRING_MIN = 6
 CONSTANTS_MIN = 3

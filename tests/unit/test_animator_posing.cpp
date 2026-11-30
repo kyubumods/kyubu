@@ -1,4 +1,4 @@
-// Unit tests of the Animator's posing by hand (openspec add-ability-animation task 6.4): picking a part with a ray, the handles in the
+// Unit tests of the Animator's posing by hand: picking a part with a ray, the handles in the
 // frame of the rig, the maths of a drag, and the one function that writes a key into the clip's text. No window, no game.
 #include "doctest.h"
 
@@ -737,7 +737,6 @@ TEST_CASE("posing: a drag in the window's terms, from the press to the key") {
 }
 
 TEST_CASE("posing: a part with only a generator track gets a keys track beside it (tracks stack)") {
-    // covers: animation-editor/Procedural tracks (the editor reads and writes a clip that has generators and leaves them alone)
     const std::string text = R"(duration = 1000
 [[track]]
 part = "hand_r"

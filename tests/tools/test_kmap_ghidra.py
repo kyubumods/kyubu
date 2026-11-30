@@ -1,4 +1,4 @@
-"""kmap push and pull against the real Ghidra project (add-mapping-workspace tasks 2.6, 2.7).
+"""kmap push and pull against the real Ghidra project.
 
 Needs a workspace built by `kmap ghidra install` and `kmap init` (KMAP_HOME, or the default location) and
 KMAP_GHIDRA_TESTS=1. The tests rename functions in that project and put them back afterwards; mapping/ is
@@ -51,14 +51,12 @@ def repo_copy(tmp_path):
 
 
 def test_idempotent_push(ctx, capsys):
-    # covers: mapping-database/Idempotent push
     run(ROOT, 'push', capsys=capsys)
     code, out = run(ROOT, 'push', capsys=capsys)
     assert code == 0 and 'kmap push: 0 change(s)' in out, out
 
 
 def test_rename_in_the_gui(ctx, repo_copy, capsys):
-    # covers: mapping-database/Rename in the GUI (done by a headless script, as a GUI user would)
     run(ROOT, 'push', capsys=capsys)
     before = rename(ctx, UNNAMED, None)
     assert before.startswith('FUN_')
@@ -82,7 +80,6 @@ def test_rename_in_the_gui(ctx, repo_copy, capsys):
 
 
 def test_conflict(ctx, repo_copy, capsys):
-    # covers: mapping-database/Conflict
     run(ROOT, 'push', capsys=capsys)
     f = repo_copy / 'mapping' / CUBE / 'functions' / 'world.toml'
     f.write_text(f.read_text(encoding='utf-8').replace('name = "cube::World::generateZone"', 'name = "cube::World::generateZoneX"'),

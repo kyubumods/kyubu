@@ -1,0 +1,34 @@
+# Task 1.5 of add-ascent-rebalance: a character marked by level_rework (the mod's former id) loads with ascent. Needs a kept sandbox with such a
+# Save/characters.db (made on 2026-11-09 by server-protocol-modded-0720), the world testworld and kyubu/config/level_rework.toml holding
+# dev_commands = true: run it with FROM=seed-ascent-old and kyubu-mapping/tmp/fast_replay.sh.
+id = "ascent-old-character-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-26"
+steps = [
+    "Built ascent and auto_enter; native replay in the kept sandbox with a characters.db marked by level_rework before the rename",
+]
+observations = [
+    "passed (evidence/ascent-2026-11-26/old-character): the loader copied level_rework.toml to ascent.toml, the old character was selected and the world entered at level 1; charflag.py read marker ok after the run",
+]
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "1, the level the old character was saved with"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent"]
+input = [
+]
+script = """
+log ascent: old character script up
+wait world
+log ascent: world entered
+wait 3
+expect cube::CreatureData.level value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+console ascent:levels
+wait 5
+"""

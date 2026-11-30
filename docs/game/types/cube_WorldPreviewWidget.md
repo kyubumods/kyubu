@@ -3,14 +3,28 @@
 
 [Game reference](../README.md) › [ui](../ui.md) › `cube::WorldPreviewWidget`
 
-- **Kind:** class (RTTI)
-- **Status:** verified (source: RTTI)
+- **Kind:** class
+- **Status:** verified (source: kyubu)
+- **Builds:** Cube.exe only
+- **C:** `cube_WorldPreviewWidget` in `cubeworld/types.h`
+- **Lua:** `cubeworld.cast("cube_WorldPreviewWidget", address)`
+- **Evidence:** `vtable:cube::WorldPreviewWidget:1`, `probe:ui-calls-0720`
+- **Confirmed by:** [ui-calls-0720](../probes.md#ui-calls-0720), [ui-calls-world-0720](../probes.md#ui-calls-world-0720)
+
+the widget of a world card's preview node, the last child updateWorldList adds to a card
+
+## Fields
+
+| Offset | Name | Type | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|
+| 0x160 | `world_info` | [`cube::WorldInfo*`](cube_WorldInfo.md) | verified | [ui-calls-0720](../probes.md#ui-calls-0720), [ui-calls-world-0720](../probes.md#ui-calls-world-0720) | the world the card is for; null on the New world card |
 
 ## Methods
 
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|---|---|---|
 | `cube::WorldPreviewWidget::WorldPreviewWidget` | — | 0x6044B0 | — | 0x605A20 | — | candidate |  | 364 bytes |
+| `cube::WorldPreviewWidget::draw` | `void __thiscall cube::WorldPreviewWidget::draw(void* this)` | — | — | 0x605AE0 | — | verified | [ascent-world-menu-0720](../probes.md#ascent-world-menu-0720), [ui-calls-world-0720](../probes.md#ui-calls-world-0720), [world-card-draw-0720](../probes.md#world-card-draw-0720) | draws one card's content in the card's frame: the world's voxel preview turning under the pointer, then the name, explored area and seed (renderText); for the New world card (world info +0x160 null) only its title |
 
 ## RTTI
 
@@ -27,5 +41,5 @@ Slots are listed where the function is mapped.
 |---|---|---|---|---|
 | Cube.exe | 0x71CFEC | 0x0 | 43 | 40: [`plasma::Widget::clone`](plasma_Widget.md) |
 | Cube.exe | 0x71D09C | 0x24 | 3 | — |
-| Cube.exe | 0x71E09C | 0x0 | 43 | 40: [`plasma::Widget::clone`](plasma_Widget.md) |
+| Cube.exe | 0x71E09C | 0x0 | 43 | 1: [`cube::WorldPreviewWidget::draw`](cube_WorldPreviewWidget.md)<br>40: [`plasma::Widget::clone`](plasma_Widget.md) |
 | Cube.exe | 0x71E14C | 0x24 | 3 | — |

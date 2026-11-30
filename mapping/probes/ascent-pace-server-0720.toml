@@ -1,0 +1,49 @@
+# Task 6.4 of add-ascent-rebalance, now LovelyOptions beside Ascent: a joined client uses the server world's values, and Server.exe
+# moves an older record into its world's options at start. Run once with KEEP=1 --keep and KMAP_FAST_JOIN_SAVE set to a character
+# made with ascent (this first run fails: nothing is stored yet). Then, in the sandbox tmp/replay-ascent-pace-server-0720, delete
+# game/Save/world_server_26879.kyubu-options, write game/Save/world_server_26879.ascent (difficulty = hard, idle_regen_enabled = on,
+# craft_speed = 3) and run it again the same way.
+id = "ascent-pace-server-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = [
+    "Built ascent 0.3.0; Server.exe and a fast-joining Cube.exe, both with the mod; the server world stored as hard with idle regen on, the client's own world with faster sleeping on",
+]
+observations = [
+    "passed (evidence/ascent-pace-join-2026-11-26/server): the client logged the server's difficulty and pace, faster sleeping off",
+    "split-ascent: passed (second run): Server.exe moved the older record at start and the client used the server's values (evidence/split-ascent-2026-11-26/server-pace)",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "the modded client was accepted"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+mods = ["mods-gameplay/ascent", "mods-gameplay/lovely_options"]
+seconds = 300
+input = [
+    "until client lovely_options: the server's world sets them",
+]
+script = """
+log pace on a server: script up
+trace add @0x4257BC
+trace start
+wait 140 until calls @0x4257BC >= 1
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+wait 30
+trace stop
+"""
+log_expect = { latest = [
+    "lovely_options: world server_26879: moved from its record to its options: idle_regen_enabled = true, craft_speed = 3",
+    "ascent: world server_26879: moved from its record to its options: difficulty = hard",
+    "lovely_options: world server_26879: idle_regen_enabled on",
+], client = [
+    "ascent: the server's world difficulty is hard",
+    "lovely_options: the server's world sets them (this game's own worlds are not used here): idle_regen_enabled on, idle_regen_delay 20, idle_regen_percent 1, faster_sleep_enabled off, sleep_speed 10, sleep_regen 2, faster_crafting_enabled off, craft_speed 3",
+] }
+log_reject = { client = ["ERROR", "did not answer", "no join gate is in force"] }

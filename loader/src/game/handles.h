@@ -1,4 +1,4 @@
-// Creature handles and ownership (openspec add-game-api, design D2 and D3).
+// Creature handles and ownership.
 #pragma once
 #include "common.h"
 
@@ -26,7 +26,7 @@ cube_Creature* creature_by_id(cube_World* w, uint64_t id);
 // Every creature of `w`'s creature map, as (game id, creature). Game thread, under the World's lock.
 std::vector<std::pair<uint64_t, cube_Creature*>> world_creatures(cube_World* w);
 
-// Which side owns a creature (D2): on a client its local player belongs to the client side and any other creature
+// Which side owns a creature: on a client its local player belongs to the client side and any other creature
 // to the server side (a player of another client is one, too); Server.exe owns everything (it can't tell a player
 // from a monster yet).
 KyubuSide owner_of(const cube_World* w, const cube_Creature* c);

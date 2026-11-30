@@ -3,8 +3,22 @@
 
 [Game reference](../README.md) › [ui](../ui.md) › `plasma::SmoothMeshShape`
 
-- **Kind:** class (RTTI)
-- **Status:** verified (source: RTTI)
+- **Kind:** class
+- **Status:** verified (source: kyubu)
+- **Builds:** Cube.exe only
+- **C:** `plasma_SmoothMeshShape` in `cubeworld/types.h`
+- **Lua:** `cubeworld.cast("plasma_SmoothMeshShape", address)`
+- **Evidence:** `rtti:plasma::SmoothMeshShape`, `probe:ui-calls-0720`
+- **Confirmed by:** [ui-calls-0720](../probes.md#ui-calls-0720)
+
+a mesh shape of the interface: panels, frames and bars
+
+## Fields
+
+| Offset | Name | Type | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|
+| 0x878 | `bounds_min` | `float[2]` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | the least x and y of its points |
+| 0x880 | `bounds_max` | `float[2]` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | the greatest x and y of its points |
 
 ## Methods
 

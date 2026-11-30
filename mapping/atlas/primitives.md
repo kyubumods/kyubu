@@ -68,6 +68,9 @@ Slice: 1 (creatures). Pages: [creatures](creatures.md).
 | `cube::CreatureData.class_type` | verified | class |
 | `cube::CreatureData.hostile_type` | verified | player, hostile, NPC, … |
 | `cube::CreatureData.appearance` | verified | the appearance block (models, colours, scales) |
+| `cube::Creature.hit_counts` | verified | a creature's hits per victim id (node +0x10 key, +0x18 float); `creature_combat_target` reads the owner's for a pet (the `pet_combat` primitive; probe `pet-built`) |
+| `cube::CreatureData.parent_owner` | verified | a companion's owner id; the pet's combat target and `creature.pet_built` use it |
+| `cube::World::initCompanionEndSite` | verified | the mid hook that raises `creature.pet_built` (Cube.exe) |
 | `cube::CreatureData.equipment` | verified | the equipped items |
 | `cube::EntityType` | verified | the names of `entity_type`'s values, 0 to 155 |
 | `cube::HostileType` | verified | the names of `hostile_type`'s values: 0 player, 1 hostile, 2 friendly, 3 named friendly, 6 target |
@@ -121,6 +124,17 @@ Gaps: the recipe (steps 1 to 7, the game's own, in the World step; the creatures
 hand-written tree insert. Its three calls are mapped on Cube.exe only (their Server.exe twins are not), so the first
 slice spawns in single-player only; how a spawned creature reaches other players is unknown. Step 8, the behaviour,
 is the next section: without it a spawned creature stands still.
+
+A spawn's quest (add-dragon-den 4.12): the `spawn_quest` primitive (Cube.exe only, with `creature_spawn`) makes a spawned creature a
+dungeon quest's target, as the game's zone spawn step makes a vanilla dungeon's guards (0x610185): its home zone in `start_chunk`
+(the zone x, y and a spawn index; the loader writes 0x7FFFFFFF, an index no zone has, so the game finds no spawn and no gate of it)
+and the target byte. On a kill by a player's hit, `cube::World::applyHit` reads the area record of the home zone's 8 x 8 square
+(zone / 8, 0x59640A) and completes its quest when it is a dungeon quest (kind 5) not yet completed and the byte is set (0x596455).
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::CreatureData.start_chunk` | verified | the creature's home zone: the area whose quest its death completes |
+| `cube::Creature.dungeon_mission_target` | verified | set to 1: its death counts for the area's dungeon quest |
 
 ## Behavior
 
@@ -204,7 +218,7 @@ Slice: later. Pages: [items](items.md).
 
 | Entry | Status | Use |
 |---|---|---|
-| `cube::CreatureData.equipment` | verified | the equipped items |
+| `cube::CreatureData.equipment` | verified | the equipped items; `creature_pet_item_get` copies slot 12 (the `pet_item` primitive, both builds); `creature_pet_item_equip` bags the old item with `inventory_add` and writes the new one (the `pet_equip` primitive, Cube.exe; probe `pet-equip-0720`: the old item came out whole, upgrades included, and the game rebuilt the companion in the same step) |
 | `cube::ItemData` | verified | an item (cuwo's layout) |
 | `cube::ItemData.type` | verified | the item kind: creature_give_item takes 1 to 0x19 (inventory-add) |
 | `cube::ItemData.sub_type` | verified | the kind within the type |
@@ -217,7 +231,14 @@ Slice: later. Pages: [items](items.md).
 | `cube::Inventory.coins` | verified | the coin counter; coins are not kept in a slot |
 | `inventory_add` | verified | adds an item to the bags (the API's insert); tab -1 picks the bag. Cube.exe only for now |
 | `cube::ItemId` | candidate | item type ids |
-| `item_name` | candidate | an item's display name |
+| `item_name` | verified | an item's display name: the `mod_items` primitive detours it and overwrites the name of a mod's item (probe item-text-model-0720) |
+| `ModelLoader::itemModel` | verified | the model of an item: `mod_items` detours it and returns the mod's model slot for a defined item |
+| `ModelLoader::get` | verified | a model by slot: what the model detour returns for a mod item |
+| `wstring_assign_cstr` | verified | sets a game string's text: the name detour writes the mod's name with it |
+| `std::wstring` | verified | the game's string (MSVC 2012 layout) |
+| `cube::GameController::useItem` | verified | what using a consumable runs: the `item_use` primitive detours it, and for a defined item with a callback runs the callback instead of the eat or drink action (probes use-item-0720, mod-item-use) |
+| `cube::World::dropItem` | verified | a ground drop: the `world_drop` primitive calls it from inside the World step with the step's changed-zone set (probe world-drop-item-0720) |
+| `cube::World::getZone` | verified | the zone at zone x, y, or null when not loaded: `world_drop` checks it before the drop (dropItem returns at once for an unloaded zone) |
 | `item_tooltip` | candidate | builds an item's tooltip |
 | `item_received_message` | candidate | the "you received" chat line |
 | `stat_scale` | candidate | how an item's level, upgrades and rarity scale its stats (both builds) |
@@ -225,6 +246,8 @@ Slice: later. Pages: [items](items.md).
 | `item_hp` | candidate | an item's HP bonus (both builds) |
 | `item_armor` | candidate | an item's ARMOR (both builds) |
 | `item_resistance` | candidate | an item's RESI (both builds) |
+| `cube::GameController.player` | verified | the local player, for the use callback. Cube.exe only |
+| `cube::CreatureData.stun_time` | verified | a stunned player uses nothing: the game's test runs first |
 
 Gaps: the game's own refresh of an inventory window that is already open (the loot paths call 0x4C6290 and 0x4C6400 after the
 insert) is not mapped, and a function that drops an item is not; the item fields not listed above are cuwo's, unprobed. The stat getters (the four above, and tempo, crit, regeneration and heal on Cube.exe) are named by
@@ -244,6 +267,63 @@ Slice: later. Pages: [input](input.md), [rendering](rendering.md).
 Gaps: the camera's own angles and distance are not mapped in the game controller. The camera's position and the
 render space's origin are (`cube::GameController.camera_position` and `.render_origin`, candidate; the matrices the
 world shader gets are in [rendering.md](rendering.md), "The world's camera and the order of a frame").
+
+## Pet combat
+
+Serves the `pet_combat` primitive, both builds: `creature_combat_target` and the event `creature.pet_built`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::World::initCompanionEndSite` | verified | where a companion has been built: `creature.pet_built` is raised here |
+| `cube::Creature.threat` | verified | the threat map the target is worked out from |
+| `cube::Creature.hit_counts` | verified | what a creature hit and how often: a pet takes what its owner hit most |
+| `cube::CreatureData.hostile_type` | verified | whose side a creature is on |
+| `cube::CreatureData.parent_owner` | verified | the owner of a pet |
+
+## Pet item
+
+Serves `pet_item` (`creature_pet_item_get`, both builds) and `pet_equip` (`creature_pet_item_equip`, Cube.exe).
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::CreatureData.equipment` | verified | the equipped items; slot 12 is the pet |
+| `cube::Creature.inventory` | verified | the bags the old item goes into |
+| `inventory_add` | verified | the game's insert into the bags. Cube.exe only |
+| `cube::ItemData.type` | verified | the item kind |
+| `cube::ItemData.sub_type` | verified | the kind within the type |
+| `cube::ItemData.modifier` | verified | the seed of the stat roll |
+| `cube::ItemData.rarity` | verified | 0 to 4 |
+| `cube::ItemData.material` | verified | the material |
+| `cube::ItemData.level` | verified | the stored level |
+
+## World drop
+
+Serves the `world_drop` primitive, both builds: `world_drop_item`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::World::worldStepSite` | verified | the World step, where the step's changed-zone set is kept |
+| `cube::World::dropItem` | verified | puts an item on the ground |
+| `cube::World::getZone` | verified | null for a zone that is not loaded: no drop there |
+| `cube::ItemData.type` | verified | the item kind |
+| `cube::ItemData.sub_type` | verified | the kind within the type |
+| `cube::ItemData.modifier` | verified | the seed of the stat roll |
+| `cube::ItemData.rarity` | verified | 0 to 4 |
+| `cube::ItemData.material` | verified | the material |
+| `cube::ItemData.level` | verified | the stored level |
+
+## Render draw
+
+Serves the `render_draw` primitive, Cube.exe: `render_draw_register`, `render_draw_register_at` and `render_model_draw`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::GameController::plantPassEndSite` | verified | the end of the plant pass, where a mod's draw callback runs |
+| `ModelLoader::get` | verified | a model by slot |
+| `Model::draw` | verified | draws a model |
+| `cube::CubeShader::setOpacity` | verified | the opacity of the next draws |
+| `cube::CubeShader::setColour` | verified | the colour of the next draws |
+| `cube::CubeShader::setMatrices` | verified | the matrices of the next draws |
 
 ## Drawing
 
@@ -283,7 +363,7 @@ Gaps: the widget tree's root, showing and hiding a widget, and the event slots a
 ## Interface
 
 Slice: later. Pages: [ui](ui.md), [rendering](rendering.md). Serves the `ui` primitive (`ui_node_find`, `ui_node_get`,
-`ui_node_child`, `render_get`); Cube.exe only.
+`ui_node_child`, `render_get`); Cube.exe only. `ui_node_game` is in the next section's primitive.
 
 | Entry | Status | Use |
 |---|---|---|
@@ -306,9 +386,134 @@ Slice: later. Pages: [ui](ui.md), [rendering](rendering.md). Serves the `ui` pri
 | `std::list` | verified | the children's list type |
 | `std::list_node` | verified | its node: `{next, prev}`, then the element |
 
-Gaps: nothing here changes the tree (no hide, show, rename or recolour), and the widget a node holds is not
-reachable (`plasma::Widget` has no mapped fields). The node's transformation is not mapped, so a node's place on the
-screen is only known while it is drawn (`plasma::D3D9Drawing.bounds` with `plasma::D3D9Engine.world_view`).
+Changes are the three sections below. Gaps: a node's colour is not set, nodes are not destroyed (a copy is hidden), and a
+node's place on the screen is only known while it is drawn.
+
+## Interface changes
+
+Slice: later. Page: [ui](ui.md). Serves the `ui_write` primitive (`ui_node_game`, `ui_node_clone`,
+`ui_node_set_parent`, `ui_node_set_visible`, `ui_node_set_text`, `ui_node_transform_get` / `_set`, `ui_node_stretch`,
+`ui_text_style_get` / `_set`, `ui_node_cursor`); Cube.exe only. Every function also needs `ui`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `plasma::Node.shape` | verified | a node's mesh or text |
+| `plasma::Node.transformation` | verified | its anchor and scale |
+| `plasma::Node.widget` | verified | its widget |
+| `plasma::Display.key` | verified | the visible switch in use |
+| `plasma::Display.visible_values` | verified | the visible switches |
+| `plasma::Transformation` | verified | a node's place |
+| `plasma::Transformation.translation_key` | verified | the translation in use |
+| `plasma::Transformation.translation_values` | verified | the translations |
+| `plasma::Transformation.deformation_key` | verified | the deformation in use |
+| `plasma::Transformation.deformation_values` | verified | the deformations |
+| `plasma::Transformation.pivot_key` | verified | the pivot in use |
+| `plasma::Transformation.pivot_values` | verified | the pivots |
+| `plasma::Shape` | verified | a node's shape |
+| `plasma::Shape.type` | verified | a mesh or a text |
+| `plasma::TextShape` | verified | a text shape |
+| `plasma::TextShape.pixel_size` | verified | the font's size |
+| `plasma::TextShape.stroke` | verified | the outline |
+| `plasma::TextShape.flags` | verified | the centring bit |
+| `plasma::SmoothMeshShape` | verified | a panel's mesh |
+| `plasma::SmoothMeshShape.bounds_min` | verified | where its middle is |
+| `plasma::SmoothMeshShape.bounds_max` | verified | where its middle is |
+| `plasma::SmoothMeshShape::vftable` | verified | tells that mesh from others |
+| `plasma::Widget` | verified | a node's widget |
+| `plasma::Widget.node` | verified | the widget's node |
+| `plasma::Node::clone` | verified | copies a node tree |
+| `plasma::Node::setParent` | verified | moves a node |
+| `plasma::Node::setText` | verified | sets the texts under a node |
+| `plasma::Node::setChildText` | verified | sets the texts of the nodes of a name |
+| `plasma::Widget::setPosition` | verified | places a widget by its corner |
+| `plasma::Widget::setSize` | verified | sizes a widget |
+| `plasma::Widget::getPosition` | verified | reads the corner |
+| `plasma::Widget::getSize` | verified | reads the size |
+| `plasma::Widget::getCursor` | verified | the mouse in a widget's frame |
+| `cube::GameController.life_bar` | verified | the node `ui_node_game("life_bar")` gives |
+| `cube::GameController.minimap` | verified | the node `ui_node_game("minimap")` gives |
+| `cube::GameController.land_name` | verified | the node `ui_node_game("land_name")` gives |
+| `cube::GameController.riding_bar` | verified | the node `ui_node_game("riding_bar")` gives |
+| `cube::GameController.landscape` | verified | the node `ui_node_game("landscape")` gives |
+| `cube::GameController.info` | verified | the node `ui_node_game("info")` gives |
+| `cube::GameController.quest_tag` | verified | the node `ui_node_game("quest_tag")` gives |
+| `cube::GameController.small_quest_tag` | verified | the node `ui_node_game("small_quest_tag")` gives |
+| `cube::GameController.text_fx` | verified | the node `ui_node_game("text_fx")` gives |
+| `cube::GameController.wait` | verified | the node `ui_node_game("wait")` gives |
+| `cube::GameController.crosshair` | verified | the node `ui_node_game("crosshair")` gives |
+| `cube::GameController.start_scene` | verified | the node `ui_node_game("start_scene")` gives |
+| `cube::GameController.logo` | verified | the node `ui_node_game("logo")` gives |
+| `cube::GameController.picroma` | verified | the node `ui_node_game("picroma")` gives |
+| `cube::GameController.start_menu_node` | verified | the node `ui_node_game("start_menu_node")` gives |
+| `cube::GameController.templates` | verified | the node `ui_node_game("templates")` gives |
+| `cube::GameController.character_select` | verified | the node `ui_node_game("character_select")` gives |
+| `cube::GameController.world_select` | verified | the node `ui_node_game("world_select")` gives |
+| `cube::GameController.world_create` | verified | the node `ui_node_game("world_create")` gives |
+| `cube::GameController.options_panel` | verified | the node `ui_node_game("options_panel")` gives |
+| `cube::GameController.blackwidget_template` | verified | the node `ui_node_game("blackwidget_template")` gives |
+| `cube::GameController.creation_back_button` | verified | the node `ui_node_game("creation_back_button")` gives |
+| `cube::GameController.character_name` | verified | the node `ui_node_game("character_name")` gives |
+| `cube::GameController.server_name` | verified | the node `ui_node_game("server_name")` gives |
+| `cube::GameController.world_seed` | verified | the node `ui_node_game("world_seed")` gives |
+| `cube::GameController.world_name` | verified | the node `ui_node_game("world_name")` gives |
+
+The game builds its scene once, so a node lives until the game ends unless the game deletes it (the world list's cards
+are rebuilt). A node is accepted when its parent links, each checked against the parent's child list, lead to the root or
+to a node the controller holds (the templates are outside the tree).
+
+## Interface widgets
+
+Slice: later. Page: [ui](ui.md). Serves the `ui_widgets` primitive (`ui_node_on_click`, `ui_widget_create`,
+`ui_text_draw`, `ui_text_width`, `ui_remove`); Cube.exe only.
+
+| Entry | Status | Use |
+|---|---|---|
+| `operator_new` | verified | a widget and a connection the game deletes |
+| `plasma::create_node` | verified | a widget's node |
+| `plasma::Widget` | verified | the widget made |
+| `plasma::Widget.node` | verified | its node, at its draw |
+| `plasma::Widget.connections` | verified | the click's connection |
+| `plasma::Widget::Widget` | verified | the game's constructor |
+| `plasma::Widget::Connection` | verified | a click's callback object |
+| `plasma::Widget::Connection.enabled_only` | verified | 1 on a click connection |
+| `IntMap::operator[]` | verified | the slot of the widget's event map |
+| `std::map` | verified | the event map |
+| `plasma::Node.widget` | verified | the widget a click goes to |
+| `plasma::Node::setParent` | verified | puts a new widget under its parent |
+| `plasma::D3D9Engine.fonts` | verified | the font engine |
+| `plasma::D3D9Engine.world_view` | verified | the transform of the node that draws |
+| `plasma::FontEngine::renderText` | verified | draws a line |
+| `plasma::FontEngine::getFont` | verified | the menus' font, for its widths |
+| `plasma::ScalableFont` | verified | a loaded font |
+| `plasma::ScalableFont.base_size` | verified | the size its widths are in |
+| `plasma::ScalableFont::measureText` | verified | a line's width |
+
+A click is a connection in the widget's map under event 3, which `plasma::Widget::~Widget` operator deletes. A mod's widget
+is a plain `plasma::Widget` with a copy of its vtable (slot 0 the deleting destructor, slot 1 draw).
+
+## Title menu
+
+Slice: later. Page: [ui](ui.md). Serves the `ui_title` primitive (`title_item_add`, `title_items_hide`); Cube.exe
+only.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::StartMenuWidget` | verified | the title menu's widget |
+| `cube::StartMenuWidget.hover` | verified | the row a click acts on |
+| `cube::StartMenuWidget::drawEndSite` | verified | draws the added rows after the game's |
+| `plasma::ScalableFont::drawText` | verified | draws a row |
+| `plasma::Widget::getSize` | verified | the menu's width |
+| `plasma::Widget::getCursor` | verified | the mouse in the menu's frame |
+| `plasma::D3D9Engine.width` | verified | whether Exit fits |
+| `plasma::D3D9Engine.height` | verified | whether Exit fits |
+| `cube::title_label_start_game` | verified | blanked while the rows are hidden |
+| `cube::title_label_options` | verified | blanked while the rows are hidden |
+| `cube::title_label_exit` | verified | blanked when the loader draws Exit itself |
+| `cube::GameController.quit_requested` | verified | what the loader's Exit row sets |
+
+The `ui.title_update` and `ui.world_list_built` events take their sites
+(`cube::GameController::startMenuShownSite`, `cube::GameController::updateWorldListEndSite`,
+`cube::WorldPreviewWidget::draw`) without an entry here: an event is unavailable when its site does not resolve.
 
 ## Particles
 
@@ -326,6 +531,142 @@ Slice: later. Pages: [combat](combat.md), [world](world.md), [rendering](renderi
 Gaps: what each particle type looks like and the units of `accel`, `scale` and `spreading` are not measured (the replay
 `particle-types` does it); the Server.exe twin of the push is not mapped; the rest of the output's lists are listed in
 `cube::StepOutput` without a verified layout.
+
+## Particle steering
+
+Pages: [combat](combat.md). Serves the `particle_steer` primitive, `Cube.exe`: `particle_spawn`'s 1.6 members, written into the
+controller's live particles after each World step. A record's size is moved by a few units in the last place so that its
+particles are known when the controller has made them.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::World::update` | verified | the live particles are steered after each step |
+| `cube::game_controller` | verified | the way to the controller |
+| `cube::GameController.particles` | verified | the list of live particles |
+| `cube::Particle` | verified | age, position, velocity, size, block collision and lifetime |
+| `std::list` | verified | the list's head |
+
+## Sound
+
+Pages: [audio](audio.md). Serves the `sound` primitive, `Cube.exe`: `sound_play` and `sound_play_game`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::game_controller` | verified | the way to the controller |
+| `cube::GameController.audio` | verified | the sound engine |
+| `cube::GameController.sound_volume` | verified | the sound option, 0 to 100 |
+| `cube::GameController.camera_position` | verified | where sounds are heard from |
+| `play_sound` | verified | plays a game sound by id with its distance fade |
+| `cube::XAudio2Engine::loadSound` | verified | the handle of a sound by file name |
+| `cube::XAudio2Engine::play` | verified | plays a handle with a volume and a pitch |
+| `std::string` | verified | the name the engine takes |
+| `cube::LongVector3` | verified | positions in world units |
+
+## Game options
+
+Serves the `game_options` primitive, `Cube.exe`: `game_option_get`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::game_controller` | verified | the way to the controller |
+| `cube::GameController.sound_volume` | verified | the sound option |
+| `cube::GameController.music_volume` | verified | the music option |
+
+## Camera
+
+Pages: [rendering](rendering.md). Serves the `camera` primitive, `Cube.exe`: `camera_get`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::game_controller` | verified | the way to the controller |
+| `cube::GameController.camera_position` | verified | the camera's place |
+| `cube::GameController.camera_focus` | verified | the point it looks at |
+| `cube::GameController.camera_rotation` | verified | pitch, roll and yaw in degrees |
+| `cube::LongVector3` | verified | positions in world units |
+
+## Lighting
+
+Pages: [world](world.md). Serves the `lighting` primitive, `Cube.exe`: the event `render.lighting`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::World::lighting` | verified | the sky and fog colours of a frame; its one caller is render |
+| `cube::GameController::render` | verified | where a changed time is put back |
+| `cube::World.time` | verified | read by render right after, for sun and stars |
+| `cube::LongVector3` | verified | the camera position it is given |
+
+## Particle events
+
+Pages: [world](world.md). Serves the `particle_events` primitive, `Cube.exe`: the event `particle.push`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `step_output_push_particle` | verified | the one push of every effect |
+| `cube::ParticleData` | verified | the record pushed |
+
+## Creature tint
+
+Pages: [creatures](creatures.md), "Posing". Serves the `creature_tint` primitive, `Cube.exe`: `creature_set_tint`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `creature_draw_site` | verified | the draw's colour argument |
+| `cube::Creature.id` | verified | which creature is drawn |
+
+## Creature marker
+
+Pages: [creatures](creatures.md), "Posing". Serves the `creature_marker` primitive, `Cube.exe`: `creature_marker_set`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `stun_mark_gate_site` | verified | draws the mark on a creature that is not stunned |
+| `stun_mark_model_site` | verified | the mark's model |
+| `ModelLoader::get` | verified | that model |
+| `cube::Creature.data` | verified | the creature's data |
+| `cube::CreatureData.stun_time` | verified | the mark's gate |
+
+## Creature pose freeze
+
+Pages: [creatures](creatures.md), "Posing". Serves the `creature_pose_freeze` primitive, `Cube.exe`: `creature_pose_freeze`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `draw_creature_join_site` | verified | the pose is held here |
+| `cube::Creature.id` | verified | which creature is drawn |
+
+## Creature copy
+
+Pages: [creatures](creatures.md), "Posing". Serves the `creature_copy` primitive, `Cube.exe`: `creature_copy_set` and `creature_copy_remove`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `creature_draw_site` | verified | the draw's arguments |
+| `draw_creature` | verified | called again for a copy |
+| `cube::CubeShader::setOpacity` | verified | a see-through copy |
+| `cube::Creature.data` | verified | the position |
+| `cube::Creature.stealth` | verified | the see-through pass of a stealthed creature |
+| `cube::CreatureData.current_mode` | verified | a copy's pose |
+| `cube::CreatureData.body_yaw` | verified | a copy's turn |
+
+## Creature parts
+
+Pages: [creatures](creatures.md), "Posing". Serves the `creature_parts` primitive, `Cube.exe`: `creature_part_transform`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::game_controller` | verified | the draw origin |
+| `draw_creature` | verified | its record keeps the part matrices |
+| `cube::Creature.data` | verified | position and look pitch |
+| `cube::CreatureData.appearance` | verified | hand and weapon scale |
+
+## World time
+
+Pages: [world](world.md). Serves the `world_time` primitive, both builds: `world_time_get` and `world_time_set`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::World.time` | verified | the time of day in milliseconds |
+| `cube::World.joined` | verified | a joined client's time is the server's |
 
 ## Lights
 
@@ -360,6 +701,40 @@ damage is cut to 0), by mid hooks that edit registers and state (probe `hit-skip
 
 Gaps: the sleeping-wake stun write (0x595BCB) is left alone; `cube::Hit` is candidate (target_id at +8 and damage at +0x10 are the
 fields used); the Server.exe twins of the five effect sites are not mapped (6.1).
+
+The `creature_no_despawn` primitive (`KY_CREATURE_NO_DESPAWN`, both builds) is a field write, no hook:
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::Creature.despawn_distance` | verified | raised so the World step keeps the creature however far the players are |
+
+## Riding
+
+Slice: `add-dragon-pet` 7.3 (design D12 and D15 to D17). Pages: [input](input.md), [world](world.md), [ai](ai.md), [combat](combat.md). Five primitives, each its own so a
+candidate entry blocks only its own function: `pet_ride` (`pet_ride_rule`), `creature_stamina` (`creature_stamina_get`, `creature_stamina_set`), `creature_flying`, `creature_disarmed` and `creature_unseen` (the
+three bits of `creature_set_flags`). Cube.exe only for now (`targetScanSite` and `creature_map_erase` have Server.exe twins: 8.1).
+
+| Entry | Status | Use |
+|---|---|---|
+| `is_pet_race` | verified | the game's ride test (the prompt, the riding step, the tooltip's Ridable line): detoured, the game's yes stands and a mod's rule may add one. A mid hook on its two call sites (`ridePromptSite`, `rideIsPetCallSite`) is refused by the hook framework: a displaced call is a relative transfer (replay `pet-ride-rule-0720`, run 1) |
+| `cube::CreatureData.hostile_type` | verified | the local player's companion of a race: a pet is type 5 |
+| `cube::CreatureData.parent_owner` | verified | the pet's owner: the player |
+| `cube::CreatureData.entity_type` | verified | the race |
+| `cube::World.local_player` | verified | the player |
+| `cube::CreatureData.velocity` | verified | the flying creature's vertical velocity, kept over the gravity step |
+| `cube::Creature.stamina` | verified | +0x1194, the player's stamina bar (climbing, gliding, swimming, the dodge), read and written |
+| `cube::World::gravityStartSite` | verified | before every path of the step's gravity: [EBP-0x2B14] the creature; its vertical velocity is saved here |
+| `cube::World::gravityEndSite` | verified | after the gravity: the saved velocity is written back and `fall_start_height` set to the height |
+| `cube::Creature.fall_start_height` | verified | +0x13BC, the height the landing damage is measured from |
+| `cube::GameController::attackInputSite` | verified | the attacks block's build-mode test: the byte is set here for a disarmed player |
+| `cube::GameController::attackBlockEndSite` | verified | where every path out of the block arrives: the byte is put back |
+| `cube::GameController.build_mode` | verified | +0x800704: nonzero skips the attacks block |
+| `cube::CombatBehavior::targetScanSite` | verified | the first-target scan: XMM2 := a squared distance no scan accepts for an unseen creature |
+| `cube::World::worldStepSite` | verified | the World step: the erase pass for every unseen creature |
+| `creature_map_erase` | verified | the game's `std::map` erase, called with the threat map and the node |
+| `cube::Creature.threat` | verified | the threat map walked for the node of each unseen id |
+
+Gaps: the four flag primitives stay unavailable until the table is raised (7.3 handoff); `useItem`, the dodge and the glider key are not covered by `disarmed`.
 
 ## Creature bodies
 
@@ -405,6 +780,43 @@ built, and clears a zone's or a region's slot under `cube::World.lock` before it
 
 Gaps: `cube::Zone` itself is candidate (only the level fields and `fields` are mapped); the zone thread's writes to a built zone
 (block changes) are not traced, and the game's own World step reads the same columns without more locking.
+
+## Hit defense
+
+Pages: [combat](combat.md). Serves the `hit_defense` primitive (the `combat.hit_defense` event and `creature_hit`'s
+`KY_HIT_IGNORE_DEFENSE`) on both builds. `cube::World::hitCreature` takes the target's armor (resistance for a magic hit),
+times a factor from the attacker's piercing, off the damage at one subtraction, reached only by a hit with an attacker.
+
+| Entry | Kind | Use |
+|---|---|---|
+| `cube::World::hitDefenseSite` | site | XMM0 the damage, XMM1 what is taken off (writable) |
+| `cube::Creature.id` | field | the ids in the payload |
+
+## Hit events
+
+Pages: [combat](combat.md). Serves the `hit_events` primitive (`combat.hit` and `combat.hit_applied`) on both builds. The
+finished `cube::Hit` is copied into the step output's list (the damage numbers) at `cube::World::hitListSite` and passed to
+`cube::World::applyHit`.
+
+| Entry | Kind | Use |
+|---|---|---|
+| `cube::World::hitListSite` | site | the Hit at ESP+0xC4 before the copy: damage and stun writable |
+| `cube::World::applyHit` | detour | every hit a World applies |
+| `cube::Hit` | type | the layout |
+| `cube::Hit.entity_id` | field | the attacker's id |
+| `cube::Hit.target_id` | field | the target's id |
+| `cube::Hit.damage` | field | read and written |
+| `cube::Hit.stun_duration` | field | read and written |
+
+## Received hits
+
+Pages: [combat](combat.md). Serves the `hit_received` primitive on Cube.exe: `combat.hit_applied` for a joined client's own
+player, whose hits the server forwards and `cube::GameController::update` applies without `applyHit`.
+
+| Entry | Kind | Use |
+|---|---|---|
+| `cube::GameController::receivedHitSite` | site | once per hit on the local player, ESI the cube::Hit |
+| `cube::Hit` | type | the layout |
 
 ## World step
 
@@ -470,6 +882,96 @@ the fields by their mapped offsets.
 | `cube::CreatureData.appearance` | verified | where the appearance starts |
 | `cube::AppearanceData.scale` | verified | the box, blocks (the feet: pos z - box z / 2); the struct itself is a candidate |
 
+## Creature detail
+
+Serves the `creature_detail` primitive, both builds: the members `creature_get` appended in 1.6 (`max_hp`,
+`hp_multiplier`, `xp`, `owner_id`, `pet_id`), the appended members of the creature state (`hp`, `accel`, `mp`,
+`roll_ms`, `riding_stamina`, `contact`, `moves`, `hit_flash`, `stealth`, `body_roll`) and `creature_hp_multiplier_set`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::CreatureData.hp` | verified | the health |
+| `cube::CreatureData.accel` | verified | the push the creature moves with |
+| `cube::CreatureData.mp` | verified | the mana |
+| `cube::CreatureData.roll_time` | verified | the dodge roll's time left |
+| `cube::CreatureData.max_hp_multiplier` | verified | the factor of the maximum health |
+| `cube::CreatureData.current_xp` | verified | the experience towards the next level |
+| `cube::CreatureData.parent_owner` | verified | the owner's id |
+| `cube::Creature.riding_stamina` | verified | the drops under a pet |
+| `cube::Creature::maxHp` | verified | the maximum health, called on the creature |
+| `cube::Creature.pet_id` | verified | the pet's id |
+| `cube::CreatureData.physics_flags` | verified | ground, water and wall |
+| `cube::CreatureData.flags` | verified | the climb and glider toggles |
+| `cube::CreatureData.body_roll` | verified | the body's lean |
+| `cube::Creature.hit_flash` | verified | the white blink of a hit |
+| `cube::Creature.stealth` | verified | the game's stealth |
+
+## Creature threat
+
+Serves the `creature_threat` primitive, both builds: `creature_threat_list`, `creature_threats_on`,
+`creature_threat_set`, `creature_threat_erase`. The map is a `std::map<uint64, float>` (node +0x10 key, +0x18 value),
+the same node layout as the World's creature map, whose insert and erase it takes.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::Creature.threat` | verified | the map, read by walking it |
+| `creature_map_slot` | verified | the game's `operator[]`: adds an entry that is missing |
+| `creature_map_erase` | verified | the game's erase of one node |
+
+## Creature name
+
+Serves the `creature_name` primitive, both builds: `creature_name_get`, `creature_name_set`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::CreatureData.name` | verified | 16 bytes, not terminated when full |
+
+## Creature stats
+
+Serves the `creature_stats` primitive, both builds: `creature_stats_get`. The riding speed is read on `Cube.exe` only.
+
+| Entry | Status | Use |
+|---|---|---|
+| `creature_damage` | verified | the damage stat |
+| `cube::Creature::armor` | verified | taken off a physical hit |
+| `cube::Creature::resistance` | verified | taken off a magic hit |
+| `cube::CreatureData.skills` | verified | the Pet Riding points |
+| `riding_speed` | verified | their speed factor |
+
+## Creature enmity
+
+Serves the `creature_enemy` primitive, both builds: `creature_is_enemy`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `creatures_are_enemies` | verified | the combat AI's test of two creatures |
+
+## Creature experience
+
+Serves the `creature_xp` primitive, both builds: `creature_xp_add`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::CreatureData.current_xp` | verified | where the experience is added |
+| `cube::CreatureData.level` | verified | a creature without a level takes none |
+| `creature_level_up` | verified | the game's level-up loop |
+
+## Creature maximum health rule
+
+Serves the `creature_max_hp` primitive, both builds: `creature_max_hp_rule`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::Creature::maxHp` | verified | detoured: the rules scale its result |
+
+## Name tag rule
+
+Serves the `creature_name_tag` primitive, `Cube.exe`: `creature_name_tag_rule`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::GameController::lookAtNameSite` | verified | where the kind line of the looked-at creature's tag is written |
+
 ## Network transport
 
 Slice: `add-skills-unleashed-multiplayer` 10.4 (design D10). Pages: [network](network.md). Serves `net_transport`: `kyubu.channel`
@@ -533,6 +1035,181 @@ the list site and its applyHit detour returns early for that Hit when the target
 
 Gaps: hitCreature's miss, block and dodge paths push and apply their own Hit without the list site, so those copies still go twice;
 hits made outside hitCreature are not checked. Cube.exe has no twin (its World applies a hit on its own player once).
+
+## World generation
+
+Slice: `add-structure-generation` 5.1 to 5.3 (design D2, D3, D7). Pages: [world](world.md), "World generation". Serves the `worldgen`
+primitive on both builds: the `worldgen.zone` event from a mid hook at `cube::World::zoneGeneratedSite` (Cube.exe 0x5EDD69,
+ESI the World, EDI the new Zone), and the block calls inside it (`worldgen_block_get`, `worldgen_block_set`, `worldgen_fill`,
+`worldgen_stamp`). The new Zone is not yet in its region slot, so only the zone thread sees it: the block calls read its columns
+directly and write through `cube::World::setBlock` (Cube.exe 0x44E7A0, Server.exe 0x41FF00) with the zone given, without
+`cube::World.lock` (nobody holds it at the site, probe `worldgen-event-0720`). Writes outside the zone's 256 by 256 columns are
+refused by the loader before the game is called.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::World::zoneGeneratedSite` | verified | the event's site, after the game's generators and before the saved state |
+| `cube::Zone.zone_x` | verified | the zone's x (block x / 256) |
+| `cube::Zone.zone_y` | verified | the zone's y |
+| `cube::World.seed` | verified | the world's seed, in the payload |
+| `cube::World::setBlock` | verified | the block write, with the zone given |
+| `cube::Zone.fields` | verified | the zone's columns, for the block read |
+| `cube::Field` | verified | one column |
+| `cube::Field.base_z` | verified | the z of the first block |
+| `cube::Field.blocks` | verified | the blocks from base_z up |
+| `cube::Field.size` | verified | how many blocks |
+| `cube::Block` | verified | 4 bytes: colour, then the type byte |
+| `cube::Block.type` | verified | the kind in bits 0 to 4; bit 6 inside a building |
+
+Gaps: `cube::Field::setBlock` (what setBlock calls) stays candidate; its growth rules (rock below a lowered base, water at z 0 and
+below) are read from the disassembly, not probed one by one.
+
+Objects, lights and spawns (5.3): two more primitives in this section, `worldgen_objects` (`worldgen_object_add`,
+`worldgen_light_add`) and `worldgen_spawns` (`worldgen_spawn_add`), so the block calls stay on whatever their entries' state. Raised to verified on 2026-11-15 (the user's yes to 5.3's table). An object is built by the game's constructor `cube::ZoneObject::ZoneObject` (Cube.exe 0x58EAA0, Server.exe 0x4C84B0; its
+inventory owns no memory) and copied in by `ZoneObjectVector::push_back`; a light is a `cube::Plant` copied in by
+`PlantList::push_back`. A spawn is `operator_new` plus `cube::Spawn::Spawn`, dressed by `creature_appearance_for_type` and
+`spawn_equipment` as generateZone's last spawn loop does (Cube.exe 0x5ED32F and 0x5ED34F, Server.exe 0x52110F and 0x52112F),
+appended by `IntVector::push_back`, moved to index `base_spawn_count` (before the mission population that
+refreshZonePopulation adds) and the count raised. Its id is the game's rule ((zone_y << 16) + zone_x) << 8 + index (0x5C0120),
+the index counted down from 255.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::Zone.objects` | verified | the zone's object vector |
+| `cube::Zone.plants` | verified | the zone's plant list (lights) |
+| `cube::ZoneObject::ZoneObject` | verified | an object's constructor |
+| `ZoneObjectVector::push_back` | verified | copies the object into the vector (verified on Server.exe) |
+| `cube::ZoneObject` | verified | 0x188 bytes |
+| `cube::ZoneObject.type` | verified | the object type |
+| `cube::ZoneObject.pos` | verified | the footprint's middle, at its bottom |
+| `cube::ZoneObject.rotation` | verified | quarter turns |
+| `cube::ZoneObject.size` | verified | the box before the turn |
+| `cube::ZoneObject.state` | verified | the state byte the saved state restores |
+| `PlantList::push_back` | verified | copies the plant into the list (verified on Server.exe) |
+| `operator_delete` | verified | frees the nodes `worldgen_plants_remove` unlinks |
+| `cube::Plant` | verified | 0x40 bytes |
+| `cube::Plant.type` | verified | the model |
+| `cube::Plant.pos` | verified | where it stands |
+| `cube::Plant.scale` | verified | blocks per voxel |
+| `cube::Plant.rotation` | verified | degrees |
+| `cube::Plant.color` | verified | the light's colour |
+| `cube::Plant.flags` | verified | lit, support, sway |
+| `cube::Zone.spawns` | verified | the zone's spawn pointers |
+| `cube::Zone.base_spawn_count` | verified | where the mission population starts |
+| `operator_new` | verified | the spawn's memory (the game deletes it) |
+| `cube::Spawn::Spawn` | verified | the spawn's constructor |
+| `IntVector::push_back` | verified | appends the spawn's pointer |
+| `creature_appearance_for_type` | verified | the appearance from the entity type (verified on Cube.exe) |
+| `spawn_equipment` | verified | the worn items at the spawn's level |
+| `cube::Spawn` | verified | 0x10F0 bytes |
+| `cube::Spawn.spawn_radius` | verified | how near a player must come |
+| `cube::Spawn.pos` | verified | where the creature appears |
+| `cube::Spawn.hostile_type` | verified | the hostile type |
+| `cube::Spawn.entity_type` | verified | the race |
+| `cube::Spawn.level` | verified | the level |
+| `cube::Spawn.creature_id` | verified | the id of the creature made from it |
+| `cube::Spawn.rotation` | verified | facing |
+| `cube::Spawn.power_base` | verified | the "+N" |
+| `cube::Spawn.appearance` | verified | the appearance the creature gets |
+| `cube::AppearanceData.flags` | verified | elite, dungeon monster |
+
+Terrain queries (5.4): two more primitives, `worldgen_terrain` (`worldgen_ground_height`) and `worldgen_site` (`worldgen_site`).
+The ground is read from the zone's columns (the `worldgen` entries, listed again under `worldgen_terrain`), or with
+`KY_GROUND_TERRAIN` from `cube::World::terrainHeight` (Cube.exe 0x5C5E20, Server.exe 0x4F9B70) with no zone, floor(height) + 1, for
+a column whose region slot in `cube::World.regions` is filled. The site is the zone's map cell in `cube::Region.cells` and the
+scenery record of its 8 by 8 square in `cube::Region.records` (`place_category_id`: 1 and 5 start generateHouse).
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::World::terrainHeight` | verified | `worldgen_terrain`: the terrain height from the seed, zone null |
+| `cube::World.regions` | verified | both: whether the column's (or the zone's) region is loaded |
+| `cube::Region.cells` | verified | `worldgen_site`: the zone's map cell |
+| `cube::RegionCell.kind` | verified | 3 dungeon, 5 palace |
+| `cube::RegionCell.style` | verified | the dungeon's kind |
+| `cube::RegionCell.level` | verified | the zone's level |
+| `cube::RegionCell.rarity` | verified | the "+N" |
+| `cube::Region.records` | verified | `worldgen_site`: the 8 by 8 scenery records |
+| `cube::MissionData.place_category_id` | verified | the record's kind: 1 settlement, 5 ruins |
+
+Raised to verified on 2026-11-15 (the user's yes to 5.4's table): `cube::Region.records` and `place_category_id`, read by generateZone
+0x5E4AAB and 0x5E965B and by probes `worldgen-site-0720` and `worldgen-ground-0720`.
+
+Vanilla dungeon slots (5.7): the `structures` primitive also detours `cube::World::generateDungeon` when a structure with placement
+`vanilla_dungeon` is loaded, and returns without calling the game for a claimed kind-3 site (large 0). It reads the cell's style,
+level and +N for the claim's filters and the spawns. Probe `worldgen-claim-0720`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::World::generateDungeon` | verified | `structures`: the detour that skips a claimed site's dungeon |
+
+Site titles (6.5): the `structure_titles` primitive (Cube.exe only) detours `cube::Speech::regionName`. The game names a dungeon by
+its area's record, not its zone cell (`cube::Speech::cellName` returns nothing for a dungeon cell): a kind-14 record centred on the
+dungeon zone, with the cell's style and level and a seed of its own for the name. regionName builds that name for the place banner
+(0x4E53FE) and the world map's area labels (0x4CAC22, the map's copies of the records). For a record whose site a structure with
+`placement.title` claims (decided from the record alone: the map names areas of regions that are not loaded), the loader assigns
+the title over the game's text, its '@' replaced by `cube::World::randomName` of the record's seed (race -1). Probes
+`structure-title-calls-0720` (the calls and the record's fields) and `structure-title-0720` (the detour). Raised to verified on
+2026-11-15 at the user's yes to the table.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::Speech::regionName` | verified | `structure_titles`: the detour that puts a claimed site's title in its name |
+| `cube::World::randomName` | verified | the "@" of the title, from the record's seed |
+| `wstring_assign_cstr` | verified | writes the title into the label |
+| `std::wstring` | verified | the label and the random name |
+| `cube::World.seed` | verified | the claim's world seed |
+| `cube::MissionData.origin_x` | verified | the record's centre: the dungeon zone |
+| `cube::MissionData.origin_y` | verified | the record's centre: the dungeon zone |
+| `cube::MissionData.place_category_id` | verified | only kind 14 (a dungeon's area) is titled |
+| `cube::MissionData.style` | verified | the dungeon's style: the claim's filter |
+| `cube::MissionData.seed` | verified | the random name's seed |
+| `cube::MissionData.area_level` | verified | the dungeon's level: the claim's filter |
+
+Site areas (add-dragon-den 4.12): the `structure_areas` primitive detours `region_generate` on both exes when a `vanilla_dungeon`
+structure is loaded. A dungeon's area is its kind-14 record, round, radius 150 (`cube::MissionData.size`), centred on the dungeon
+zone. The area's quest is the game's: the server starts it when a player comes inside the circle, and the client shows its tag while
+the record's influence (1 - d^2/r^2)^2 is above 0.1, out to 0.827 r. After the game has made a region, the loader widens the record of
+each site a structure claims (the claim from the zone's own cell, as generateDungeon's detour decides it) to `placement.area` / 0.827,
+at most 640 (the record's centre lies at least that far inside its 8 x 8-zone square), so the whole structure is inside the quest's
+area. The zone thread makes a region before its zones, so its zones, wild groups and quests see the wider area from the start.
+
+| Entry | Status | Use |
+|---|---|---|
+| `region_generate` | verified | `structure_areas`: the detour, after which the region's claimed records are widened |
+| `cube::World.seed` | verified | the claim's world seed |
+| `cube::World.regions` | verified | the region just made |
+| `cube::Region.cells` | verified | the dungeon zone's cell: the claim |
+| `cube::RegionCell.kind` | verified | kind 3 only (the palace, 5, is never claimed) |
+| `cube::RegionCell.style` | verified | the claim's filter |
+| `cube::RegionCell.level` | verified | the claim's filter |
+| `cube::Region.records` | verified | the region's 8 by 8 area records |
+| `cube::MissionData.origin_x` | verified | the record's centre: the dungeon zone |
+| `cube::MissionData.origin_y` | verified | the record's centre: the dungeon zone |
+| `cube::MissionData.place_category_id` | verified | only kind 14 (a dungeon's area) |
+| `cube::MissionData.size` | verified | the area's radius, widened |
+
+Site names in sentences (add-dragon-den 4.13): the `structure_scenery` primitive (Cube.exe only) detours `cube::World::addScenery`.
+A sentence that names a place does not call regionName: the quest tag's objective (the call at 0x4781A5, "Defeat the ruler in the
+...") and a villager's talk about a place (0x4E4C96) each put the forms of the record's name entry into the sentence's variables,
+`cube::SpeechContext.variables`, as '@scenery_<form>', an '@' in a form replaced by the record's random name. After it, for a record
+whose site a structure with `placement.title` claims, the loader walks that std::map and assigns the title over each '@scenery_'
+form that holds the random name; forms without the name (no '@' in the dictionary) stay. Probe `dragon-den-quest-name-0720`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::World::addScenery` | verified | `structure_scenery`: the detour, after which the sentence's site forms get the title |
+| `cube::SpeechContext.variables` | verified | the sentence's variables, a std::map of wstring to wstring |
+| `std::tree_node` | verified | the walk of that map |
+| `cube::World::randomName` | verified | the site's random name: which forms hold it, and the title's "@" |
+| `wstring_assign_cstr` | verified | writes the title into a form |
+| `std::wstring` | verified | the variables' keys and values |
+| `cube::World.seed` | verified | the claim's world seed |
+| `cube::MissionData.origin_x` | verified | the record's centre: the dungeon zone |
+| `cube::MissionData.origin_y` | verified | the record's centre: the dungeon zone |
+| `cube::MissionData.place_category_id` | verified | only kind 14 (a dungeon's area) |
+| `cube::MissionData.style` | verified | the claim's filter |
+| `cube::MissionData.seed` | verified | the random name's seed |
+| `cube::MissionData.area_level` | verified | the claim's filter |
 
 ## World travel
 
@@ -605,3 +1282,107 @@ SELECT) and `save_character` (the autosave) pass and checked against the player'
 all three entries are verified, which they are since `load_character` was raised on 2026-10-05. `cube::World::abilityDispatchSite`'s Server.exe twin is candidate, so a monster's use of a mod's id on the
 server is not covered. A dodge roll (W and the middle button) writes 0 to `current_mode`: an `interrupted` end (task 2.7). The cast bar's switch (0x49340C) shows an empty name for
 an id above 105 (static); the trail and the footsteps do not read such an id (`atlas/combat.md`, "Who reads the mode for looks").
+
+## Character events
+
+The saved characters: `character.created`, `saving`, `select` and `loaded` (Cube.exe).
+
+| Entry | Status | Use |
+|---|---|---|
+| `create_character` | verified | `character_events`: detour |
+| `save_character` | verified | `character_events`: detour |
+| `character_select_click` | verified | `character_events`: detour |
+| `load_character` | verified | `character_events`: detour |
+| `cube::GameController.player` | verified | `character_events`: field |
+| `cube::GameController.characters` | verified | `character_events`: field |
+| `cube::GameController.selected_character` | verified | `character_events`: field |
+| `cube::CreatureData.level` | verified | `character_events`: field |
+| `cube::CreatureData.current_xp` | verified | `character_events`: field |
+
+## Experience rewards
+
+`sim.xp_reward` for a kill (the float at the kill XP site) and a mission reward item (ESI at the quantity site).
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::World::killXpSite` | verified | `xp_rewards`: site |
+| `cube::World::questQuantitySite` | verified | `xp_rewards`: site |
+| `is_giant_creature` | verified | `xp_rewards`: call |
+| `cube::Creature.id` | verified | `xp_rewards`: field |
+| `cube::CreatureData.level` | verified | `xp_rewards`: field |
+
+## Reward payout
+
+`sim.xp_reward` where a taken reward item pays 10 experience a unit (Cube.exe).
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::GameController::itemXpSite` | verified | `xp_payout`: site |
+
+## Item generation
+
+`item.generate` from the three generator detours; the return address names the source.
+
+| Entry | Status | Use |
+|---|---|---|
+| `item_generate` | verified | `item_generate_events`: detour |
+| `item_generate_alt` | verified | `item_generate_events`: detour |
+| `item_generate_any` | verified | `item_generate_events`: detour |
+| `cube::World::itemKillReturn` | verified | `item_generate_events`: site |
+| `cube::World::itemKillAltReturn` | verified | `item_generate_events`: site |
+| `cube::World::itemKillAnyReturn` | verified | `item_generate_events`: site |
+| `cube::World::itemSpawnReturn` | verified | `item_generate_events`: site |
+| `cube::World::itemSpawnAltReturn` | verified | `item_generate_events`: site |
+| `cube::World::itemRewardReturn` | verified | `item_generate_events`: site |
+| `cube::World::itemRewardAltReturn` | verified | `item_generate_events`: site |
+| `cube::World::itemAreaReturn` | verified | `item_generate_events`: site |
+| `cube::World::itemAreaSecondReturn` | verified | `item_generate_events`: site |
+
+## Generated levels
+
+`worldgen.creature_level`, `worldgen.area_level` and `area_plus_levels_set` (patches the eight compares).
+
+| Entry | Status | Use |
+|---|---|---|
+| `creature_level_range` | verified | `worldgen_levels`: detour |
+| `cube::World::regionAreaLevelSite` | verified | `worldgen_levels`: site |
+| `cube::World::plusCompareDungeon1` | verified | `worldgen_levels`: site |
+| `cube::World::plusCompareDungeon2` | verified | `worldgen_levels`: site |
+| `cube::World::plusCompareDungeon3` | verified | `worldgen_levels`: site |
+| `cube::World::plusCompareDungeon4` | verified | `worldgen_levels`: site |
+| `cube::World::plusCompareMission1` | verified | `worldgen_levels`: site |
+| `cube::World::plusCompareMission2` | verified | `worldgen_levels`: site |
+| `cube::World::plusCompareMission3` | verified | `worldgen_levels`: site |
+| `cube::World::plusCompareMission4` | verified | `worldgen_levels`: site |
+
+## Item rules
+
+`item.use` and the two item rules (Cube.exe).
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::GameController::useItem` | verified | `item_rules`: detour |
+| `can_equip_item` | verified | `item_rules`: detour |
+| `item_usable_by_class` | verified | `item_rules`: call |
+| `cube::GameController.player` | verified | `item_rules`: field |
+| `cube::GameController::quickUseLevelSite` | verified | `item_rules`: site |
+| `cube::GameController::ringUseLevelSite` | verified | `item_rules`: site |
+| `cube::GameController::usableListLevelSite` | verified | `item_rules`: site |
+
+## Known formulas
+
+The known formulas: the list at +0x14 of the character style object (Cube.exe).
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::Creature.character_style` | verified | `recipes`: field |
+| `cube::ItemData` | verified | `recipes`: type |
+
+## Player update
+
+`net.player_update` (Server.exe): ESI is the copy of the player's creature data.
+
+| Entry | Status | Use |
+|---|---|---|
+| `creature_update_level_site` | verified | `player_update`: site |
+| `cube::CreatureData.level` | verified | `player_update`: field |

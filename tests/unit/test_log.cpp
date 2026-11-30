@@ -8,7 +8,6 @@
 using namespace kyubu;
 
 TEST_CASE("loader-bootstrap: log rotation and line format") {
-    // covers: loader-bootstrap/Mod log line
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     std::string dir = join_path(narrow(tmp), fmt("kyubu-logtest-%lu", GetCurrentProcessId()));

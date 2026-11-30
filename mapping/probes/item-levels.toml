@@ -46,12 +46,12 @@ observed = "passed 37 times in 60 kills"
 host = "Cube.exe"
 setup = "new-world"
 seconds = 900
-mods = ["mods-dev/equip_gate_probe", "mods-gameplay/level_rework"]
+mods = ["mods-dev/equip_gate_probe", "mods-gameplay/ascent"]
 input = [
     "until il: gate", "console equip_gate_probe:items",
 ]
 script = """
-log item levels of level_rework (task 6.2 of add-level-rework)
+log item levels of ascent (task 6.2 of add-level-rework)
 wait world
 wait 15
 inspect player [@0x7691C8]

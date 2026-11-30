@@ -42,13 +42,13 @@ observed = "0 for the level-100 pet after a kill"
 host = "Cube.exe"
 setup = "new-world"
 seconds = 700
-mods = ["mods-examples/entity_spawner", "mods-dev/equip_gate_probe", "mods-gameplay/level_rework"]
+mods = ["mods-examples/entity_spawner", "mods-dev/equip_gate_probe", "mods-gameplay/ascent"]
 input = [
     "until pl: gate", "console equip_gate_probe:pets",
     "until pl: spawn", "console entity_spawner:spawner TROLL companion unnamed",
 ]
 script = """
-log pets of level_rework (task 4.5 of add-level-rework, M13): the gate, the summon clamp, the pet at the cap
+log pets of ascent (task 4.5 of add-level-rework, M13): the gate, the summon clamp, the pet at the cap
 wait world
 wait 15
 inspect player [@0x7691C8]

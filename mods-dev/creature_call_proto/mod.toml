@@ -1,0 +1,11 @@
+id = "creature_call_proto"
+name = "creature calls probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probes creature-calls-client-0720 and creature-name-tag-0720): calls the 1.6 creature API on spawned slimes and the player."
+
+[scripts]
+client = "scripts/client.lua"
+server = "scripts/server.lua"

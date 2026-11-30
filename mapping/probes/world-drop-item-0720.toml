@@ -1,0 +1,85 @@
+# Task 2.4 of add-dragon-pet (P5): cube::World::dropItem (0x59AEB0), 07-20 build. Native replay (fast_replay.sh) with mods-dev/auto_enter,
+# mods-dev/give_item and the Lua mod mods-dev/drop_item_proto. The mod calls dropItem from the mid-hook cube::World::worldStepSite with the
+# step's own changed-zone set (EBP-0x2BE8), puts a copy of a bag item on the ground two blocks east of the player, and the input picks it
+# up with key E. A cookie (type 1, sub_type 0) is dropped first, then the unknown consumable of 2.2 (type 1, sub_type 64). P is the
+# player's cube::Creature, [[@0x76B1C8] + 0x8006D0]; the count word of the first slot of the consumable bag is
+# [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12], of the second slot that + 0x11C.
+id = "world-drop-item-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world; give_item put a cookie (1/0) and the unknown consumable (1/64) into the bags",
+    "drop_item_proto:drop queued World::dropItem; at the next worldStepSite the mod called it with a copy of the item, 2 blocks east, and logged the zone's item vector and the changed-zone set before and after",
+    "key E picked the item up; the bag count went from 1 to 2 (the drop copies, it does not take from the bag)",
+]
+observations = [
+    "run 5 passed (evidence/dragon-pet-mapping-2026-11-21/world-drop-item-0720, 61 s): drop_item_proto:drop copied a cookie (1/0) and the unknown consumable (1/64) out of the bags and called World::dropItem from the mid-hook cube::World::worldStepSite, with the step's own changed-zone set at EBP-0x2BE8 and the World from [EBP-0x2B18] (equal to GameController+0x2E4)",
+    "convention: thiscall, ECX the World, five stack arguments, ret 0x14: the item (a pointer to the 0x118-byte ItemData), the position (a pointer to three int64, 65,536 to the block), the rotation (float, replaced by a random one: asked 45, got 351.8 and 310.3), the scale (float, 1.0 gave 0.0714 = 1/14) and the std::set<cube::Zone*>* of changed zones",
+    "the position: the player's z was 215.08, the item landed at 214.0 on the block column two blocks east (the function lowers z until the block is solid and adds one); no check that the area is free; dropItem returns at once for a zone that is not loaded",
+    "the zone: cube::World::getZone(zx, zy) gave the zone, its item vector at Zone+0x30 grew from 2952 to 3280 bytes, so a cube::Zone::ZoneItem is 0x148 bytes (item 0x118, three int64 position 0x118, rotation 0x130, scale 0x134, flags 0x138, dropTime 0x13C, hiddenTime 0x140, dropDay 0x144); the new element was the last one",
+    "dropTime was 511 and 616 straight after the drop (500 to 799 in the code) and 0 in the next listing seven seconds later, so it counts down in milliseconds; dropDay was 0 (World+0x800160, the world day); the generated items of the zone have dropTime 0, dropDay -1, flags 2 and scale 0.1",
+    "the set: empty (size 0) before the call and size 1 after, so dropItem inserts the zone into it. The game's own loop over that set (it marks the zone modified for the save and queues the item list for the clients) was not found in Cube.exe's World::update and not probed: it is read from Infinite-Cubes (World::update ends with it) and is why a mod's drop must use the step's set, not a set of its own",
+    "pickup: with the item two blocks away and the camera not on it, key E (hold 0.3 s) took it: the bag count went from 1 to 2 for both items (the drop copies; the mod did not take the item out of the bag), the zone's vector went back to 2952 bytes, the game said YOU RECEIVE COOKIE +1 and the pick-up box showed the item (01, 02); the unknown consumable 1/64 behaves the same as a cookie",
+    "callers (static, objdump): dropLoot 0x59B180 (nine calls, one caller applyHit 0x59622E), the zone loot at 0x610F50 and the interaction drop at 0x611A03, both inside cube::World::update (0x60C510); the interaction drop is skipped when World+0xB4 (a joined client) is set. In single-player the World is the client's own (GameController+0x2E4), so there is one dropItem; a server's twin is task 8.1",
+    "not probed: that the zone is saved and a joined client sees the item (server twin, 8.1; single-player save and reload was not run), the first moment a dropped item can be picked up (the 6 s wait was longer than dropTime), the pickup of an item the player cannot take, a drop into an unloaded zone (static: nothing happens)",
+]
+
+[[confirms]]
+entry = "cube::World::dropItem"
+observed = "called from the worldStepSite mid-hook with the step's set: the zone's item vector grew by one 0x148-byte ZoneItem at the asked place (fallen to solid ground), the set gained the zone, and key E picked the item up (bag count +1, vector back)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/give_item", "mods-dev/drop_item_proto"]
+input = [
+    "until dipp: ready",
+    "console give_item:give 1 0 1",
+    "console give_item:give 1 64 1",
+    "wait 3",
+    "console drop_item_proto:count 1 0",
+    "console drop_item_proto:count 1 64",
+    "until dip: bags hold 1 of 1/64",
+    "console drop_item_proto:zone",
+    "console drop_item_proto:drop 1 0 2",
+    "until dip: dropped 1/0",
+    "wait 6",
+    "shot 01-cookie-on-ground",
+    "console drop_item_proto:zone",
+    "hold e 0.3",
+    "wait 4",
+    "console drop_item_proto:count 1 0",
+    "until dip: bags hold 2 of 1/0",
+    "console drop_item_proto:zone",
+    "console drop_item_proto:drop 1 64 2",
+    "until dip: dropped 1/64",
+    "wait 6",
+    "shot 02-egg-on-ground",
+    "console drop_item_proto:zone",
+    "hold e 0.3",
+    "wait 4",
+    "console drop_item_proto:count 1 64",
+    "until dip: bags hold 2 of 1/64",
+    "console drop_item_proto:zone",
+    "until dipp: done"
+]
+log_expect = { latest = ["dip: dropped 1/0", "dip: dropped 1/64", "dip: bags hold 2 of 1/0", "dip: bags hold 2 of 1/64", "dip: set after: size 1"] }
+log_reject = { latest = ["dip: drop FAILED"] }
+# The script ends on the count of the unknown consumable (slot 2 of the consumable bag, after the potions and the cookie) reaching 2, which is the
+# second pickup, plus a short fixed wait: nothing in memory tells it when the input's last zone listing is done. The tracer cannot
+# follow dropItem (it takes 4 stack arguments at most, this one pops 5), so the calls are counted by the mod's log lines.
+script = """
+log dipp: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log dipp: ready
+wait 150 until value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238
+expect - value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 5
+expect - value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+log dipp: picked egg
+wait 15
+log dipp: done
+wait 2
+"""

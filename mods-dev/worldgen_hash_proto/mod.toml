@@ -1,0 +1,11 @@
+id = "worldgen_hash_proto"
+name = "World generation hash probe (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe worldgen-event-*): logs a hash of each generated zone's blocks and lists at zoneGeneratedSite."
+
+[scripts]
+client = "scripts/main.lua"
+server = "scripts/main.lua"

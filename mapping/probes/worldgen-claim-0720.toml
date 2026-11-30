@@ -1,0 +1,49 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-15 for task 5.7 of add-structure-generation: a structure with placement vanilla_dungeon and share 1 takes the game's dungeon sites
+id = "worldgen-claim-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter; worldgen_claim_proto's structures/claim.structure.toml (the grow_set test pieces, placement vanilla_dungeon, share 1) loads, and the loader detours cube::World::generateDungeon",
+    "the console runs teleport:tp dungeons 1, then teleport:tp dungeon 1 (the nearest level 1 dungeon, the castle of zone 32803 32796 in worldgen-cells-0720), then teleport:tp dungeon 30 4 (the castle of zone 32804 32788, level 30 +4)",
+    "worldgen_cells_proto lists the region cells and the dungeon zones' blocks, objects and flagged spawns; worldgen_claim_proto logs worldgen_site (claimed, structure) at worldgen.zone and checks a claimed zone's dungeon-flag spawns against the zone's level and +N",
+]
+observations = [
+    "run 2 (evidence/worldgen-claim-2026-11-15/run2), passed, no ERROR: the loader detoured generateDungeon at boot; zone 32803 32796 (castle, level 1 +0) and zone 32739 32756 (style 3, level 30 +4) were each claimed by worldgen_claim_proto:claim, the game's dungeon not built, the instance built at the zone's centre (23 pieces, 5,102 blocks, 7 of 7 props in the first; 0.61 and 0.36 ms)",
+    "zone 32803 32796 claimed: 607,442 stored blocks, 4 objects, 4 spawns, 2 with the dungeon flag 0x1000 (the skipped zone of worldgen-cells-skip-0720 had 604,900, 2, 2, 0; the game's dungeon 1,235,431, 103, 48, 42)",
+    "the flagged spawns (the structure's benches as skeletons) have the zone's level and +N in both zones: 1 +0 and 30 +4",
+    "worldgen_site in worldgen.zone gave claimed true, structure worldgen_claim_proto:claim, dungeon false, the cell unchanged (kind 3, style, level, +N); the game's label (Andar Palace) still shows (02-claimed-level-30.png)",
+    "the same world without the mod (worldgen-cells-0720 rerun, evidence/worldgen-claim-2026-11-15/without-mod): no detour, zone 32803 32796 has the game's dungeon again, 1,235,431 blocks, 103 objects, 48 spawns, 42 flagged",
+    "run 1 failed only on a log_expect line worded wrongly (the structure's path is assets/structures/...); fixed in the record",
+]
+
+[[confirms]]
+entry = "cube::World::dungeonCellSite"
+observed = "30 calls traced; the claimed zones' cells matched their copies, unchanged by the claim"
+
+[[confirms]]
+entry = "cube::World::generateDungeon"
+observed = "the loader's function detour on it returned without calling the game for two claimed kind-3 zones (large 0, x / 256 the zone); those zones had no dungeon blocks, lists or flagged spawns of the game's"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_cells_proto", "mods-dev/worldgen_claim_proto", "mods-dev/teleport"]
+input = ["until worldgen_claim: server: hooks", "until worldgen-claim: world entered", "console teleport:tp dungeons 1", "console teleport:tp dungeon 1", "until worldgen_cells: server: dungeon zone done", "until worldgen_claim: server: claimed zone done, level 1 +0", "shot 01-claimed", "console teleport:tp dungeon 30 4", "until worldgen_claim: server: claimed zone done, level 30 +4", "shot 02-claimed-level-30"]
+log_expect = { latest = ["structures: worldgen_claim_proto: assets/structures/claim.structure.toml loaded (6 pieces), placement vanilla_dungeon", "structures: the dungeon detour is installed", "the game's dungeon is claimed by worldgen_claim_proto:claim and not built", "claimed by worldgen_claim_proto:claim (cell kind 3", "worldgen_claim: server: built worldgen_claim_proto:claim", "level 1 +0: blocks", "level 30 +4: blocks", "levels ok", "worldgen_cells: server: dungeon zone done"] }
+log_reject = { latest = ["ERROR", "worldgen_cells: server: error", "worldgen_claim: server: error", "MISMATCH", "LEVELS BAD", "BAD cell", "MORE THAN 16"] }
+script = """
+log worldgen-claim: script up
+trace add region_generate
+trace add cube::World::dungeonCellSite
+trace start
+wait world
+log worldgen-claim: world entered
+wait 240 until calls cube::World::dungeonCellSite >= 30
+trace stop
+trace report
+expect cube::World::dungeonCellSite calls cube::World::dungeonCellSite >= 30
+log worldgen-claim: done
+"""

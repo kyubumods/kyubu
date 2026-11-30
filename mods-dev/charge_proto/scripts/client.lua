@@ -1,4 +1,4 @@
--- charge_proto (task 12.2a of add-skills-unleashed, probe fire-mage-charge). A mod ability's own mode does not grow
+-- charge_proto (probe fire-mage-charge). A mod ability's own mode does not grow
 -- charged_mp (the game grows it only for hold modes 8, 24, 25, 27, 36, 59, 63, 64). This ability grows it in on_step at the
 -- game's rate (0.00075 per ms, at most mp) while key 4 is held (GameController + 4 + bar index 5 = +9, run 2 of the probe), and spends it on release.
 -- It logs, every 250 ms of the ability: the mode, the key byte, charged_mp, mp, so the log shows whether the game keeps

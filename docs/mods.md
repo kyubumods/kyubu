@@ -39,6 +39,7 @@ assets = "assets"                     # asset folder inside the package (default
 symbols = "symbols"                   # symbol-map folder inside the package (default "symbols")
 load_after = ["other_mod"]            # ordering hints without a dependency
 load_before = ["another_mod"]
+replaces = ["old_id"]       # ids this mod was published as before: see rule 4
 
 [dependencies]
 hello_native = "^1.0"                               # required dependency
@@ -79,7 +80,7 @@ On start, Kyubu scans `mods\`, reads every manifest and decides what to load. Th
 1. **Disabled** mods (`[mods.<id>] enabled = false` in `kyubu\config.toml`) and mods implicated in the previous crash (see [install.md](install.md)) are skipped.
 2. **Duplicate ids**: when two packages declare the same id, neither loads; both are reported.
 3. **Loader API**: the `kyubu` requirement must match the loader's API version.
-4. **Incompatibilities**: a mod that lists another installed mod under `[incompatible]` with a matching version fails (the other mod still loads).
+4. **Incompatibilities**: a mod that lists another installed mod under `[incompatible]` with a matching version fails (the other mod still loads). A mod whose `replaces` names another installed mod fails the same way, and when it has no options file yet it takes over the options of `kyubu/config/<old id>.toml`, which it only reads.
 5. **Dependencies**: a missing required dependency, or one whose version does not match, fails the mod. Failures **cascade** to every mod that depends on a failed mod. Optional dependencies only affect ordering.
 6. **Sides**: a mod with no side active in this process (for example a client-only mod in `Server.exe`) is `skipped`, which is not an error.
 7. **Order**: dependencies load before their dependents, `load_after`/`load_before` are honoured, and everything else is ordered by id. The result is the same on every launch. A cycle fails every mod in it and names it (`a → b → a`).
@@ -189,4 +190,4 @@ op = [
 
 ## Join gate
 
-A mod with `gate = true` is a gate mod. The loader takes the gate mods that loaded on this host, sorts them by id and version, and derives one 32-bit protocol value from them (the same for every load order). `Cube.exe` sends that value in place of the vanilla 3, and `Server.exe` accepts a client only when it sent the same value, so a client with other gate mods, another version of one, or none is refused by the game's own check. A vanilla client and a vanilla server refuse each other too. Without a gate mod nothing is patched. If the game's version site does not match on this build, the loader logs `the gate is NOT in force`. `level_rework` uses this gate (`gate = true`); a mod must not patch the version sites itself.
+A mod with `gate = true` is a gate mod. The loader takes the gate mods that loaded on this host, sorts them by id and version, and derives one 32-bit protocol value from them (the same for every load order). `Cube.exe` sends that value in place of the vanilla 3, and `Server.exe` accepts a client only when it sent the same value, so a client with other gate mods, another version of one, or none is refused by the game's own check. A vanilla client and a vanilla server refuse each other too. Without a gate mod nothing is patched. If the game's version site does not match on this build, the loader logs `the gate is NOT in force`. `ascent` uses this gate (`gate = true`); a mod must not patch the version sites itself.

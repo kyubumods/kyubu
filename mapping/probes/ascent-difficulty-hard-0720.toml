@@ -1,0 +1,72 @@
+# Tasks 2.3, 4.1, 4.2, 4.3 and 7.2 of add-ascent-rebalance in a hard world: creature max health, a giant's, a creature's damage on a
+# player and a pet, the stun a player's hit puts on a creature, and the dodge roll. The replay fails on any other value. Run it
+# with FROM=seed-ascent-hard (a marked character and the world testworld with an older Save/world_testworld.ascent = hard, which Ascent moves
+# into the world's options) through
+# kyubu-mapping/tmp/fast_replay.sh. The other difficulties have their own records (ascent-difficulty[-hard|-treacherous]-0720).
+# The creatures the game made itself (not the probe's) are read at the first World step that has them: each starts with its max HP,
+# and that max HP is the difficulty's multiple of the game's.
+id = "ascent-difficulty-hard-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = [
+    "Built ascent 0.3.0 and auto_enter; mods-dev/ascent_probe spawns a monster, an animal and a pet-kind creature at level 20 and hits with fixed numbers",
+]
+observations = [
+    "passed (evidence/ascent-numbers-2026-11-26/hard, and evidence/ascent-numbers-2026-11-26/after-restart): creature hp 296.91, giant 3711.39, pet and player unchanged; damage 11.96 (pet 10.511); stun 2100; no hit counted with 100 or 300 ms left",
+    "split-ascent (ascent 0.5.0): passed, the older record moved to the world options (evidence/split-ascent-2026-11-26/difficulty-hard)",
+    "2026-11-30: passed: 18 game-made creatures, none below its max HP at first sight (evidence/ascent-natural-hp-2026-11-30/hard)",
+]
+
+[[confirms]]
+entry = "cube::World::hitCreature"
+observed = "the damage argument scaled at entry shows in the target's lost hp"
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "1, the level of the seed character: the world was entered"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent", "mods-dev/ascent_probe"]
+log_expect = { latest = [
+    "ascent: world testworld: difficulty hard",
+    "spawned monster id -1 hostile 1 level 20 max hp 296.91",
+    "spawned animal id -2 hostile 3 level 20 max hp 296.91",
+    "spawned pet id -3 hostile 5 level 20 max hp 148.46",
+    "troll without the pool level 20 max hp 296.91",
+    "max_hp_multiplier 2500.0000 to 2500.0000, max HP 3711.39 to 3711.39",
+    "ascent_probe: player max hp 265.01",
+    "hit monster on player: landed true, damage dealt 11.960,",
+    "hit monster on pet: landed true, damage dealt 10.511,",
+    "hit player on monster: landed true, damage dealt 0.000, stun left 3000",
+    "the monster's 900 ms shorter",
+    "hit pet on animal: landed true, damage dealt 0.000, stun left 3000",
+    "roll time held at 300 ms: 0 hits counted",
+    "ascent_probe: roll done",
+    "type 31 level 13 hostile 1 hp 256.69 of max 256.69",
+    "type 34 level 14 hostile 1 hp 262.08 of max 262.08",
+    "type 92 level 7 hostile 1 hp 226.58 of max 226.58",
+    "type 91 level 55 hostile 1 hp 614.76 of max 614.76",
+    "type 104 level 61 hostile 1 hp 696.46 of max 696.46",
+    "type 104 level 69 hostile 1 hp 822.51 of max 822.51",
+    "checked, 0 not at full hp",
+    "roll time held at 100 ms: 0 hits counted",
+] }
+log_reject = { latest = [
+    "ascent_probe: roll time held at 0 ms: 0 hits counted",
+] }
+input = [
+    "until ascent_probe: roll done",
+    "until ascent_probe: natural creatures:",
+    "console config ascent dev_commands true",
+    "console ascent:levels creatures",
+]
+script = """
+log ascent difficulty: script up
+wait world
+expect cube::CreatureData.level value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 90
+"""

@@ -1,0 +1,77 @@
+# W10 (first half) of openspec/changes/add-dragon-pet/mp-test-plan.md (task 6.2 of add-dragon-boss): a watcher joins during a
+# fight on Server.exe. The client wakes a level 1 dragon and has it breathe fire; the watcher joins in the middle of it. The late
+# watcher learns of the dragon from the server's once-a-second announcement, puts the body on, and plays the clip of the moment
+# from draconix:state, then the next ones with the client. The second half (joining after the client's pet reached level 50)
+# needs the pet on Server.exe (add-dragon-pet 8.1) and is written with S7.
+id = "watch-dragon-late-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a late watcher, all with emtweaks and draconix",
+    "the client: `dragon spawn red 1`, `only flame`, walks in; the watcher joins while it fights, then `only leap`",
+]
+observations = [
+    "native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-late-0720-run1), passed: the watcher joined while the dragon fought the client, put the body on id -1 from the announcement and played the clip of the moment (idle, seq 4, between two flames), then flame and leap_jump with the client and its landing ring; when the leap took the dragon out of its view and back, the body went on again",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "2 calls: the client and the watcher"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+watcher_join = "late"
+seconds = 420
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until watch-dragon-late-0720: client in",
+    "until client draconix: player in the world",
+    "console draconix:dragon spawn red 1",
+    "until client body on dragon",
+    "console draconix:dragon only flame",
+    "console draconix:dragon tp 0 40",
+    "until client plays flame",
+    "join watcher",
+    "until watcher red body on dragon -1",
+    "until watcher plays flame",
+    "until watcher draconix: player in the world",
+    "shot watcher 01-joined-in-the-fight",
+    "console draconix:dragon only leap",
+    "console draconix:dragon tp 0 16",
+    "until client plays leap_jump",
+    "until watcher plays leap_jump",
+    "until watcher landing spot marked",
+    "shot watcher 02-leap",
+]
+log_expect = { latest = [
+    "draconix: spawn red level 1",
+    "-> engaged",
+], client = [
+    "red body on dragon -1",
+    "plays flame",
+    "plays leap_jump",
+], watcher = [
+    "red body on dragon -1",
+    "plays flame",
+    "plays leap_jump",
+    "landing spot marked",
+] }
+log_reject = { latest = ["ERROR", "did not spawn the dragon"], client = ["ERROR", "-> 0.0, stun"], watcher = ["ERROR"] }
+script = """
+log watch-dragon-late-0720: W10 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+log watch-dragon-late-0720: client in
+wait 400 until calls @0x4257BC >= 2
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 2
+log watch-dragon-late-0720: watcher in
+"""

@@ -385,15 +385,16 @@ bool __fastcall db_get_hook(void* self, void* /*edx*/, const VcString* key, void
 }  // namespace
 
 // Implemented in game_hooks.cpp (world tracking needs the open/close hooks too).
-void on_database_opened(void* obj, const std::string& path, bool ok);
+void on_database_opened(void* obj, const std::string& path, bool ok, bool existed);
 void on_sqlite_closed(void* handle);
 
 namespace {
 bool __fastcall db_open_hook(void* self, void* /*edx*/, const VcString* path) {
-    bool ok = g_open_next(self, nullptr, path);
     std::string p = path ? path->str() : std::string();
+    const bool existed = !p.empty() && file_exists(p);   // before the open creates it: a world without one is new
+    bool ok = g_open_next(self, nullptr, path);
     Assets::get().on_db_open(self, p);
-    on_database_opened(self, p, ok);
+    on_database_opened(self, p, ok, existed);
     return ok;
 }
 int __cdecl sqlite_close_hook(void* h) {

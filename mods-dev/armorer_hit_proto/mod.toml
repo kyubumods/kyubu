@@ -1,0 +1,11 @@
+id = "armorer_hit_proto"
+name = "Armorer joined-hit probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (add-armorer 1.11): the server puts a slime before a joined player and logs hp changes."
+
+[scripts]
+client = "scripts/client.lua"
+server = "scripts/server.lua"

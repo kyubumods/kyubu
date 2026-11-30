@@ -1,0 +1,70 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save), with CONFIG set to a config.toml with
+# [dev] zone_capture. Written 2026-11-18 for task 4.8 of add-dragon-den: the den-terrain-capture-0720 replay, but over the
+# hoods of dens 10 to 15 of the den list, so the new entrance is checked on more ground.
+id = "den-entrance-capture-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-18"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter, with [dev] zone_capture on: each zone a den may reach is written before and after the structures",
+    "the console runs draconix:den list, then draconix:den visit <n> for dens 10 to 15: the player is put high over each den's anchor (under its hood), so the zones round it are made",
+]
+observations = [
+    "run 1 (evidence/den-entrance-2026-11-18/run4), passed, no ERROR: dens 11 to 13 refused by the hood's zone rule (2 to 24 blocks from a zone's edge); the hoods of dens 10, 14 and 15 laid on ground +1, +48 and 0, sills +11, +49 and +23, each clear in front and walked into down the hole (kyubu-mapping/tmp/den_entrance_measure on the captures)",
+    "written from den-terrain-capture-0720 (2026-11-18), whose run 1 of the new entrance (evidence/den-entrance-2026-11-18/run1) laid 6 hoods of its 10 dens; this one covers dens 10 to 15 (the den list keeps 16: draconix:den visit 16 is refused)",
+]
+
+[[confirms]]
+entry = "cube::World::zoneGeneratedSite"
+observed = "run 1: zone generations traced after the world was entered (9 by the time the script stopped tracing)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 600
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until den-capture: world entered",
+    "console draconix:den list",
+    "until den(s) within 4096 blocks",
+    "console draconix:den visit 10",
+    "until den visit 10:",
+    "wait 12",
+    "shot 10-hood",
+    "console draconix:den visit 11",
+    "until den visit 11:",
+    "wait 12",
+    "shot 11-hood",
+    "console draconix:den visit 12",
+    "until den visit 12:",
+    "wait 12",
+    "shot 12-hood",
+    "console draconix:den visit 13",
+    "until den visit 13:",
+    "wait 12",
+    "shot 13-hood",
+    "console draconix:den visit 14",
+    "until den visit 14:",
+    "wait 12",
+    "shot 14-hood",
+    "console draconix:den visit 15",
+    "until den visit 15:",
+    "wait 12",
+    "shot 15-hood",
+]
+# The fixed waits: the zones round a new place are made over several seconds and nothing says when the last one is done.
+log_expect = { latest = ["zone_capture: on (dev)", "zone_capture: wrote", "draconix: den visit 15:"] }
+log_reject = { latest = ["ERROR"] }
+script = """
+log den-capture: script up
+trace add cube::World::zoneGeneratedSite
+trace start
+wait world
+log den-capture: world entered
+wait 240 until calls cube::World::zoneGeneratedSite >= 9
+trace stop
+trace report
+expect cube::World::zoneGeneratedSite calls cube::World::zoneGeneratedSite >= 9
+log den-capture: done
+"""

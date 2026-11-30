@@ -34,6 +34,7 @@ description = "What the blast is made of."
 | `label` | no | The name that a settings form shows for the option, at most 40 characters. Without it the form shows the key. |
 | `group` | no | The heading under which a settings form lists the option. Options with the same `group` stay together. |
 | `restart` | no | `true`: the mod reads the option only at start. The value is still saved at once; a settings form says "Takes effect at the next start". |
+| `scope` | no | `"world"`: a [world option](#world-options), kept with each world instead of in the player's file. |
 
 `label`, `group` and `restart` only change what a settings form shows. They do not change the player's file or the
 validation. A `label` longer than 40 characters, or a value of the wrong type, is an error like any other field.
@@ -143,10 +144,68 @@ Available without dev mode:
 |---|---|
 | `config` | Lists the mods with options and their files. |
 | `config <mod>` | Shows each option's value, default and source: `file`, or `default` when the file gives no usable value (missing, not allowed, or the file is broken). |
-| `config <mod> <key> <value>` | Sets an option as the API does: `config blaster radius 16`, `config blaster mode ice`. |
+| `config <mod> <key> <value>` | Sets an option as the API does: `config blaster radius 16`, `config blaster mode ice`. A [world option](#world-options) is stored for the loaded world. |
 | `config reload <mod>` | Re-reads the player's file after editing it while the game runs. |
+
+## World options
+
+Some settings belong to a world, not to a player: on a server everyone must play by the same one. Mark such an
+option with `scope = "world"` (any of the four types):
+
+```toml
+[options.enemy_res_altered]
+type = "bool"
+default = false
+scope = "world"
+label = "Enemy res altered"
+description = "Monsters' armor blocks a share of your hits instead of a flat amount."
+```
+
+A mod with such an option must say `kyubu = "^1.6"` or higher in `mod.toml`: an older Kyubu rejects the field.
+
+**Reading.** `config_get_*` and `kyubu.config.get` give the value of the loaded world: the default outside a world, and
+in a joined game until the server has answered. Every change of that value, including when a world is loaded or left,
+emits `config.changed`, so one handler is enough: read the option at start and again in the handler. On the host that
+runs the world the value is already in place when `lifecycle.world_enter` is emitted.
+
+**Where it is kept.** `Save\world_<name>.kyubu-options\<mod id>.toml`, beside the world's save, in the same format as
+the player's file and checked the same way. Loading a world writes a missing file with every default and adds missing
+options to an existing one, so a world keeps its rules when a mod later changes a default. A bad value means the
+default; a file that is not valid TOML means every default, and it is not rewritten. World options are not written to
+`kyubu\config\<id>.toml`, the Mods page does not show them, and one found in the player's file is ignored with a
+warning.
+
+**Changing.** In a loaded world, `config <mod> <key> <value>` (or `config_set`) writes that world's file. The new value
+applies at the **next load** of the world, so nothing changes under living creatures. `config <mod>` shows the value
+in use and the stored one. Both are refused in the menu and in a joined game.
+
+**Servers.** Start the server once, edit `Save\world_<name>.kyubu-options\<mod id>.toml` and restart it. In dev mode
+`config` also works through `kyubu\inbox`. Every joined player reads the server world's values; their own games store
+nothing. The player's Kyubu asks the server over a reserved channel, which needs a join gate (`gate = true` in a mod
+the player and the server share); without one the options stay at their defaults, and the log says so. The server needs
+Kyubu 1.6 or newer.
+
+**A new world** starts from the defaults. Files left beside the saves by a deleted world of the same name are renamed
+to `*.toml.old`. On a server this also applies after its `world_<name>.db` has been deleted.
+
+**Screens.** The loader draws nothing for world options. A mod that does (a world-creation screen) uses these
+(native, API 1.6):
+
+| Member | Does |
+|---|---|
+| `world_option_count`, `world_option_get` | Lists the world options of all loaded mods: the mod's id and what `mods_option_get` gives for an option. The `value` is the one in use. |
+| `world_option_read` | The value stored for a world by name, as text (`true`, `16`, `fire`). |
+| `world_option_store` | Stores a value for a world by name, also before the world is first loaded. It applies at the next load. |
+
+A screen on world creation stores its choices from `lifecycle.world_created` ([events.md](events.md)), which comes before the new
+world is loaded. The mod WorldSet draws such rows for every `bool` world option of the loaded mods. A mod calls nothing: it
+declares the option with `scope = "world"`, a `label` and a short `description` (WorldSet shows it in up to two lines of about
+54 characters).
+
+A row for an option shows its `label` (the key when there is none) and, on hover, its `description`.
 
 ## Not covered yet
 
-Syncing values between a client and a server, a generated settings window in the overlay, and lists or tables as
-option types. Each can be added later without changing either file format.
+Syncing the player's own options between a client and a server, a generated settings window in the overlay, changing
+a world option in a running world, and lists or tables as option types. Each can be added later without changing
+either file format.

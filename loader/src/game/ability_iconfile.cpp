@@ -1,4 +1,4 @@
-// A mod's own ability icon (design D14).
+// A mod's own ability icon.
 #include "ability_iconfile.h"
 
 #include <map>

@@ -19,6 +19,7 @@ observations = [
     "fast_join run, 2026-11-08 (evidence/fast-join-2026-11-08/all-run1/server-sniper-0720), passed in 26 s: the clients joined by auto_enter with the seed save's character, no menu clicks",
     "run 1 2026-11-08 passed (evidence/sniper-mp-2026-11-08/server-sniper-0720-run1): the server saw the run end done with the bow held (3214 ms), then the client's hold of mouse1 and flew its own arrow: charge 1.00, damage 189.0 (21 x the damage stat 9, the same number the client logged), direction 1.00, -0.02, 0.09 (the game's aim from the ray_hit the client sends), and hit su_dummy's monster 2.0 blocks out for 189.0. The arrow ended at server_range (120 blocks) with no block. No 'dropped a hit' line: the client's own arrow hit did not reach the server (the monster was already hit, or the client sent none), so the receivedHitSite filter is covered by the unit test only, not by the game",
     "on_start took 70.5 ms once (the first use installs the received-hit hook inside the World step)",
+    "bystander run, 2026-11-09 (evidence/su-bystander-2026-11-09/server-sniper-0720-run1), passed with skills_unleashed 0.1.5: the watcher logged `watched summoning of player 1` and `watched arrow of player 1` (the arrow of light taken as the mod's by lib/bow, drawn as an arrow, its release sound and swirl); its 03 frame shows the charge's white particles round the caster; no ERROR, no bow warning in the three logs. The arrow in flight is in no frame",
 ]
 
 [[confirms]]
@@ -62,7 +63,11 @@ log_expect = { latest = [
     "skills_unleashed: server: sniper: arrow",
 ], client = [
     "su_rank: the character is class 2, specialization 0 (sniper)",
+], watcher = [
+    "skills_unleashed: sniper: watched summoning of player",
+    "skills_unleashed: sniper: watched arrow of player",
 ] }
+log_reject = { latest = ["ERROR"], client = ["ERROR"], watcher = ["ERROR", "skills_unleashed: bow:"] }
 # The server's script waits for the main loop's takeBullets (not hooked by anything; 400 s is a limit); the inputs end on the server's
 # first arrow line (a hit or the stop on a block).
 script = """

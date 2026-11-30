@@ -1,4 +1,4 @@
-// The server_hits primitive (openspec add-skills-unleashed-multiplayer; primitives.md, Server hits): Server.exe sends each of
+// The server_hits primitive (primitives.md, Server hits): Server.exe sends each of
 // hitCreature's hits on a player to the clients twice, and the loader drops the second copy.
 #pragma once
 #include "common.h"

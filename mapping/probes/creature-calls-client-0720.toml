@@ -1,0 +1,80 @@
+# The 1.6 creature API in single-player (openspec/release/api-calls.md, section 4). Replay it with
+# kyubu-mapping/tmp/fast_replay.sh creature-calls-client-0720 <out> (the save of character Tester and world testworld).
+id = "creature-calls-client-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "creature_call_proto (server side) calls the 1.6 creature API on two still level 1 slimes and the player",
+    "creature_rule_proto triples the max hp of creatures with health factor 7",
+    "creature_call_proto (client side): the player state, 5,000 xp, a pet item equipped, a name tag rule; a slime held on the crosshair",
+]
+observations = [
+    "native run 8, 2026-11-29 (evidence/creature-calls-2026-11-29/client-run8), passed: 14 server and 3 client checks",
+    "a spawned level 1 slime: max hp 100 at health factor 100; factor 200 gives 200; factor 7 with the tripling rule gives 21",
+    "stats damage/armor/resistance: slime 3/2/2, level 1 warrior 9/2/2; player and slime are enemies, two slimes and the player with itself are not",
+    "5,000 xp: level 1 to 17 with 190 xp left, hp full (660.2)",
+    "40 steps after writing hit flash 1, stealth 0.8 and roll 5000: flash 0.056, stealth 0.61, roll 4618",
+    "the equipped Dragon item: pet id -3, a type 5 creature whose owner is the player",
+    "client-run7/tag.png: the slime on the crosshair reads SLIME [CC] with the rule that appends [cc]",
+    "not covered: the wall bit, the climbing and gliding bits (flags bits mapped before)",
+]
+
+[[confirms]]
+entry = "creature_damage"
+observed = "3 for a level 1 slime, 9 for a level 1 warrior with its sword"
+
+[[confirms]]
+entry = "creatures_are_enemies"
+observed = "true for the player and a hostile slime; false for two slimes and for the player with itself"
+
+[[confirms]]
+entry = "creature_level_up"
+observed = "after 5,000 added xp: level 1 to 17, 190 xp left, hp equal to max hp"
+
+[[confirms]]
+entry = "cube::Creature::armor"
+observed = "2 for the level 1 slime and the level 1 warrior"
+
+[[confirms]]
+entry = "cube::Creature::resistance"
+observed = "2 for the level 1 slime and the level 1 warrior"
+
+[[confirms]]
+entry = "cube::CreatureData.physics_flags"
+observed = "bit 0 set for a standing slime and player; bit 1 set alone for a creature in water (server record)"
+
+[[confirms]]
+entry = "cube::CreatureData.body_pitch"
+observed = "a written 15 read back, and a slime that was not written held a small lean of its own"
+
+[[confirms]]
+entry = "cube::Creature.hit_flash"
+observed = "written 1, 0.056 after 40 World steps"
+
+[[confirms]]
+entry = "cube::Creature.stealth"
+observed = "written 0.8, 0.61 after 40 World steps"
+
+[[confirms]]
+entry = "cube::Creature.pet_id"
+observed = "0 for a slime and a player without a pet; -3 after equipping a pet, the id of the built companion"
+
+[[confirms]]
+entry = "cube::GameController::lookAtNameSite"
+observed = "the kind line Slime of the creature on the crosshair, replaced on screen by the rule"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/creature_call_proto", "mods-dev/creature_rule_proto"]
+input = ["until cc: server done", "until ccc: client done", "wheel up 15", "until cc: look slime", "until : 'Slime'", "shot tag"]
+log_expect = { latest = ["creature calls: creature_max_hp_rule is installed", "cc: server done: 14 passed, 0 failed", "ccc: client done: 3 passed, 0 failed"] }
+log_reject = { latest = ["FAIL"] }
+script = """
+log creature-calls-client-0720: script up
+wait world
+expect - hooks == 0
+"""

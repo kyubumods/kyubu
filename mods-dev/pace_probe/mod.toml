@@ -1,0 +1,11 @@
+id = "pace_probe"
+name = "Ascent pace probe (dev)"
+version = "0.1.0"
+kyubu = "^1.5"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe ascent-pace-sleep-0720): puts the player to sleep and logs clock and health rates."
+
+[scripts]
+client = "scripts/client.lua"
+server = "scripts/server.lua"

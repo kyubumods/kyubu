@@ -25,10 +25,10 @@ name = "cube::World::saveZone"
 address = 0x5A5050
 convention = "thiscall"
 subsystem = "world"
-status = "candidate"
-evidence = ["string:\"zone\"", "xref:cube::Database::setBuffer", "correlated:cube-0x51D2CE9C:cube::World::saveZone"]
+status = "verified"
+evidence = ["probe:worldgen-load-save-0720", "string:\"zone\"", "xref:cube::Database::setBuffer", "correlated:cube-0x51D2CE9C:cube::World::saveZone"]
 source = "kyubu"
-notes = "serialises a changed zone and writes it to the world save under a key built from zone and the zone's coordinates"
+notes = "serialises a changed zone into the world save under a key from its coordinates. Returns at once when World+0xA4 is 0, or zone+0x75 is 0 and zone+0x68 equals +0x6C; setBlock sets neither"
 
 [[function]]
 name = "cube::Region::Region"
@@ -176,8 +176,8 @@ address = 0x5DA280
 convention = "thiscall"
 prototype = "void __thiscall region_generate(cube::World* this, int32_t grid_row, int32_t grid_column)"
 subsystem = "world"
-status = "candidate"
-evidence = ["correlated:server-0x51EA94D5:region_generate", "xref:cube::World::generateZone", "correlated:cube-0x51D2CE9C:region_generate"]
+status = "verified"
+evidence = ["correlated:server-0x51EA94D5:region_generate", "xref:cube::World::generateZone", "correlated:cube-0x51D2CE9C:region_generate", "probe:worldgen-cells-0720"]
 source = "kyubu"
 notes = "ret 8; slot World+0xBC + 4*(row*1024 + column). A counter i runs 0-63 and only EVEN i give a mission an area level (at most 32; i/64 into level_from_power_fraction, 1 to 621); (i>>1) odd means a dungeon. The 2026-09-30 note (64 ranks, odd ranks dungeons) was wrong"
 
@@ -188,8 +188,8 @@ convention = "cdecl"
 kind = "site"
 sig_len = 7
 subsystem = "world"
-status = "candidate"
-evidence = ["xref:region_generate", "manual:the area level store", "correlated:cube-0x51D2CE9C:cube::World::regionAreaLevelSite"]
+status = "verified"
+evidence = ["xref:region_generate", "manual:the area level store", "correlated:cube-0x51D2CE9C:cube::World::regionAreaLevelSite", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "in region_generate, the 7-byte store into mission+0x24: EAX is the vanilla area level, ESI the even counter i. A mod writes its own level into EAX; the tile copies and eight +p compares (cmp eax, 5/10/15/19) read it later"
 
@@ -241,6 +241,61 @@ source = "kyubu"
 notes = "the zone at zone x, y (0 to 0xFFFF), or null when its region or the zone is not loaded"
 
 [[function]]
+name = "cube::World::dropItem"
+address = 0x59AEB0
+convention = "thiscall"
+prototype = "void __thiscall cube::World::dropItem(cube::World* this, void* item, int64_t* position, float rotation, float scale, void* changed_zones)"
+subsystem = "world"
+status = "verified"
+evidence = ["manual:appends a ZoneItem to Zone+0x30", "xref:cube::World::dropLoot", "probe:world-drop-item-0720"]
+source = "kyubu"
+notes = "ret 0x14: item and position (three int64) are pointers; rotation is replaced by a random one, scale times 1/14; ZoneItem is 0x148 bytes; inserts the zone into changed_zones, the set at EBP-0x2BE8 in World::update (worldStepSite). Callers: dropLoot, 0x610F50, 0x611A03. Atlas: items"
+
+[[function]]
+name = "cube::World::dropLoot"
+address = 0x59B180
+convention = "thiscall"
+prototype = "void __thiscall cube::World::dropLoot(cube::World* this, cube::Creature* victim, void* changed_zones)"
+subsystem = "items"
+status = "candidate"
+evidence = ["manual:nine dropItem calls", "xref:cube::World::applyHit"]
+source = "kyubu"
+notes = "what a killed creature leaves: gear, ingredients, formulas, coins, what it carries. One caller, applyHit 0x59622E. Same as Infinite-Cubes' World::dropLoot"
+
+[[function]]
+name = "cube::World::creatureByID"
+address = 0x42F000
+convention = "thiscall"
+prototype = "cube::Creature* __thiscall cube::World::creatureByID(cube::World* this, const int64_t* id)"
+subsystem = "world"
+status = "verified"
+evidence = ["manual:looks an id up in the creature map", "xref:cube::World::update", "probe:pet-build-0720"]
+source = "kyubu"
+notes = "ret 4: the id is passed by pointer. Returns the Creature, 0 when the id is not in the map. The same as Infinite-Cubes' World::creatureByID; World::update calls it for every pet and owner id"
+
+[[function]]
+name = "cube::World::initCompanion"
+address = 0x5EE7A0
+convention = "thiscall"
+prototype = "void __thiscall cube::World::initCompanion(cube::World* this, int64_t owner_id, cube::Creature* companion)"
+subsystem = "ai"
+status = "verified"
+evidence = ["manual:makes a creature the owner's pet", "probe:pet-build-0720"]
+source = "kyubu"
+notes = "ret 0xC: owner id as two stack words, then the creature. Replaces the behaviour with combat plus companion, resets the multipliers, caps the level at the owner's, sets the owner id and the owner's pet id. 07-02: 0x5ED1D0. Callers: World::update (0x60E6B8, 0x60E8FC), taming feed 0x61700D. Atlas: ai"
+
+[[function]]
+name = "cube::World::initCompanionEndSite"
+address = 0x5EEA1F
+convention = "cdecl"
+kind = "site"
+subsystem = "ai"
+status = "verified"
+evidence = ["manual:the shared tail of initCompanion", "probe:pet-build-0720", "probe:pet-built"]
+source = "kyubu"
+notes = "every path of initCompanion passes here once. EDI the companion, [EBP+8] and [EBP+0xC] the owner id (low, high), [EBP-0x14] the World, [EBP+4] the return address: 0x60E6BD rebuild, 0x60E901 new companion, 0x617012 taming feed"
+
+[[function]]
 name = "cube::World::getField"
 address = 0x4347A0
 convention = "thiscall"
@@ -250,3 +305,404 @@ status = "verified"
 evidence = ["manual:bounds 0 to 0xFFFFFF, getZone(x/256, y/256), column of cube::Zone.fields", "xref:cube::World::getBlock"]
 source = "kyubu"
 notes = "the block column at block x, y, or null. With a zone given, that zone is used and x, y must lie in it"
+
+# World generation (add-structure-generation, section 2). generateZone runs the generators below on the zone thread, then
+# refreshZonePopulation, the saved-state load (single player and server only) and the light pass. Names follow Infinite-Cubes.
+
+[[function]]
+name = "cube::World::generateDungeon"
+address = 0x5CC510
+convention = "thiscall"
+prototype = "void __thiscall cube::World::generateDungeon(cube::World* this, cube::Zone* zone, cube::Region* region, int32_t x, int32_t y, int32_t variant, bool large)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateZone", "manual:two callers, 0x5E84C3 (tile kind 3) and 0x5E84F7 (kind 5); ret 0x18", "probe:worldgen-site-0720"]
+source = "kyubu"
+aliases = ["dungeon_generate"]
+notes = "builds one dungeon inside the zone: x, y are the zone's first block column plus 32, variant the tile's style byte (castle, ruins, catacombs, palace, temple, pyramid). Writes blocks with setBlock, stamps stairs with placeSprite, pushes doors, traps, wall plants and spawns into the zone's lists"
+
+[[function]]
+name = "cube::World::dungeonCellSite"
+address = 0x5E84A2
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateZone", "manual:kind-3 test; generateDungeon calls 0x5E84C3 (large 0), 0x5E84F7 (palace)", "probe:worldgen-cells-0720", "probe:worldgen-cells-skip-0720"]
+source = "kyubu"
+notes = "the test of cube::RegionCell.kind for 3: ECX the Region, EAX 0x10 * cell index, EDI the Zone (tile_kind copied), ESI the World. 5-byte compare, no relative operand. To skip the kind-3 build, hook generateDungeon and return when large is 0 (its two callers are here)"
+
+[[function]]
+name = "cube::World::generateHouse"
+address = 0x5AF170
+convention = "thiscall"
+prototype = "bool __thiscall cube::World::generateHouse(cube::World* this, cube::Zone* zone, void* record)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateZone", "manual:one caller, 0x5E9672, for records of kind 1 and 5; ret 8", "probe:worldgen-site-0720"]
+source = "kyubu"
+aliases = ["site_generate"]
+notes = "builds the houses of one settlement record that overlap the zone, from kit models stamped with placeSprite; pushes furniture, plants (signs) and residents into the zone's lists. record is a scenery record of the region (kind at +0x18)"
+
+[[function]]
+name = "cube::World::placeSprite"
+address = 0x5F0CE0
+convention = "thiscall"
+prototype = "void __thiscall cube::World::placeSprite(cube::World* this, void* sprite, const cube::IntVector3* position, int32_t rotation, int32_t block_type, int32_t style, cube::Zone* zone, bool foundation, const int32_t* margins, void* updates)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateHouse", "manual:37 callers; 9 stack arguments, ret 0x24; 12 object pushes inside", "probe:worldgen-site-0720"]
+source = "kyubu"
+notes = "stamps a cube::Sprite as blocks: position the lowest corner, rotation quarter turns, block_type gets the interior bit 0x40, margins four ints. With a zone, blocks outside it are dropped. Styles 1 to 7 and 9 to 15 turn marker colours into objects, plants and residents; style 0 keeps them as blocks"
+
+[[function]]
+name = "cube::World::setBlock"
+address = 0x44E7A0
+convention = "thiscall"
+prototype = "void __thiscall cube::World::setBlock(cube::World* this, int32_t x, int32_t y, int32_t z, const cube::Block* block, cube::Zone* zone)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::getField", "manual:52 callers; getField, then cube::Field::setBlock(z - base_z); ret 0x14", "probe:worldgen-site-0720"]
+source = "kyubu"
+notes = "writes one block at block x, y, z. Nothing when the column is missing, or for air above the column. A column grows up or down to hold z; when it grows down, the blocks between z and the old base become rock of type 6. At z 0 and below, a block with no kind and no interior bit is stored as water"
+
+[[function]]
+name = "cube::Field::setBlock"
+address = 0x44E700
+convention = "thiscall"
+prototype = "void __thiscall cube::Field::setBlock(cube::Field* this, int32_t index, const cube::Block* block)"
+subsystem = "world"
+status = "candidate"
+evidence = ["xref:cube::World::setBlock", "manual:index from base_z; below 0 or past size resizes the column first; ret 8"]
+source = "kyubu"
+notes = "stores a block at blocks[index], growing the column (a new array, base_z lowered for a negative index). A block that has the water bit 0x80 keeps it and is replaced only by a block with a kind"
+
+[[function]]
+name = "cube::World::terrainHeight"
+address = 0x5C5E20
+convention = "thiscall"
+prototype = "float __thiscall cube::World::terrainHeight(cube::World* this, int32_t x, int32_t y, cube::Zone* zone)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateZone", "xref:region_generate", "manual:float in ST0, ret 0xC; region_generate calls it with zone 0, six times", "probe:worldgen-site-0720", "manual:its call tree writes only the stack and out-parameters", "probe:worldgen-fast-0720"]
+source = "kyubu"
+notes = "terrain surface height (blocks) at column x, y from the seed's noise, region records and the zone's firelands; zone may be null. Only reads, so threads can share it: generateZone's first loop, 257 x 257 corners (x outer), runs after regions and climate are written"
+
+[[function]]
+name = "cube::World::refreshZonePopulation"
+address = 0x5D9460
+convention = "thiscall"
+prototype = "void __thiscall cube::World::refreshZonePopulation(cube::World* this, cube::Zone* zone)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateZone", "manual:called at 0x5EDD64 after Zone+0xA0 gets the spawn count; ret 4", "probe:worldgen-site-0720"]
+source = "kyubu"
+notes = "deletes the zone's spawns from index base_spawn_count on, with their creatures, and adds the mission population again. So a spawn pushed after generateZone stored base_spawn_count does not last"
+
+[[function]]
+name = "cube::Serializer::loadZone"
+address = 0x44CDB0
+convention = "thiscall"
+prototype = "void __thiscall cube::Serializer::loadZone(void* this, cube::World* world, cube::Zone* zone)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateZone", "manual:one caller, 0x5EDE46, after the read of the zone's database key; ret 8", "probe:worldgen-load-0720"]
+source = "kyubu"
+notes = "applies a zone's saved state (block changes, dropped items, one state byte per object when the counts match). Skipped on a joined client (World+0xB4) and in an unnamed world. Called once per zone with saved state, after the site, before computeLight; ECX is a temporary Serializer"
+
+[[function]]
+name = "cube::World::computeLight"
+address = 0x59A0E0
+convention = "thiscall"
+prototype = "void __thiscall cube::World::computeLight(cube::World* this, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t margin, cube::Zone* zone)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateZone", "manual:called at 0x5EDE84 with the zone's block square, margin 0, the zone", "probe:worldgen-site-0720"]
+source = "kyubu"
+notes = "the sunlight pass over a square of block columns; generateZone runs it last, after the saved state, then gives each plant its daylight and files the objects into the zone's 8 by 8 cells. Four other callers relight after block changes"
+
+[[function]]
+name = "cube::World::zoneGeneratedSite"
+address = 0x5EDD69
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateZone", "manual:follows the refreshZonePopulation call; ESI the World, EDI the Zone", "probe:worldgen-site-0720"]
+source = "kyubu"
+notes = "once per generated zone, on the generating thread: after the game's generators, before the saved-state load and the light pass. A 7-byte compare of World+0xB4, no relative operand, no jump into it. The zone is not yet in its region slot. Spawns pushed here are past base_spawn_count"
+
+[[function]]
+name = "cube::World::randomName"
+address = 0x5A0ED0
+convention = "thiscall"
+prototype = "std::wstring* __thiscall cube::World::randomName(cube::World* this, std::wstring* out, uint32_t seed, int32_t race)"
+subsystem = "world"
+status = "verified"
+evidence = ["manual:builds `out` from syllable tables by the seed (race -1 default); ret 0xC", "xref:cube::Speech::regionName", "probe:structure-title-calls-0720", "probe:structure-title-0720"]
+source = "kyubu"
+notes = "a proper name from a seed, the same for the same seed: cube::Speech::regionName calls it with the record's seed and race -1 for the '@' of an area's name (cellName with a cell's seed)"
+
+[[function]]
+name = "cube::World::addScenery"
+address = 0x5953A0
+convention = "thiscall"
+prototype = "void __thiscall cube::World::addScenery(cube::World* this, const std::wstring* name, cube::MissionData* record, cube::SpeechContext* context)"
+subsystem = "world"
+status = "verified"
+evidence = ["manual:(name, record, context), ret 0xC; forms of the record's name key", "xref:cube::World::randomName", "probe:dragon-den-quest-name-0720"]
+source = "kyubu"
+notes = "the place words of a sentence: the quest tag's objective (the call at 0x4781A5, name 'scenery', the area record of the quest) and a villager's 'explored' talk (0x4E4C96, the record of the asked zone). Each form is an '@<name>_<form>' variable"
+
+[[function]]
+name = "cube::World::rideStepSite"
+address = 0x619310
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::update", "manual:after the test that the creature is the local player in mode 106", "probe:pet-ride-0720"]
+source = "kyubu"
+notes = "the local player's riding step, ESI the creature. Mode 0 for: no companion, its hp below 0 or is_pet_race false (0x6193DA), 0 points (0x6193B9), stamina 0 (0x619439), climb key (0x619446). Stamina drains 0.002/s while accelerating. A companion at hp exactly 0 does not end it."
+
+[[function]]
+name = "cube::World::rideIsPetCallSite"
+address = 0x61934F
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::update", "xref:is_pet_race", "probe:pet-ride-0720"]
+source = "kyubu"
+notes = "the call of is_pet_race in the riding step, EAX the race, already pushed. The place for a ride rule; the prompt has its own call (cube::GameController::ridePromptSite)."
+
+[[function]]
+name = "cube::World::gravityStartSite"
+address = 0x61AAFE
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::update", "manual:loads the creature before every gravity path; no jump lands past it", "probe:flight-raw-0720"]
+source = "kyubu"
+notes = "before this step's gravity, on every path. ESI is not yet the creature here: read it at [EBP-0x2B14]. A 6-byte mov with no relative operand, so a mid hook fits; KY_CREATURE_FLYING saves the vertical velocity here."
+
+[[function]]
+name = "cube::World::gravityBranchSite"
+address = 0x61AB88
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "candidate"
+evidence = ["xref:cube::World::update", "manual:the test of the flying appearance flag, after the climbing branch"]
+source = "kyubu"
+notes = "chooses the fall of this step, ESI the creature: a flying appearance (+0x7E bit 1, no stun) or isGliding take 3 blocks/s2 at 0x61ABCD, the rest 30 at 0x61AC33. Both keep +0x13BC current. Not hookable: the patch displaces a short je (flight uses gravityStartSite). Static only."
+
+[[function]]
+name = "cube::World::gravityEndSite"
+address = 0x61AC47
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::update", "manual:the join of every path of the gravity branch: cmp esi, [edi+0xB8]", "probe:flight-raw-0720"]
+source = "kyubu"
+notes = "the first instruction after this step's gravity, ESI the creature (as at gravityBranchSite); every path of the branch arrives here, some by a jump to this exact address. KY_CREATURE_FLYING puts the saved vertical velocity back here and keeps +0x13BC current."
+
+[[function]]
+name = "cube::World::fallDamageSite"
+address = 0x61C20C
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::update", "manual:landing test: not in water, falling faster than 5, over 20 blocks", "probe:pet-ride-0720"]
+source = "kyubu"
+notes = "landing on a block, ECX the vertical velocity. The local player takes (fall / 20 - 1) x max hp x 0.5 and a full stun; riding gives no exemption, and the stun ends the ride (0x6184E4 clears the mode while stun is above 0)."
+
+[[function]]
+name = "cube::World::generateRegionRecord"
+address = 0x5D7A70
+convention = "thiscall"
+prototype = "void* __thiscall cube::World::generateRegionRecord(cube::World* this, int32_t region_x, int32_t region_y)"
+subsystem = "world"
+status = "candidate"
+evidence = ["manual:srand(y*1024 + gen_seed*3 + x + 4234), new 0x1C, cached at +0x4000BC"]
+source = "kyubu"
+notes = "a region's climate record, made once and cached (World+0x4000BC, index x*1024+y): column +0/+4, fire lands byte +8, humidity +0xC, temperature +0x10, seed +0x14, height +0x18. The spawn region is always mild. At a column only the nearest record's climate counts"
+
+[[function]]
+name = "cube::World::lighting"
+address = 0x59D640
+convention = "thiscall"
+prototype = "void __thiscall cube::World::lighting(cube::World* this, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* fog_color)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-11-26: day time / 86400000, ret 0x1c"]
+source = "kyubu"
+notes = "sky colours and fog (RGBA 0..1; front_light and back_light are never written) from time (World+0x80015C) and climate. Writes change sky and fog, not stars or sun. One caller, render (0x4AD7A1): passes the camera position, then reads World.time (0x4AD7A6) for them"
+
+[[function]]
+name = "cube::Chunk::reset"
+address = 0x486BA0
+convention = "thiscall"
+prototype = "void __thiscall cube::Chunk::reset(void* this)"
+subsystem = "world"
+status = "candidate"
+evidence = ["manual:under the lock at +0x250 sets +0x18, +0x1C to -1, frees the meshes", "xref:cube::GameController::render"]
+source = "kyubu"
+notes = "empties a chunk of the controller's grid (cube::GameController.chunks). The chunk thread and the zone thread call it on every chunk after a world change"
+
+[[function]]
+name = "cube::GameController::chunkThreadSleepSite"
+address = 0x4694FE
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "candidate"
+evidence = ["manual:push 5, call Sleep: the chunk thread's loop end"]
+source = "kyubu"
+notes = "the chunk thread's Sleep(5) after each pass, which meshes at most one chunk: the immediate is the byte at +1. mods-dev/world_create_proto sets it to 0 while the menu world loads"
+
+[[function]]
+name = "cube::GameController::zoneThreadSleepSite"
+address = 0x46B6A3
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "candidate"
+evidence = ["manual:push 0x14, call Sleep: the zone thread's loop end"]
+source = "kyubu"
+notes = "the zone thread's Sleep(20) after each pass, which generates at most one zone: the immediate is the byte at +1. mods-dev/world_create_proto sets it to 0 while the menu world loads"
+
+[[function]]
+name = "cube::World::plusCompareDungeon1"
+address = 0x5DAF3E
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "`cmp eax, 5; jge` of the +p roll in region_generate, the dungeon copy, compare 1 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareDungeon2"
+address = 0x5DAF52
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "`cmp eax, 10; jge` of the +p roll in region_generate, the dungeon copy, compare 2 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareDungeon3"
+address = 0x5DAF75
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "`cmp eax, 15; jge` of the +p roll in region_generate, the dungeon copy, compare 3 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareDungeon4"
+address = 0x5DAF91
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "`cmp eax, 19; jge` of the +p roll in region_generate, the dungeon copy, compare 4 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareMission1"
+address = 0x5DB3D9
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "`cmp eax, 5; jge` of the +p roll in region_generate, the mission copy, compare 1 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareMission2"
+address = 0x5DB3EB
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "`cmp eax, 10; jge` of the +p roll in region_generate, the mission copy, compare 2 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareMission3"
+address = 0x5DB400
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "`cmp eax, 15; jge` of the +p roll in region_generate, the mission copy, compare 3 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::plusCompareMission4"
+address = 0x5DB418
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "`cmp eax, 19; jge` of the +p roll in region_generate, the mission copy, compare 4 of 4: eax is the stored area level"
+
+[[function]]
+name = "cube::World::waterTiltSite"
+address = 0x61E6FA
+convention = "cdecl"
+kind = "site"
+subsystem = "world"
+status = "candidate"
+evidence = ["xref:cube::World::update", "manual:sets the -60 degree pitch target of a creature in water before its blend"]
+source = "kyubu"
+notes = "EDI is the creature; [ESP+4] is the pointer to the blend's float target, so another pointer there gives another pitch"
+
+[[function]]
+name = "cube::World::blendedTemperature"
+address = 0x5C4DD0
+convention = "thiscall"
+prototype = "float __thiscall cube::World::blendedTemperature(cube::World* this, int32_t x, int32_t y)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "manual:its > 0.8 test sets temple or pyramid; blends record +0x10; ret 8", "probe:dungeon-biome-0720"]
+source = "kyubu"
+notes = "the climate temperature at a block column, 0 to 1, blended from the 3 x 3 region records round it (World.climate_records); 0.5 when any of them is missing"
+
+[[function]]
+name = "cube::World::nearestRegionRecord"
+address = 0x477E10
+convention = "thiscall"
+prototype = "void* __thiscall cube::World::nearestRegionRecord(cube::World* this, int32_t x, int32_t y)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:region_generate", "manual:the place name takes Ocean when the record height is below 0; ret 8", "probe:dungeon-biome-0720"]
+source = "kyubu"
+notes = "the climate record (World.climate_records) whose column is nearest a block column, noise-displaced; null when none of the 3 x 3 exists. Its height (+0x18) below 0 is ocean"
+
+[[function]]
+name = "cube::World::blendedFirelands"
+address = 0x5EF040
+convention = "thiscall"
+prototype = "float __thiscall cube::World::blendedFirelands(cube::World* this, int32_t x, int32_t y)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::blendedTemperature", "manual:blends the record flag at +8 as temperature is blended; ret 8", "probe:dungeon-biome-0720"]
+source = "kyubu"
+notes = "the fire lands share at a block column, 0 to 1; 0 when a record it needs is missing"

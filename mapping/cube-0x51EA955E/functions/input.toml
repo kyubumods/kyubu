@@ -117,3 +117,47 @@ status = "candidate"
 evidence = ["xref:WinMain", "manual:lpfnWndProc of the Cube window class", "correlated:cube-0x51D2CE9C:window_proc"]
 source = "kyubu"
 notes = "forwards the messages to three plasma engine functions (0x652710, 0x652730, 0x652790); DestroyWindow on close"
+
+[[function]]
+name = "cube::GameController::ridePromptSite"
+address = 0x496A64
+convention = "cdecl"
+kind = "site"
+subsystem = "input"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "xref:is_pet_race", "probe:pet-ride-0720"]
+source = "kyubu"
+notes = "the is_pet_race call of the [R] Ride prompt, EDI the controller, ESI the creature under the crosshair. The prompt also needs hostile type pet, a Pet Riding point (+0x113C), the player as owner and mode not 106."
+
+[[function]]
+name = "cube::GameController::rideStartSite"
+address = 0x496B02
+convention = "cdecl"
+kind = "site"
+subsystem = "input"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:R pressed on the prompt: stores mode 106 and clears the time in the mode"]
+source = "kyubu"
+notes = "R pressed on the prompt, EDI the controller. The only store of 106. There is no matching R to get off: with mode 106 the prompt is skipped and R does nothing to the ride."
+
+[[function]]
+name = "cube::GameController::attackInputSite"
+address = 0x49B5B1
+convention = "cdecl"
+kind = "site"
+subsystem = "input"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:the build mode test of the attack block; 0x49C02F is past it", "probe:pet-ride-0720"]
+source = "kyubu"
+notes = "the attacks and skills block, EDI the controller: teleport to city, the bar skills, the left button. Jumping to 0x49C02F skips all of it. Not covered: useItem (key Q, ring, bags), the dodge in moveCharacter, the glider key."
+
+[[function]]
+name = "cube::GameController::attackBlockEndSite"
+address = 0x49C02F
+convention = "cdecl"
+kind = "site"
+subsystem = "input"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:the jump target of attackInputSite and the block's exits", "probe:rider-flags-raw-0720"]
+source = "kyubu"
+notes = "the first instruction after the attacks and skills block, EDI the controller; every path out of the block, and the jump of attackInputSite, arrives here. KY_CREATURE_DISARMED sets the build-mode byte at attackInputSite so the block is skipped, and puts it back here."

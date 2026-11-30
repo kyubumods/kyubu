@@ -1,4 +1,4 @@
-// Creature bodies, the pure part (openspec add-dragon-boss task 3.3): definition refusals, the Animator parity, cross-fade, markers, joint
+// Creature bodies, the pure part: definition refusals, the Animator parity, cross-fade, markers, joint
 // offsets, piece matrices and posed points.
 #include "doctest.h"
 
@@ -186,6 +186,43 @@ TEST_CASE("creature body: a marker is reported once, a loop's every lap") {
     CHECK(hits.size() == 2);
 }
 
+TEST_CASE("creature body: a rate moves the clip's end and its markers to their times over the rate") {
+    Fx f;
+    body::DefineResult r = f.make();
+    REQUIRE(r.def);
+    const int turn = r.def->clip_index("turn"), rest = r.def->clip_index("rest");   // turn: 1000 ms, "hit" at 500
+    body::Instance in;
+    in.def = r.def;
+    std::vector<body::MarkerHit> hits;
+    in.set_rate(1.15f);   // before the play: the rate is the body's
+    in.play(turn, 0, false, 0);
+    in.advance(430, &hits);   // 494.5 of the clip: before the marker (500 / 1.15 = 434.8)
+    CHECK(hits.empty());
+    in.advance(10, &hits);    // 440 ms: past it
+    REQUIRE(hits.size() == 1);
+    CHECK(hits[0].name == "hit");
+    in.advance(425, &hits);   // 865 ms: 994.75 of the clip, not at its end yet (1000 / 1.15 = 869.6)
+    CHECK(in.time_ms() < 1000.0f);
+    in.advance(10, &hits);    // 875 ms: ended, held
+    CHECK(in.time_ms() == doctest::Approx(1000.0f));
+    CHECK(hits.size() == 1);
+    // a play keeps the rate; a rate of 0 holds the pose; the bounds are 0 and kMaxRate
+    in.play(rest, 0, true, 200);
+    CHECK(in.rate() == doctest::Approx(1.15f));
+    in.set_rate(0.5f);
+    in.advance(100, nullptr);   // the fade runs in real time (half done), both clips at half speed
+    CHECK(in.fade_left_ms() == doctest::Approx(100.0f));
+    CHECK(in.time_ms() == doctest::Approx(50.0f));
+    in.set_rate(0.0f);
+    in.advance(300, nullptr);
+    CHECK(in.time_ms() == doctest::Approx(50.0f));
+    CHECK(in.fade_left_ms() == 0);
+    in.set_rate(100.0f);
+    CHECK(in.rate() == doctest::Approx(body::kMaxRate));
+    in.set_rate(-1.0f);
+    CHECK(in.rate() == 0.0f);
+}
+
 TEST_CASE("creature body: a head offset layers on the clip and a group weight scales it") {
     Fx f;
     body::DefineResult r = f.make();
@@ -248,4 +285,16 @@ TEST_CASE("creature body: piece matrices and posed points") {
     CHECK(w[0] == doctest::Approx(100.0f - 5.0f).epsilon(1e-4));   // node (0,10,10) -> (-10, 0) * 0.5 = (-5, 0)
     CHECK(w[1] == doctest::Approx(200.0f).epsilon(1e-4));
     CHECK(w[2] == doctest::Approx(10.0f).epsilon(1e-4));
+}
+
+TEST_CASE("body fill: a floor on the ambient that keeps the sun's share at the block's light") {
+    float front[4] = {1.0f, 0.8f, 0.6f, 1.0f}, back[4] = {0.5f, 0.5f, 0.5f, 1.0f}, ambient[4] = {0.5f, 0.1f, 0.4f, 1.0f};
+    kyubu::game::body::fill_lighting(0.5f, 0.22f, front, back, ambient);
+    CHECK(front[0] == doctest::Approx(0.5f));
+    CHECK(front[2] == doctest::Approx(0.3f));
+    CHECK(back[1] == doctest::Approx(0.25f));
+    CHECK(ambient[0] == doctest::Approx(0.25f));   // already above the floor
+    CHECK(ambient[1] == doctest::Approx(0.22f));   // raised to it
+    CHECK(ambient[2] == doctest::Approx(0.22f));   // 0.2 after the block's light
+    CHECK(front[3] == 1.0f);
 }

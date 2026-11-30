@@ -1,5 +1,6 @@
 #include "luart.h"
 
+#include <algorithm>
 #include <cmath>
 #include <map>
 #include <mutex>
@@ -9,12 +10,17 @@
 #include "api.h"
 #include "call.h"
 #include "channels.h"
+#include "creature_calls.h"
+#include "progression.h"
 #include "console.h"
 #include "events.h"
 #include "handles.h"
 #include "hooks.h"
 #include "json.hpp"
 #include "lights.h"
+#include "mod_items.h"
+#include "riding.h"
+#include "ui_scene.h"
 #include "loader.h"
 #include "log.h"
 #include "lua.hpp"
@@ -194,7 +200,48 @@ int ev_set_data(lua_State* L) {
     return 0;
 }
 
-void push_event(lua_State* L, KyubuEvent* ev) {
+void push_creature(lua_State* L, KyubuModHandle mod, KyubuCreature h);   // below, with the creature objects
+
+// {v[0], v[1], ...} on the stack, and the same under `key` of the table on top.
+void push_floats(lua_State* L, const float* v, int n) {
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; ++i) {
+        lua_pushnumber(L, v[i]);
+        lua_rawseti(L, -2, i + 1);
+    }
+}
+
+void set_array(lua_State* L, const char* key, const double* v, int n) {
+    lua_createtable(L, n, 0);
+    for (int i = 0; i < n; ++i) {
+        lua_pushnumber(L, v[i]);
+        lua_rawseti(L, -2, i + 1);
+    }
+    lua_setfield(L, -2, key);
+}
+
+// The numbers of the array on top of the stack into `out`, those that are numbers.
+template <class T> void read_numbers(lua_State* L, T* out, int n) {
+    if (lua_type(L, -1) != LUA_TTABLE) return;
+    for (int i = 0; i < n; ++i) {
+        lua_rawgeti(L, -1, i + 1);
+        if (lua_type(L, -1) == LUA_TNUMBER) out[i] = (T)lua_tonumber(L, -1);
+        lua_pop(L, 1);
+    }
+}
+
+// A KyubuItem as {type, sub_type, rarity, material, modifier, level}.
+void push_item_table(lua_State* L, const KyubuItem& item) {
+    lua_createtable(L, 0, 6);
+    set_num(L, "type", item.type);
+    set_num(L, "sub_type", item.sub_type);
+    set_num(L, "rarity", item.rarity);
+    set_num(L, "material", item.material);
+    set_num(L, "modifier", item.modifier);
+    set_num(L, "level", item.level);
+}
+
+void push_event(lua_State* L, KyubuEvent* ev, KyubuModHandle mod) {
     lua_newtable(L);
     set_str(L, "name", ev->name);
     set_str(L, "side", side_name(ev->side));
@@ -219,6 +266,137 @@ void push_event(lua_State* L, KyubuEvent* ev) {
         set_num(L, "dt", s->dt);
         set_num(L, "step_out", (double)(uintptr_t)s->step_out);
         set_num(L, "effects", (double)(uintptr_t)s->effects);
+    } else if (n == "combat.hit_defense") {
+        auto h = (KyubuHitDefenseData*)d;
+        if (h->attacker) { push_creature(L, mod, h->attacker); lua_setfield(L, -2, "attacker"); }
+        if (h->target) { push_creature(L, mod, h->target); lua_setfield(L, -2, "target"); }
+        set_num(L, "attacker_id", (double)h->attacker_id);
+        set_num(L, "target_id", (double)h->target_id);
+        set_bool(L, "magic", (h->flags & KY_HIT_MAGIC) != 0);
+        set_num(L, "damage", h->damage);
+        set_num(L, "defense", h->defense);
+    } else if (n == "combat.hit" || n == "combat.hit_applied") {
+        auto h = (KyubuCombatHitData*)d;
+        if (h->attacker) { push_creature(L, mod, h->attacker); lua_setfield(L, -2, "attacker"); }
+        if (h->target) { push_creature(L, mod, h->target); lua_setfield(L, -2, "target"); }
+        set_num(L, "attacker_id", (double)h->attacker_id);
+        set_num(L, "target_id", (double)h->target_id);
+        set_bool(L, "magic", (h->flags & KY_HIT_MAGIC) != 0);
+        set_num(L, "damage", h->damage);
+        set_num(L, "stun_ms", h->stun_ms);
+    } else if (n == "creature.pet_built") {
+        auto p = (KyubuPetBuiltData*)d;
+        if (p->owner) { push_creature(L, mod, p->owner); lua_setfield(L, -2, "owner"); }
+        push_creature(L, mod, p->creature);
+        lua_setfield(L, -2, "creature");
+        set_num(L, "owner_id", (double)p->owner_id);
+        set_num(L, "creature_id", (double)p->creature_id);
+        lua_createtable(L, 0, 6);
+        set_num(L, "type", p->item.type);
+        set_num(L, "sub_type", p->item.sub_type);
+        set_num(L, "rarity", p->item.rarity);
+        set_num(L, "material", p->item.material);
+        set_num(L, "modifier", p->item.modifier);
+        set_num(L, "level", p->item.level);
+        lua_setfield(L, -2, "item");
+    } else if (n == "character.created" || n == "character.saving" || n == "character.select" || n == "character.loaded") {
+        auto c = (KyubuCharacterData*)d;
+        set_num(L, "slot", c->slot);
+        set_num(L, "creature_address", (double)c->creature);
+        set_bool(L, "player", (c->flags & KY_CHARACTER_PLAYER) != 0);
+        set_bool(L, "new", (c->flags & KY_CHARACTER_NEW) != 0);
+        set_num(L, "level", c->level);
+        set_num(L, "xp", c->xp);
+    } else if (n == "sim.xp_reward") {
+        auto x = (KyubuXpRewardData*)d;
+        set_str(L, "source", x->source == KY_XP_KILL ? "kill" : x->source == KY_XP_REWARD_ITEM ? "reward_item" : "reward_paid");
+        set_num(L, "amount", x->amount);
+        set_num(L, "quantity", x->quantity);
+        set_num(L, "level", x->level);
+        set_num(L, "power", x->power);
+        set_num(L, "appearance_flags", x->appearance_flags);
+        set_bool(L, "giant", x->giant != 0);
+        if (x->victim) { push_creature(L, mod, x->victim); lua_setfield(L, -2, "victim"); }
+        set_num(L, "victim_id", (double)x->victim_id);
+    } else if (n == "item.generate") {
+        auto g = (KyubuItemGenerateData*)d;
+        static const char* const kSources[] = {"other", "kill", "spawn", "reward", "area"};
+        set_str(L, "source", g->source <= KY_ITEM_FROM_AREA ? kSources[g->source] : "other");
+        set_num(L, "level", g->level);
+        set_num(L, "rarity", g->rarity);
+        set_num(L, "category", g->category);
+    } else if (n == "worldgen.creature_level") {
+        auto c = (KyubuCreatureLevelData*)d;
+        set_num(L, "entity_type", c->entity_type);
+        set_num(L, "min_level", c->min_level);
+        set_num(L, "max_level", c->max_level);
+    } else if (n == "worldgen.area_level") {
+        auto a = (KyubuAreaLevelData*)d;
+        set_num(L, "index", a->index);
+        set_bool(L, "dungeon", a->dungeon != 0);
+        set_num(L, "level", a->level);
+    } else if (n == "item.use") {
+        auto u = (KyubuItemUseEventData*)d;
+        set_num(L, "player_address", (double)u->player);
+        set_num(L, "player_level", u->player_level);
+        push_item_table(L, u->item);
+        lua_setfield(L, -2, "item");
+    } else if (n == "net.player_update") {
+        auto p = (KyubuPlayerUpdateData*)d;
+        set_num(L, "connection", (double)p->connection);
+        set_num(L, "level", p->level);
+        set_num(L, "data_address", (double)p->data);
+    } else if (n == "worldgen.zone") {
+        auto z = (KyubuWorldgenZoneData*)d;
+        set_num(L, "world", (double)(uintptr_t)z->world);
+        set_num(L, "zone", (double)(uintptr_t)z->zone);
+        set_num(L, "zone_x", z->zone_x);
+        set_num(L, "zone_y", z->zone_y);
+        set_num(L, "seed", z->seed);
+    } else if (n == "structure.built") {
+        auto b = (KyubuStructureBuiltData*)d;
+        set_str(L, "id", b->id);
+        lua_createtable(L, 3, 0);
+        for (int i = 0; i < 3; ++i) {
+            lua_pushinteger(L, b->anchor[i]);
+            lua_rawseti(L, -2, i + 1);
+        }
+        lua_setfield(L, -2, "anchor");
+        set_num(L, "zone_x", b->zone_x);
+        set_num(L, "zone_y", b->zone_y);
+        set_num(L, "pieces", b->pieces);
+        set_num(L, "props", b->props);
+        set_num(L, "blocks", b->blocks);
+        set_num(L, "world", (double)(uintptr_t)b->world);
+        set_num(L, "zone", (double)(uintptr_t)b->zone);
+    } else if (n == "render.lighting") {
+        auto l = (KyubuLightingData*)d;
+        set_num(L, "time_ms", l->time_ms);
+        const double pos[3] = {(double)l->pos[0], (double)l->pos[1], (double)l->pos[2]};
+        set_array(L, "pos", pos, 3);
+        lua_createtable(L, 3, 0);
+        for (int i = 0; i < 3; ++i) {
+            push_floats(L, l->sky[i], 4);
+            lua_rawseti(L, -2, i + 1);
+        }
+        lua_setfield(L, -2, "sky");
+        push_floats(L, l->fog, 4);
+        lua_setfield(L, -2, "fog");
+    } else if (n == "particle.push") {
+        auto p = (KyubuParticlePushData*)d;
+        set_bool(L, "from_game", p->from_game != 0);
+        set_num(L, "caller", (double)p->caller);
+        const KyubuParticle& q = p->particle;
+        set_num(L, "type", q.type);
+        const double pos[3] = {(double)q.pos[0], (double)q.pos[1], (double)q.pos[2]};
+        set_array(L, "pos", pos, 3);
+        push_floats(L, q.accel, 3);
+        lua_setfield(L, -2, "accel");
+        push_floats(L, q.color, 4);
+        lua_setfield(L, -2, "color");
+        set_num(L, "scale", q.scale);
+        set_num(L, "count", q.count);
+        set_num(L, "spreading", q.spreading);
     } else if (starts_with(n, "render.")) {
         auto r = (KyubuRenderData*)d;
         lua_pushlightuserdata(L, r->device);
@@ -264,10 +442,117 @@ void push_event(lua_State* L, KyubuEvent* ev) {
         set_num(L, "port", c->port);
     } else if (starts_with(n, "lifecycle.world_")) {
         set_str(L, "world", ((KyubuWorldData*)d)->world);
+    } else if (n == "ui.title_update") {
+        set_bool(L, "visible", ((KyubuTitleUpdateData*)d)->visible != 0);
+    } else if (n == "ui.world_list_built") {
+        auto w = (KyubuWorldListData*)d;
+        lua_createtable(L, (int)w->count, 0);
+        for (uint32_t i = 0; i < w->count; ++i) {
+            lua_createtable(L, 0, 2);
+            set_num(L, "node", (double)w->cards[i].node);
+            if (w->cards[i].world) set_str(L, "world", w->cards[i].world);
+            lua_rawseti(L, -2, (int)i + 1);
+        }
+        lua_setfield(L, -2, "cards");
+    } else if (n == "window.focus") {
+        set_bool(L, "active", ((KyubuWindowFocusData*)d)->active != 0);
     } else if (n == "config.changed") {
         set_str(L, "mod", ((KyubuConfigChangedData*)d)->mod);
         set_str(L, "key", ((KyubuConfigChangedData*)d)->key);
     }
+}
+
+bool has_writable_numbers(const KyubuEvent* ev) {
+    return ev->data && (std::strcmp(ev->name, "combat.hit_defense") == 0 || std::strcmp(ev->name, "combat.hit") == 0 ||
+                        std::strcmp(ev->name, "render.lighting") == 0 || std::strcmp(ev->name, "particle.push") == 0 ||
+                        std::strcmp(ev->name, "character.loaded") == 0 || std::strcmp(ev->name, "sim.xp_reward") == 0 ||
+                        std::strcmp(ev->name, "item.generate") == 0 || std::strcmp(ev->name, "worldgen.creature_level") == 0 ||
+                        std::strcmp(ev->name, "worldgen.area_level") == 0 || std::strcmp(ev->name, "net.player_update") == 0);
+}
+
+// The numbers a handler may change in the event table at `t`, back into the payload. A field that is not a number is left alone.
+void read_event_writes(lua_State* L, int t, KyubuEvent* ev) {
+    auto number = [&](const char* key, double* out) {
+        lua_getfield(L, t, key);
+        const bool is = lua_type(L, -1) == LUA_TNUMBER;
+        if (is) *out = lua_tonumber(L, -1);
+        lua_pop(L, 1);
+        return is;
+    };
+    double v = 0;
+    auto array = [&](const char* key, auto* out, int n) {
+        lua_getfield(L, t, key);
+        read_numbers(L, out, n);
+        lua_pop(L, 1);
+    };
+    // a whole number the handler left in the event table; the loader checks its range
+    auto whole = [&](const char* key, int32_t* out) {
+        if (number(key, &v) && v >= -2147483648.0 && v <= 2147483647.0) *out = (int32_t)std::llround(v);
+    };
+    if (std::strcmp(ev->name, "character.loaded") == 0) {
+        whole("level", &((KyubuCharacterData*)ev->data)->level);
+        whole("xp", &((KyubuCharacterData*)ev->data)->xp);
+        return;
+    }
+    if (std::strcmp(ev->name, "sim.xp_reward") == 0) {
+        whole("amount", &((KyubuXpRewardData*)ev->data)->amount);
+        return;
+    }
+    if (std::strcmp(ev->name, "item.generate") == 0) {
+        whole("level", &((KyubuItemGenerateData*)ev->data)->level);
+        whole("rarity", &((KyubuItemGenerateData*)ev->data)->rarity);
+        return;
+    }
+    if (std::strcmp(ev->name, "worldgen.creature_level") == 0) {
+        whole("min_level", &((KyubuCreatureLevelData*)ev->data)->min_level);
+        whole("max_level", &((KyubuCreatureLevelData*)ev->data)->max_level);
+        return;
+    }
+    if (std::strcmp(ev->name, "worldgen.area_level") == 0) {
+        whole("level", &((KyubuAreaLevelData*)ev->data)->level);
+        return;
+    }
+    if (std::strcmp(ev->name, "net.player_update") == 0) {
+        whole("level", &((KyubuPlayerUpdateData*)ev->data)->level);
+        return;
+    }
+    if (std::strcmp(ev->name, "render.lighting") == 0) {
+        auto l = (KyubuLightingData*)ev->data;
+        if (number("time_ms", &v) && v >= 0 && v < 86400000.0) l->time_ms = (int32_t)v;
+        lua_getfield(L, t, "sky");
+        if (lua_type(L, -1) == LUA_TTABLE)
+            for (int i = 0; i < 3; ++i) {
+                lua_rawgeti(L, -1, i + 1);
+                read_numbers(L, l->sky[i], 4);
+                lua_pop(L, 1);
+            }
+        lua_pop(L, 1);
+        array("fog", l->fog, 4);
+        return;
+    }
+    if (std::strcmp(ev->name, "particle.push") == 0) {
+        KyubuParticle& q = ((KyubuParticlePushData*)ev->data)->particle;
+        if (number("type", &v) && v >= 0 && v <= 4294967295.0) q.type = (uint32_t)v;
+        if (number("count", &v) && v >= 0 && v <= 4294967295.0) q.count = (uint32_t)v;
+        if (number("scale", &v)) q.scale = (float)v;
+        if (number("spreading", &v)) q.spreading = (float)v;
+        // a position is taken only when it was changed: a double does not hold every int64
+        double pos[3] = {(double)q.pos[0], (double)q.pos[1], (double)q.pos[2]};
+        array("pos", pos, 3);
+        for (int i = 0; i < 3; ++i)
+            if (pos[i] != (double)q.pos[i] && std::fabs(pos[i]) < 9.0e18) q.pos[i] = (int64_t)std::llround(pos[i]);
+        array("accel", q.accel, 3);
+        array("color", q.color, 4);
+        return;
+    }
+    if (std::strcmp(ev->name, "combat.hit_defense") == 0) {
+        auto h = (KyubuHitDefenseData*)ev->data;
+        if (number("defense", &v)) h->defense = (float)v;
+        return;
+    }
+    auto h = (KyubuCombatHitData*)ev->data;
+    if (number("damage", &v)) h->damage = (float)v;
+    if (number("stun_ms", &v) && v >= 0 && v <= KY_HIT_STUN_MAX) h->stun_ms = (int32_t)std::lround(v);
 }
 
 // Custom Lua events carry their Lua value in this registry slot while being emitted.
@@ -279,10 +564,16 @@ void KYUBU_CALL event_trampoline(KyubuEvent* ev, void* user) {
     std::lock_guard<std::recursive_mutex> g(cb->vm->mu);
     lua_State* L = cb->vm->L;
     int top = lua_gettop(L);
-    push_event(L, ev);
+    push_event(L, ev, cb->lm && cb->lm->mod ? cb->lm->mod->handle(cb->vm->side) : nullptr);
     lua_getfield(L, LUA_REGISTRYINDEX, kEmitSlot);
     lua_setfield(L, -2, "value");
-    call_ref(cb, 1, 0);
+    // An event with writable numbers keeps its table below the call, to read them back after a handler that did not raise.
+    const bool writes = has_writable_numbers(ev);
+    if (writes) {
+        lua_pushvalue(L, -1);
+        lua_insert(L, top + 1);
+    }
+    if (call_ref(cb, 1, 0) && writes) read_event_writes(L, top + 1, ev);
     lua_settop(L, top);
 }
 
@@ -487,7 +778,7 @@ int k_game_enum(lua_State* L) {
     }
 }
 
-// ---- creatures (openspec add-entity-spawner, D6): one userdata per handle per VM, found again through a weak table
+// ---- creatures: one userdata per handle per VM, found again through a weak table
 // in the registry keyed by the handle's 8 bytes, so that == and table keys work. The VM is shared by its side's mods,
 // so an object remembers the mod that got it last from the API, and its methods call the game API as that mod.
 const char* const kCreatureMeta = "kyubu.creature";
@@ -550,7 +841,12 @@ int read_creature(lua_State* L, KyubuModHandle mod, KyubuCreature h) {
     info.size = sizeof info;
     KyubuResult r = A()->creature_get(mod, h, &info);
     if (r != KY_OK) return push_game_error(L, r);
-    lua_createtable(L, 0, 7);
+    lua_createtable(L, 0, 11);
+    set_num(L, "max_hp", info.max_hp);
+    set_num(L, "hp_multiplier", info.hp_multiplier);
+    set_num(L, "xp", info.xp);
+    set_num(L, "owner_id", (lua_Number)info.owner_id);
+    set_num(L, "pet_id", (lua_Number)info.pet_id);
     lua_pushnumber(L, (lua_Number)info.id);
     lua_setfield(L, -2, "id");
     lua_pushnumber(L, info.entity_type);
@@ -577,6 +873,14 @@ int read_creature(lua_State* L, KyubuModHandle mod, KyubuCreature h) {
     lua_setfield(L, -2, "invulnerable");
     lua_pushboolean(L, (info.flags & KY_CREATURE_ROOTED) != 0);
     lua_setfield(L, -2, "rooted");
+    lua_pushboolean(L, (info.flags & KY_CREATURE_FLYING) != 0);
+    lua_setfield(L, -2, "flying");
+    lua_pushboolean(L, (info.flags & KY_CREATURE_DISARMED) != 0);
+    lua_setfield(L, -2, "disarmed");
+    lua_pushboolean(L, (info.flags & KY_CREATURE_UNSEEN) != 0);
+    lua_setfield(L, -2, "unseen");
+    lua_pushboolean(L, (info.flags & KY_CREATURE_NO_DESPAWN) != 0);
+    lua_setfield(L, -2, "no_despawn");
     lua_setfield(L, -2, "flags");
     return 1;
 }
@@ -608,6 +912,10 @@ int push_ui_node(lua_State* L, const KyubuUiNode& n) {
         lua_rawseti(L, -2, i + 1);
     }
     lua_setfield(L, -2, "colour");
+    set_bool(L, "visible", (n.flags & KY_UI_NODE_VISIBLE) != 0);
+    set_bool(L, "widget", (n.flags & KY_UI_NODE_WIDGET) != 0);
+    set_bool(L, "text", (n.flags & KY_UI_NODE_TEXT) != 0);
+    set_bool(L, "mesh", (n.flags & KY_UI_NODE_MESH) != 0);
     return 1;
 }
 
@@ -657,6 +965,310 @@ int k_ui_node_child(lua_State* L) {
     const KyubuResult r = A()->ui_node_child(mod, node, (uint32_t)index, &info);
     if (r != KY_OK) return push_ui_error(L, r);
     return push_ui_node(L, info);
+}
+
+// ---- changing the interface (kyubu_api.h, ui_node_game and after) ---------------------------------------------------------
+// A node the mod names: an address from a node table (never nil here, except where the root is meant).
+uintptr_t need_ui_node(lua_State* L, int idx, const char* fn) {
+    if (lua_isnoneornil(L, idx)) luaL_error(L, "%s: node is nil", fn);
+    return check_ui_address(L, idx, fn);
+}
+
+int push_ui_done(lua_State* L, KyubuResult r) {
+    if (r != KY_OK) return push_ui_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// kyubu.game.ui_node_game(key): a node the game keeps, or nil and the reason.
+int k_ui_node_game(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const char* key = luaL_checkstring(L, 2);
+    KyubuUiNode info = {};
+    info.size = sizeof info;
+    const KyubuResult r = A()->ui_node_game(mod, key, &info);
+    if (r != KY_OK) return push_ui_error(L, r);
+    return push_ui_node(L, info);
+}
+
+// kyubu.game.ui_node_clone(node, parent): the copy's address, or nil and the reason.
+int k_ui_node_clone(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const uintptr_t node = need_ui_node(L, 2, "kyubu.game.ui_node_clone");
+    const uintptr_t parent = check_ui_address(L, 3, "kyubu.game.ui_node_clone");
+    uintptr_t copy = 0;
+    const KyubuResult r = A()->ui_node_clone(mod, node, parent, &copy);
+    if (r != KY_OK) return push_ui_error(L, r);
+    lua_pushnumber(L, (lua_Number)copy);
+    return 1;
+}
+
+int k_ui_node_set_parent(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const uintptr_t node = need_ui_node(L, 2, "kyubu.game.ui_node_set_parent");
+    return push_ui_done(L, A()->ui_node_set_parent(mod, node, check_ui_address(L, 3, "kyubu.game.ui_node_set_parent")));
+}
+
+int k_ui_node_set_visible(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const uintptr_t node = need_ui_node(L, 2, "kyubu.game.ui_node_set_visible");
+    luaL_checkany(L, 3);
+    return push_ui_done(L, A()->ui_node_set_visible(mod, node, lua_toboolean(L, 3)));
+}
+
+// kyubu.game.ui_node_set_text(node, child or nil, text)
+int k_ui_node_set_text(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const uintptr_t node = need_ui_node(L, 2, "kyubu.game.ui_node_set_text");
+    const char* child = luaL_optstring(L, 3, nullptr);
+    return push_ui_done(L, A()->ui_node_set_text(mod, node, child, luaL_checkstring(L, 4)));
+}
+
+// kyubu.game.ui_node_transform_get(node): { x, y, scale_x, scale_y, left, top, width, height }, only what the node has.
+int k_ui_node_transform_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    KyubuUiTransform t = {};
+    t.size = sizeof t;
+    const KyubuResult r = A()->ui_node_transform_get(mod, need_ui_node(L, 2, "kyubu.game.ui_node_transform_get"), &t);
+    if (r != KY_OK) return push_ui_error(L, r);
+    lua_createtable(L, 0, 8);
+    if (t.fields & KY_UI_ANCHOR) { set_num(L, "x", t.x); set_num(L, "y", t.y); }
+    if (t.fields & KY_UI_SCALE) { set_num(L, "scale_x", t.scale_x); set_num(L, "scale_y", t.scale_y); }
+    if (t.fields & KY_UI_CORNER) { set_num(L, "left", t.left); set_num(L, "top", t.top); }
+    if (t.fields & KY_UI_SIZE) { set_num(L, "width", t.width); set_num(L, "height", t.height); }
+    return 1;
+}
+
+// The two numbers `a` and `b` of the table at `t`: both or neither.
+bool pair_of(lua_State* L, int t, const char* fn, const char* a, const char* b, float* va, float* vb) {
+    lua_getfield(L, t, a);
+    lua_getfield(L, t, b);
+    const bool has_a = !lua_isnil(L, -2), has_b = !lua_isnil(L, -1);
+    if (has_a != has_b) luaL_error(L, "%s: give %s and %s together", fn, a, b);
+    if (has_a) {
+        if (!lua_isnumber(L, -2) || !lua_isnumber(L, -1)) luaL_error(L, "%s: %s and %s must be numbers", fn, a, b);
+        *va = (float)lua_tonumber(L, -2);
+        *vb = (float)lua_tonumber(L, -1);
+    }
+    lua_pop(L, 2);
+    return has_a;
+}
+
+// kyubu.game.ui_node_transform_set(node, t): writes the pairs t gives.
+int k_ui_node_transform_set(lua_State* L) {
+    const char* fn = "kyubu.game.ui_node_transform_set";
+    KyubuModHandle mod = check_handle(L, 1);
+    const uintptr_t node = need_ui_node(L, 2, fn);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    KyubuUiTransform t = {};
+    t.size = sizeof t;
+    if (pair_of(L, 3, fn, "x", "y", &t.x, &t.y)) t.fields |= KY_UI_ANCHOR;
+    if (pair_of(L, 3, fn, "scale_x", "scale_y", &t.scale_x, &t.scale_y)) t.fields |= KY_UI_SCALE;
+    if (pair_of(L, 3, fn, "left", "top", &t.left, &t.top)) t.fields |= KY_UI_CORNER;
+    if (pair_of(L, 3, fn, "width", "height", &t.width, &t.height)) t.fields |= KY_UI_SIZE;
+    return push_ui_done(L, A()->ui_node_transform_set(mod, node, &t));
+}
+
+int k_ui_node_stretch(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const uintptr_t node = need_ui_node(L, 2, "kyubu.game.ui_node_stretch");
+    return push_ui_done(L, A()->ui_node_stretch(mod, node, (float)luaL_checknumber(L, 3), (float)luaL_optnumber(L, 4, 0)));
+}
+
+int k_ui_text_style_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    KyubuUiTextStyle s = {};
+    s.size = sizeof s;
+    const KyubuResult r = A()->ui_text_style_get(mod, need_ui_node(L, 2, "kyubu.game.ui_text_style_get"), &s);
+    if (r != KY_OK) return push_ui_error(L, r);
+    lua_createtable(L, 0, 3);
+    set_num(L, "pixel_size", s.pixel_size);
+    set_num(L, "outline", s.outline);
+    set_bool(L, "centre", s.centre != 0);
+    return 1;
+}
+
+int k_ui_text_style_set(lua_State* L) {
+    const char* fn = "kyubu.game.ui_text_style_set";
+    KyubuModHandle mod = check_handle(L, 1);
+    const uintptr_t node = need_ui_node(L, 2, fn);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    KyubuUiTextStyle s = {};
+    s.size = sizeof s;
+    auto number = [&](const char* key, uint32_t bit, float* out) {
+        lua_getfield(L, 3, key);
+        if (!lua_isnil(L, -1)) {
+            if (!lua_isnumber(L, -1)) luaL_error(L, "%s: %s must be a number", fn, key);
+            *out = (float)lua_tonumber(L, -1);
+            s.fields |= bit;
+        }
+        lua_pop(L, 1);
+    };
+    number("pixel_size", KY_UI_TEXT_PIXEL_SIZE, &s.pixel_size);
+    number("outline", KY_UI_TEXT_OUTLINE, &s.outline);
+    lua_getfield(L, 3, "centre");
+    if (!lua_isnil(L, -1)) {
+        s.centre = lua_toboolean(L, -1);
+        s.fields |= KY_UI_TEXT_CENTRE;
+    }
+    lua_pop(L, 1);
+    return push_ui_done(L, A()->ui_text_style_set(mod, node, &s));
+}
+
+// kyubu.game.ui_node_cursor(node): x, y in the widget's frame, or nil and the reason.
+int k_ui_node_cursor(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    float x = 0, y = 0;
+    const KyubuResult r = A()->ui_node_cursor(mod, need_ui_node(L, 2, "kyubu.game.ui_node_cursor"), &x, &y);
+    if (r != KY_OK) return push_ui_error(L, r);
+    lua_pushnumber(L, x);
+    lua_pushnumber(L, y);
+    return 2;
+}
+
+void KYUBU_CALL lua_ui_click(uintptr_t node, void* user) {
+    auto* cb = static_cast<LuaCb*>(user);
+    if (!cb || cb->disabled) return;
+    std::lock_guard<std::recursive_mutex> lock(cb->vm->mu);
+    lua_State* L = cb->vm->L;
+    const int top = lua_gettop(L);
+    lua_pushnumber(L, (lua_Number)node);
+    call_ref(cb, 1, 0);
+    lua_settop(L, top);
+}
+
+// kyubu.game.ui_node_on_click(node, fn(node)): the handle for ui_remove, or nil and the reason.
+int k_ui_node_on_click(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    LuaMod* lm = lua_mod(mod);
+    if (!lm) return push_ok(L, KY_E_INVALID_ARG);
+    const uintptr_t node = need_ui_node(L, 2, "kyubu.game.ui_node_on_click");
+    LuaCb* cb = new_cb(L, 3, lm, "ui click");
+    KyubuId id = 0;
+    const KyubuResult r = A()->ui_node_on_click(mod, node, lua_ui_click, cb, &id);
+    if (r != KY_OK) return push_ui_error(L, r);
+    lua_pushnumber(L, id);
+    return 1;
+}
+
+void KYUBU_CALL lua_ui_draw(const KyubuUiDraw* d, void* user) {
+    auto* cb = static_cast<LuaCb*>(user);
+    if (!cb || cb->disabled) return;
+    std::lock_guard<std::recursive_mutex> lock(cb->vm->mu);
+    lua_State* L = cb->vm->L;
+    const int top = lua_gettop(L);
+    lua_createtable(L, 0, 5);
+    set_num(L, "node", (double)d->node);
+    set_num(L, "device", (double)(uintptr_t)d->device);
+    set_num(L, "screen_width", d->screen_width);
+    set_num(L, "screen_height", d->screen_height);
+    lua_createtable(L, 6, 0);
+    for (int i = 0; i < 6; ++i) {
+        lua_pushnumber(L, d->transform[i]);
+        lua_rawseti(L, -2, i + 1);
+    }
+    lua_setfield(L, -2, "transform");
+    call_ref(cb, 1, 0);
+    lua_settop(L, top);
+}
+
+// kyubu.game.ui_widget_create(parent or nil, fn(draw)): node, handle; or nil and the reason.
+int k_ui_widget_create(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    LuaMod* lm = lua_mod(mod);
+    if (!lm) return push_ok(L, KY_E_INVALID_ARG);
+    const uintptr_t parent = check_ui_address(L, 2, "kyubu.game.ui_widget_create");
+    LuaCb* cb = new_cb(L, 3, lm, "ui widget draw");
+    uintptr_t node = 0;
+    KyubuId id = 0;
+    const KyubuResult r = A()->ui_widget_create(mod, parent, lua_ui_draw, cb, &node, &id);
+    if (r != KY_OK) return push_ui_error(L, r);
+    lua_pushnumber(L, (lua_Number)node);
+    lua_pushnumber(L, id);
+    return 2;
+}
+
+// kyubu.game.ui_text_draw({ text, x, y, size, outline, rgba, centre_x, centre_y }): true, or nil and the reason.
+int k_ui_text_draw(lua_State* L) {
+    const char* fn = "kyubu.game.ui_text_draw";
+    KyubuModHandle mod = check_handle(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    auto number = [&](const char* key, double fallback, bool required) {
+        lua_getfield(L, 2, key);
+        double v = fallback;
+        if (lua_isnumber(L, -1)) v = lua_tonumber(L, -1);
+        else if (required || !lua_isnil(L, -1)) luaL_error(L, "%s: %s must be a number", fn, key);
+        lua_pop(L, 1);
+        return v;
+    };
+    KyubuUiText t = {};
+    t.size = sizeof t;
+    t.x = (float)number("x", 0, true);
+    t.y = (float)number("y", 0, true);
+    t.text_size = (float)number("size", 18, false);
+    t.outline = (float)number("outline", 0, false);
+    const double rgba = number("rgba", 4294967295.0, false);
+    if (!(rgba >= 0 && rgba <= 4294967295.0)) return luaL_error(L, "%s: rgba must be 0xRRGGBBAA", fn);
+    t.rgba = (uint32_t)rgba;
+    lua_getfield(L, 2, "centre_x");
+    if (lua_toboolean(L, -1)) t.flags |= KY_UI_CENTRE_X;
+    lua_getfield(L, 2, "centre_y");
+    if (lua_toboolean(L, -1)) t.flags |= KY_UI_CENTRE_Y;
+    lua_pop(L, 2);
+    lua_getfield(L, 2, "text");
+    if (!lua_isstring(L, -1)) return luaL_error(L, "%s: text must be a string", fn);
+    t.text = lua_tostring(L, -1);   // stays on the stack through the call
+    const KyubuResult r = A()->ui_text_draw(mod, &t);
+    return push_ui_done(L, r);
+}
+
+int k_ui_text_width(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    float width = 0;
+    const KyubuResult r = A()->ui_text_width(mod, luaL_checkstring(L, 2), (float)luaL_checknumber(L, 3), &width);
+    if (r != KY_OK) return push_ui_error(L, r);
+    lua_pushnumber(L, width);
+    return 1;
+}
+
+void KYUBU_CALL lua_title_click(void* user) {
+    auto* cb = static_cast<LuaCb*>(user);
+    if (!cb || cb->disabled) return;
+    std::lock_guard<std::recursive_mutex> lock(cb->vm->mu);
+    lua_State* L = cb->vm->L;
+    const int top = lua_gettop(L);
+    call_ref(cb, 0, 0);
+    lua_settop(L, top);
+}
+
+// kyubu.game.title_item_add(label, fn): the handle for ui_remove, or nil and the reason.
+int k_title_item_add(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    LuaMod* lm = lua_mod(mod);
+    if (!lm) return push_ok(L, KY_E_INVALID_ARG);
+    KyubuTitleItem item = {};
+    item.size = sizeof item;
+    item.label = luaL_checkstring(L, 2);
+    item.on_click = lua_title_click;
+    item.user = new_cb(L, 3, lm, "title row");
+    KyubuId id = 0;
+    const KyubuResult r = A()->title_item_add(mod, &item, &id);
+    if (r != KY_OK) return push_ui_error(L, r);
+    lua_pushnumber(L, id);
+    return 1;
+}
+
+int k_title_items_hide(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    luaL_checkany(L, 2);
+    return push_ui_done(L, A()->title_items_hide(mod, lua_toboolean(L, 2)));
+}
+
+int k_ui_remove(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const lua_Number id = luaL_checknumber(L, 2);
+    if (!(id >= 0 && id <= 4294967295.0 && id == std::floor(id))) return luaL_error(L, "kyubu.game.ui_remove: not a handle");
+    return push_ui_done(L, A()->ui_remove(mod, (KyubuId)id));
 }
 
 // kyubu.game.render_get(): { device = address, width =, height = } of the game's Direct3D device, or nil and the reason.
@@ -758,9 +1370,148 @@ int k_particle_spawn(lua_State* L) {
         luaL_error(L, "kyubu.game.particle_spawn: 'count' must be a whole number");
     p.type = (uint32_t)type;
     p.count = (uint32_t)count;
+    // 1.6: life and motion
+    lua_getfield(L, 2, "collide");
+    if (lua_toboolean(L, -1)) p.flags |= KY_PARTICLE_COLLIDE;
+    lua_pop(L, 1);
+    const lua_Number life = particle_number(L, 2, "life_ms", 0), jitter = particle_number(L, 2, "life_jitter_ms", 0);
+    if (!(life >= 0 && life <= 4294967295.0 && jitter >= 0 && jitter <= 4294967295.0))
+        luaL_error(L, "kyubu.game.particle_spawn: 'life_ms' and 'life_jitter_ms' must not be negative");
+    p.life_ms = (uint32_t)life;
+    p.life_jitter_ms = (uint32_t)jitter;
+    p.scale_end = (float)particle_number(L, 2, "scale_end", 0);
+    p.drag = (float)particle_number(L, 2, "drag", 0);
+    p.rise = (float)particle_number(L, 2, "rise", 0);
+    lua_getfield(L, 2, "seek");
+    if (!lua_isnil(L, -1)) {
+        if (lua_type(L, -1) != LUA_TTABLE) luaL_error(L, "kyubu.game.particle_spawn: 'seek' must be a table");
+        const int seek = lua_gettop(L);
+        double target[3];
+        particle_triple(L, seek, "target", nullptr, target);
+        for (int i = 0; i < 3; ++i) {
+            if (!(std::fabs(target[i]) < 9.0e18)) luaL_error(L, "kyubu.game.particle_spawn: 'target' is out of range");
+            p.target[i] = (int64_t)std::llround(target[i]);
+        }
+        p.flags |= KY_PARTICLE_SEEK;
+        p.seek_speed = (float)particle_number(L, seek, "speed", NAN);
+        p.seek_reach = (float)particle_number(L, seek, "reach", 0.25);
+        p.seek_shrink = (float)particle_number(L, seek, "shrink", 0);
+    }
+    lua_pop(L, 1);
     const KyubuResult r = A()->particle_spawn(mod, &p);
     if (r != KY_OK) return push_game_error(L, r);
     lua_pushboolean(L, 1);
+    return 1;
+}
+
+// The options table of sound_play and sound_play_game at index t (nil or absent: NULL): { [pos = {x, y, z}] (world units),
+// [volume = 1], [pitch = 1], [range = 0] }. A bad field raises.
+const KyubuSound* sound_options(lua_State* L, int t, const char* fn, KyubuSound* s) {
+    if (lua_isnoneornil(L, t)) return nullptr;
+    luaL_checktype(L, t, LUA_TTABLE);
+    *s = KyubuSound{};
+    s->size = sizeof *s;
+    auto number = [&](const char* key, float def) {
+        lua_getfield(L, t, key);
+        if (!lua_isnil(L, -1) && lua_type(L, -1) != LUA_TNUMBER) luaL_error(L, "%s: '%s' must be a number", fn, key);
+        const float v = lua_isnil(L, -1) ? def : (float)lua_tonumber(L, -1);
+        lua_pop(L, 1);
+        return v;
+    };
+    s->volume = number("volume", 1.0f);
+    s->pitch = number("pitch", 1.0f);
+    s->range = number("range", 0.0f);
+    lua_getfield(L, t, "pos");
+    const bool placed = !lua_isnil(L, -1);
+    lua_pop(L, 1);
+    if (placed) {
+        double pos[3];
+        particle_triple(L, t, "pos", nullptr, pos);
+        for (int i = 0; i < 3; ++i) {
+            if (!(std::fabs(pos[i]) < 9.0e18)) luaL_error(L, "%s: 'pos' is out of range", fn);
+            s->pos[i] = (int64_t)std::llround(pos[i]);
+        }
+        s->flags |= KY_SOUND_AT;
+    }
+    return s;
+}
+
+// kyubu.game.sound_play(name, opts or nil): true, or nil and the reason.
+int k_sound_play(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const char* name = luaL_checkstring(L, 2);
+    KyubuSound s;
+    const KyubuResult r = A()->sound_play(mod, name, sound_options(L, 3, "kyubu.game.sound_play", &s));
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// kyubu.game.sound_play_game(id, opts or nil): true, or nil and the reason.
+int k_sound_play_game(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const lua_Integer id = luaL_checkinteger(L, 2);
+    KyubuSound s;
+    const KyubuResult r = A()->sound_play_game(mod, id < 0 ? ~0u : (uint32_t)id, sound_options(L, 3, "kyubu.game.sound_play_game", &s));
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// kyubu.game.option_get("sound_volume" or "music_volume"): 0 to 100, or nil and the reason.
+int k_game_option_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    static const char* const names[] = {"sound_volume", "music_volume", nullptr};
+    const int option = luaL_checkoption(L, 2, nullptr, names);
+    int32_t value = 0;
+    const KyubuResult r = A()->game_option_get(mod, (uint32_t)option, &value);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushinteger(L, value);
+    return 1;
+}
+
+// kyubu.game.world_time_get(): milliseconds from midnight, or nil and the reason.
+int k_world_time_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    int32_t ms = 0;
+    const KyubuResult r = A()->world_time_get(mod, &ms);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushinteger(L, ms);
+    return 1;
+}
+
+// kyubu.game.world_time_set(ms): true, or nil and the reason.
+int k_world_time_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuResult r = A()->world_time_set(mod, (int32_t)luaL_checkinteger(L, 2));
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// kyubu.game.camera_get(): { eye = {x, y, z}, focus = {x, y, z} (world units), forward = {x, y, z}, rotation = {x, y, z}
+// (degrees) }, or nil and the reason.
+int k_camera_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    KyubuCamera c = {};
+    c.size = sizeof c;
+    const KyubuResult r = A()->camera_get(mod, &c);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_createtable(L, 0, 4);
+    auto triple = [&](const char* key, double x, double y, double z) {
+        lua_createtable(L, 3, 0);
+        lua_pushnumber(L, x);
+        lua_rawseti(L, -2, 1);
+        lua_pushnumber(L, y);
+        lua_rawseti(L, -2, 2);
+        lua_pushnumber(L, z);
+        lua_rawseti(L, -2, 3);
+        lua_setfield(L, -2, key);
+    };
+    triple("eye", (double)c.eye[0], (double)c.eye[1], (double)c.eye[2]);
+    triple("focus", (double)c.focus[0], (double)c.focus[1], (double)c.focus[2]);
+    triple("forward", c.forward[0], c.forward[1], c.forward[2]);
+    triple("rotation", c.rotation[0], c.rotation[1], c.rotation[2]);
     return 1;
 }
 
@@ -887,9 +1638,190 @@ int k_world_block(lua_State* L) {
     return 4;
 }
 
-// kyubu.game.hit(attacker or nil, target, {damage =, stun_ms =, knock = {x, y, z}, magic =}): a hit through the game's hitCreature,
+// The worldgen block calls: only inside a worldgen.zone handler. Coordinates are blocks, rounded down.
+int32_t block_coord(lua_State* L, int idx, const char* fn) {
+    const lua_Number n = std::floor(luaL_checknumber(L, idx));
+    if (!(n >= -2147483648.0 && n <= 2147483647.0)) return (int32_t)luaL_error(L, "kyubu.game.%s: argument %d is out of range", fn, idx - 1);
+    return (int32_t)n;
+}
+
+// A block from four arguments from idx on: type, then red, green and blue (each 0 to 255; the colour defaults to 0).
+KyubuBlock block_args(lua_State* L, int idx, const char* fn) {
+    KyubuBlock b = {};
+    const lua_Integer v[4] = {luaL_checkinteger(L, idx), luaL_optinteger(L, idx + 1, 0), luaL_optinteger(L, idx + 2, 0),
+                              luaL_optinteger(L, idx + 3, 0)};
+    for (int i = 0; i < 4; ++i)
+        if (v[i] < 0 || v[i] > 255) luaL_error(L, "kyubu.game.%s: argument %d is outside 0 to 255", fn, idx + i - 1);
+    b.type = (uint8_t)v[0];
+    b.color[0] = (uint8_t)v[1];
+    b.color[1] = (uint8_t)v[2];
+    b.color[2] = (uint8_t)v[3];
+    return b;
+}
+
+int push_outside(lua_State* L) {
+    lua_pushnil(L);
+    lua_pushliteral(L, "outside");
+    return 2;
+}
+
+// kyubu.game.worldgen_block_get(x, y, z): the type byte, red, green, blue of the zone being generated; nil and "outside" for a
+// column outside it; nil and the reason.
+int k_worldgen_block_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const int32_t x = block_coord(L, 2, "worldgen_block_get"), y = block_coord(L, 3, "worldgen_block_get"),
+                  z = block_coord(L, 4, "worldgen_block_get");
+    KyubuBlock b = {};
+    const KyubuResult r = A()->worldgen_block_get(mod, x, y, z, &b);
+    if (r == KY_E_NOT_FOUND) return push_outside(L);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushinteger(L, b.type);
+    lua_pushinteger(L, b.color[0]);
+    lua_pushinteger(L, b.color[1]);
+    lua_pushinteger(L, b.color[2]);
+    return 4;
+}
+
+// kyubu.game.worldgen_block_set(x, y, z, type, r, g, b): true; nil and "outside" when the block is outside the zone or the z
+// range (not written); nil and the reason.
+int k_worldgen_block_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const int32_t x = block_coord(L, 2, "worldgen_block_set"), y = block_coord(L, 3, "worldgen_block_set"),
+                  z = block_coord(L, 4, "worldgen_block_set");
+    const KyubuBlock b = block_args(L, 5, "worldgen_block_set");
+    const KyubuResult r = A()->worldgen_block_set(mod, x, y, z, &b);
+    if (r == KY_E_REFUSED) return push_outside(L);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// An integer of a flat list, at 1-based index i of the table at stack index 2.
+lua_Integer list_int(lua_State* L, lua_Integer i, const char* fn) {
+    lua_rawgeti(L, 2, i);
+    int is_int = 0;
+    const lua_Integer v = lua_tointegerx(L, -1, &is_int);
+    lua_pop(L, 1);
+    if (!is_int) return luaL_error(L, "kyubu.game.%s: item %d of the list is not an integer", fn, int(i));
+    return v;
+}
+
+constexpr size_t kLuaCellsMax = 1u << 20;
+
+// kyubu.game.worldgen_blocks_get({x, y, z, x, y, z, ...}): {type, r, g, b, type, r, g, b, ...}, or nil and the reason.
+int k_worldgen_blocks_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const size_t n = lua_objlen(L, 2);
+    if (n % 3 || n / 3 > kLuaCellsMax) return luaL_error(L, "kyubu.game.worldgen_blocks_get: the list must hold x, y, z of at most %d cells", int(kLuaCellsMax));
+    std::vector<KyubuWorldgenCell> cells(n / 3);
+    for (size_t i = 0; i < cells.size(); ++i) {
+        cells[i].x = int32_t(list_int(L, lua_Integer(i * 3 + 1), "worldgen_blocks_get"));
+        cells[i].y = int32_t(list_int(L, lua_Integer(i * 3 + 2), "worldgen_blocks_get"));
+        cells[i].z = int32_t(list_int(L, lua_Integer(i * 3 + 3), "worldgen_blocks_get"));
+    }
+    const KyubuResult r = A()->worldgen_blocks_get(mod, cells.data(), uint32_t(cells.size()));
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_createtable(L, int(cells.size() * 4), 0);
+    for (size_t i = 0; i < cells.size(); ++i) {
+        const KyubuBlock& b = cells[i].block;
+        const int v[4] = {b.type, b.color[0], b.color[1], b.color[2]};
+        for (int k = 0; k < 4; ++k) {
+            lua_pushinteger(L, v[k]);
+            lua_rawseti(L, -2, lua_Integer(i * 4 + size_t(k) + 1));
+        }
+    }
+    return 1;
+}
+
+// kyubu.game.worldgen_blocks_set({x, y, z, type, r, g, b, ...}): the cells written, or nil and the reason.
+int k_worldgen_blocks_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const size_t n = lua_objlen(L, 2);
+    if (n % 7 || n / 7 > kLuaCellsMax) return luaL_error(L, "kyubu.game.worldgen_blocks_set: the list must hold x, y, z, type, r, g, b of at most %d cells", int(kLuaCellsMax));
+    std::vector<KyubuWorldgenCell> cells(n / 7);
+    for (size_t i = 0; i < cells.size(); ++i) {
+        KyubuWorldgenCell& c = cells[i];
+        c.x = int32_t(list_int(L, lua_Integer(i * 7 + 1), "worldgen_blocks_set"));
+        c.y = int32_t(list_int(L, lua_Integer(i * 7 + 2), "worldgen_blocks_set"));
+        c.z = int32_t(list_int(L, lua_Integer(i * 7 + 3), "worldgen_blocks_set"));
+        lua_Integer v[4];
+        for (int k = 0; k < 4; ++k) {
+            v[k] = list_int(L, lua_Integer(i * 7 + 4 + size_t(k)), "worldgen_blocks_set");
+            if (v[k] < 0 || v[k] > 255) return luaL_error(L, "kyubu.game.worldgen_blocks_set: a type or colour is outside 0 to 255");
+        }
+        c.block.type = uint8_t(v[0]);
+        c.block.color[0] = uint8_t(v[1]), c.block.color[1] = uint8_t(v[2]), c.block.color[2] = uint8_t(v[3]);
+    }
+    uint32_t written = 0;
+    const KyubuResult r = A()->worldgen_blocks_set(mod, cells.data(), uint32_t(cells.size()), &written);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushinteger(L, written);
+    return 1;
+}
+
+// kyubu.game.worldgen_fill(x0, y0, z0, x1, y1, z1, type, r, g, b): the box min <= c < max; the cells written and the cells left
+// out, or nil and the reason.
+int k_worldgen_fill(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    int32_t c[6];
+    for (int i = 0; i < 6; ++i) c[i] = block_coord(L, 2 + i, "worldgen_fill");
+    const KyubuBlock b = block_args(L, 8, "worldgen_fill");
+    uint32_t written = 0, clipped = 0;
+    const KyubuResult r = A()->worldgen_fill(mod, c[0], c[1], c[2], c[3], c[4], c[5], &b, &written, &clipped);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushinteger(L, written);
+    lua_pushinteger(L, clipped);
+    return 2;
+}
+
+// kyubu.game.worldgen_stamp({size_x =, size_y =, size_z =, voxels = string}, x, y, z, rotation, {air =, interior =}): voxels
+// holds 4 bytes a voxel (red, green, blue, type), x fastest, then y, then z. The cells written and the cells left out, or nil and
+// the reason. rotation (quarter turns) and the options may be left out.
+int k_worldgen_stamp(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    KyubuVoxelModel m = {};
+    m.size = sizeof m;
+    const char* keys[3] = {"size_x", "size_y", "size_z"};
+    int32_t* sides[3] = {&m.size_x, &m.size_y, &m.size_z};
+    for (int i = 0; i < 3; ++i) {
+        lua_getfield(L, 2, keys[i]);
+        const lua_Integer v = luaL_checkinteger(L, -1);
+        if (v < 1 || v > KY_STAMP_MAX_SIDE)
+            return luaL_error(L, "kyubu.game.worldgen_stamp: %s is outside 1 to %d", keys[i], KY_STAMP_MAX_SIDE);
+        *sides[i] = (int32_t)v;
+        lua_pop(L, 1);
+    }
+    lua_getfield(L, 2, "voxels");
+    size_t len = 0;
+    const char* data = luaL_checklstring(L, -1, &len);
+    const size_t want = (size_t)m.size_x * (size_t)m.size_y * (size_t)m.size_z * sizeof(KyubuBlock);
+    if (len != want) return luaL_error(L, "kyubu.game.worldgen_stamp: voxels has %d bytes, not %d", (int)len, (int)want);
+    m.voxels = reinterpret_cast<const KyubuBlock*>(data);   // the string stays on the stack for the call
+    const int32_t x = block_coord(L, 3, "worldgen_stamp"), y = block_coord(L, 4, "worldgen_stamp"),
+                  z = block_coord(L, 5, "worldgen_stamp");
+    const int32_t rot = (int32_t)luaL_optinteger(L, 6, 0);
+    uint32_t flags = 0;
+    if (lua_istable(L, 7)) {
+        lua_getfield(L, 7, "air");
+        if (lua_toboolean(L, -1)) flags |= KY_STAMP_AIR;
+        lua_getfield(L, 7, "interior");
+        if (lua_toboolean(L, -1)) flags |= KY_STAMP_INTERIOR;
+        lua_pop(L, 2);
+    }
+    uint32_t written = 0, clipped = 0;
+    const KyubuResult r = A()->worldgen_stamp(mod, &m, x, y, z, rot, flags, &written, &clipped);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushinteger(L, written);
+    lua_pushinteger(L, clipped);
+    return 2;
+}
+
+// kyubu.game.hit(attacker or nil, target, {damage =, stun_ms =, knock = {x, y, z}, magic =, ignore_defense =}): a hit through the game's hitCreature,
 // inside a World step (sim.world_step). True when it went through, false when it was void, dodged or blocked; nil and the reason
-// when refused. damage is required; stun_ms 0, knock {0, 0, 0} and magic false when absent.
+// when refused. damage is required; stun_ms 0, knock {0, 0, 0}, magic and ignore_defense false when absent.
 lua_Number hit_number(lua_State* L, int t, const char* key, bool required) {
     lua_getfield(L, t, key);
     if (lua_isnil(L, -1)) {
@@ -933,6 +1865,9 @@ int k_creature_hit(lua_State* L) {
     lua_pop(L, 1);
     lua_getfield(L, 4, "magic");
     if (lua_toboolean(L, -1)) hit.flags |= KY_HIT_MAGIC;
+    lua_pop(L, 1);
+    lua_getfield(L, 4, "ignore_defense");
+    if (lua_toboolean(L, -1)) hit.flags |= KY_HIT_IGNORE_DEFENSE;
     lua_pop(L, 1);
     int landed = 0;
     const KyubuResult r = A()->creature_hit(mod, attacker, target, &hit, &landed);
@@ -1003,6 +1938,332 @@ int k_creature_give_item(lua_State* L) {
     lua_pushboolean(L, 1);
     return 1;
 }
+// kyubu.game.item_define{type =, sub_type =, material =, name =, model =}: true, or nil and the reason. `material` absent means every
+// material; `name` and `model` absent keep the game's.
+int k_item_define(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    KyubuItemDef d = {};
+    d.size = sizeof d;
+    d.type = (int32_t)item_integer(L, 2, "type", 1, KY_ITEM_TYPE_MAX, NAN);
+    d.sub_type = (int32_t)item_integer(L, 2, "sub_type", 0, 255, NAN);
+    d.material = (int32_t)item_integer(L, 2, "material", 0, 255, KY_ITEM_MATERIAL_ANY);
+    lua_getfield(L, 2, "name");
+    if (!lua_isnil(L, -1)) d.name = luaL_checkstring(L, -1);   // the table keeps the strings alive
+    lua_getfield(L, 2, "model");
+    if (!lua_isnil(L, -1)) d.model = luaL_checkstring(L, -1);
+    const KyubuResult r = A()->item_define(mod, &d);
+    lua_pop(L, 2);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+// The use callback of a Lua mod item: the trampoline of item_on_use. `user` is the LuaCb; the function gets {type, sub_type, material, level,
+// count} and returns true to take one item from the stack.
+int32_t KYUBU_CALL lua_item_use(const KyubuItemUse* use, void* user) {
+    auto* cb = static_cast<LuaCb*>(user);
+    if (!cb || cb->disabled) return 0;
+    std::lock_guard<std::recursive_mutex> lock(cb->vm->mu);
+    lua_State* L = cb->vm->L;
+    const int top = lua_gettop(L);
+    lua_createtable(L, 0, 5);
+    set_num(L, "type", use->type);
+    set_num(L, "sub_type", use->sub_type);
+    set_num(L, "material", use->material);
+    set_num(L, "level", use->level);
+    set_num(L, "count", use->count);
+    int32_t take = 0;
+    if (call_ref(cb, 1, 1)) take = lua_toboolean(L, -1) ? 1 : 0;
+    lua_settop(L, top);
+    return take;
+}
+// kyubu.game.item_on_use(type, sub_type, material or nil, fn or nil): true, or nil and the reason.
+int k_item_on_use(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    LuaMod* lm = lua_mod(mod);
+    if (!lm) return push_ok(L, KY_E_INVALID_ARG);
+    const int32_t type = (int32_t)item_integer(L, 2, "type", 1, KY_ITEM_TYPE_MAX, NAN);
+    const int32_t sub = (int32_t)item_integer(L, 2, "sub_type", 0, 255, NAN);
+    const int32_t mat = (int32_t)item_integer(L, 2, "material", 0, 255, KY_ITEM_MATERIAL_ANY);
+    if (lua_isnoneornil(L, 3)) {
+        const KyubuResult r = A()->item_on_use(mod, type, sub, mat, nullptr, nullptr);
+        if (r != KY_OK) return push_game_error(L, r);
+        lua_pushboolean(L, 1);
+        return 1;
+    }
+    LuaCb* cb = new_cb(L, 3, lm, fmt("item use %d/%d", type, sub));
+    const KyubuResult r = A()->item_on_use(mod, type, sub, mat, lua_item_use, cb);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+// The ride rule of a Lua mod: the trampoline of pet_ride_rule. The function gets {race, pet_id, pet} (pet absent when the pet is not in the
+// World) and returns true to let the local player ride.
+int32_t KYUBU_CALL lua_ride_rule(const KyubuRideQuery* q, void* user) {
+    auto* cb = static_cast<LuaCb*>(user);
+    if (!cb || cb->disabled) return 0;
+    std::lock_guard<std::recursive_mutex> lock(cb->vm->mu);
+    lua_State* L = cb->vm->L;
+    const int top = lua_gettop(L);
+    lua_createtable(L, 0, 3);
+    set_num(L, "race", q->race);
+    set_num(L, "pet_id", (double)q->pet_id);
+    if (q->pet) {
+        push_creature(L, cb->lm && cb->lm->mod ? cb->lm->mod->handle(cb->vm->side) : nullptr, q->pet);
+        lua_setfield(L, -2, "pet");
+    }
+    int32_t yes = 0;
+    if (call_ref(cb, 1, 1)) yes = lua_toboolean(L, -1) ? 1 : 0;
+    lua_settop(L, top);
+    return yes;
+}
+// kyubu.game.pet_ride_rule(entity_type, fn or nil): true, or nil and the reason.
+int k_pet_ride_rule(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    LuaMod* lm = lua_mod(mod);
+    if (!lm) return push_ok(L, KY_E_INVALID_ARG);
+    const int32_t type = (int32_t)luaL_checkinteger(L, 2);
+    if (lua_isnoneornil(L, 3)) {
+        const KyubuResult r = A()->pet_ride_rule(mod, type, nullptr, nullptr);
+        if (r != KY_OK) return push_game_error(L, r);
+        lua_pushboolean(L, 1);
+        return 1;
+    }
+    LuaCb* cb = new_cb(L, 3, lm, fmt("pet ride rule %d", type));
+    const KyubuResult r = A()->pet_ride_rule(mod, type, lua_ride_rule, cb);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+// An item rule of a Lua mod: the function gets {item, creature_level, creature_address} and returns "default" (or nothing),
+// "no", "yes" or "class" (also true and false).
+int32_t KYUBU_CALL lua_item_rule(const KyubuItemRuleQuery* q, void* user) {
+    auto* cb = static_cast<LuaCb*>(user);
+    if (!cb || cb->disabled) return KY_RULE_DEFAULT;
+    std::lock_guard<std::recursive_mutex> lock(cb->vm->mu);
+    lua_State* L = cb->vm->L;
+    const int top = lua_gettop(L);
+    lua_createtable(L, 0, 3);
+    push_item_table(L, q->item);
+    lua_setfield(L, -2, "item");
+    set_num(L, "creature_level", q->creature_level);
+    set_num(L, "creature_address", (double)q->creature);
+    int32_t r = KY_RULE_DEFAULT;
+    if (call_ref(cb, 1, 1)) {
+        if (lua_type(L, -1) == LUA_TBOOLEAN) r = lua_toboolean(L, -1) ? KY_RULE_YES : KY_RULE_NO;
+        else if (lua_type(L, -1) == LUA_TSTRING) {
+            const char* s = lua_tostring(L, -1);
+            r = std::strcmp(s, "no") == 0 ? KY_RULE_NO : std::strcmp(s, "yes") == 0 ? KY_RULE_YES
+                : std::strcmp(s, "class") == 0 ? KY_RULE_YES_IF_CLASS : KY_RULE_DEFAULT;
+        }
+    }
+    lua_settop(L, top);
+    return r;
+}
+int push_done(lua_State* L, KyubuResult r);   // below
+// kyubu.game.item_use_rule(fn or nil), item_equip_rule(fn or nil): true, or nil and the reason.
+int lua_set_item_rule(lua_State* L, KyubuResult (KYUBU_CALL* set)(KyubuModHandle, KyubuItemRuleFn, void*), const char* what) {
+    KyubuModHandle mod = check_handle(L, 1);
+    LuaMod* lm = lua_mod(mod);
+    if (!lm) return push_ok(L, KY_E_INVALID_ARG);
+    LuaCb* cb = lua_isnoneornil(L, 2) ? nullptr : new_cb(L, 2, lm, what);
+    return push_done(L, set(mod, cb ? lua_item_rule : nullptr, cb));
+}
+int k_item_use_rule(lua_State* L) { return lua_set_item_rule(L, A()->item_use_rule, "item use rule"); }
+int k_item_equip_rule(lua_State* L) { return lua_set_item_rule(L, A()->item_equip_rule, "item equip rule"); }
+// kyubu.game.area_plus_levels_set({a, b, c, d} or nil)
+int k_area_plus_levels_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    if (lua_isnoneornil(L, 2)) return push_done(L, A()->area_plus_levels_set(mod, nullptr));
+    luaL_checktype(L, 2, LUA_TTABLE);
+    int32_t levels[4];
+    for (int i = 0; i < 4; ++i) {
+        lua_rawgeti(L, 2, i + 1);
+        levels[i] = (int32_t)luaL_checkinteger(L, -1);
+        lua_pop(L, 1);
+    }
+    return push_done(L, A()->area_plus_levels_set(mod, levels));
+}
+// kyubu.game.creature_recipe_count(c) -> n; creature_recipe_get(c, index) -> item; creature_recipe_set(c, index, item) -> true.
+// The index is 0-based, as in C.
+int k_creature_recipe_count(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_recipe_count")->h;
+    uint32_t n = 0;
+    const KyubuResult r = A()->creature_recipe_count(mod, h, &n);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushnumber(L, n);
+    return 1;
+}
+int k_creature_recipe_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_recipe_get")->h;
+    KyubuItem item = {};
+    item.size = sizeof item;
+    const KyubuResult r = A()->creature_recipe_get(mod, h, (uint32_t)luaL_checkinteger(L, 3), &item);
+    if (r != KY_OK) return push_game_error(L, r);
+    push_item_table(L, item);
+    return 1;
+}
+int k_creature_recipe_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_recipe_set")->h;
+    const uint32_t index = (uint32_t)luaL_checkinteger(L, 3);
+    luaL_checktype(L, 4, LUA_TTABLE);
+    auto field = [&](const char* key) {
+        lua_getfield(L, 4, key);
+        const double v = luaL_optnumber(L, -1, 0);
+        lua_pop(L, 1);
+        return v;
+    };
+    KyubuItem item = {};
+    item.size = sizeof item;
+    item.type = (uint8_t)field("type");
+    item.sub_type = (uint8_t)field("sub_type");
+    item.rarity = (uint8_t)field("rarity");
+    item.material = (uint8_t)field("material");
+    item.modifier = (uint32_t)field("modifier");
+    item.level = (int32_t)field("level");
+    return push_done(L, A()->creature_recipe_set(mod, h, index, &item));
+}
+// kyubu.game.net_disconnect(connection)
+int k_net_disconnect(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    return push_done(L, A()->net_disconnect(mod, (uintptr_t)luaL_checknumber(L, 2)));
+}
+// The name tag rule of a Lua mod: the function gets (text, {id, creature}) and returns the new line, or nothing to leave it.
+int KYUBU_CALL lua_name_tag_rule(const KyubuNameTagQuery* q, const char* text, char* out, uint32_t cap, void* user) {
+    auto* cb = static_cast<LuaCb*>(user);
+    if (!cb || cb->disabled || cap == 0) return 0;
+    std::lock_guard<std::recursive_mutex> lock(cb->vm->mu);
+    lua_State* L = cb->vm->L;
+    const int top = lua_gettop(L);
+    lua_pushstring(L, text);
+    lua_createtable(L, 0, 2);
+    set_num(L, "id", (double)q->id);
+    if (q->creature) {
+        push_creature(L, cb->lm && cb->lm->mod ? cb->lm->mod->handle(cb->vm->side) : nullptr, q->creature);
+        lua_setfield(L, -2, "creature");
+    }
+    int wrote = 0;
+    if (call_ref(cb, 2, 1) && lua_isstring(L, -1)) {
+        snprintf(out, cap, "%s", lua_tostring(L, -1));
+        wrote = 1;
+    }
+    lua_settop(L, top);
+    return wrote;
+}
+// kyubu.game.creature_name_tag_rule(fn or nil): true, or nil and the reason.
+int k_creature_name_tag_rule(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    LuaMod* lm = lua_mod(mod);
+    if (!lm) return push_ok(L, KY_E_INVALID_ARG);
+    const bool clear = lua_isnoneornil(L, 2);
+    LuaCb* cb = clear ? nullptr : new_cb(L, 2, lm, "name tag rule");
+    const KyubuResult r = A()->creature_name_tag_rule(mod, clear ? nullptr : lua_name_tag_rule, cb);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// kyubu.game.world_drop_item(item, x, y, z): true, or nil and the reason. x, y and z are whole units (65,536 to the block).
+int k_world_drop_item(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    KyubuItem item;
+    read_item(L, 2, &item);
+    int64_t pos[3];
+    for (int i = 0; i < 3; ++i) {
+        const lua_Number n = luaL_checknumber(L, 3 + i);
+        if (!(n == std::floor(n) && std::fabs(n) < 9007199254740992.0))
+            return luaL_error(L, "kyubu.game.world_drop_item: x, y and z must be whole numbers of units, got %f", n);
+        pos[i] = (int64_t)n;
+    }
+    const KyubuResult r = A()->world_drop_item(mod, &item, pos);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+// The pet item of a creature as a Lua table {type, sub_type, rarity, material, modifier, level}, or nil and the reason. type 0: an empty slot.
+int push_item(lua_State* L, const KyubuItem& item) {
+    lua_createtable(L, 0, 6);
+    set_num(L, "type", item.type);
+    set_num(L, "sub_type", item.sub_type);
+    set_num(L, "rarity", item.rarity);
+    set_num(L, "material", item.material);
+    set_num(L, "modifier", item.modifier);
+    set_num(L, "level", item.level);
+    return 1;
+}
+int push_pet_item(lua_State* L, KyubuModHandle mod, KyubuCreature h) {
+    KyubuItem item = {};
+    item.size = sizeof item;
+    const KyubuResult r = A()->creature_pet_item_get(mod, h, &item);
+    if (r != KY_OK) return push_game_error(L, r);
+    return push_item(L, item);
+}
+// kyubu.game.creature_pet_item_get(c), also c:pet_item().
+int k_creature_pet_item_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    return push_pet_item(L, mod, check_creature(L, 2, "kyubu.game.creature_pet_item_get")->h);
+}
+// kyubu.game.creature_pet_item_equip(c, item), also c:equip_pet(item): the item table of creature_give_item (type 19): true, or nil and the reason.
+int k_creature_pet_item_equip(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_pet_item_equip")->h;
+    KyubuItem item;
+    read_item(L, 3, &item);
+    const KyubuResult r = A()->creature_pet_item_equip(mod, h, &item);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+// The id the combat AI targets for a creature (0 for none), or nil and the reason.
+int push_combat_target(lua_State* L, KyubuModHandle mod, KyubuCreature h) {
+    int64_t id = 0;
+    const KyubuResult r = A()->creature_combat_target(mod, h, &id);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushnumber(L, (lua_Number)id);
+    return 1;
+}
+// kyubu.game.creature_combat_target(c), also c:combat_target().
+int k_creature_combat_target(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    return push_combat_target(L, mod, check_creature(L, 2, "kyubu.game.creature_combat_target")->h);
+}
+int creature_combat_target_method(lua_State* L) {
+    LuaCreature* c = check_creature(L, 1, "creature:combat_target");
+    return push_combat_target(L, c->mod, c->h);
+}
+// kyubu.game.creature_box_set(c, x, y, z), also c:set_box(x, y, z): the hit box in blocks. true, or nil and the reason.
+int write_box(lua_State* L, KyubuModHandle mod, KyubuCreature h, int first) {
+    float box[3];
+    for (int i = 0; i < 3; ++i) box[i] = (float)luaL_checknumber(L, first + i);
+    const KyubuResult r = A()->creature_box_set(mod, h, box);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+int k_creature_box_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    return write_box(L, mod, check_creature(L, 2, "kyubu.game.creature_box_set")->h, 3);
+}
+int creature_set_box_method(lua_State* L) {
+    LuaCreature* c = check_creature(L, 1, "creature:set_box");
+    return write_box(L, c->mod, c->h, 2);
+}
+int creature_pet_item_method(lua_State* L) {
+    LuaCreature* c = check_creature(L, 1, "creature:pet_item");
+    return push_pet_item(L, c->mod, c->h);
+}
+int creature_equip_pet_method(lua_State* L) {
+    LuaCreature* c = check_creature(L, 1, "creature:equip_pet");
+    KyubuItem item;
+    read_item(L, 2, &item);
+    const KyubuResult r = A()->creature_pet_item_equip(c->mod, c->h, &item);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
 int creature_give_item_method(lua_State* L) {
     LuaCreature* c = check_creature(L, 1, "creature:give_item");
     KyubuItem item;
@@ -1064,12 +2325,32 @@ int creature_set_yaw_method(lua_State* L) {
     return set_creature_yaw(L, c->mod, c->h, 2);
 }
 
+// kyubu.game.creature_stamina_get(c): the player's stamina (0 to 1), or nil and the reason.
+int k_creature_stamina_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    float v = 0.0f;
+    const KyubuResult r = A()->creature_stamina_get(mod, check_creature(L, 2, "kyubu.game.creature_stamina_get")->h, &v);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushnumber(L, v);
+    return 1;
+}
+// kyubu.game.creature_stamina_set(c, value): true, or nil and the reason.
+int k_creature_stamina_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuResult r = A()->creature_stamina_set(mod, check_creature(L, 2, "kyubu.game.creature_stamina_set")->h, (float)luaL_checknumber(L, 3));
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
 // Sets a creature's flags from the table at stack index `idx` ({unstoppable = true, invulnerable = true}; a missing key is false): true, or
 // nil and the reason.
 int set_creature_flags(lua_State* L, KyubuModHandle mod, KyubuCreature h, int idx) {
     luaL_checktype(L, idx, LUA_TTABLE);
     uint32_t flags = 0;
-    static const struct { const char* key; uint32_t bit; } kKeys[] = {{"unstoppable", KY_CREATURE_UNSTOPPABLE}, {"invulnerable", KY_CREATURE_INVULNERABLE}, {"rooted", KY_CREATURE_ROOTED}};
+    static const struct { const char* key; uint32_t bit; } kKeys[] = {{"unstoppable", KY_CREATURE_UNSTOPPABLE}, {"invulnerable", KY_CREATURE_INVULNERABLE}, {"rooted", KY_CREATURE_ROOTED},
+                                                                    {"flying", KY_CREATURE_FLYING}, {"disarmed", KY_CREATURE_DISARMED}, {"unseen", KY_CREATURE_UNSEEN},
+                                                                    {"no_despawn", KY_CREATURE_NO_DESPAWN}};
     for (const auto& k : kKeys) {
         lua_getfield(L, idx, k.key);
         if (!lua_isnil(L, -1) && lua_type(L, -1) != LUA_TBOOLEAN)
@@ -1092,7 +2373,7 @@ int creature_set_flags_method(lua_State* L) {
     return set_creature_flags(L, c->mod, c->h, 2);
 }
 
-// ---- creature state (add-skills-unleashed-multiplayer 10.3) ----
+// ---- creature state ----
 const char* const kXyz[] = {"x", "y", "z"};
 
 void push_vec3(lua_State* L, const float* v, const char* name) {
@@ -1122,11 +2403,22 @@ int read_creature_state(lua_State* L, KyubuModHandle mod, KyubuCreature h) {
     push_vec3(L, s.knock, "knock");
     push_vec3(L, s.aim, "aim");
     push_vec3(L, s.box, "box");
+    push_vec3(L, s.accel, "accel");
     const struct { const char* key; lua_Number v; } nums[] = {{"mode", (lua_Number)s.mode}, {"mode_ms", (lua_Number)s.mode_ms},
-        {"stun_ms", (lua_Number)s.stun_ms}, {"slowed_ms", (lua_Number)s.slowed_ms}, {"charge", (lua_Number)s.charge}};
+        {"stun_ms", (lua_Number)s.stun_ms}, {"slowed_ms", (lua_Number)s.slowed_ms}, {"charge", (lua_Number)s.charge},
+        {"hp", (lua_Number)s.hp}, {"mp", (lua_Number)s.mp}, {"roll_ms", (lua_Number)s.roll_ms},
+        {"riding_stamina", (lua_Number)s.riding_stamina}, {"hit_flash", (lua_Number)s.hit_flash},
+        {"stealth", (lua_Number)s.stealth}, {"body_roll", (lua_Number)s.body_roll}};
     for (const auto& n : nums) {
         lua_pushnumber(L, n.v);
         lua_setfield(L, -2, n.key);
+    }
+    const struct { const char* key; bool v; } states[] = {{"on_ground", (s.contact & KY_CONTACT_GROUND) != 0},
+        {"in_water", (s.contact & KY_CONTACT_WATER) != 0}, {"at_wall", (s.contact & KY_CONTACT_WALL) != 0},
+        {"climbing", (s.moves & KY_MOVE_CLIMBING) != 0}, {"gliding", (s.moves & KY_MOVE_GLIDING) != 0}};
+    for (const auto& b : states) {
+        lua_pushboolean(L, b.v);
+        lua_setfield(L, -2, b.key);
     }
     return 1;
 }
@@ -1162,7 +2454,8 @@ int write_creature_state(lua_State* L, KyubuModHandle mod, KyubuCreature h, int 
         for (int i = 0; i < 3; ++i) s.pos[i] = (int64_t)v[i];
     }
     const struct { const char* key; float* p; uint32_t bit; } vecs[] = {
-        {"velocity", s.velocity, KY_STATE_VELOCITY}, {"knock", s.knock, KY_STATE_KNOCK}, {"aim", s.aim, KY_STATE_AIM}};
+        {"velocity", s.velocity, KY_STATE_VELOCITY}, {"knock", s.knock, KY_STATE_KNOCK}, {"aim", s.aim, KY_STATE_AIM},
+        {"accel", s.accel, KY_STATE_ACCEL}};
     for (const auto& e : vecs) {
         double w[3] = {e.p[0], e.p[1], e.p[2]};
         if (!get_vec3(L, idx, e.key, w)) continue;
@@ -1170,7 +2463,9 @@ int write_creature_state(lua_State* L, KyubuModHandle mod, KyubuCreature h, int 
         for (int i = 0; i < 3; ++i) e.p[i] = (float)w[i];
     }
     const struct { const char* key; uint32_t bit; } nums[] = {{"mode", KY_STATE_MODE}, {"mode_ms", KY_STATE_MODE_MS},
-        {"stun_ms", KY_STATE_STUN}, {"slowed_ms", KY_STATE_SLOWED}, {"charge", KY_STATE_CHARGE}};
+        {"stun_ms", KY_STATE_STUN}, {"slowed_ms", KY_STATE_SLOWED}, {"charge", KY_STATE_CHARGE}, {"hp", KY_STATE_HP},
+        {"mp", KY_STATE_MP}, {"roll_ms", KY_STATE_ROLL_MS}, {"riding_stamina", KY_STATE_RIDING_STAMINA},
+        {"hit_flash", KY_STATE_HIT_FLASH}, {"stealth", KY_STATE_STEALTH}, {"body_roll", KY_STATE_BODY_ROLL}};
     for (const auto& n : nums) {
         lua_getfield(L, idx, n.key);
         if (!lua_isnil(L, -1)) {
@@ -1181,6 +2476,13 @@ int write_creature_state(lua_State* L, KyubuModHandle mod, KyubuCreature h, int 
                 case KY_STATE_MODE_MS: s.mode_ms = (int32_t)x; break;
                 case KY_STATE_STUN: s.stun_ms = (int32_t)x; break;
                 case KY_STATE_SLOWED: s.slowed_ms = (int32_t)x; break;
+                case KY_STATE_HP: s.hp = (float)x; break;
+                case KY_STATE_MP: s.mp = (float)x; break;
+                case KY_STATE_ROLL_MS: s.roll_ms = (int32_t)x; break;
+                case KY_STATE_RIDING_STAMINA: s.riding_stamina = (float)x; break;
+                case KY_STATE_HIT_FLASH: s.hit_flash = (float)x; break;
+                case KY_STATE_STEALTH: s.stealth = (float)x; break;
+                case KY_STATE_BODY_ROLL: s.body_roll = (float)x; break;
                 default: s.charge = (float)x; break;
             }
         }
@@ -1205,6 +2507,273 @@ int k_creature_set_state(lua_State* L) {
     KyubuModHandle mod = check_handle(L, 1);
     return write_creature_state(L, mod, check_creature(L, 2, "kyubu.game.creature_state_set")->h, 3);
 }
+// A game id from the number at `idx`.
+int64_t check_id(lua_State* L, int idx) { return (int64_t)luaL_checknumber(L, idx); }
+
+// kyubu.game.creature_list(query?): the matching creatures, by ascending id. query: {hostile_mask =, pos = {x =, y =, z =}, radius =}.
+int k_creature_list(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    KyubuCreatureQuery q = {};
+    q.size = sizeof q;
+    const bool has = !lua_isnoneornil(L, 2);
+    if (has) {
+        luaL_checktype(L, 2, LUA_TTABLE);
+        lua_getfield(L, 2, "hostile_mask");
+        if (!lua_isnil(L, -1)) q.hostile_mask = (uint32_t)luaL_checknumber(L, -1);
+        lua_pop(L, 1);
+        lua_getfield(L, 2, "radius");
+        if (!lua_isnil(L, -1)) q.radius = (float)luaL_checknumber(L, -1);
+        lua_pop(L, 1);
+        double v[3] = {0, 0, 0};
+        if (get_vec3(L, 2, "pos", v))
+            for (int i = 0; i < 3; ++i) q.pos[i] = (int64_t)v[i];
+        else if (q.radius > 0)
+            return luaL_error(L, "creature_list: a radius needs a pos");
+    }
+    uint32_t n = 0;
+    KyubuResult r = A()->creature_list(mod, has ? &q : nullptr, nullptr, 0, &n);
+    if (r != KY_OK) return push_game_error(L, r);
+    std::vector<KyubuCreature> out(n);
+    uint32_t got = 0;
+    r = A()->creature_list(mod, has ? &q : nullptr, n ? out.data() : nullptr, n, &got);
+    if (r != KY_OK) return push_game_error(L, r);
+    if (got < n) n = got;
+    lua_createtable(L, (int)n, 0);
+    for (uint32_t i = 0; i < n; ++i) {
+        push_creature(L, mod, out[i]);
+        lua_rawseti(L, -2, (int)i + 1);
+    }
+    return 1;
+}
+
+// ---- creature visuals ------------------------------------------------------------------------------------------------------
+int push_done(lua_State* L, KyubuResult r);   // below
+
+// A table of three numbers at index t, into out; raises with the function and the name otherwise.
+void visual_triple(lua_State* L, int t, const char* fn, const char* name, double out[3]) {
+    if (lua_type(L, t) != LUA_TTABLE) luaL_error(L, "%s: '%s' must be a table of three numbers", fn, name);
+    for (int i = 0; i < 3; ++i) {
+        lua_rawgeti(L, t, i + 1);
+        if (lua_type(L, -1) != LUA_TNUMBER) luaL_error(L, "%s: '%s' must be a table of three numbers", fn, name);
+        out[i] = lua_tonumber(L, -1);
+        lua_pop(L, 1);
+    }
+}
+
+// kyubu.game.creature_set_tint(c, {r, g, b} or nil): true, or nil and the reason.
+int k_creature_set_tint(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_set_tint")->h;
+    float rgb[3];
+    const bool set = !lua_isnoneornil(L, 3);
+    if (set) {
+        double v[3];
+        visual_triple(L, 3, "kyubu.game.creature_set_tint", "rgb", v);
+        for (int i = 0; i < 3; ++i) rgb[i] = (float)v[i];
+    }
+    return push_done(L, A()->creature_set_tint(mod, h, set ? rgb : nullptr));
+}
+
+// kyubu.game.creature_marker_set(c, model_slot or nil, [max_scale]): true, or nil and the reason.
+int k_creature_marker_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_marker_set")->h;
+    const int32_t slot = lua_isnoneornil(L, 3) ? -1 : (int32_t)luaL_checkinteger(L, 3);
+    return push_done(L, A()->creature_marker_set(mod, h, slot, (float)luaL_optnumber(L, 4, 0)));
+}
+
+// kyubu.game.creature_pose_freeze(c, on): true, or nil and the reason.
+int k_creature_pose_freeze(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_pose_freeze")->h;
+    return push_done(L, A()->creature_pose_freeze(mod, h, lua_toboolean(L, 3)));
+}
+
+// kyubu.game.creature_copy_set(c, {pos, yaw, color, opacity, mode, mode_ms}, [id]): the copy's id, or nil and the reason.
+int k_creature_copy_set(lua_State* L) {
+    const char* fn = "kyubu.game.creature_copy_set";
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, fn)->h;
+    luaL_checktype(L, 3, LUA_TTABLE);
+    KyubuCreatureCopy c = {};
+    c.size = sizeof c;
+    double v[3];
+    lua_getfield(L, 3, "pos");
+    visual_triple(L, lua_gettop(L), fn, "pos", v);
+    lua_pop(L, 1);
+    for (int i = 0; i < 3; ++i) {
+        if (!(std::fabs(v[i]) < 9.0e18)) luaL_error(L, "%s: 'pos' is out of range", fn);
+        c.pos[i] = (int64_t)std::llround(v[i]);
+    }
+    for (int i = 0; i < 3; ++i) c.color[i] = 1.0f;
+    lua_getfield(L, 3, "color");
+    if (!lua_isnil(L, -1)) {
+        visual_triple(L, lua_gettop(L), fn, "color", v);
+        for (int i = 0; i < 3; ++i) c.color[i] = (float)v[i];
+    }
+    lua_pop(L, 1);
+    auto number = [&](const char* key, double def) {
+        lua_getfield(L, 3, key);
+        if (!lua_isnil(L, -1) && lua_type(L, -1) != LUA_TNUMBER) luaL_error(L, "%s: '%s' must be a number", fn, key);
+        const double n = lua_isnil(L, -1) ? def : lua_tonumber(L, -1);
+        lua_pop(L, 1);
+        return n;
+    };
+    c.yaw = (float)number("yaw", 0);
+    c.opacity = (float)number("opacity", 1);
+    const double mode = number("mode", -1), ms = number("mode_ms", 0);
+    c.mode = (mode >= -1 && mode <= 255) ? (int32_t)mode : 256;   // out of range: refused by the call
+    c.mode_ms = (ms >= 0 && ms <= 4294967295.0) ? (uint32_t)ms : 0;
+    KyubuId id = lua_isnoneornil(L, 4) ? 0 : (KyubuId)luaL_checkinteger(L, 4);
+    const KyubuResult r = A()->creature_copy_set(mod, h, &c, &id);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushnumber(L, id);
+    return 1;
+}
+
+int k_creature_copy_remove(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    return push_done(L, A()->creature_copy_remove(mod, (KyubuId)luaL_checkinteger(L, 2)));
+}
+
+// kyubu.game.creature_part_transform(c, part): { matrix = {16 numbers}, pos = {x, y, z}, model_size = {x, y, z}, hand_scale,
+// weapon_scale, look_pitch }, or nil and the reason.
+int k_creature_part_transform(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_part_transform")->h;
+    const lua_Integer part = luaL_checkinteger(L, 3);
+    KyubuCreaturePart p = {};
+    p.size = sizeof p;
+    const KyubuResult r = A()->creature_part_transform(mod, h, part < 0 ? KY_PART_COUNT : (uint32_t)part, &p);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_createtable(L, 0, 6);
+    push_floats(L, p.matrix, 16);
+    lua_setfield(L, -2, "matrix");
+    const double pos[3] = {(double)p.pos[0], (double)p.pos[1], (double)p.pos[2]};
+    set_array(L, "pos", pos, 3);
+    const double size[3] = {(double)p.model_size[0], (double)p.model_size[1], (double)p.model_size[2]};
+    set_array(L, "model_size", size, 3);
+    set_num(L, "hand_scale", p.hand_scale);
+    set_num(L, "weapon_scale", p.weapon_scale);
+    set_num(L, "look_pitch", p.look_pitch);
+    return 1;
+}
+
+int push_threats(lua_State* L, const std::vector<KyubuThreat>& list, uint32_t n) {
+    lua_createtable(L, (int)n, 0);
+    for (uint32_t i = 0; i < n && i < list.size(); ++i) {
+        lua_createtable(L, 0, 2);
+        set_num(L, "id", (lua_Number)list[i].id);
+        set_num(L, "value", list[i].value);
+        lua_rawseti(L, -2, (int)i + 1);
+    }
+    return 1;
+}
+// kyubu.game.creature_threat_list(c): {{id =, value =}, ...}.
+int k_creature_threat_list(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_threat_list")->h;
+    uint32_t n = 0;
+    KyubuResult r = A()->creature_threat_list(mod, h, nullptr, 0, &n);
+    if (r != KY_OK) return push_game_error(L, r);
+    std::vector<KyubuThreat> list(n);
+    uint32_t got = 0;
+    r = A()->creature_threat_list(mod, h, n ? list.data() : nullptr, n, &got);
+    if (r != KY_OK) return push_game_error(L, r);
+    return push_threats(L, list, got < n ? got : n);
+}
+// kyubu.game.creature_threats_on(c, radius?): the creatures holding threat for c.
+int k_creature_threats_on(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_threats_on")->h;
+    const float radius = (float)luaL_optnumber(L, 3, 0.0);
+    uint32_t n = 0;
+    KyubuResult r = A()->creature_threats_on(mod, h, radius, nullptr, 0, &n);
+    if (r != KY_OK) return push_game_error(L, r);
+    std::vector<KyubuThreat> list(n);
+    uint32_t got = 0;
+    r = A()->creature_threats_on(mod, h, radius, n ? list.data() : nullptr, n, &got);
+    if (r != KY_OK) return push_game_error(L, r);
+    return push_threats(L, list, got < n ? got : n);
+}
+int push_done(lua_State* L, KyubuResult r) {
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+int k_creature_threat_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_threat_set")->h;
+    return push_done(L, A()->creature_threat_set(mod, h, check_id(L, 3), (float)luaL_checknumber(L, 4)));
+}
+int k_creature_threat_erase(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_threat_erase")->h;
+    return push_done(L, A()->creature_threat_erase(mod, h, check_id(L, 3)));
+}
+int k_creature_hp_multiplier_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_hp_multiplier_set")->h;
+    return push_done(L, A()->creature_hp_multiplier_set(mod, h, (float)luaL_checknumber(L, 3)));
+}
+// kyubu.game.creature_name_get(c): the name.
+int k_creature_name_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    char name[32] = {};
+    const KyubuResult r = A()->creature_name_get(mod, check_creature(L, 2, "kyubu.game.creature_name_get")->h, name, sizeof name);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushstring(L, name);
+    return 1;
+}
+int k_creature_name_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_name_set")->h;
+    return push_done(L, A()->creature_name_set(mod, h, luaL_checkstring(L, 3)));
+}
+// kyubu.game.creature_equipment_get(c, slot): the item table of creature_pet_item_get.
+int k_creature_equipment_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_equipment_get")->h;
+    const lua_Number slot = luaL_checknumber(L, 3);
+    KyubuItem item = {};
+    item.size = sizeof item;
+    const KyubuResult r = A()->creature_equipment_get(mod, h, slot < 0 ? 0xFFFFFFFFu : (uint32_t)slot, &item);
+    if (r != KY_OK) return push_game_error(L, r);
+    return push_item(L, item);
+}
+
+// kyubu.game.creature_stats_get(c): { damage, armor, resistance, riding_speed }.
+int k_creature_stats_get(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    KyubuCreatureStats s = {};
+    s.size = sizeof s;
+    const KyubuResult r = A()->creature_stats_get(mod, check_creature(L, 2, "kyubu.game.creature_stats_get")->h, &s);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_createtable(L, 0, 4);
+    set_num(L, "damage", s.damage);
+    set_num(L, "armor", s.armor);
+    set_num(L, "resistance", s.resistance);
+    set_num(L, "riding_speed", s.riding_speed);
+    return 1;
+}
+// kyubu.game.creature_is_enemy(a, b): a boolean.
+int k_creature_is_enemy(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature a = check_creature(L, 2, "kyubu.game.creature_is_enemy")->h;
+    const KyubuCreature b = check_creature(L, 3, "kyubu.game.creature_is_enemy")->h;
+    int32_t yes = 0;
+    const KyubuResult r = A()->creature_is_enemy(mod, a, b, &yes);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, yes);
+    return 1;
+}
+// kyubu.game.creature_xp_add(c, amount): true, or nil and the reason.
+int k_creature_xp_add(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuCreature h = check_creature(L, 2, "kyubu.game.creature_xp_add")->h;
+    return push_done(L, A()->creature_xp_add(mod, h, (int32_t)luaL_checkinteger(L, 3)));
+}
+
 // kyubu.game.shots(): the projectile packets the joined clients sent since the last call, oldest first, as a list of
 // { connection =, data = the 0x70 bytes as a string }; an empty list when none. nil and the reason when refused. Server.exe only.
 int k_shot_take(lua_State* L) {
@@ -1411,6 +2980,16 @@ int k_creature_body_offset(lua_State* L) {
         const uint32_t group = (uint32_t)luaL_optnumber(L, 6, 0);
         r = A()->creature_body_offset(mod, c->h, (uint32_t)part, strcmp(ch, "pos") ? 1u : 0u, v, group);
     }
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// kyubu.game.creature_body_rate(c, rate): true, or nil and the reason.
+int k_creature_body_rate(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    LuaCreature* c = check_creature(L, 2, "kyubu.game.creature_body_rate");
+    const KyubuResult r = A()->creature_body_rate(mod, c->h, (float)luaL_checknumber(L, 3));
     if (r != KY_OK) return push_game_error(L, r);
     lua_pushboolean(L, 1);
     return 1;
@@ -1744,9 +3323,10 @@ void spawn_point(lua_State* L, const char* what, int64_t out[3]) {
 
 // kyubu.game.creature_spawn{ type =, hostile =, level =, pos = {x, y, z} or {x =, y =, z =}, yaw =, behavior =
 // "still" | "monster" | "friendly" | "companion" | "guard" | "default", owner = creature (a companion), path =
-// { {x, y, z}, ... } (a guard) }: the new creature, or nil and the reason (server side, full trust only). A field of
-// the wrong type raises; a value the loader refuses (not an entity type, hostile 0, level 0, a companion without an
-// owner, a guard without a path) gives nil and the reason.
+// { {x, y, z}, ... } (a guard), quest_zone = {x, y} (1.5: the target of the dungeon quest of the area holding that zone) }:
+// the new creature, or nil and the reason (server side, full trust only). A field of the wrong type raises; a value the
+// loader refuses (not an entity type, hostile 0, level 0, a companion without an owner, a guard without a path) gives
+// nil and the reason.
 int k_creature_spawn(lua_State* L) {
     KyubuModHandle mod = check_handle(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -1800,11 +3380,549 @@ int k_creature_spawn(lua_State* L) {
         s.path = path;
     }
     lua_pop(L, 1);
+    lua_getfield(L, 2, "quest_zone");
+    if (!lua_isnil(L, -1)) {
+        if (!lua_istable(L, -1)) spawn_field_error(L, -1, "'quest_zone' must be a table {x, y} of zone coordinates");
+        for (int i = 0; i < 2; ++i) {
+            lua_rawgeti(L, -1, i + 1);
+            const lua_Number v = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : NAN;
+            if (!(v >= -2147483648.0 && v <= 2147483647.0 && v == std::floor(v)))
+                spawn_field_error(L, -1, "'quest_zone' must hold two integer zone coordinates");
+            s.quest_zone[i] = (int32_t)v;
+            lua_pop(L, 1);
+        }
+        s.quest = KY_SPAWN_QUEST_DUNGEON;
+    }
+    lua_pop(L, 1);
     KyubuCreature h = 0;
     KyubuResult r = A()->creature_spawn(mod, &s, &h);
     if (r != KY_OK) return push_game_error(L, r);
     push_creature(L, mod, h);
     return 1;
+}
+
+// The tables of worldgen_object_add, worldgen_light_add and worldgen_spawn_add. A field outside its
+// range, or of the wrong type, raises naming the call and the key; an absent field takes `def` (NAN: required).
+lua_Number wg_number(lua_State* L, int t, const char* fn, const char* key, lua_Number def, lua_Number lo, lua_Number hi, bool whole) {
+    lua_getfield(L, t, key);
+    lua_Number v = def;
+    if (!lua_isnil(L, -1)) v = lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : NAN;
+    if (!(v >= lo && v <= hi) || (whole && v != std::floor(v)))
+        luaL_error(L, "kyubu.game.%s: '%s' must be a%s number from %f to %f", fn, key, whole ? " whole" : "", lo, hi);
+    lua_pop(L, 1);
+    return v;
+}
+
+// t[key] as three numbers ({a, b, c} or {x =, y =, z =}) into out; `def` when absent (null: required).
+void wg_triple(lua_State* L, int t, const char* fn, const char* key, const double* def, double out[3]) {
+    lua_getfield(L, t, key);
+    if (lua_isnil(L, -1) && def) {
+        for (int i = 0; i < 3; ++i) out[i] = def[i];
+        lua_pop(L, 1);
+        return;
+    }
+    if (!lua_istable(L, -1)) luaL_error(L, "kyubu.game.%s: '%s' must be {x, y, z}", fn, key);
+    static const char* axes[3] = {"x", "y", "z"};
+    for (int i = 0; i < 3; ++i) {
+        lua_rawgeti(L, -1, i + 1);
+        if (lua_isnil(L, -1)) {
+            lua_pop(L, 1);
+            lua_getfield(L, -1, axes[i]);
+        }
+        if (lua_type(L, -1) != LUA_TNUMBER) luaL_error(L, "kyubu.game.%s: '%s' must be {x, y, z} of numbers", fn, key);
+        out[i] = lua_tonumber(L, -1);
+        lua_pop(L, 1);
+    }
+    lua_pop(L, 1);
+}
+
+// pos in world units (65,536 per block), rounded down.
+void wg_pos(lua_State* L, int t, const char* fn, int64_t out[3]) {
+    double p[3];
+    wg_triple(L, t, fn, "pos", nullptr, p);
+    for (int i = 0; i < 3; ++i) {
+        if (!(std::fabs(p[i]) < 9.0e18)) luaL_error(L, "kyubu.game.%s: 'pos' is out of range", fn);
+        out[i] = (int64_t)std::floor(p[i]);
+    }
+}
+
+bool wg_flag(lua_State* L, int t, const char* key, bool def) {
+    lua_getfield(L, t, key);
+    const bool v = lua_isnil(L, -1) ? def : lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+    return v;
+}
+
+// kyubu.game.worldgen_object_add{ type =, pos = {x, y, z}, rotation =, box = {x, y, z}, state = }: the object's index in the zone's
+// list (from 0), nil and "outside", or nil and the reason. pos is world units; rotation (quarter turns) 0 and state 1 when absent.
+int k_worldgen_object_add(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const char* fn = "worldgen_object_add";
+    KyubuWorldgenObject o = {};
+    o.size = sizeof o;
+    o.type = (int32_t)wg_number(L, 2, fn, "type", NAN, 0, 127, true);
+    wg_pos(L, 2, fn, o.pos);
+    o.rotation = (int32_t)wg_number(L, 2, fn, "rotation", 0, -2147483648.0, 2147483647.0, true);
+    double box[3];
+    wg_triple(L, 2, fn, "box", nullptr, box);
+    for (int i = 0; i < 3; ++i) o.box[i] = (float)box[i];
+    o.state = (uint8_t)wg_number(L, 2, fn, "state", 1, 0, 2, true);
+    uint32_t index = 0;
+    const KyubuResult r = A()->worldgen_object_add(mod, &o, &index);
+    if (r == KY_E_REFUSED) return push_outside(L);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushinteger(L, index);
+    return 1;
+}
+
+// kyubu.game.worldgen_light_add{ type =, pos =, scale =, rotation =, color = {r, g, b}, lit =, support =, sway = }: true, nil and
+// "outside", or nil and the reason. scale 0.0625 (a wall torch), rotation 0, color white and lit true when absent.
+int k_worldgen_light_add(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const char* fn = "worldgen_light_add";
+    KyubuWorldgenLight l = {};
+    l.size = sizeof l;
+    l.type = (int32_t)wg_number(L, 2, fn, "type", NAN, 0, 127, true);
+    wg_pos(L, 2, fn, l.pos);
+    l.scale = (float)wg_number(L, 2, fn, "scale", 0.0625, 1e-6, 4, false);
+    l.rotation = (float)wg_number(L, 2, fn, "rotation", 0, -1e6, 1e6, false);
+    static const double white[3] = {1, 1, 1};
+    double c[3];
+    wg_triple(L, 2, fn, "color", white, c);
+    for (int i = 0; i < 3; ++i) l.color[i] = (float)c[i];
+    if (wg_flag(L, 2, "lit", true)) l.flags |= KY_WG_LIGHT_LIT;
+    if (wg_flag(L, 2, "support", false)) l.flags |= KY_WG_LIGHT_SUPPORT;
+    if (wg_flag(L, 2, "sway", false)) l.flags |= KY_WG_LIGHT_SWAY;
+    const KyubuResult r = A()->worldgen_light_add(mod, &l);
+    if (r == KY_E_REFUSED) return push_outside(L);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// kyubu.game.worldgen_spawn_add{ type =, hostile =, level =, pos =, rotation =, radius =, flags =, power_base = }: the id the
+// creature will have, nil and "outside" (outside the zone, or no room for another spawn), or nil and the reason. hostile 1,
+// rotation 0, radius 0 (the game's), flags 0 and power_base 0 when absent.
+int k_worldgen_spawn_add(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const char* fn = "worldgen_spawn_add";
+    KyubuWorldgenSpawn s = {};
+    s.size = sizeof s;
+    s.entity_type = (uint32_t)wg_number(L, 2, fn, "type", NAN, 0, 4294967295.0, true);
+    s.hostile_type = (int32_t)wg_number(L, 2, fn, "hostile", 1, 1, 255, true);
+    s.level = (int32_t)wg_number(L, 2, fn, "level", NAN, 1, 2147483647.0, true);
+    wg_pos(L, 2, fn, s.pos);
+    s.rotation = (float)wg_number(L, 2, fn, "rotation", 0, -1e6, 1e6, false);
+    s.radius = (float)wg_number(L, 2, fn, "radius", 0, 0, 1e6, false);
+    s.appearance_flags = (uint16_t)wg_number(L, 2, fn, "flags", 0, 0, 65535, true);
+    s.power_base = (uint8_t)wg_number(L, 2, fn, "power_base", 0, 0, 4, true);
+    int64_t id = 0;
+    const KyubuResult r = A()->worldgen_spawn_add(mod, &s, &id);
+    if (r == KY_E_REFUSED) return push_outside(L);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushnumber(L, (lua_Number)id);
+    return 1;
+}
+
+// kyubu.game.worldgen_ground_height(x, y [, terrain]): the z of the highest solid block of column x, y of the zone being generated;
+// with terrain true, the game's terrain height from the seed (any column whose region is loaded). nil and "outside" where there is
+// none; nil and the reason.
+int k_worldgen_ground_height(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const int32_t x = block_coord(L, 2, "worldgen_ground_height"), y = block_coord(L, 3, "worldgen_ground_height");
+    const uint32_t flags = lua_toboolean(L, 4) ? KY_GROUND_TERRAIN : 0u;
+    int32_t z = 0;
+    const KyubuResult r = A()->worldgen_ground_height(mod, x, y, flags, &z);
+    if (r == KY_E_NOT_FOUND) return push_outside(L);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushinteger(L, z);
+    return 1;
+}
+
+// kyubu.game.worldgen_site(): { dungeon =, palace =, settlement =, ruins =, claimed = (booleans), flags =, cell_kind =, cell_style =,
+// cell_level =, cell_power =, record_kind =, structure = (the claiming structure's name, or absent) } of the zone being generated;
+// nil and the reason.
+int k_worldgen_site(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    KyubuWorldgenSite s = {};
+    s.size = sizeof s;
+    const KyubuResult r = A()->worldgen_site(mod, &s);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_createtable(L, 0, 12);
+    const struct { const char* key; bool on; } bits[] = {{"dungeon", (s.flags & KY_SITE_DUNGEON) != 0},
+        {"palace", (s.flags & KY_SITE_PALACE) != 0}, {"settlement", (s.flags & KY_SITE_SETTLEMENT) != 0},
+        {"ruins", (s.flags & KY_SITE_RUINS) != 0}, {"claimed", (s.flags & KY_SITE_STRUCTURE) != 0}};
+    for (const auto& b : bits) {
+        lua_pushboolean(L, b.on);
+        lua_setfield(L, -2, b.key);
+    }
+    const struct { const char* key; lua_Integer v; } ints[] = {{"flags", (lua_Integer)s.flags}, {"cell_kind", s.cell_kind},
+        {"cell_style", s.cell_style}, {"cell_level", s.cell_level}, {"cell_power", s.cell_power}, {"record_kind", s.record_kind}};
+    for (const auto& i : ints) {
+        lua_pushinteger(L, i.v);
+        lua_setfield(L, -2, i.key);
+    }
+    if (s.structure) {
+        lua_pushstring(L, s.structure);
+        lua_setfield(L, -2, "structure");
+    }
+    return 1;
+}
+
+// kyubu.game.structure_find([id], x, y, radius): the grid instances whose anchor lies within radius blocks of column x, y, nearest
+// first, as a list of { id =, x =, y =, z =, unchecked = }; nil and the reason.
+int k_structure_find(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const char* id = lua_isnoneornil(L, 2) ? nullptr : luaL_checkstring(L, 2);
+    const int32_t x = block_coord(L, 3, "structure_find"), y = block_coord(L, 4, "structure_find");
+    const int32_t radius = (int32_t)luaL_checkinteger(L, 5);
+    uint32_t n = 0;
+    KyubuResult r = A()->structure_find(mod, id, x, y, radius, nullptr, 0, &n);
+    std::vector<KyubuStructureInstance> out(n);
+    for (auto& o : out) o.size = sizeof o;
+    if (r == KY_OK && n) r = A()->structure_find(mod, id, x, y, radius, out.data(), n, &n);
+    if (r != KY_OK) return push_game_error(L, r);
+    if (n < out.size()) out.resize(n);
+    lua_createtable(L, (int)out.size(), 0);
+    for (size_t i = 0; i < out.size(); ++i) {
+        lua_createtable(L, 0, 5);
+        lua_pushstring(L, out[i].id);
+        lua_setfield(L, -2, "id");
+        const char* keys[3] = {"x", "y", "z"};
+        for (int k = 0; k < 3; ++k) {
+            lua_pushinteger(L, out[i].anchor[k]);
+            lua_setfield(L, -2, keys[k]);
+        }
+        lua_pushboolean(L, (out[i].flags & KY_INSTANCE_UNCHECKED) != 0);
+        lua_setfield(L, -2, "unchecked");
+        lua_rawseti(L, -2, (int)i + 1);
+    }
+    return 1;
+}
+
+// kyubu.game.structure_layout(id, x, y): { failed =, box_min = {x, y, z}, box_max =, props =, fills =, pieces = { { name =, x =,
+// y =, z =, rotation =, box_min =, box_max = }, ... } } of the instance anchored at column x, y; nil and the reason.
+int k_structure_layout(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const char* id = luaL_checkstring(L, 2);
+    const int32_t x = block_coord(L, 3, "structure_layout"), y = block_coord(L, 4, "structure_layout");
+    KyubuStructureLayout lay = {};
+    lay.size = sizeof lay;
+    KyubuResult r = A()->structure_layout(mod, id, x, y, &lay, nullptr, 0, nullptr);
+    if (r != KY_OK) return push_game_error(L, r);
+    std::vector<KyubuStructurePiece> pieces(lay.piece_count);
+    for (auto& p : pieces) p.size = sizeof p;
+    uint32_t n = 0;
+    if (!pieces.empty()) {
+        r = A()->structure_layout(mod, id, x, y, &lay, pieces.data(), (uint32_t)pieces.size(), &n);
+        if (r != KY_OK) return push_game_error(L, r);
+        if (n < pieces.size()) pieces.resize(n);
+    }
+    auto push_vec = [L](const int32_t v[3]) {
+        lua_createtable(L, 3, 0);
+        for (int k = 0; k < 3; ++k) {
+            lua_pushinteger(L, v[k]);
+            lua_rawseti(L, -2, k + 1);
+        }
+    };
+    lua_createtable(L, 0, 6);
+    lua_pushboolean(L, (lay.flags & KY_LAYOUT_FAILED) != 0);
+    lua_setfield(L, -2, "failed");
+    push_vec(lay.box_min);
+    lua_setfield(L, -2, "box_min");
+    push_vec(lay.box_max);
+    lua_setfield(L, -2, "box_max");
+    lua_pushinteger(L, lay.prop_count);
+    lua_setfield(L, -2, "props");
+    lua_pushinteger(L, lay.fill_count);
+    lua_setfield(L, -2, "fills");
+    lua_createtable(L, (int)pieces.size(), 0);
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        const KyubuStructurePiece& p = pieces[i];
+        lua_createtable(L, 0, 7);
+        lua_pushstring(L, p.name);
+        lua_setfield(L, -2, "name");
+        const char* keys[3] = {"x", "y", "z"};
+        for (int k = 0; k < 3; ++k) {
+            lua_pushinteger(L, p.pos[k]);
+            lua_setfield(L, -2, keys[k]);
+        }
+        lua_pushinteger(L, p.rotation);
+        lua_setfield(L, -2, "rotation");
+        push_vec(p.box_min);
+        lua_setfield(L, -2, "box_min");
+        push_vec(p.box_max);
+        lua_setfield(L, -2, "box_max");
+        lua_rawseti(L, -2, (int)i + 1);
+    }
+    lua_setfield(L, -2, "pieces");
+    return 1;
+}
+
+// ------------------------------------------------------------------ custom structure generators
+// One per (mod, structure id): the Lua function of each VM that registered it. The C generator runs the one of the side the
+// layout is laid on (worldgen.zone's, or structure_layout's caller's), else the other VM's.
+struct LuaGen {
+    Mod* mod = nullptr;
+    std::string id;
+    LuaCb* cb[3] = {nullptr, nullptr, nullptr};
+};
+std::map<std::pair<Mod*, std::string>, LuaGen*> g_gens;   // never freed: the registry may still hold the pointer
+std::map<LuaMod*, std::vector<std::string>> g_mod_gens;  // what each mod side registered, dropped at its unload
+
+void KYUBU_CALL lua_generator(KyubuModHandle self, KyubuStructureBuilder* b, void* user) {
+    auto* g = static_cast<LuaGen*>(user);
+    KyubuSide side = KY_SIDE_NONE;
+    ModManager::get().from_handle(self, &side);
+    LuaCb* cb = side >= 1 && side <= 2 ? g->cb[side] : nullptr;
+    if (!cb || cb->disabled) cb = g->cb[1] && !g->cb[1]->disabled ? g->cb[1] : g->cb[2];
+    if (!cb || cb->disabled) {
+        A()->structure_builder_fail(self, b, "its Lua generator is disabled");
+        return;
+    }
+    std::lock_guard<std::recursive_mutex> lock(cb->vm->mu);
+    lua_State* L = cb->vm->L;
+    const int top = lua_gettop(L);
+    lua_pushlightuserdata(L, b);
+    if (!call_ref(cb, 1, 0)) A()->structure_builder_fail(self, b, ("Lua error in " + cb->what).c_str());
+    lua_settop(L, top);
+}
+
+// The other side's function, or nil: the C generator stays while either VM has one.
+void drop_lua_generator(LuaMod* lm, const std::string& id) {
+    auto it = g_gens.find({lm->mod, id});
+    if (it == g_gens.end()) return;
+    LuaGen* g = it->second;
+    if (lm->side >= 1 && lm->side <= 2) g->cb[lm->side] = nullptr;
+    if (!g->cb[1] && !g->cb[2]) A()->structure_register(lm->mod->handle(lm->side), id.c_str(), nullptr, nullptr);
+}
+
+// kyubu.structure_register(id, fn or nil): true, or nil and the reason.
+int k_structure_register(lua_State* L) {
+    KyubuModHandle h = check_handle(L, 1);
+    const std::string id = luaL_checkstring(L, 2);
+    LuaMod* lm = lua_mod(h);
+    if (!lm) return push_ok(L, KY_E_INVALID_ARG);
+    if (lua_isnoneornil(L, 3)) {
+        KyubuResult r = A()->structure_register(h, id.c_str(), nullptr, nullptr);
+        if (r == KY_OK) {
+            auto it = g_gens.find({lm->mod, id});
+            if (it != g_gens.end()) it->second->cb[1] = it->second->cb[2] = nullptr;
+        }
+        return push_ok(L, r);
+    }
+    LuaGen*& g = g_gens[{lm->mod, id}];
+    if (!g) g = new LuaGen{lm->mod, id, {nullptr, nullptr, nullptr}};
+    LuaCb* cb = new_cb(L, 3, lm, "structure generator " + id);
+    LuaCb* prev = lm->side >= 1 && lm->side <= 2 ? g->cb[lm->side] : nullptr;
+    if (lm->side >= 1 && lm->side <= 2) g->cb[lm->side] = cb;
+    KyubuResult r = A()->structure_register(h, id.c_str(), lua_generator, g);
+    if (r != KY_OK) {
+        if (lm->side >= 1 && lm->side <= 2) g->cb[lm->side] = prev;
+        return push_ok(L, r);
+    }
+    auto& mine = g_mod_gens[lm];
+    if (std::find(mine.begin(), mine.end(), id) == mine.end()) mine.push_back(id);
+    return push_ok(L, r);
+}
+
+// The builder calls: (handle, builder, ...) from the prelude's builder object. A stale builder raises (it is a mistake in the
+// generator, not a state of the game); a refusal gives nil and the reason.
+KyubuStructureBuilder* check_builder(lua_State* L, int idx) {
+    if (!lua_islightuserdata(L, idx)) luaL_error(L, "invalid structure builder");
+    return (KyubuStructureBuilder*)lua_touserdata(L, idx);
+}
+
+int builder_result(lua_State* L, KyubuResult r, const char* fn) {
+    if (r == KY_E_PHASE) return luaL_error(L, "builder:%s: the builder is good only inside its generator call", fn);
+    if (r == KY_E_REFUSED) {
+        lua_pushnil(L);
+        lua_pushliteral(L, "the connectors cannot meet");
+        return 2;
+    }
+    return push_ok(L, r);
+}
+
+uint32_t builder_index(lua_State* L, int idx, const char* fn) {
+    const lua_Number n = luaL_checknumber(L, idx);
+    if (!(n >= 0 && n <= 4294967295.0) || n != std::floor(n))
+        return (uint32_t)luaL_error(L, "builder:%s: argument %d must be an index from 0", fn, idx - 2);
+    return (uint32_t)n;
+}
+
+int32_t builder_rotation(lua_State* L, int idx) { return (int32_t)luaL_optinteger(L, idx, 0); }
+
+// builder:attempt() -> {x =, y =, z =, attempt =}: the anchor block and the attempt's number (0 first)
+int k_sb_attempt(lua_State* L) {
+    KyubuStructureAttempt a = {};
+    a.size = sizeof a;
+    KyubuResult r = A()->structure_builder_attempt(check_handle(L, 1), check_builder(L, 2), &a);
+    if (r != KY_OK) return builder_result(L, r, "attempt");
+    lua_createtable(L, 0, 4);
+    set_num(L, "x", a.anchor[0]);
+    set_num(L, "y", a.anchor[1]);
+    set_num(L, "z", a.anchor[2]);
+    set_num(L, "attempt", a.attempt);
+    return 1;
+}
+
+// builder:random([bound]) -> a whole number in [0, bound), or the whole 32 bits without one
+int k_sb_random(lua_State* L) {
+    const lua_Number n = luaL_optnumber(L, 3, 0);
+    if (!(n >= 0 && n <= 4294967295.0) || n != std::floor(n)) return luaL_error(L, "builder:random: the bound must be a whole number from 0");
+    uint32_t v = 0;
+    KyubuResult r = A()->structure_builder_random(check_handle(L, 1), check_builder(L, 2), (uint32_t)n, &v);
+    if (r != KY_OK) return builder_result(L, r, "random");
+    lua_pushnumber(L, v);
+    return 1;
+}
+
+int push_index_or(lua_State* L, KyubuResult r, int32_t v, const char* fn) {
+    if (r != KY_OK) return builder_result(L, r, fn);
+    lua_pushinteger(L, v);
+    return 1;
+}
+
+// builder:piece(name) -> its index; builder:connector(piece, name) -> the connector's index of that piece
+int k_sb_piece(lua_State* L) {
+    int32_t i = -1;
+    KyubuResult r = A()->structure_builder_piece(check_handle(L, 1), check_builder(L, 2), luaL_checkstring(L, 3), &i);
+    return push_index_or(L, r, i, "piece");
+}
+int k_sb_connector(lua_State* L) {
+    int32_t i = -1;
+    KyubuResult r = A()->structure_builder_connector(check_handle(L, 1), check_builder(L, 2), builder_index(L, 3, "connector"),
+                                                     luaL_checkstring(L, 4), &i);
+    return push_index_or(L, r, i, "connector");
+}
+
+// builder:place(piece, x, y, z[, rotation]) -> the placed piece's index
+int k_sb_place(lua_State* L) {
+    int32_t i = -1;
+    KyubuResult r = A()->structure_builder_place(check_handle(L, 1), check_builder(L, 2), builder_index(L, 3, "place"),
+                                                 block_coord(L, 4, "place"), block_coord(L, 5, "place"), block_coord(L, 6, "place"),
+                                                 builder_rotation(L, 7), &i);
+    return push_index_or(L, r, i, "place");
+}
+
+// builder:attach(at, at_conn, piece, conn[, rotation]) -> the placed piece's index
+int k_sb_attach(lua_State* L) {
+    int32_t i = -1;
+    KyubuResult r = A()->structure_builder_attach(check_handle(L, 1), check_builder(L, 2), builder_index(L, 3, "attach"),
+                                                  builder_index(L, 4, "attach"), builder_index(L, 5, "attach"),
+                                                  builder_index(L, 6, "attach"), builder_rotation(L, 7), &i);
+    return push_index_or(L, r, i, "attach");
+}
+
+// builder:cap(at, at_conn) -> the cap's index
+int k_sb_cap(lua_State* L) {
+    int32_t i = -1;
+    KyubuResult r = A()->structure_builder_cap(check_handle(L, 1), check_builder(L, 2), builder_index(L, 3, "cap"),
+                                               builder_index(L, 4, "cap"), &i);
+    return push_index_or(L, r, i, "cap");
+}
+
+// builder:fits(piece, x, y, z[, rotation]) -> free, within (two booleans)
+int k_sb_fits(lua_State* L) {
+    uint32_t f = 0;
+    KyubuResult r = A()->structure_builder_fits(check_handle(L, 1), check_builder(L, 2), builder_index(L, 3, "fits"),
+                                                block_coord(L, 4, "fits"), block_coord(L, 5, "fits"), block_coord(L, 6, "fits"),
+                                                builder_rotation(L, 7), &f);
+    if (r != KY_OK) return builder_result(L, r, "fits");
+    lua_pushboolean(L, (f & KY_FITS_FREE) != 0);
+    lua_pushboolean(L, (f & KY_FITS_LIMITS) != 0);
+    return 2;
+}
+
+// builder:open() -> { {placed =, connector =}, ... }: the connectors that meet no other
+int k_sb_open(lua_State* L) {
+    KyubuModHandle h = check_handle(L, 1);
+    KyubuStructureBuilder* b = check_builder(L, 2);
+    uint32_t n = 0;
+    KyubuResult r = A()->structure_builder_open(h, b, nullptr, 0, &n);
+    std::vector<uint32_t> pairs(size_t(n) * 2);
+    if (r == KY_OK && n) r = A()->structure_builder_open(h, b, pairs.data(), n, &n);
+    if (r != KY_OK) return builder_result(L, r, "open");
+    if (size_t(n) * 2 < pairs.size()) pairs.resize(size_t(n) * 2);
+    lua_createtable(L, int(pairs.size() / 2), 0);
+    for (size_t i = 0; i < pairs.size() / 2; ++i) {
+        lua_createtable(L, 0, 2);
+        set_num(L, "placed", pairs[2 * i]);
+        set_num(L, "connector", pairs[2 * i + 1]);
+        lua_rawseti(L, -2, int(i) + 1);
+    }
+    return 1;
+}
+
+// builder:fill(x0, y0, z0, x1, y1, z1, type, r, g, b) -> true: the box min <= c < max; type 0 carves
+int k_sb_fill(lua_State* L) {
+    int32_t c[6];
+    for (int i = 0; i < 6; ++i) c[i] = block_coord(L, 3 + i, "fill");
+    const KyubuBlock blk = block_args(L, 9, "fill");
+    return builder_result(L, A()->structure_builder_fill(check_handle(L, 1), check_builder(L, 2), c[0], c[1], c[2], c[3], c[4], c[5], &blk),
+                          "fill");
+}
+
+// builder:prop{kind =, pos = {x, y, z}, box = {x, y, z} (default 1 each), facing = 0 to 5 (default 0), params = {key = value}}
+int k_sb_prop(lua_State* L) {
+    KyubuModHandle h = check_handle(L, 1);
+    KyubuStructureBuilder* b = check_builder(L, 2);
+    luaL_checktype(L, 3, LUA_TTABLE);
+    KyubuStructureProp p = {};
+    p.size = sizeof p;
+    lua_getfield(L, 3, "kind");
+    if (lua_type(L, -1) != LUA_TSTRING) return luaL_error(L, "builder:prop: 'kind' must be a string");
+    const std::string kind = lua_tostring(L, -1);
+    lua_pop(L, 1);
+    p.kind = kind.c_str();
+    double pos[3], box[3];
+    const double one[3] = {1, 1, 1};
+    wg_triple(L, 3, "builder:prop", "pos", nullptr, pos);
+    wg_triple(L, 3, "builder:prop", "box", one, box);
+    for (int i = 0; i < 3; ++i) {
+        if (!(std::fabs(pos[i]) < 2147483647.0) || !(box[i] >= 1 && box[i] <= 65536))
+            return luaL_error(L, "builder:prop: 'pos' or 'box' is out of range");
+        p.pos[i] = (int32_t)std::floor(pos[i]);
+        p.box[i] = (int32_t)std::floor(box[i]);
+    }
+    lua_getfield(L, 3, "facing");
+    const lua_Number facing = lua_isnil(L, -1) ? 0 : (lua_type(L, -1) == LUA_TNUMBER ? lua_tonumber(L, -1) : -1);
+    lua_pop(L, 1);
+    if (!(facing >= 0 && facing <= 5) || facing != std::floor(facing)) return luaL_error(L, "builder:prop: 'facing' must be 0 to 5");
+    p.facing = (int32_t)facing;
+    // params: string keys, string or number values, in key order (the same on every run)
+    std::vector<std::pair<std::string, std::string>> kv;
+    lua_getfield(L, 3, "params");
+    if (lua_istable(L, -1)) {
+        lua_pushnil(L);
+        while (lua_next(L, -2)) {
+            if (lua_type(L, -2) != LUA_TSTRING || (lua_type(L, -1) != LUA_TSTRING && lua_type(L, -1) != LUA_TNUMBER))
+                return luaL_error(L, "builder:prop: 'params' must map names to strings or numbers");
+            lua_pushvalue(L, -1);   // tostring on a copy: lua_next must see the key unchanged
+            kv.emplace_back(lua_tostring(L, -3), lua_tostring(L, -1));
+            lua_pop(L, 2);
+        }
+    } else if (!lua_isnil(L, -1)) {
+        return luaL_error(L, "builder:prop: 'params' must be a table");
+    }
+    lua_pop(L, 1);
+    std::sort(kv.begin(), kv.end());
+    std::vector<const char*> flat;
+    for (const auto& [k, v] : kv) {
+        flat.push_back(k.c_str());
+        flat.push_back(v.c_str());
+    }
+    p.params = flat.empty() ? nullptr : flat.data();
+    p.param_count = uint32_t(kv.size());
+    return builder_result(L, A()->structure_builder_prop(h, b, &p), "prop");
+}
+
+// builder:fail([reason]): marks the attempt failed
+int k_sb_fail(lua_State* L) {
+    return builder_result(L, A()->structure_builder_fail(check_handle(L, 1), check_builder(L, 2), luaL_optstring(L, 3, nullptr)), "fail");
 }
 
 // c:valid(): whether the creature still exists, without raising (any thread: it only looks at the handle tables).
@@ -1837,7 +3955,7 @@ void open_creatures(lua_State* L) {
     lua_setmetatable(L, -2);
     lua_setfield(L, LUA_REGISTRYINDEX, kCreatureObjects);
     luaL_newmetatable(L, kCreatureMeta);
-    static const luaL_Reg methods[] = {{"valid", creature_valid}, {"get", creature_get_method}, {"teleport", creature_teleport_method}, {"set_yaw", creature_set_yaw_method}, {"set_flags", creature_set_flags_method}, {"state", creature_state_method}, {"set_state", creature_set_state_method}, {"give_item", creature_give_item_method}, {"ability", creature_ability_method}, {"cooldown", creature_cooldown_method}, {"set_cooldown", creature_set_cooldown_method}, {nullptr, nullptr}};
+    static const luaL_Reg methods[] = {{"valid", creature_valid}, {"get", creature_get_method}, {"teleport", creature_teleport_method}, {"set_yaw", creature_set_yaw_method}, {"set_flags", creature_set_flags_method}, {"state", creature_state_method}, {"set_state", creature_set_state_method}, {"give_item", creature_give_item_method}, {"pet_item", creature_pet_item_method}, {"equip_pet", creature_equip_pet_method}, {"combat_target", creature_combat_target_method}, {"set_box", creature_set_box_method}, {"ability", creature_ability_method}, {"cooldown", creature_cooldown_method}, {"set_cooldown", creature_set_cooldown_method}, {nullptr, nullptr}};
     lua_newtable(L);
     luaL_register(L, nullptr, methods);
     lua_setfield(L, -2, "__index");
@@ -2144,7 +4262,7 @@ lua_Number ability_whole(lua_State* L, int t, const char* key, lua_Number def) {
 uint32_t to_u32(lua_Number v) { return v >= 0 && v <= 4294967295.0 ? (uint32_t)v : 0xFFFFFFFFu; }
 int32_t to_i32(lua_Number v) { return v >= -2147483648.0 && v <= 2147483647.0 ? (int32_t)v : 0x7FFFFFFF; }
 
-// The callbacks of an ability that a Lua mod defined (design D6): the step runner calls the native trampolines below with
+// The callbacks of an ability that a Lua mod defined: the step runner calls the native trampolines below with
 // its context, and they call the mod's functions with a ctx table. `state` is a table that lives from on_start to on_end
 // for each creature that runs the ability. A Lua error is logged by call_ref with the mod and the ability, and the
 // activation ends `cancelled`.
@@ -2153,7 +4271,7 @@ struct LuaAbility {
     std::map<KyubuCreature, int> states;          // registry refs of ctx.state
 };
 
-// ctx:cancel(): the design's `ctx:end()` is not Lua ('end' is a keyword).
+// ctx:cancel(): not `ctx:end()`, which is not Lua ('end' is a keyword).
 int ability_ctx_cancel(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua_getfield(L, 1, "creature");
@@ -2277,7 +4395,7 @@ int k_ability_define(lua_State* L) {
     }
     lua_pop(L, 1);
     // The callbacks: all three trampolines are set when the table has any function, so that on_end also drops the ctx.state
-    // of an activation whose mod gave no on_end. `watch` (6.2) is a table of the same three names: the bystander's callbacks,
+    // of an activation whose mod gave no on_end. `watch` is a table of the same three names: the bystander's callbacks,
     // with a LuaAbility of their own, so that a watched run's ctx.state is not the creature's own run's.
     static const char* const kCallbackNames[3] = {"on_start", "on_step", "on_end"};
     auto read_callbacks = [&](int table, const std::string& prefix) -> LuaAbility* {
@@ -2590,12 +4708,15 @@ void push_k_table(lua_State* L) {
         {"game_enum", k_game_enum}, {"creature_get", k_creature_get}, {"creature_player", k_creature_player},
         {"creature_spawn", k_creature_spawn}, {"creature_find", k_creature_find}, {"creature_teleport", k_creature_teleport}, {"creature_set_yaw", k_creature_set_yaw}, {"creature_set_flags", k_creature_set_flags},
         {"body_define", k_body_define}, {"body_name", k_body_name}, {"creature_body_attach", k_creature_body_attach}, {"creature_body_play", k_creature_body_play},
-        {"creature_body_offset", k_creature_body_offset}, {"creature_body_weight", k_creature_body_weight}, {"creature_body_read", k_creature_body_read}, {"creature_body_point", k_creature_body_point}, {"creature_give_item", k_creature_give_item},
+        {"creature_body_offset", k_creature_body_offset}, {"creature_body_weight", k_creature_body_weight}, {"creature_body_rate", k_creature_body_rate}, {"creature_body_read", k_creature_body_read}, {"creature_body_point", k_creature_body_point}, {"creature_give_item", k_creature_give_item}, {"item_define", k_item_define}, {"item_on_use", k_item_on_use}, {"world_drop_item", k_world_drop_item}, {"creature_pet_item_get", k_creature_pet_item_get}, {"creature_combat_target", k_creature_combat_target}, {"creature_box_set", k_creature_box_set}, {"creature_pet_item_equip", k_creature_pet_item_equip}, {"pet_ride_rule", k_pet_ride_rule}, {"creature_stamina_get", k_creature_stamina_get}, {"creature_stamina_set", k_creature_stamina_set}, {"creature_list", k_creature_list}, {"creature_threat_list", k_creature_threat_list}, {"creature_threats_on", k_creature_threats_on}, {"creature_threat_set", k_creature_threat_set}, {"creature_threat_erase", k_creature_threat_erase}, {"creature_hp_multiplier_set", k_creature_hp_multiplier_set}, {"creature_name_get", k_creature_name_get}, {"creature_name_set", k_creature_name_set}, {"creature_equipment_get", k_creature_equipment_get}, {"creature_stats_get", k_creature_stats_get}, {"creature_is_enemy", k_creature_is_enemy}, {"creature_xp_add", k_creature_xp_add}, {"creature_name_tag_rule", k_creature_name_tag_rule},
+        {"area_plus_levels_set", k_area_plus_levels_set}, {"item_use_rule", k_item_use_rule}, {"item_equip_rule", k_item_equip_rule},
+        {"creature_recipe_count", k_creature_recipe_count}, {"creature_recipe_get", k_creature_recipe_get},
+        {"creature_recipe_set", k_creature_recipe_set}, {"net_disconnect", k_net_disconnect},
         {"ability_get", k_ability_get}, {"ability_cooldown", k_ability_cooldown}, {"ability_cooldown_set", k_ability_cooldown_set}, {"ability_start", k_ability_start}, {"ability_end", k_ability_end},
         {"ability_rank_get", k_ability_rank_get}, {"ability_rank_set", k_ability_rank_set},
         {"animation_define_from_text", k_animation_define_from_text}, {"animation_preview", k_animation_preview},
         {"animation_preview_clear", k_animation_preview_clear}, {"ability_animation_bind", k_ability_animation_bind}, {"ability_animation_bind_for", k_ability_animation_bind_for},
-        {"ui_node_find", k_ui_node_find}, {"ui_node_get", k_ui_node_get}, {"ui_node_child", k_ui_node_child}, {"render_get", k_render_get}, {"particle_spawn", k_particle_spawn}, {"light_spawn", k_light_spawn}, {"light_set", k_light_set}, {"light_remove", k_light_remove}, {"world_block", k_world_block}, {"creature_hit", k_creature_hit}, {"creature_state_get", k_creature_state}, {"creature_state_set", k_creature_set_state}, {"shot_take", k_shot_take}, {"projectile_push", k_projectile_push},
+        {"ui_node_find", k_ui_node_find}, {"ui_node_get", k_ui_node_get}, {"ui_node_child", k_ui_node_child}, {"render_get", k_render_get}, {"ui_node_game", k_ui_node_game}, {"ui_node_clone", k_ui_node_clone}, {"ui_node_set_parent", k_ui_node_set_parent}, {"ui_node_set_visible", k_ui_node_set_visible}, {"ui_node_set_text", k_ui_node_set_text}, {"ui_node_transform_get", k_ui_node_transform_get}, {"ui_node_transform_set", k_ui_node_transform_set}, {"ui_node_stretch", k_ui_node_stretch}, {"ui_text_style_get", k_ui_text_style_get}, {"ui_text_style_set", k_ui_text_style_set}, {"ui_node_cursor", k_ui_node_cursor}, {"ui_node_on_click", k_ui_node_on_click}, {"ui_widget_create", k_ui_widget_create}, {"ui_text_draw", k_ui_text_draw}, {"ui_text_width", k_ui_text_width}, {"title_item_add", k_title_item_add}, {"title_items_hide", k_title_items_hide}, {"ui_remove", k_ui_remove}, {"particle_spawn", k_particle_spawn}, {"sound_play", k_sound_play}, {"sound_play_game", k_sound_play_game}, {"game_option_get", k_game_option_get}, {"world_time_get", k_world_time_get}, {"world_time_set", k_world_time_set}, {"camera_get", k_camera_get}, {"creature_set_tint", k_creature_set_tint}, {"creature_marker_set", k_creature_marker_set}, {"creature_pose_freeze", k_creature_pose_freeze}, {"creature_copy_set", k_creature_copy_set}, {"creature_copy_remove", k_creature_copy_remove}, {"creature_part_transform", k_creature_part_transform}, {"light_spawn", k_light_spawn}, {"light_set", k_light_set}, {"light_remove", k_light_remove}, {"world_block", k_world_block}, {"worldgen_block_get", k_worldgen_block_get}, {"worldgen_block_set", k_worldgen_block_set}, {"worldgen_blocks_get", k_worldgen_blocks_get}, {"worldgen_blocks_set", k_worldgen_blocks_set}, {"worldgen_fill", k_worldgen_fill}, {"worldgen_stamp", k_worldgen_stamp}, {"worldgen_object_add", k_worldgen_object_add}, {"worldgen_light_add", k_worldgen_light_add}, {"worldgen_spawn_add", k_worldgen_spawn_add}, {"worldgen_ground_height", k_worldgen_ground_height}, {"worldgen_site", k_worldgen_site}, {"structure_find", k_structure_find}, {"structure_layout", k_structure_layout}, {"structure_register", k_structure_register}, {"structure_builder_attempt", k_sb_attempt}, {"structure_builder_random", k_sb_random}, {"structure_builder_piece", k_sb_piece}, {"structure_builder_connector", k_sb_connector}, {"structure_builder_place", k_sb_place}, {"structure_builder_attach", k_sb_attach}, {"structure_builder_cap", k_sb_cap}, {"structure_builder_fits", k_sb_fits}, {"structure_builder_open", k_sb_open}, {"structure_builder_fill", k_sb_fill}, {"structure_builder_prop", k_sb_prop}, {"structure_builder_fail", k_sb_fail}, {"creature_hit", k_creature_hit}, {"creature_state_get", k_creature_state}, {"creature_state_set", k_creature_set_state}, {"shot_take", k_shot_take}, {"projectile_push", k_projectile_push},
         {"config_get", k_config_get}, {"config_set", k_config_set}, {nullptr, nullptr}};
     lua_newtable(L);
     luaL_register(L, nullptr, fns);
@@ -2760,6 +4881,10 @@ void unload_mod_side(LuaMod* lm) {
     for (auto& c : lm->commands) Console::get().remove(c);
     for (auto& c : lm->channels) Channels::get().unreg(lm->side, c);
     for (auto& i : lm->ifaces) Interfaces::get().remove(i);
+    if (auto it = g_mod_gens.find(lm); it != g_mod_gens.end()) {
+        for (const std::string& id : it->second) drop_lua_generator(lm, id);
+        g_mod_gens.erase(it);
+    }
     lm->subs.clear(); lm->hooks.clear(); lm->providers.clear();
     lm->commands.clear(); lm->channels.clear(); lm->ifaces.clear();
     if (lm->env_ref != LUA_NOREF) luaL_unref(L, LUA_REGISTRYINDEX, lm->env_ref);
@@ -2796,6 +4921,11 @@ std::string LuaRuntime::reload(Mod* m) {
     if (!L_().dev_mode) return "reload requires dev mode";
     int n = 0;
     game::lights_drop_mod(m->id);   // the new scripts start their lights again
+    game::mod_items_drop_mod(m->id);   // and define their items again
+    game::riding_drop_mod(m->id);      // and set their ride rules again
+    game::creature_calls_drop_mod(m->id);   // and their name tag rules
+    game::progression_drop_mod(m->id);      // and their item rules
+    game::ui_drop_mod(m->id);          // and make their buttons, widgets and title rows again
     for (KyubuSide s : {KY_SIDE_CLIENT, KY_SIDE_SERVER}) {
         auto it = g_mods.find({m, (int)s});
         if (it == g_mods.end()) continue;

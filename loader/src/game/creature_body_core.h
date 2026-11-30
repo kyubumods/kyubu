@@ -1,4 +1,4 @@
-// Creature bodies, the pure part (openspec add-dragon-boss, capability creature-body).
+// Creature bodies, the pure part.
 //
 // A body definition (rig + clips + one model slot per piece) and a body instance (the playing clip, the cross-fade, the joint offsets,
 // the markers passed) with the pose evaluation. No game, no file access, no log: the same rig and clip code as the Animator
@@ -21,6 +21,7 @@ namespace anim = kyubu::game::anim;
 constexpr int kMaxClips = 64;
 constexpr int kMaxPieces = 64;   // the Animator's rig bound (kanimator::kMaxNodes)
 constexpr int kMaxGroups = 8;    // offset groups, each with a weight
+constexpr float kMaxRate = 8.0f; // the fastest a clip plays (Instance::set_rate)
 
 struct PieceSpec {
     std::string node;          // the rig node that carries the model
@@ -38,6 +39,12 @@ struct BodyDef {
         anim::Clip clip;
         float duration_ms = 0;
     };
+    // The clips, shared by every body defined from the same clip texts (the red and the black dragon differ only in their pieces).
+    struct ClipList {
+        std::shared_ptr<const std::vector<ClipDef>> list;
+        size_t size() const { return list ? list->size() : 0; }
+        const ClipDef& operator[](size_t i) const { return (*list)[i]; }
+    };
     struct Piece {
         int node = -1;   // an index into rig.nodes
         std::string name;
@@ -46,7 +53,7 @@ struct BodyDef {
     };
     std::string name;
     kanimator::Rig rig;
-    std::vector<ClipDef> clips;
+    ClipList clips;
     std::vector<Piece> pieces;   // in rig order
     int clip_index(const std::string& n) const;
     int piece_index(const std::string& n) const;
@@ -59,8 +66,10 @@ struct DefineResult {
 
 // Builds a definition. Refused when: the rig fails the Animator's check; a rig node with a model has no PieceSpec (the error names the
 // node); a PieceSpec names no node of the rig or one without a model; a clip fails the clip validator, has a duration of 0 or less, or
-// names a pose value (a part) that no node of the rig reads; a clip name is bad or repeated.
-DefineResult define(const std::string& name, const std::string& rig_text, const std::vector<ClipSpec>& clips, const std::vector<PieceSpec>& pieces);
+// names a pose value (a part) that no node of the rig reads; a clip name is bad or repeated. `clip_pack` (optional, `kanim pack`) gives
+// the clips whose text it was made from without parsing them; any other clip is parsed from its text.
+DefineResult define(const std::string& name, const std::string& rig_text, const std::vector<ClipSpec>& clips, const std::vector<PieceSpec>& pieces,
+                    const void* clip_pack = nullptr, size_t clip_pack_size = 0);
 
 // A marker of the playing clip that the time passed since the last advance.
 struct MarkerHit {
@@ -81,11 +90,16 @@ struct Instance {
     void set_offset(anim::Part part, anim::Channel ch, const float v[3], int group);
     void clear_offsets();
     void set_group_weight(int group, float weight);   // 0..1; every group starts at 1
+    // The speed the clips' time runs at (1: as written; 0 holds the pose): advance() moves the playing clip, and the one fading out, by
+    // dt times this, so a clip ends and passes its markers at their times / rate. The cross-fade itself runs in real time. The rate is
+    // the body's: play() keeps it.
+    void set_rate(float rate);
 
     int playing() const { return cur_; }
     float time_ms() const { return cur_t_; }
     bool looping() const { return cur_loop_; }
     float fade_left_ms() const { return fade_left_; }
+    float rate() const { return rate_; }
 
     // The pose now: the clip at its time, cross-faded, plus the weighted offsets.
     anim::Pose pose() const;
@@ -100,6 +114,7 @@ private:
     float cur_t_ = 0, prev_t_ = 0;
     bool cur_loop_ = false, prev_loop_ = false;
     float fade_ms_ = 0, fade_left_ = 0;
+    float rate_ = 1.0f;
     float off_[anim::kPartCount][2][3] = {};
     bool off_set_[anim::kPartCount][2] = {};
     int8_t off_group_[anim::kPartCount][2] = {};
@@ -111,5 +126,16 @@ private:
 void piece_matrix(const BodyDef& def, const kanimator::Solved& solved, int piece, const float pos[3], float yaw, float scale, float out[16]);
 // The world point (blocks) of the voxel-grid point `p` (voxels, 0..size) of a piece.
 void piece_point(const BodyDef& def, const kanimator::Solved& solved, int piece, const float p[3], const float pos[3], float yaw, float scale, float out[3]);
+
+// The shader's sun, back and ambient constants for a draw with material alpha 1 that looks like one at `block_light`, with the ambient
+// raised to at least `fill`. The shader scales all three by the material alpha, so at a cave's low light a raised ambient alone would vanish.
+inline void fill_lighting(float block_light, float fill, float front[4], float back[4], float ambient[4]) {
+    for (int k = 0; k < 3; ++k) {
+        front[k] *= block_light;
+        back[k] *= block_light;
+        const float scaled = ambient[k] * block_light;
+        ambient[k] = scaled > fill ? scaled : fill;
+    }
+}
 
 }  // namespace kyubu::game::body

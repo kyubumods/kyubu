@@ -1,0 +1,11 @@
+id = "worldgen_save_proto"
+name = "World save probe (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe worldgen-load-*): saves one zone with a changed block so a later run reaches cube::Serializer::loadZone."
+
+[scripts]
+client = "scripts/main.lua"
+server = "scripts/main.lua"

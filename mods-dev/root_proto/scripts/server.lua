@@ -1,4 +1,4 @@
--- root_proto, server side (probe creature-root-server; add-skills-unleashed-multiplayer 10.3, design D12).
+-- root_proto, server side (probe creature-root-server).
 -- On Server.exe, once a player and a monster are there: puts the monster 4 blocks in front of the player (at its own height: the
 -- server's copy of a joined player's z is not the client's, and a creature put inside the terrain is lifted out by the game) with
 -- kyubu.game.creature_state_set, roots it (creature_set_flags {rooted = true}), and for 250 World steps knocks it every 25 steps with

@@ -201,7 +201,7 @@ struct Scene {
     Mesh rings;                          // see-through (the alpha in the vertex colours), in the figure's frame
     size_t ring_count = 0, pillar_count = 0;
 
-    // Posing by hand (6.4).
+    // Posing by hand.
     std::vector<NodeBox> boxes;          // per node: the box around its mesh, for picking
     Handles handles;                     // of the selected node's part, at the solved pose
     HandleHit hover;                     // the handle under the pointer
@@ -215,7 +215,7 @@ struct Scene {
         PoseEditResult last;             // the edit of the latest move
     } drag;
 
-    // The timeline (6.5).
+    // The timeline.
     TimelineView tl;
     std::vector<TimelineRow> rows;       // of `clip`, made again each frame
     Selection key_sel;                   // keys of `clip`
@@ -235,7 +235,7 @@ struct Scene {
         float ms0 = 0;
     } kdrag;
 
-    // The key inspector and the curve view (6.6).
+    // The key inspector and the curve view.
     struct Inspect {
         bool active = false;             // a slider or a dot of the curve is held: `clip` shows the edit, the document is not touched
         std::string start_text;          // the clip's text at the press: each move edits this, the release makes the one undo step
@@ -247,10 +247,10 @@ struct Scene {
         KeyEditResult last;              // the edit of the latest move
     } insp;
     std::string status;                 // the last thing an edit, an undo or a save did, or why it did not
-    std::string note;                   // a second line for a pose edit: what to know about it (6.8)
+    std::string note;                   // a second line for a pose edit: what to know about it
     std::string note_for;               // the status it belongs to: the note is shown only while `status` is still that
 
-    // Files, the file watch and the checks panel (6.7).
+    // Files, the file watch and the checks panel.
     enum class After { None, New, Open, Quit };   // what waits for the unsaved edits to be dealt with
     enum class Modal { None, Unsaved, Conflict, Recover };   // the question the window is asking
     Modal modal = Modal::None;
@@ -264,7 +264,7 @@ struct Scene {
     bool checks_rig = false;
     bool checks_valid = false;
 
-    // The pose library and the base pose (6.8).
+    // The pose library and the base pose.
     PoseLibrary lib;
     PoseLibrary::Scan lib_scan;
     char lib_buf[512] = {0};             // the folder as typed; the library holds the folder that was last scanned
@@ -273,11 +273,11 @@ struct Scene {
     float show_ms = 0;                   // the time in that pose
     BaseResult base;                     // the clip's base pose at the scrub time (solve_scene makes it)
 
-    // The offline sheet (6.9).
+    // The offline sheet.
     char sheet_times[64] = "0,0.5,1";    // fractions of the clip, as `kanim sample --t`
     char sheet_out[512] = {0};           // the PNG's path typed; empty: beside the clip
 
-    // In game (7.6): the dev-mode file inbox. Off at every start; the game folder is kept in the settings.
+    // In game: the dev-mode file inbox. Off at every start; the game folder is kept in the settings.
     bool ingame_on = false;
     char game_buf[512] = {0};            // the folder that holds Cube.exe
     char ingame_id[128] = {0};           // the clip's id in the game, `<mod id>:<name>`; empty: taken from the clip's path
@@ -413,6 +413,8 @@ void solve_scene(Scene& s) {
         s.ring_count = fx.rings.size();
         s.pillar_count = fx.pillars.size();
         s.pillars = pillar_mesh(s.rig, fx.pillars);
+        const Mesh chips = flake_mesh(s.rig, s.effect_plan, s.pb.time_ms, s.pb.loop);
+        s.pillars.tris.insert(s.pillars.tris.end(), chips.tris.begin(), chips.tris.end());
         s.rings = ring_mesh(s.rig, fx.rings);
     }
     s.handles = make_handles(s.rig, s.solved, s.selected);
@@ -597,7 +599,7 @@ void draw_view(const Scene& s, const Viewport& vp) {
             const Affine& w = s.solved.world[i];
             D3DMATRIX world = to_d3d(mat4_from_rt(w.r, w.t));
             g_dev->SetTransform(D3DTS_WORLD, &world);
-            // the selected node is tinted yellow; a node the parity check found approximate (task 7.5) is tinted red
+            // the selected node is tinted yellow; a node the parity check found approximate is tinted red
             g_dev->SetRenderState(D3DRS_TEXTUREFACTOR, static_cast<int>(i) == s.selected ? 0xFFFFEB8C
                                                        : s.rig.nodes[i].approximate ? 0xFFFF9A8C : 0xFFFFFFFF);
             g_dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, static_cast<UINT>(m.triangle_count()), m.tris.data(), sizeof(MeshVertex));
@@ -709,7 +711,7 @@ void do_undo(Scene& s) {
     s.status = "undone";
 }
 
-// The key edits of the timeline (6.5). Each is one undo step.
+// The key edits of the timeline. Each is one undo step.
 bool idle_for_keys(const Scene& s) {
     return s.clip_ok && s.pb.length_ms > 0 && !s.drag.active && s.kdrag.mode == Scene::KeyDrag::None;
 }
@@ -773,7 +775,7 @@ void do_save(Scene& s) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Files (6.7): new, open, the file watch, the autosave and the question about unsaved edits.
+// Files: new, open, the file watch, the autosave and the question about unsaved edits.
 
 bool held_edit(const Scene& s) { return s.drag.active || s.insp.active || s.kdrag.mode != Scene::KeyDrag::None; }
 
@@ -1091,7 +1093,7 @@ void draw_checks(const Scene& s) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// The pose library, Show, Capture at t and Bake to keys (6.8). The edits are poselib.h's; this is the panel.
+// The pose library, Show, Capture at t and Bake to keys. The edits are poselib.h's; this is the panel.
 
 void scan_library(Scene& s, const std::string& folder) {
     s.lib_scan = s.lib.scan(folder);
@@ -1882,7 +1884,7 @@ void draw_view_overlay(Scene& s, const Viewport& vp) {
 const char* axis_name(int a) { return a == 0 ? "x" : a == 1 ? "y" : "z"; }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// The key inspector and the curve view (6.6). The edits are keyinspector.h's; this is the window.
+// The key inspector and the curve view. The edits are keyinspector.h's; this is the window.
 
 // The keys of the selection that the clip has now.
 Selection live_selection(const Scene& s) {

@@ -1,0 +1,85 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh dragon-stage5 <out>).
+# Written 2026-11-16 for tasks 5.5 to 5.12 of add-dragon-boss (the changes after the first play). Question: does the dragon turn to a player who gets behind it and bite from its reach, breathe a longer fire that comes down at a far target, mark the leap's landing only late, play its sounds, fight a player 75 blocks from its home, and walk home, lie down and refill its hp when left alone?
+id = "dragon-stage5"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-16"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself; the script gives the player 20,000 hp",
+    "draconix:dragon spawn red 20, only bite, tp 0 10: the dragon wakes (the roar's sound line) and bites: `attack bite 1 of <id> starts` (the target's distance and angle), `bite of ... (bite 1)`, `hit bite on ... (bite hit 1)`",
+    "three moves of the player behind and beside the dragon (tp 0 12, tp 0 -14, tp 9 5): a bite follows each (`(bite 2)` to `(bite 4)`); the state lines give the yaw it turned through and the times",
+    "the 5th bite: the player rolls forward (W + the middle button) as it starts: `bite of ... player 1 rolled through it (bite 5)`, no hit",
+    "tp 0 -25, only flame: it closes in to the fire's reach and breathes (`attack flame 1 of`, `hit flame on`); tp 0 -30 while the fire is on: the `flame of ... toward x y z` lines keep z below 0 (the fire comes down, not up)",
+    "only leap: `leap of ... will land` comes leap_hang_s - leap_mark_s after the take-off's end, `landing spot marked for 0.3 s` (0.3 s before the slam since the second round of changes), `slam of ... within 11.0 blocks`",
+    "only bite: a bite 75 blocks or so from its home (`attack bite 6 ... from its home`); draconix:dragon hurt 20 takes a fifth of its hp",
+    "tp 0 -60 (past the leash; 300 unloaded the dragon's zone in the second run): with nobody to fight it heads home, `engaged -> returning` 3 s later, `returning -> lying_down` at home, `lying_down -> sleeping`, then `asleep: hp ... (refilled)` and no fault",
+    "the client side's `sound <file> of dragon <id> (<clip>) ... -> played` lines through all of it",
+]
+observations = [
+    "run 3 (2026-11-16) passed: every log_expect found, no FAULTED, NOT LOADED or not refilled; evidence/dragon-stage5-2026-11-16/run3",
+    "bites from the reach: 8.2 blocks off at 0 degrees (charging, speed 6.0), 8.2 at -55 degrees after the player went behind, 5.8 at -17, 8.2 at 2; each bite hit",
+    "flame 1 started 18.2 blocks off, 1 degree off its line; the fire's way z was -0.03 to -0.05 on the target's ground and at most +0.05 (3 degrees, under fire_up) once the player stood 30 blocks further on higher ground",
+    "the leap's mark came 3.1 s after the take-off began (landing spot marked for 1.2 s); slam within 11.0 blocks hit the player",
+    "bite 5 at 74.6 blocks from home; hurt 20 took 55.1 of 275.4 hp and the groan played",
+    "tp 0 -60: engaged -> returning 3.0 s later, home from 75 blocks in 15.5 s, lying_down -> sleeping 5 s later, asleep: hp 225.8 -> 275.4 (refilled)",
+    "round2b (2026-11-16, task 5.14) passed: hp 275.4 -> 2754.0 (x10, hp multiplier 100 -> 1000) and kept, bite damage 68.9 as before; fastest speed 11.2 (7.45 in run 3); the mark 0.3 s before the slam, the fall 0.31 s; evidence/dragon-stage5-2026-11-16/round2b",
+    "run 2 used tp 0 -300: the dragon's zone was unloaded at once (dragon gone), so the leash steps never came; the record now moves 60",
+]
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "used on the server side for the dragon's ground"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 400
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until ds5: A", "console draconix:dragon spawn red 20",
+    "until body on dragon",
+    "console draconix:dragon only bite",
+    "console draconix:dragon tp 0 10",
+    "until sound db_roar.wav", "shot 01-roar",
+    "until (bite hit 1)", "shot 02-bite-1",
+    "console draconix:dragon tp 0 12",
+    "until (bite 2)", "shot 03-bite-behind",
+    "console draconix:dragon tp 0 -14",
+    "until (bite 3)", "shot 04-bite-behind-again",
+    "console draconix:dragon tp 9 5",
+    "until (bite 4)", "shot 05-bite-beside",
+    "until attack bite 5 of", "hold w+mouse3 0.3",
+    "until (bite 5)", "shot 05b-bite-rolled",
+    "console draconix:dragon tp 0 -25",
+    "console draconix:dragon only flame",
+    "until hit flame on", "shot 06-flame",
+    "console draconix:dragon tp 0 -30",
+    "shot 07-flame-far", "shot 08-flame-far",
+    "console draconix:dragon only leap",
+    "until landing spot marked", "shot 09-leap-mark",
+    "until slam of", "shot 10-leap-slam", "shot 11-leap-after",
+    "console draconix:dragon only bite",
+    "until (bite 6)", "shot 12-bite-far-from-home",
+    "console draconix:dragon hurt 20",
+    "until (test hurt hit",
+    "console draconix:dragon tp 0 -60",
+    "until engaged -> returning", "shot 13-returning",
+    "until returning -> lying_down", "shot 14-lying-down",
+    "until (refilled)", "shot 15-asleep",
+]
+log_expect = { latest = ["sound db_roar.wav", "sound db_lunge.wav", "sound db_chomp.wav", "sound db_inhale.wav", "sound db_flame.wav", "sound db_jump.wav", "sound smash1.wav", "(bite hit 1)", "hit flame on", "landing spot marked for 0.3 s", "(x10, hp multiplier", "within 11.0 blocks", "rolled through it", "engaged -> returning", "returning -> lying_down", "lying_down -> sleeping", "(refilled)"] }
+log_reject = { latest = ["FAULTED", "NOT LOADED", "not refilled"] }
+# The script has no check on a log line, so its last wait is a time limit: the whole sequence takes about 110 s.
+script = """
+log ds5: draconix stage 5
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log ds5: A
+wait 170
+log ds5: B
+expect cube::World::getBlock hooks == 0
+"""

@@ -16,7 +16,9 @@
 
 | Offset | Name | Type | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|
+| 0x18 | `cells` | [`cube::RegionCell[4096]`](cube_RegionCell.md) | verified | [worldgen-cells-0720](../probes.md#worldgen-cells-0720), [worldgen-cells-server-0720](../probes.md#worldgen-cells-server-0720) | one map cell per zone, index (zone_x % 64) * 64 + zone_y % 64, 0x10 bytes each (ends at zones, 0x10018). region_generate writes it; generateZone copies the cell's 16 bytes to cube::Zone + 0x78 and tests its kind for generateDungeon |
 | 0x10018 | `zones` | [`cube::Zone*[4096]`](cube_Zone.md) | verified | [world-block-client](../probes.md#world-block-client), [world-block-server](../probes.md#world-block-server) | the loaded zones by zone x and y within the region, index (x % 64) * 64 + y % 64, null where none. A zone enters its slot only when it is fully built; the slot is cleared under cube::World.lock before the zone is deleted |
+| 0x14018 | `records` | [`cube::MissionData[64]`](cube_MissionData.md) | verified | [worldgen-ground-0720](../probes.md#worldgen-ground-0720), [worldgen-site-0720](../probes.md#worldgen-site-0720) | the region's 8 by 8 scenery records, index (zone_x / 8 % 8) * 8 + zone_y / 8 % 8 (one record per 8 by 8 zones). place_category_id at +0x18 is the site kind: 1 settlement and 5 ruins get generateHouse, 3 forest, 10 portal, 14 castle (the zone's own tile_kind 3 or 5 is what starts a dungeon) |
 
 ## Methods
 

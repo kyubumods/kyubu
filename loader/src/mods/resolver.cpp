@@ -59,6 +59,16 @@ Resolution resolve_mods(const std::vector<Candidate>& cands, const std::function
         for (auto& m : r.mods) if (m.id == id && (m.status == ResolveStatus::Load || m.status == ResolveStatus::SkippedSide)) return &m;
         return nullptr;
     };
+    // replaced ids: two copies of one mod would hook the same sites, so the newer name stands down until the old one is removed
+    for (auto& m : r.mods) {
+        if (m.status != ResolveStatus::Load) continue;
+        for (auto& old : m.manifest->replaces)
+            if (live(old)) {
+                m.status = ResolveStatus::Failed;
+                m.reason = m.id + " replaces " + old + ", which is also installed: remove " + old + " from mods\\";
+                break;
+            }
+    }
     // incompatibilities (declared by the mod that refuses to load)
     for (auto& m : r.mods) {
         if (m.status != ResolveStatus::Load) continue;

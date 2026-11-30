@@ -1,4 +1,4 @@
--- draw_record_proto, client side (task 2.1 of add-ability-animation, probe anim-draw-record). draw_creature (0x4129C0) is a
+-- draw_record_proto, client side (probe anim-draw-record). draw_creature (0x4129C0) is a
 -- __thiscall with ten stack arguments (`ret 0x28`); `this` is a draw record that lives inside the creature, at
 -- Creature + 0x1498: +0 the creature, +4 the mode time, +8 the mode id. The hooks only read. At the entry
 -- it reads the record and the creature's own mode (Creature+0x68, a byte) and mode time (Creature+0x6C); after it, the record's
@@ -31,7 +31,7 @@ local MAX_LINES = 300
 local function note(rec, caller, a)
   local creature = rd32(rec)
   if not creature or creature == 0 then
-    -- a record with no creature (task 2.2: a preview widget's record may be its own): log each caller once
+    -- a record with no creature (a preview widget's record may be its own): log each caller once
     local nkey = ("%08X/norecord"):format(caller)
     if not seen[nkey] then
       seen[nkey] = true
@@ -103,7 +103,7 @@ local ret_id, rerr = kyubu.hook_mid(0x423E16, function(ctx)
 end)
 kyubu.info(("draw_record: mid hook at 0x423E16 (ret 0x28) %s"):format(ret_id and "installed" or ("FAILED: " .. tostring(rerr))))
 
--- Task 2.2: `draw_record_proto:aura 1` writes 0.5 to the player's float at Creature + 0x1190 (the factor render tests against 0
+--: `draw_record_proto:aura 1` writes 0.5 to the player's float at Creature + 0x1190 (the factor render tests against 0
 -- before it draws a creature), `draw_record_proto:aura 0` restores 0. Above 0 render is read to defer the draw to its later pass.
 local AURA = 0x1190
 kyubu.command("draw_record_proto:aura", "draw_record_proto:aura <0|1>: set the player's float at Creature+0x1190 to 0.5 or 0", function(args, print)

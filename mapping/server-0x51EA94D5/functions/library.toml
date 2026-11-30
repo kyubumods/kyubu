@@ -1418,3 +1418,60 @@ subsystem = "library"
 status = "verified"
 evidence = ["library:sqlite3", "manual:named from SQLite 3.7.15.2 source anchors", "correlated:server-0x51D2CE9B:yy_reduce"]
 source = "survey"
+
+[[function]]
+name = "ZoneObjectVector::push_back"
+address = 0x4D6670
+convention = "thiscall"
+prototype = "void __thiscall ZoneObjectVector::push_back(std::vector* v, const cube::ZoneObject* value)"
+subsystem = "library"
+status = "verified"
+evidence = ["library:stl", "correlated:cube-0x51EA955E:ZoneObjectVector::push_back", "manual:0x188-byte elements; 9 calls on Zone+0xC in generateDungeon", "probe:worldgen-site-server-0720"]
+source = "kyubu"
+notes = "std::vector<cube::ZoneObject>::push_back as the compiler folded it: ECX is the vector (cube::Zone + 0xC), the stack argument the address of the 0x188-byte object to copy, ret 4. The copy includes the inventory"
+
+[[function]]
+name = "PlantList::push_back"
+address = 0x528450
+convention = "thiscall"
+prototype = "void __thiscall PlantList::push_back(std::list* l, const cube::Plant* value)"
+subsystem = "library"
+status = "verified"
+evidence = ["library:stl", "correlated:cube-0x51EA955E:PlantList::push_back", "manual:size limit 0x38E38E2; 10 calls on Zone+4 in generateDungeon", "probe:worldgen-site-server-0720"]
+source = "kyubu"
+notes = "std::list<cube::Plant>::push_back as the compiler folded it: ECX is the list (cube::Zone + 4), the stack argument the address of the 0x40-byte plant to copy into a new 0x48-byte node, ret 4"
+
+[[function]]
+name = "IntVector::push_back"
+address = 0x4F2BE0
+convention = "thiscall"
+prototype = "void __thiscall IntVector::push_back(std::vector<int>* v, const int* value)"
+subsystem = "library"
+status = "verified"
+evidence = ["library:stl", "correlated:cube-0x51EA955E:IntVector::push_back", "manual:value by pointer, 4-byte elements, ret 4; 6 calls on Zone+0x18", "probe:worldgen-site-server-0720"]
+source = "kyubu"
+notes = "std::vector<int>::push_back as the compiler folded it, also used for pointer vectors: the generators append a cube::Spawn* to cube::Zone.spawns with it"
+
+# The behaviour lists of creature_spawn's recipe (add-dragon-boss 6.1, M7): the twins of Cube.exe's.
+
+[[function]]
+name = "std::list::push_back"
+address = 0x4D6620
+convention = "thiscall"
+prototype = "void __thiscall std::list::push_back(std::list<void*>* list, void** value)"
+subsystem = "library"
+status = "verified"
+evidence = ["library:stl", "correlated:cube-0x51EA955E:std::list::push_back", "manual:same instructions as Cube.exe 0x4860B0, size limit 0x15555554", "probe:server-creature-build-0720"]
+source = "kyubu"
+notes = "std::list<T*>::push_back as the compiler folded it: ECX is the list, the stack argument the address of the pointer to append, ret 4. The creature build at 0x536067, 0x5360A9, 0x536125 appends a sequence's children (SequentialBehavior + 4) with it"
+
+[[function]]
+name = "WaypointVector::push_back"
+address = 0x4E1420
+convention = "thiscall"
+prototype = "void __thiscall WaypointVector::push_back(std::vector<void*>* v, const cube::LongVector3* value)"
+subsystem = "library"
+status = "candidate"
+evidence = ["library:stl", "correlated:cube-0x51EA955E:WaypointVector::push_back", "manual:sole match of Cube.exe's first 48 bytes; called after WalkPath's ctor"]
+source = "kyubu"
+notes = "std::vector<cube::LongVector3>::push_back as the compiler folded it: ECX is the vector (begin, end, cap), the stack argument the address of the element, ret 4. The region generators call it right after cube::WalkPathBehavior's constructor (0x4F04EE)"

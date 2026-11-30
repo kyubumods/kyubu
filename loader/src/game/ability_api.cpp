@@ -1,5 +1,5 @@
-// The game API for abilities: reading a creature's ability and its cooldowns, starting and ending a mod ability (openspec
-// add-ability-api; docs/abilities.md).
+// The game API for abilities: reading a creature's ability and its cooldowns, starting and ending a mod ability
+// (docs/abilities.md).
 #include <cstddef>
 #include <cstring>
 
@@ -7,6 +7,7 @@
 #include "ability_rank_bind.h"
 #include "ability_step.h"
 #include "call.h"
+#include "creature_flags.h"
 #include "cubeworld/functions.h"
 #include "game.h"
 #include "handles.h"
@@ -101,6 +102,8 @@ KyubuResult KYUBU_CALL k_ability_start(KyubuModHandle self, KyubuCreature c, uin
     if (!g.need(Prim::ability_state) || !slot_or_refuse(g)) return g.result();
     cube_Creature* cr = g.creature(c);
     if (!cr || !g.owns(cr)) return g.result();
+    if (creature_flags_of(cr->id) & KY_CREATURE_DISARMED)
+        return g.refuse(KY_E_REFUSED, "the creature is disarmed (KY_CREATURE_DISARMED): no ability starts");
     std::string name;
     Registries::get().name_of("kyubu:abilities", number, &name);
     // The checks of a press of key 4, in the order that names the reason; the game's own functions come last, so that what

@@ -26,10 +26,10 @@ observed = "0 in single-player"
 host = "Cube.exe"
 setup = "new-world"
 seconds = 600
-mods = ["mods-dev/teleport", "mods-gameplay/level_rework"]
+mods = ["mods-dev/teleport", "mods-gameplay/ascent"]
 input = [
     "until tp: start",
-    "console config level_rework dev_commands true",
+    "console config ascent dev_commands true",
     "console teleport:tp dungeons 61",
     "console teleport:tp dungeon 61",
     "wait 50", "shot 01-hover",
@@ -37,7 +37,7 @@ input = [
     "console teleport:tp land",
     "wait 60", "shot 02-landed",
     "console teleport:tp",
-    "console level_rework:levels creatures",
+    "console ascent:levels creatures",
     "until tp: done",
 ]
 script = """

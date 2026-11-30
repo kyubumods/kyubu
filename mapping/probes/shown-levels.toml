@@ -27,20 +27,20 @@ observed = "0 in single-player"
 host = "Cube.exe"
 setup = "new-world"
 seconds = 2000
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = [
     "until sl: start",
-    "console config level_rework dev_commands true",
-    "wait 20", "console level_rework:levels creatures", "hold w 15", "hold d 2",
-    "wait 20", "console level_rework:levels creatures", "hold w 15", "hold a 2",
-    "wait 20", "console level_rework:levels creatures", "hold w 15", "hold d 2",
-    "wait 20", "console level_rework:levels creatures", "hold w 15", "hold a 2",
-    "wait 20", "console level_rework:levels creatures", "hold w 15", "hold d 2",
+    "console config ascent dev_commands true",
+    "wait 20", "console ascent:levels creatures", "hold w 15", "hold d 2",
+    "wait 20", "console ascent:levels creatures", "hold w 15", "hold a 2",
+    "wait 20", "console ascent:levels creatures", "hold w 15", "hold d 2",
+    "wait 20", "console ascent:levels creatures", "hold w 15", "hold a 2",
+    "wait 20", "console ascent:levels creatures", "hold w 15", "hold d 2",
     "wait 20", "shot 01-walk",
     "until sl: done",
 ]
 script = """
-log shown levels of level_rework (task 5.4 of add-level-rework)
+log shown levels of ascent (task 5.4 of add-level-rework)
 wait world
 wait 20
 inspect player [@0x7691C8]

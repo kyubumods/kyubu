@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ability icons in the game's own style (change add-skills-unleashed, design D9, spec ability-icons).
+"""Ability icons in the game's own style (spec ability-icons).
 
     icon_check.py check  <icon.png>...                 exit 1 when an icon is outside the style envelope
     icon_check.py build  <icon.grid>... [--out DIR]    a text grid -> a 14 x 14 RGBA PNG (default DIR: the mod's assets/icons)

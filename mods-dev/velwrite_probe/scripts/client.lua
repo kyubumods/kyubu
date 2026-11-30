@@ -1,4 +1,4 @@
--- velwrite_probe, client side (add-skills-unleashed, probe ability-walk-speed).
+-- velwrite_probe, client side (probe ability-walk-speed).
 -- The walk velocity (Creature + 0x34, + 0x38) peaks 0.72 times lower in mode 112 (a mod ability's mode) than on foot, with the
 -- same acceleration. What earlier runs found:
 --   runs 7 to 11: no float or dword store to [reg + 0x34] or [reg + 0x24] (709 sites) writes the player's velocity during the walk;
@@ -13,7 +13,7 @@
 --   foot and 0.696 in mode 112; in mode 112 the step also passes 0x61923E, the lock-on block. While bit 4 of data.flags is set
 --   (lock-on, 4 in mode 112), it compares the facing (Creature + 0x160) with the velocity; when they point apart it multiplies
 --   the cap by 0.5 * cos + 1 (0x6192AF to 0x6192CF): 0.5 walking straight away from the facing.
---   run 16: with that factor made 1.0 in mode 112 nothing changed (7.06): the site was never reached, the walk does not point
+--   run 16: with that factor made 1.0 in mode 112 nothing changed: the site was never reached, the walk does not point
 --   away from the facing in this replay.
 --   run 17: the cap is lengthSq-compared (178.5 > 144 on foot: the cap 12 binds); in phase B it is 6 (bit 0x40 clear), at times
 --   3 (x0.5 at 0x6191C5 for the timer at Creature + 0x134). The bit is the player's "full speed": after the input each frame,

@@ -603,9 +603,9 @@ rises towards 1 without reaching it.
 
 ## Level rework sites
 
-Sites that the `level_rework` mod uses or watches (change `add-level-rework`, design D2, D2a and D3; tasks 3.x, 4.x and 8.x). All
+Sites that the `ascent` mod uses or watches (change `add-level-rework`, design D2, D2a and D3; tasks 3.x, 4.x and 8.x). All
 are `candidate` unless noted, and each `Server.exe` entry says it is the twin of the `Cube.exe` one. Addresses are
-`Cube.exe`, then `Server.exe`. The mod's formulas and tables are in the `level_rework` repository.
+`Cube.exe`, then `Server.exe`. The mod's formulas and tables are in the `ascent` repository.
 
 - **Strength level terms.** Each site is the instruction after a `cvtdq2ps` of the level (Creature+0x190), where a register
   holds the level as a float. A mid hook writes `old_float(N)` there, and the function goes on as vanilla (the register is XMM2,
@@ -888,7 +888,10 @@ Read on 2026-10-11 (static, from `cube::World::hitCreature` and `cube::World::up
   Which spell or event each is, and what each type looks like, is not read yet (task 2.3 of the change; the replay
   `particle-types` draws every type).
 - **What a mod can do.** `particle_spawn` of the game API queues a record and the World step's detour pushes it with
-  the game's own push after the step ran ([primitives.md](primitives.md), Particles).
+  the game's own push after the step ran ([primitives.md](primitives.md), Particles). Since 1.6 it also writes a life,
+  block collision and motion into the live particles after each step ([primitives.md](primitives.md), Particle steering;
+  probe [ambient-calls-client-0720](../probes/ambient-calls-client-0720.toml)): `cube::GameController.particles`,
+  `cube::Particle`.
 
 ## Design note: hook points for a new ability id
 
@@ -967,3 +970,12 @@ What this means for the later tasks (decisions to write in 2.4):
 2. Hits: the server already applies the hits its clients send (`receivedHitSite`), so today a client's damage is trusted.
    D2 needs the ability's hits computed on the server and the client's own hits from the mod dropped.
 3. The skill tree needs no server work; the rank is already in the creature data.
+
+## World difficulties (ascent)
+
+Where the `ascent` mod applies a world's difficulty (change `add-ascent-rebalance`; probe `ascent-difficulty-0720`). Addresses are `Cube.exe`, then `Server.exe`.
+
+- Creature max health: the result of `cube::Creature::maxHp` (0x444DB0, 0x40FDA0), scaled unless `hostile_type` is 0 (player) or 5 (pet).
+- Damage: every damaging hit goes through `cube::World::hitCreature`; armour is subtracted there, so the final damage is scaled at `cube::World::hitListSite` (0x598679, 0x4D1699).
+- Stun: `cube::Hit.stun_duration`, shortened on entry to `cube::World::applyHit` when a player's hit lands on a creature.
+- Dodge roll: `hitCreature` does not test it. Five places of `cube::World::update` compare the target's roll time with 0 and skip or record a dodge: 0x60F1D8 / 0x534F98 (death blast), 0x614417 / 0x53A1D7 (melee sweep), 0x6162CA / 0x53C08A (second sweep), 0x621945 / 0x547705 and 0x622885 / 0x548645 (projectiles). The mod's symbols are `ascent:roll_check_*`.

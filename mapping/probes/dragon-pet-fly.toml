@@ -1,0 +1,109 @@
+# Task 7.6 of add-dragon-pet (D16): the ridden Dragon pet flies. Space takes off and climbs, W flies forward, A goes to the side, S does not move it backwards, and an empty bar makes it glide
+# down and land; R in the air lands first and then gets off. Native replay (fast_replay.sh) with mods-dev/auto_enter; `ninja draconix emtweaks auto_enter` in toolchains/kyubu-mingw-c first.
+# `dragon fly log <label>` logs the blocks moved since the last log along and across the camera; `dragon fly stamina <v>` runs the bar down.
+id = "dragon-pet-fly"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld at level 60 with one point of Pet Riding and a level 50 black Dragon pet, and the riding mode is written",
+    "Space held: the dragon takes off and climbs",
+    "W held: it flies forward; A held: it moves to the side; S held twice: the second interval shows no backward move",
+    "the bar is set near 0 and W held: it glides; Space held in the glide does not climb; it reaches the ground and lands",
+    "the bar is set to 0.5, Space takes off again, R in the air: it goes down, lands, and the rider gets off",
+]
+observations = [
+    "run 4 (2026-11-23) passed (evidence/dragon-pet-fly-2026-11-23/run4). Space took off from the ground; W flew 44.5 blocks in the 3 s hold and its ease; A moved 24.8 blocks to the left; with S held, the second 3.2 s moved 0.00 along the camera, 0.00 across, 0.00 up (no backward move, a level hover)",
+    "the bar: 1.000 to 0.900 in the 3 s climb (twice the rate), 0.850 after 3 s forward, 0.816 after 2 s to the side, unchanged through 6.5 s of hover. Set to 0.01 with W held: `out of stamina: the dragon glides`, clip glide, bar 0.000. Space held 2 s in the glide: 46.9 blocks forward and 9.5 down in 3.25 s (14.4 and 2.9 blocks a second), no climb",
+    "the glide reached the ground and landed, clip land for 2.33 s, no hp lost (20000). Bar at 0.5, Space took off again. R in the air: it went down, landed, played land, and the rider got off when the clip ended (2.33 s after the landing)",
+    "runs 2 and 3 found two bugs: a vertical velocity written at gravityStartSite is lost to the flag's own save at that site (the dragon rose at 9.4 blocks a second for the whole of run 2), so it is written at the World step; the speed left from the flight cut the land clip after 10 ms (run 3), so a movement key cuts it instead. Run 1 stopped before the Direct3D device was created, in no code of this task; run 2 started normally with the same build",
+    "not probed: a stun in the air, water, a dead pet in the air, eating in the air, the chat box's focus, more Pet Riding points than 1, another client watching, Server.exe",
+]
+
+[[confirms]]
+entry = "cube::World::gravityStartSite"
+observed = "a horizontal velocity written here is the one flown, past the game's speed cap: 14.4 blocks a second in the glide, and the height follows the velocity written at the World step"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until pride: ready",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 101 50 0 1",
+    "console pet_build_proto:ride skill 1",
+    "until black pet body on dragon pet",
+    "console pet_build_proto:state s1",
+    "until pbp: s1 done",
+    "wheel down 12",
+    "console pet_build_proto:ride on lvl50",
+    "until ride lvl50: on",
+    "until its owner rides it",
+    "until the player rides the Dragon pet",
+    "console draconix:dragon fly log start",
+    "until fly log start:",
+    "hold space 3",
+    "until the dragon takes off: flight 1",
+    "console draconix:dragon fly log climbed",
+    "until fly log climbed:",
+    "shot 01-climbed",
+    "hold w 3",
+    "console draconix:dragon fly log forward",
+    "until fly log forward:",
+    "shot 02-forward",
+    "hold a 2",
+    "console draconix:dragon fly log side",
+    "until fly log side:",
+    "hold s 2",
+    "console draconix:dragon fly log back-settle",
+    "until fly log back-settle:",
+    "hold s 2",
+    "console draconix:dragon fly log back",
+    "until fly log back:",
+    "console draconix:dragon fly stamina 0.01",
+    "until fly stamina set to 0.010",
+    "hold w 1",
+    "until out of stamina: the dragon falls",
+    "shot 03-glide",
+    "console draconix:dragon fly log glide-start",
+    "until fly log glide-start:",
+    "hold space 2",
+    "console draconix:dragon fly log glide-space",
+    "until fly log glide-space:",
+    "until the dragon lands: flight 1",
+    "until flight clip land",
+    "console draconix:dragon fly log landed",
+    "until fly log landed:",
+    "shot 04-landed",
+    "console draconix:dragon fly stamina 0.5",
+    "until fly stamina set to 0.500",
+    "hold space 1",
+    "until the dragon takes off: flight 2",
+    "key r",
+    "until R in the air",
+    "until the dragon lands: flight 2",
+    "until the rider gets off",
+    "until its owner got off",
+    "console pet_build_proto:ride log off",
+    "until ride off:",
+    "console pet_build_proto:owner 77",
+    "until pride: done",
+]
+log_expect = { latest = ["ridden flight hook (gravityStartSite) -> 0", "the dragon takes off: flight 1", "out of stamina: the dragon falls", "the dragon lands: flight 1", "the dragon takes off: flight 2", "R in the air", "the dragon lands: flight 2", "the rider gets off -> 0", "its owner got off", "flight clip climb", "flight clip glide", "flight clip land"] }
+log_reject = { latest = ["FAULTED", "cannot be made", "item_define"] }
+script = """
+log pride: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+log pride: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: done
+wait 2
+"""

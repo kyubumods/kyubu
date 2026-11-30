@@ -11,6 +11,7 @@
 #include "loader.h"
 #include "log.h"
 #include "modconfig.h"
+#include "worldopts.h"
 #include "modmanager.h"
 #include "overlay.h"
 #include "runtime.h"
@@ -273,7 +274,10 @@ void register_builtin_commands() {
             for (auto& m : ModManager::get().all()) {
                 if (!m->config) continue;
                 ++n;
-                print(fmt("  %-20s %2u option(s)  %s", m->id.c_str(), (unsigned)m->config->decls.size(), m->config->display.c_str()));
+                const ModConfig& c = *m->config;
+                const unsigned own = (unsigned)c.held(), of_world = (unsigned)(c.decls.size() - c.held());
+                print(fmt("  %-20s %2u option(s)  %s", m->id.c_str(), own + of_world, own ? c.display.c_str() : "(in each world's folder)") +
+                      (own && of_world ? fmt("  (%u of them in each world's folder)", of_world) : std::string()));
             }
             if (!n) print("no mod declares options");
         } else if (w[0] == "reload" && w.size() == 2) {
@@ -285,8 +289,9 @@ void register_builtin_commands() {
             std::lock_guard<std::recursive_mutex> g(c.mu);
             print(m->id + ": " + c.display + (c.file_broken ? " (not valid TOML: every option uses its default)" : ""));
             for (auto& d : c.decls)
-                print(fmt("  %s = %s  (default %s, from the %s)", d.key.c_str(), format_value(c.values[d.key]).c_str(),
-                          format_value(d.def).c_str(), c.from_file[d.key] ? "file" : "default"));
+                print(d.world ? world_option_line(m, d)
+                              : fmt("  %s = %s  (default %s, from the %s)", d.key.c_str(), format_value(c.values[d.key]).c_str(),
+                                    format_value(d.def).c_str(), c.from_file[d.key] ? "file" : "default"));
         } else if (w.size() >= 3) {
             Mod* m = with_options(w[0]);
             if (!m) return;
@@ -296,6 +301,14 @@ void register_builtin_commands() {
             if (value.size() >= 2 && value.front() == '"' && value.back() == '"') value = value.substr(1, value.size() - 2);
             std::string err;
             if (config_set_text(m, w[1], value, &err) != KY_OK) { print(err); return; }
+            if (const OptionDecl* d = m->config->decl(w[1]); d && d->world) {
+                const auto stored = world_option_stored(m, *d);
+                OptValue now;
+                config_get(m, w[1], std::nullopt, &now, nullptr);
+                print(m->id + ": " + w[1] + " = " + (stored ? format_value(*stored) : value) +
+                      " stored for this world; it applies at the next load (now " + format_value(now) + ")");
+                return;
+            }
             OptValue v;
             config_get(m, w[1], std::nullopt, &v, nullptr);
             print(m->id + ": " + w[1] + " = " + format_value(v) + " (saved to " + m->config->display + ")");

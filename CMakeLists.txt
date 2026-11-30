@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(kyubu VERSION 1.0.2 LANGUAGES C CXX)
+project(kyubu VERSION 1.1.0 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR "Kyubu must be built for 32-bit x86 (the game is 32-bit). Use -A Win32 with MSVC or cmake/mingw-i686.cmake.")
@@ -32,7 +32,7 @@ target_include_directories(minhook PUBLIC ${TP}/minhook/include PRIVATE ${TP}/mi
 add_library(miniz STATIC ${TP}/miniz/miniz.c)
 target_include_directories(miniz PUBLIC ${TP}/miniz)
 
-# Monocypher: Ed25519 verification of the mod catalog (add-mod-manager D12). Signing is in tools/kcat.
+# Monocypher: Ed25519 verification of the mod catalog. Signing is in tools/kcat.
 add_library(monocypher STATIC ${TP}/monocypher/monocypher.c ${TP}/monocypher/monocypher-ed25519.c)
 target_include_directories(monocypher PUBLIC ${TP}/monocypher)
 
@@ -48,6 +48,7 @@ add_subdirectory(loader)
 add_subdirectory(tools/kanim)
 add_subdirectory(tools/animator)
 add_subdirectory(tools/voxedit)
+add_subdirectory(tools/structures)
 add_subdirectory(mods-dev)
 if(KYUBU_BUILD_TESTS)
   enable_testing()

@@ -32,7 +32,7 @@ subsystem = "saves"
 status = "candidate"
 evidence = ["string:\"Save\\world_\"", "xref:cube::Database::setBuffer", "correlated:cube-0x51D2CE9C:delete_world_saves"]
 source = "kyubu"
-notes = "deletes Save/world_<name>.db and Save/map_<name>.db with DeleteFileA, drops the world from the list, rewrites the list in worlds.db"
+notes = "deletes Save/world_<name>.db and Save/map_<name>.db with DeleteFileA, drops the world from the list, rewrites the list in worlds.db. Game bug: the rewrite loop (0x481F45) passes selected_world, not the index, as world_list_save's key (Ascent patches it)"
 
 # The character save (Save/characters.db) and the zone save format (read statically on 2026-09-30; the blob
 # layout was checked byte for byte against a real save, see the saves atlas page).
@@ -44,7 +44,7 @@ convention = "thiscall"
 prototype = "void __thiscall save_character(cube::GameController* this, int32_t slot, cube::Creature* player)"
 subsystem = "saves"
 status = "verified"
-evidence = ["xref:cube::Database::setBuffer", "manual:writes characters.db (GameController+0x1001010) under the slot", "correlated:cube-0x51D2CE9C:save_character"]
+evidence = ["xref:cube::Database::setBuffer", "manual:writes characters.db (GameController+0x1001010) under the slot", "correlated:cube-0x51D2CE9C:save_character", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "stores the player's position in the world's entry of the position map, copies the player into a temporary creature under the World's lock, serializes, compresses and stores it under the decimal slot number. The 60 s autosave runs it on a worker thread: a Lua detour froze the game (saves atlas)"
 
@@ -98,7 +98,7 @@ convention = "thiscall"
 prototype = "void __thiscall load_character(cube::GameController* this, int32_t slot, cube::Creature* creature)"
 subsystem = "saves"
 status = "verified"
-evidence = ["xref:cube::Database::getBuffer", "manual:reads a characters.db slot, decompresses it, deserializes it", "manual:ret 8; three callers, read in 7.1", "correlated:cube-0x51D2CE9C:load_character"]
+evidence = ["xref:cube::Database::getBuffer", "manual:reads a characters.db slot, decompresses it, deserializes it", "manual:ret 8; three callers, read in 7.1", "correlated:cube-0x51D2CE9C:load_character", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "reads characters.db under the world lock, decompresses and fills the creature through character_deserialize. No row: returns, creature untouched. Also fills the list creatures; the player is the one equal to the controller +0x8006D8. Callers: constructor, onMouseUp, select click"
 
@@ -127,8 +127,9 @@ name = "create_character"
 address = 0x4821A0
 convention = "fastcall"
 subsystem = "saves"
-status = "candidate"
-evidence = ["xref:save_character", "string:\"edit\"", "correlated:cube-0x51D2CE9C:create_character"]
+prototype = "void __fastcall create_character(cube::GameController* this)"
+status = "verified"
+evidence = ["xref:save_character", "string:\"edit\"", "correlated:cube-0x51D2CE9C:create_character", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "builds a cube::Creature for the new character (name from the edit field), stores it with save_character and rewrites num in characters.db; every character blob is therefore written by character_serialize"
 
@@ -151,7 +152,7 @@ subsystem = "saves"
 status = "guess"
 evidence = ["xref:cube::Database::setBuffer", "manual:writes worlds.db (GameController+0x1001018)", "correlated:cube-0x51D2CE9C:world_list_save"]
 source = "kyubu"
-notes = "only its database was read; probably writes num and the world list"
+notes = "ret 0xC: (key index, WorldInfo*, bool lock). Writes that one world to worlds.db under the index; for the loaded world (name and seed) it first retakes the preview and explored area. num is written by the callers"
 
 [[function]]
 name = "create_world"
@@ -162,6 +163,17 @@ status = "guess"
 evidence = ["xref:world_list_save", "string:\"edit\"", "correlated:cube-0x51D2CE9C:create_world", "manual:placed in 07-20 by aligned instructions; the code nearby changed"]
 source = "kyubu"
 notes = "builds a cube::WorldInfo from the edit fields, calls world_list_save and writes worlds.db; only skimmed"
+
+[[function]]
+name = "cube::GameController::worldCreatedSite"
+address = 0x482925
+convention = "cdecl"
+kind = "site"
+subsystem = "saves"
+status = "verified"
+evidence = ["probe:ascent-world-menu-0720", "manual:no relative call or jump in its first 5 bytes"]
+source = "kyubu"
+notes = "in create_world (the Create World button's handler), after the new world is in GameController.worlds and written to worlds.db, before change_world and updateWorldList: edi is the controller, selected_world the new world. The loader emits lifecycle.world_created here"
 
 # The per-world position map and the character list (read statically in task 7.1 of add-level-rework, 2026-10-04).
 
@@ -182,8 +194,8 @@ address = 0x483E70
 convention = "thiscall"
 prototype = "void __thiscall character_select_click(cube::GameController* this)"
 subsystem = "saves"
-status = "candidate"
-evidence = ["manual:ret, no stack arguments; registered as a callback at 0x4656A6", "manual:calls load_character(selected slot, player)", "correlated:cube-0x51D2CE9C:character_select_click", "manual:placed in 07-20 by aligned instructions; the code nearby changed"]
+status = "verified"
+evidence = ["manual:ret, no stack arguments; registered as a callback at 0x4656A6", "manual:calls load_character(selected slot, player)", "correlated:cube-0x51D2CE9C:character_select_click", "manual:placed in 07-20 by aligned instructions; the code nearby changed", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "the click on SELECT/CREATE in the character list. With a valid slot (+0x800A0C) it loads the slot into the player (+0x8006D0), unchecked; else it blanks the player. A hook that returns without calling it leaves the list on screen"
 

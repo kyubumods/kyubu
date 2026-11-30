@@ -1447,3 +1447,25 @@ status = "verified"
 evidence = ["library:stl", "manual:lower-bound walk, insert, returns node+0x14, ret 4", "correlated:cube-0x51D2CE9C:IntMap::operator[]"]
 source = "kyubu"
 notes = "std::map<int, 4-byte value>::operator[] as the compiler folded it: ECX is the map (head, size), the stack argument the address of the key, the result the address of the value (node+0x14). A missing key gets a node with value 0. The HUD uses it on the icon map"
+
+[[function]]
+name = "ZoneObjectVector::push_back"
+address = 0x5A0E00
+convention = "thiscall"
+prototype = "void __thiscall ZoneObjectVector::push_back(std::vector* v, const cube::ZoneObject* value)"
+subsystem = "library"
+status = "verified"
+evidence = ["library:stl", "manual:0x188-byte elements; 27 calls on Zone+0xC in generateHouse", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "std::vector<cube::ZoneObject>::push_back as the compiler folded it: ECX is the vector (cube::Zone + 0xC), the stack argument the address of the 0x188-byte object to copy, ret 4. The copy includes the inventory"
+
+[[function]]
+name = "PlantList::push_back"
+address = 0x4862E0
+convention = "thiscall"
+prototype = "void __thiscall PlantList::push_back(std::list* l, const cube::Plant* value)"
+subsystem = "library"
+status = "verified"
+evidence = ["library:stl", "manual:size limit 0x38E38E2 (0x48-byte nodes); 10 calls on Zone+4", "probe:worldgen-lists-0720"]
+source = "kyubu"
+notes = "std::list<cube::Plant>::push_back as the compiler folded it: ECX is the list (cube::Zone + 4), the stack argument the address of the 0x40-byte plant to copy into a new 0x48-byte node, ret 4"

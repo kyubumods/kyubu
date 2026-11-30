@@ -1,4 +1,4 @@
--- taunt_proto, client side (task 7.2 of add-skills-unleashed). One mod for the four probes of the Guardian's taunt:
+-- taunt_proto, client side. One mod for the four probes of the Guardian's taunt:
 --   taunt-target        every World step the taunted creature's threat map (Creature+0x13A4) gets a large value for the taunter,
 --                       so cube::Creature::topThreat() and the combat AI pick the taunter at any distance.
 --   hit-damage-scale    a mid hook at cube::World::hitDamageSite (0x59483E): ESI the victim, EBX the cube::Hit; a hit of a taunted

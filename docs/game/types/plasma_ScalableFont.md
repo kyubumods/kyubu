@@ -3,15 +3,28 @@
 
 [Game reference](../README.md) › [ui](../ui.md) › `plasma::ScalableFont`
 
-- **Kind:** class (RTTI)
-- **Status:** verified (source: RTTI)
+- **Kind:** class
+- **Status:** verified (source: kyubu)
+- **Builds:** Cube.exe only
+- **C:** `plasma_ScalableFont` in `cubeworld/types.h`
+- **Lua:** `cubeworld.cast("plasma_ScalableFont", address)`
+- **Evidence:** `xref:plasma::ScalableFont::drawText`, `probe:ui-calls-0720`
+- **Confirmed by:** [ui-calls-0720](../probes.md#ui-calls-0720)
+
+a loaded font of the interface; plasma::FontEngine::getFont keeps one per name and loads it on the first call
+
+## Fields
+
+| Offset | Name | Type | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|
+| 0xE0 | `base_size` | `float` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | the size the glyph advances are in: measureText gives widths at this size, and drawText scales by its size over this |
 
 ## Methods
 
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `plasma::ScalableFont::drawText` | `void __thiscall plasma::ScalableFont::drawText(void* this, const std::wstring* text, float x, float y, float size, float outline, float spacing, float line_gap, float wrap_width, const float* fill, const float* outline_colour, const float* vector_colour, int32_t flags, bool snap)` | 0x65AFD0 | — | 0x65BC70 | — | candidate | [mod-text](../probes.md#mod-text), [start-menu-row](../probes.md#start-menu-row), [start-menu-symbols](../probes.md#start-menu-symbols) | args (const std::wstring* text, x, y, size, outline, spacing, line_gap, wrap_width as floats, then fill, outline and vector-only RGBA float[4] pointers, flags, bool snap); callee pops (ret 0x34). Flags: 1 centre on x, 2 right-align, 0x10 wrap. See the ui atlas page |
-| `plasma::ScalableFont::measureText` | `void __thiscall plasma::ScalableFont::measureText(void* this, const std::wstring* text, float* out_min, float* out_max, uint32_t align_flags, int32_t start, bool whole_line)` | 0x65C8E0 | — | 0x65D530 | — | candidate | [mod-text](../probes.md#mod-text) | lays the text out as drawText does and writes its bounds as two float[2]. With align_flags 0, start -1 and whole_line true, out_max.x is the pen advance of the longest line in font units; drawText scales by size / font+0xE0. Not virtual. |
+| `plasma::ScalableFont::drawText` | `void __thiscall plasma::ScalableFont::drawText(void* this, const std::wstring* text, float x, float y, float size, float outline, float spacing, float line_gap, float wrap_width, const float* fill, const float* outline_colour, const float* vector_colour, int32_t flags, bool snap)` | 0x65AFD0 | — | 0x65BC70 | — | Cube.exe candidate, Cube.exe verified | [bossbar-text](../probes.md#bossbar-text), [mod-text](../probes.md#mod-text), [start-menu-row](../probes.md#start-menu-row), [start-menu-symbols](../probes.md#start-menu-symbols), [ui-calls-0720](../probes.md#ui-calls-0720), [world-card-draw-0720](../probes.md#world-card-draw-0720) | args (const std::wstring* text, x, y, size, outline, spacing, line_gap, wrap_width as floats, then fill, outline and vector-only RGBA float[4] pointers, flags, bool snap); callee pops (ret 0x34). Flags: 1 centre on x, 2 right-align, 0x10 wrap. See the ui atlas page |
+| `plasma::ScalableFont::measureText` | `void __thiscall plasma::ScalableFont::measureText(void* this, const std::wstring* text, float* out_min, float* out_max, uint32_t align_flags, int32_t start, bool whole_line)` | 0x65C8E0 | — | 0x65D530 | — | Cube.exe candidate, Cube.exe verified | [mod-text](../probes.md#mod-text), [ui-calls-0720](../probes.md#ui-calls-0720) | lays the text out as drawText does and writes its bounds as two float[2]. With align_flags 0, start -1 and whole_line true, out_max.x is the pen advance of the longest line in font units; drawText scales by size / font+0xE0. Not virtual. |
 
 ## RTTI
 

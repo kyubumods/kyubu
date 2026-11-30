@@ -1,4 +1,4 @@
--- prop_proto, server side (task 8.2d of add-skills-unleashed, probe world-model-draw).
+-- prop_proto, server side (probe world-model-draw).
 -- A creature is the cheapest "model drawn at a point of the mod's choice": the game draws a creature's weapon slots whatever its
 -- body parts are, and a part whose model id is -1 draws nothing. So: spawn a still creature, write -1 on its eight appearance
 -- model ids (Creature+0x8C..0x9A, int16) and a bow on its right weapon slot (equipment 7, +0xAA8), and move it each tick.

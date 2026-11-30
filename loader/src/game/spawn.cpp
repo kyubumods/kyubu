@@ -1,4 +1,4 @@
-// The spawn primitive: building a creature with the game's own recipe (openspec add-entity-spawner, design D3;
+// The spawn primitive: building a creature with the game's own recipe (
 // mapping/atlas/primitives.md, Spawn, steps 1 to 7, and Behavior, step 8).
 #include <algorithm>
 #include <cmath>
@@ -19,10 +19,24 @@ namespace kyubu::game {
 
 namespace {
 
-static_assert(sizeof(KyubuSpawn) == 64 && offsetof(KyubuSpawn, level) == 12 && offsetof(KyubuSpawn, pos) == 16 &&
+static_assert(offsetof(KyubuSpawn, level) == 12 && offsetof(KyubuSpawn, pos) == 16 &&
                   offsetof(KyubuSpawn, body_yaw) == 40 && offsetof(KyubuSpawn, path_count) == 44 &&
                   offsetof(KyubuSpawn, owner) == 48 && offsetof(KyubuSpawn, path) == 56,
               "KyubuSpawn's layout is part of the ABI");
+// 1.5 appends quest at 60, in what was the 1.1 struct's tail padding (sizeof 64), and quest_zone at 64.
+static_assert(offsetof(KyubuSpawn, quest) == 60 && offsetof(KyubuSpawn, quest_zone) == 64 && sizeof(KyubuSpawn) == 72,
+              "KyubuSpawn's 1.5 fields follow the 1.1 ones");
+
+// What a 1.1 caller passes (sizeof 64 then); the 1.5 quest fields are read only when `size` covers them both (72), so the old
+// padding a 1.1 caller left unset is never read as a quest.
+constexpr uint32_t kSpawnMinSize = 64;
+constexpr uint32_t kSpawnQuestSize = offsetof(KyubuSpawn, quest_zone) + 2 * sizeof(int32_t);
+// The spawn index a quest target's home gets: no zone has that many spawns, so the game finds no spawn and no gate of it (it deletes a
+// creature whose spawn index is in range when the day advances, and closes the gate linked to it when it dies).
+constexpr int32_t kNoSpawnIndex = 0x7FFFFFFF;
+constexpr int32_t kZonesPerAxis = 1024 * 64;
+
+uint32_t quest_of(const KyubuSpawn& s) { return s.size >= kSpawnQuestSize ? s.quest : KY_SPAWN_QUEST_NONE; }
 
 // The ids of creatures built inside a World step whose insert waits for the after_step safe point. The id rule
 // counts them, so two spawns in one step get different ids.
@@ -181,7 +195,7 @@ void insert(cw_creature_map_slot_fn slot, cube_World* w, int64_t id, cube_Creatu
 
 // Why a spawn request is refused, naming the field; empty when every field is in range.
 std::string invalid_field(const KyubuSpawn& s) {
-    if (s.size < sizeof(KyubuSpawn)) return fmt("size is %u, below %u (sizeof(KyubuSpawn))", s.size, (unsigned)sizeof(KyubuSpawn));
+    if (s.size < kSpawnMinSize) return fmt("size is %u, below %u (the KyubuSpawn of 1.1)", s.size, (unsigned)kSpawnMinSize);
     if (!enum_value_name("cube::EntityType", s.entity_type))
         return fmt("entity_type is %u, not a value of cube::EntityType (game_enum lists them)", s.entity_type);
     if (s.hostile_type == 0) return "hostile_type is 0 (a player); a spawn takes another cube::HostileType value";
@@ -202,6 +216,11 @@ std::string invalid_field(const KyubuSpawn& s) {
     if (s.reserved != 0) return fmt("reserved is %u, must be 0", (unsigned)s.reserved);
     if (s.level < 1) return fmt("level is %d, must be 1 or more", s.level);
     if (!std::isfinite(s.body_yaw)) return "body_yaw is not a finite number";
+    const uint32_t q = quest_of(s);
+    if (q > KY_SPAWN_QUEST_DUNGEON) return fmt("quest is %u; this loader knows KY_SPAWN_QUEST_NONE (0) and KY_SPAWN_QUEST_DUNGEON (1)", q);
+    if (q == KY_SPAWN_QUEST_DUNGEON &&
+        (s.quest_zone[0] < 0 || s.quest_zone[1] < 0 || s.quest_zone[0] >= kZonesPerAxis || s.quest_zone[1] >= kZonesPerAxis))
+        return fmt("quest_zone is %d %d, outside the world's zones (0 to %d)", s.quest_zone[0], s.quest_zone[1], kZonesPerAxis - 1);
     return "";
 }
 
@@ -223,6 +242,8 @@ KyubuResult KYUBU_CALL k_creature_spawn(KyubuModHandle self, const KyubuSpawn* s
     if (kind != KY_SPAWN_STILL && !g.need(Prim::behavior)) return g.result();
     if (kind == KY_SPAWN_COMPANION && !g.need(Prim::behavior_companion)) return g.result();
     if (kind == KY_SPAWN_GUARD && !g.need(Prim::behavior_path)) return g.result();
+    const bool quest = quest_of(*spawn) == KY_SPAWN_QUEST_DUNGEON;
+    if (quest && !g.need(Prim::spawn_quest)) return g.result();
     const Recipe r;
     if (!r.complete()) return g.refuse(KY_E_INTERNAL, "a function of the spawn recipe did not resolve");
     const BehaviorRecipe b;
@@ -256,6 +277,12 @@ KyubuResult KYUBU_CALL k_creature_spawn(KyubuModHandle self, const KyubuSpawn* s
     // the game's pet (0x60D1D3) and summon (0x61423D) paths store their owner's id in the creature as well as in the
     // behaviour, and the combat step reads it: a pet (hostile type 5) with an owner takes its owner's victims as targets
     if (kind == KY_SPAWN_COMPANION) d.parent_owner = (uint64_t)args.owner_id;
+    if (quest) {   // as the game's zone spawn step makes a dungeon's guard (0x610185), but with no spawn of a zone behind it
+        d.start_chunk.x = spawn->quest_zone[0];
+        d.start_chunk.y = spawn->quest_zone[1];
+        d.start_chunk.z = kNoSpawnIndex;
+        c->dungeon_mission_target = 1;
+    }
     d.hp = r.max_hp(c, nullptr);                                          // 5. hp from max hp
     r.look(&d.entity_type, &d.appearance, nullptr);                       // 6. the look (style NULL: a random variation)
     if (kind != KY_SPAWN_STILL) give_behavior(r, b, c, kind, args);       // 8. the behaviour, before the insert

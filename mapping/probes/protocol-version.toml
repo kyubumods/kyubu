@@ -43,7 +43,7 @@ host = "Cube.exe"
 setup = "menu"
 server = "local"
 seconds = 420
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 mods_on = ["Cube.exe"]
 input = [
     "until 3.6: refused", "shot 01-refused",

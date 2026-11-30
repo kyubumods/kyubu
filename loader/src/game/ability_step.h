@@ -1,4 +1,4 @@
-// The step runner and the ends of a mod ability (openspec add-ability-api, design D6): a mid hook at
+// The step runner and the ends of a mod ability: a mid hook at
 // cube::World::abilityDispatchSite runs the ability of every creature whose mode is a registered number, and a pass after
 // each World step ends the activations.
 #pragma once
@@ -12,7 +12,7 @@ namespace kyubu::game {
 enum class EndReason : int32_t { None = -1, Done = 0, Cancelled = 1, Stunned = 2, Died = 3, Interrupted = 4, Gone = 5 };
 const char* end_reason_name(EndReason r);   // "done", "cancelled", "stunned", "died", "interrupted", "gone"; "none" for None
 
-// What the after-step pass knows about an activation (design D6, "Ending").
+// What the after-step pass knows about an activation.
 struct EndFacts {
     bool gone = false;           // the creature was destroyed, or the world was left
     uint32_t mode = 0;           // the creature's current_mode now
@@ -40,7 +40,7 @@ float mp_after_cost(float mp, float cost);
 // What one creature at the dispatch site is: the first step of an activation, another step of it, or a new activation
 // replacing the one that was running (another number, or the mode time went back). `Hold` is a step of the running activation
 // whose mode time went back by at most `step_back_ms` (0: never): a watched creature's time is corrected by each server update
-// (openspec add-skills-unleashed-multiplayer B2), so the step goes on at the time it had, with dt 0.
+//, so the step goes on at the time it had, with dt 0.
 enum class StepKind { Start, Continue, Replace, Hold };
 StepKind classify_step(bool has_record, uint32_t record_number, uint32_t record_last_elapsed, uint32_t mode, uint32_t elapsed_ms,
                        uint32_t step_back_ms = 0);
@@ -73,9 +73,9 @@ EndDecision decide_watch_end(const EndFacts& f);
 // The game's own guard in front of every mode block: a client that has joined a server runs only its own player's
 // modes, a server or single-player World also runs every monster's. The step runner (and so ability_start) serves only these.
 bool ability_runs_here(const cube_World* w, const cube_Creature* c);
-// On Server.exe the guard lets every creature through: a remote player's mod mode is run by the server (D2).
+// On Server.exe the guard lets every creature through: a remote player's mod mode is run by the server.
 
-// The bystander path (openspec add-skills-unleashed-multiplayer, D5 (a)): on a joined Cube.exe, any creature but the local player
+// The bystander path: on a joined Cube.exe, any creature but the local player
 // whose mode is a mod number is watched: its ability's watch callbacks run (presentation only), when it defined any. Never on
 // Server.exe or in single-player.
 bool ability_watch_here(const cube_World* w, const cube_Creature* c);
@@ -86,7 +86,7 @@ uint32_t ability_watch_rank(const cube_Creature* c, uint32_t number);
 // maximum; on Cube.exe the local player's stored rank, and 1 for any other creature.
 uint32_t ability_rank_for(const cube_World* w, const cube_Creature* c, uint32_t number);
 
-// Server.exe's check of a remote player's start (openspec add-skills-unleashed-multiplayer, N1 and T3 to T5): the game has none,
+// Server.exe's check of a remote player's start (N1 and T3 to T5): the game has none,
 // and the mode, mp and ranks are what the client sent. Checked in this order: the rank (0 refuses), the server's own cooldown
 // for that player, then the mp. The mp is the higher of the value sent with the start and the one the server held before the
 // start (`before_mp`, when `before_known`): the client sends its player every 20 ms from another thread, so the first update

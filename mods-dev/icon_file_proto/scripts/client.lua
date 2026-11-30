@@ -1,4 +1,4 @@
--- icon_file_proto (task 8.3 of add-ability-api): one ability on the warrior's slot 4 with its own icon. icon_file names a PNG of the
+-- icon_file_proto: one ability on the warrior's slot 4 with its own icon. icon_file names a PNG of the
 -- mod's assets/icons/ folder (data3.db); icon is the vanilla fallback when the file cannot be loaded.
 kyubu.on("lifecycle.register", function()
   local ok, err = kyubu.ability.define("icon_file_proto:burst", {
@@ -13,7 +13,7 @@ kyubu.on("lifecycle.register", function()
   kyubu.info("icon_file_proto: define: " .. (ok and "ok" or tostring(err)))
 end)
 
--- Task 8.3 investigation (probe ability-icon-compare): why is the icon loaded by Kyubu softer than the game's own? Once, 25 s after the
+-- Investigation (probe ability-icon-compare): why is the icon loaded by Kyubu softer than the game's own? Once, 25 s after the
 -- bar has number 112, dump the icon object of ability 54 (smash, loaded by the game's constructor) and of 112 (loaded by Kyubu), then
 -- every pointer in each object (one level) as hex, to compare the two in the log.
 local ffi = require("ffi")

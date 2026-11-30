@@ -1,4 +1,4 @@
-// The pose provider (design D4). The detour runs once per drawn creature, several hundred times a second: a vanilla mode of another
+// The pose provider. The detour runs once per drawn creature, several hundred times a second: a vanilla mode of another
 // creature pays two compares, no lock, no log. Reading the clip set takes no lock: a draw that may wear a clip (the local player, or a mod
 // mode) takes a Hold on it, two atomic operations. A mod mode also takes the Registries mutex (name_of) and the binding's (bound_clip);
 // a preview draw takes the preview's mutex. The join site's mid hook runs in every draw too: a draw with no tracks pays one pointer compare.

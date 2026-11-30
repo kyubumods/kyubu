@@ -1,6 +1,6 @@
-// The animation editor's calls: animation_define_from_text, animation_preview, animation_preview_clear (openspec
-// add-ability-animation), and the binding ability_animation_bind; docs/game-api.md. They hold no game memory: the clip registry and the preview clock live in
-// Animations, and the pose provider (4.2, 5.1) reads them at the draw. So there is no GameCall and no primitive of the call's own; the
+// The animation editor's calls: animation_define_from_text, animation_preview, animation_preview_clear,
+// and the binding ability_animation_bind; docs/game-api.md. They hold no game memory: the clip registry and the preview clock live in
+// Animations, and the pose provider reads them at the draw. So there is no GameCall and no primitive of the call's own; the
 // binding only asks `animation_pose` whether the provider's entries are verified.
 #include <cmath>
 #include <cstring>

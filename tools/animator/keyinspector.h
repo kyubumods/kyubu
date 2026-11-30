@@ -1,4 +1,4 @@
-// The Animator's key inspector and curve view (openspec add-ability-animation, task 6.6): the edits behind the numeric entry, the
+// The Animator's key inspector and curve view: the edits behind the numeric entry, the
 // ease picker, Reset and Mirror L/R, and the samples the curve view draws. Pure: no windows.h, no ImGui, no game. app.cpp calls it
 // and draws what it returns; tests/unit/test_animator_inspector.cpp runs it without a window.
 //

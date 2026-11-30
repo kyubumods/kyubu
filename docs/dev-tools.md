@@ -376,6 +376,10 @@ A set of `[[pillars]]` is `count` rock pillars that come up round the frame's or
 
 The game has no pillar of its own: a mod would draw them as voxel models (as EMTweaks draws its pulse (in the `emtweaks` repository) and chains (in the `emtweaks` repository)), with these numbers. Errors use the codes above (`duplicate_node`, `too_many_nodes` for more than 16 tables, `missing_field` for a missing `at`, `count` or `radius`, or no `[particles]` table).
 
+#### Flakes
+
+A `[[flakes]]` table (16 at most) draws EMTweaks' flakes (in the `emtweaks` repository) by the mod's own code, started at each clip marker named `at`. It needs the `[particles]` table for `block`. Its keys are `name`, `parent`, `steps`, `at` as an effect's, and the fields of `EmFlakesDef`: `extent` (three half sizes, blocks), `count` (default 12, at most 128), `colors` (1 to 8 of `[r, g, b]`, 0 to 1), `voxel` (the def's `voxel_size`), `cells` (`[least, most]` voxels in a piece), `speed`, `speed_random`, `lift`, `gravity`, `drag`, `life`, `spin`, `seed` (default 1). A number left out takes EMTweaks' default and below 0 means none, as there. `ground` (default true) lands them at z 0. Only the place of the frame is used.
+
 #### Sounds
 
 A `[[sound]]` table (32 at most) plays a `.wav` file when the playback passes the clip's markers of one name, as a mod plays a sound from an ability's step (`sound.play` in `skills_unleashed`, or the game's `play_sound`). A sound has no place and no frame, so it needs no node and no `[particles]` table.
@@ -432,6 +436,67 @@ It opens either:
 - **View:** right drag turns, middle drag (or Shift + right drag) moves, the wheel zooms; Alt + left drag turns too. **Front**, **Back**, **Left**, **Right**, **Top**, **Frame all**, and on a rig **Frame piece** (F).
 
 The pure code (`tools/voxedit/voxel.h`: grid, picking, tool cells, strokes, growth, chunk meshes; `doc.h`: pieces, mirror across pieces, undo) is tested by `tests/unit/test_voxedit.cpp`. The view meshes each model in 16-cell chunks and makes again only the chunks an edit touched, so a model of 60,000 voxels edits without a pause.
+
+## kyubu-structures, the structure preview
+
+`kyubu-structures` shows what a `.structure.toml` generates, without the game: the layout of any seed in 3D, laid by the loader's own structure library (`loader/src/structgen`), so what it shows is what the game builds. Build it with `ninja kyubu-structures`; the program is `tools/structures/kyubu-structures.exe` in the build folder.
+
+```
+kyubu-structures [file.structure.toml] [--models <folder>] [--seed N] [--ground flat|slope|hills]
+kyubu-structures <file> --check <n> [--seed N] [--ground ...]
+kyubu-structures <file> --shot <png> [--seed N] [--ground ...] [--piece <name>] [--slice Z] [--cut x0,y0,z0,x1,y1,z1]
+                 [--tags] [--names] [--no-terrain] [--no-carves] [--yaw D] [--pitch D] [--size WxH] [--models <folder>]
+kyubu-structures <file> --terrain <captures folder|flat|slope|hills> [--mod <dll> | --no-mod] [--report] [--compare]
+                 [--shot <png> [--walk x,y,yaw,pitch] [--raw] [--no-plants] [--changed] [--instance n] [--area x0,y0,x1,y1]]
+kyubu-structures --version
+```
+
+The file formats are in the headers: the structure file in [structure.h](../loader/src/structgen/structure.h), a piece (`<name>.cub` and `<name>.piece.toml`) in [piece.h](../loader/src/structgen/piece.h), the grower's rules in [grow.h](../loader/src/structgen/grow.h), the terrain rules in [terrain.h](../loader/src/structgen/terrain.h).
+
+### The window
+
+- **Seed.** The seed is the world seed, the instance anchored at column (0, 0): the same seed always gives the same layout, as the game will for that world seed and anchor. **Next seed** (N), **Previous** (Shift+N), **Regenerate** (R); type a seed and press Enter.
+- **Terrain stand-in:** flat, slope (one block up every 3 columns towards +x) or hills, with the structure's terrain rule applied (surface, buried, fixed). The ground is drawn translucent; the carves (air boxes, orange outlines) and foundations (solid fills, brown) of the rule are drawn too. The stand-ins are the tool's own; the game uses its terrain height.
+- **Layout:** valid, invalid or failed (a failed layout is not built in the game), the attempts used, counts of pieces per tag, of connectors (matched, capped, open), of props and fills, and the bounding box; each problem of an invalid layout, in red.
+- **View:** connectors (green matched, grey closed by a cap, red open) as outlines of their cells with an arrow out of the piece; props as stand-in boxes coloured by what they become (orange object, yellow light, red spawn, blue none) with their kind as a label, or as models (below); piece names; **colour by tag** (T), a colour per first tag with a legend; the **slice** (PgUp, PgDn, or the slider) hides every cell above a height, so rooms open from above; the **cut box** hides the cells inside a box (it starts as the quarter towards +x +y).
+- **Placed** (right): the placed pieces in order, with depth, turn and position; a click, here or on a piece in the view, outlines it in yellow; F frames it (or everything when none is chosen).
+- **Grower's log:** each attempt, each piece placed, joined or capped and why, and the problems of a retried attempt.
+- **Piece set:** the structure's pieces with size, weight and tags; **Edit** opens the piece view.
+- **Reload:** every half second the tool looks at the structure file and the `.cub` and `.piece.toml` files of its piece folders; when one changed it loads again and keeps the seed, the camera and the view. A file that does not load replaces the view with the file and the reason until it is fixed. Save a piece in [kyubu-voxedit](#kyubu-voxedit-the-model-editor) and the view follows.
+- **File > Save picture** writes the view as the offline picture (below) at the view's size. Started from a console, the tool prints a line for each file opened or reloaded and each load error.
+- **View:** right drag turns, middle drag (or Shift + right drag) moves, the wheel zooms; Alt + left drag turns too. **View** menu: Top, Front, Back, Right, Left, Corner, Frame all.
+
+### The piece view
+
+One piece alone, its connectors labelled; the selected one yellow, the others cyan.
+
+- **Add on click:** a click on a wall face puts a connector of the chosen kind there, facing out of that face, **across** by **up** cells (for a top or bottom face: along x by along y), moved in so it fits. A connector must lie on the piece's outer layer on its side, so a face inside the piece is refused.
+- A click on a connector selects it. Its name, kind, facing (a new facing moves it to that side of the piece and keeps its size across the face), position and size can be changed; the arrow keys move it across its face; Delete removes it.
+- **Save** (Ctrl+S) writes the sidecar: every line is kept but the `[[connector]]` tables, which are written again at the end (comments inside a connector table are lost). The new sidecar is loaded with the piece's model and the structure's kinds and marker table first, and is not written when it would not load; the reason is shown, and also while editing. The first save keeps the old file as `<name>.piece.toml.bak`. **Revert** drops the edits; Esc goes back to the layout.
+
+### Batch check and pictures
+
+`--check <n>` generates the layouts of seeds N to N + n - 1 (default from 1) on a stand-in, with the calls the loader makes, and validates each. It prints the failed and invalid layouts, the problems by kind (overlaps, unreachable pieces, missing required pieces, open connectors, pieces over their `max`), the pieces per layout, the attempts, the largest bounding box and its seed, and the first ten problems with their seeds. The last line is `ok` or `BAD <bad> of <n>`. Exit code 0 when every layout is valid, 1 when one is not, 2 for a usage or load error. ctest runs it on the fixtures (`structures_check_good`, `structures_check_bad`).
+
+`--shot <png>` saves a picture of one seed's layout (or with `--piece`, of one piece) without a window, drawn by a small software rasteriser from the same meshes as the view: `--slice`, `--cut`, `--tags`, `--names`, `--no-terrain` and `--no-carves` set the view, `--yaw` and `--pitch` the camera (35 and 35), `--size` the picture (1280x800). The header line names the structure, the seed, the stand-in, the rule and whether the layout is valid.
+
+`--models <folder>` draws props as voxel models: every `.cub` under the folder, by file name. A prop takes the model named by its `model` parameter, else its `object` parameter, else its kind, scaled so its width is the prop's, standing on the prop's floor and turned to its facing. The game's models are game files: keep such a folder outside the repository.
+
+The pure code (`tools/structures/scene.h`: stand-ins, stamping, meshes, connector states, picking; `check.h`; `pieceedit.h`: sidecar writing, file stamps) is tested by `tests/unit/test_structures_tool.cpp`.
+
+### Real terrain and the mod's own code
+
+`--terrain` (in the window: **real terrain** at the top of the left panel) builds the structure on terrain the game made, with the mod's own code, as the loader would (openspec `add-den-terrain-preview`):
+
+- **The ground** is a folder of zone captures (`<seed>_<x>_<y>.kzone`), written by the loader's dev option `[dev] zone_capture` ([install.md](install.md)): each zone as the game generated it, before any mod structure, with its blocks, plants, terrain heights and site. The structures' instances are found in it by their placement rules and the captures' world seed, as in the game. `flat`, `slope` or `hills` instead make up zones from the stand-ins round one instance at column (0, 0). Captures are game data: keep them outside the repository (`check_public_files.py` refuses `*.kzone`).
+- **The mod** is the mod's DLL beside the structure (`<mod>/bin/<mod>.dll` for a file in `<mod>/assets/structures/`) or `--mod <dll>`, loaded into the tool and started on the server side with a preview API: every call refuses but the log, events, buffers, `structure_register` and the `structure_builder_*` calls, and the `worldgen` block, fill, ground height and site calls on the zone being built. So the layout is the mod's generator's, and its `structure.built` handler runs on each zone the instance touches, one zone at a time, as in the game. `--no-mod` lays it with the grower and runs nothing. The mod runs in the tool's process: a fault in it ends the tool.
+- **The look** is shape and colours: each block in its own colour with flat face tones, water blue, plants as small boxes in their colour, red when one floats or is buried. **Shaped** off (`--raw`) shows the zones as the game made them; **tint changed blocks** (`--changed`) tints what the building changed magenta; the slice works as above.
+- **Walk** (W, or the button): a player's eye 2.6 blocks over the ground under the view's centre. W, A, S, D move (Shift faster), right drag looks, a step up of more than a block or a wall stops the walker, so it walks into a tunnel rather than onto the hill over it. Esc stops. `--shot <png> --walk x,y,yaw,pitch` takes the same view without a window (yaw 0 looks towards -y, pitch positive looks down).
+- **The view** is one instance at a time: its layout's columns and 48 round them (the first one; pick another in **Instances**, or `--instance n`; `--area` for any columns).
+- **The report** (right panel, **Terrain**; `--report`): the world, the mod, each instance (anchor, attempts, pieces, fills, the zones built and those it reaches that were not captured, the blocks changed and the plants floating or buried in its view, and how many the building made so), the anchors not built because their ground is not captured, the plants out of place on the raw zones, a digest of the built zones, the calls the mod made that the preview refused, and the mod's log.
+- **`--compare`** checks the build against the game's: with `[dev] zone_capture` the loader also writes `<seed>_<x>_<y>.built.kzone` after the structures and their `structure.built` handlers, and `--compare` counts the blocks that differ in the zones built both here and in the game (exit 1 when any do).
+
+Its pure code (`capworld.h`: the captured world, building zone by zone, plants, meshes) is tested by `tests/unit/test_structures_capworld.cpp`; the mod host is `modhost.h`.
 
 ## anim_capture, the Animator's game side
 

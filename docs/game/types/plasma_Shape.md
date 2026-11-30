@@ -3,8 +3,21 @@
 
 [Game reference](../README.md) › [ui](../ui.md) › `plasma::Shape`
 
-- **Kind:** class (RTTI)
-- **Status:** verified (source: RTTI)
+- **Kind:** class
+- **Status:** verified (source: kyubu)
+- **Builds:** Cube.exe only
+- **C:** `plasma_Shape` in `cubeworld/types.h`
+- **Lua:** `cubeworld.cast("plasma_Shape", address)`
+- **Evidence:** `rtti:plasma::Shape`, `probe:ui-calls-0720`
+- **Confirmed by:** [ui-calls-0720](../probes.md#ui-calls-0720)
+
+the base of a node's shapes; vtable slot 1 is attributesChanged(1), slot 12 stretchPositions(origin, size, target origin, target size, from matrix, to matrix)
+
+## Fields
+
+| Offset | Name | Type | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|
+| 0x48 | `type` | `int32_t` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | 2 a mesh (plasma::SmoothMeshShape), 3 a text (plasma::TextShape) |
 
 ## Methods
 

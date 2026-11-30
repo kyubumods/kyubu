@@ -167,11 +167,53 @@ The step's sites (add-skills-unleashed-multiplayer 10.2 and 10.3, designs D11 an
   while a client joined and walked, `this` the World and the zones around the player as arguments. Its only caller,
   0x5493D0, has the zone loader's shape (it calls 0x4D75F0, Cube.exe 0x5A31B0) but is smaller than zone_loader_step
   (no `Sleep`, no `operator new`); not named yet.
-- In multiplayer the server generates and saves the world; whether the client also generates zones itself (from the
-  seed) or only receives them is open. In single-player the client does both.
+- In multiplayer the server generates and saves the world, and a joined client generates zones itself from the seed
+  (task 2.6 of add-structure-generation, probes `worldgen-site-server-0720` and `worldgen-dungeon-join-0720`): the
+  client reached `cube::World::zoneGeneratedSite` once per zone it built (27 and 28 zones, one thread each), and a
+  dungeon zone (tile kind 3) read at the client's site had the lists the server had for the same zone (51 objects,
+  1,392 plants, 85 spawns), the server calling `generateDungeon` once for it. Spawns on the client are its own
+  generation, not the server's. In single-player the client does both.
 - The block walk (`cube::World::getBlock()` and the three getters) and the World step's sites (`cube::World::worldStepSite`,
   `cube::World::moveStepSite`, `cube::World::aiTickSite`) are the same code at the same frame offsets in both exes. Where a
   joined client has a zone, its blocks equal the server's (probe world-block-client).
+
+## World generation
+
+Task 2.7 of add-structure-generation. Addresses are Cube.exe `cube-0x51EA955E` (Server.exe `server-0x51EA94D5` in
+brackets); all verified by the probes named in the notes of that change (`worldgen-site-0720`, `worldgen-load-0720`,
+`worldgen-save-*`, `worldgen-dungeon-join-0720` and their server twins).
+
+**Order of steps in `cube::World::generateZone()`** 0x5E4850 [0x518630], on a zone thread, once per new zone:
+
+1. The terrain: `cube::Zone::Zone()` fills the blocks from the pure `cube::World::terrainHeight()` 0x5C5E20 [0x4F9B70];
+   the column top is floor(terrainHeight) + 2 (`ground_z` is not the surface). `terrainHeight` with a null zone equals
+   the value with the zone, so it works before a zone exists.
+2. Sites: the zone's own `tile_kind` (3 dungeon, 5 palace) starts `generateDungeon` 0x5CC510 [0x500300]; the scenery
+   record of the region (`cube::Region.records` 0x14018, one per 8 x 8 zones; kinds 1 settlement, 5 ruins) starts
+   `generateHouse` 0x5AF170 [0x4E28E0]. Both place through `cube::World::placeSprite` 0x5F0CE0 [0x524540] (doors come from
+   its marker colours) and `cube::World::setBlock` 0x44E7A0 [0x41FF00].
+   The zone's cell comes from `cube::Region.cells` (+0x18, `cube::RegionCell[4096]`, 0x10 each: kind, style, seed +4,
+   level +8, rarity +0xC; index (x % 64) * 64 + y % 64), which `region_generate` 0x5DA280 [0x50E080] fills: 16 dungeon
+   cells per region in the probes. generateZone copies its 16 bytes to `cube::Zone` +0x78 (`tile_kind`, `tile_style`,
+   `tile_seed`, `level`, `power_base`), then tests the kind at `cube::World::dungeonCellSite` 0x5E84A2 [0x51C282]:
+   kind 3 calls generateDungeon with the style and large 0, kind 5 with variant 3 and large 1 (its only two callers).
+   A generateDungeon hook that returns for large 0 leaves the zone with terrain only (probe `worldgen-cells-skip-0720`).
+3. **The site** `cube::World::zoneGeneratedSite` 0x5EDD69 [0x521B49]: ESI = World, EDI = Zone; after the last generator
+   call, before the saved state. Use the Zone pointer here, on the zone thread (a pointer kept for later went stale).
+4. `cube::Serializer::loadZone` 0x44CDB0 [0x41EE20], called at 0x5EDE46 [0x521C26] only for a zone with saved state
+   (arguments: Zone, World on the stack; ECX is a temporary Serializer). Saved state is applied after the site, so a
+   player's changes win over a block stamped at the site.
+5. `cube::World::computeLight` 0x59A0E0 [0x4D1A70] (sunlight), 0x5EDE84 [0x521C69]; and `refreshZonePopulation`
+   0x5D9460 [0x50D260], which deletes spawns pushed at the site and rebuilds them (an earlier site, or redoing the
+   id/look/gear loop, is needed for spawns).
+
+**The lists** (layouts in `mapping/types/world.toml`): objects `cube::ZoneObject` (0x188 each, type, position, facing,
+box size, state, linked_index = -1 in generated zones), plants `cube::Plant` (0x40; torches are plant type 54) and
+spawns `cube::Spawn` (guards and chests are spawns; vanilla makes no lever, gate or chest object). Pushed through the
+`ZoneObjectVector`, `PlantList` and `IntVector` push_back functions. Counts of a dungeon zone: 51 objects, 1,392 plants,
+85 spawns. `saveZone` 0x5A5050 [0x4D81B0] writes nothing unless zone+0x75 is set or zone+0x68 differs from zone+0x6C.
+
+**Client and server:** the same order in both exes; a joined client generates zones itself (see "Client and server").
 
 ## Hook points of interest
 
@@ -270,15 +312,15 @@ The client draws it as " +N" after the creature's name, and only when it is non-
 
 ## Level rework sites
 
-Sites of the area levels that the `level_rework` mod uses (change `add-level-rework`, tasks 5.1 and 5.2). The mod's levels are in
-the `level_rework` repository.
+Sites of the area levels that the `ascent` mod uses (change `add-level-rework`, tasks 5.1 and 5.2). The mod's levels are in
+the `ascent` repository.
 
 - `cube::World::regionAreaLevelSite` (0x5D9701, 0x50E841) is the 7-byte store of the area level into mission+0x24 in
   [region_generate](../../docs/game/world.md): EAX is the vanilla level and ESI the even counter. The mod writes
   `floor(1 + 99*(i/2)/31)` into EAX, so the areas climb from 1 to 100. The tile copies and the monsters read it later.
 - The "+N" roll compares the stored level with 5, 10, 15 and 19 (eight compares, four for a plain mission and four for a dungeon). The mod
   patches each immediate to 20, 32, 45 and 52, the mod levels where the vanilla thresholds fall, so the same share of areas get each "+N". The
-  compares are mod symbols (`level_rework:plus_cmp_*`), not mapping entries.
+  compares are mod symbols (`ascent:plus_cmp_*`), not mapping entries.
 - The table of levels by kind (creature_level_range, also on `Server.exe`) is converted at its source with `power(lo)` and
   `power(hi)`; see [creatures](creatures.md).
 - Probes: `region-area-levels` and `creature-level-range` for `Cube.exe`, `server-level-sites` for `Server.exe` (the twin of the area

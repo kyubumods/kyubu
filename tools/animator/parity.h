@@ -1,4 +1,4 @@
-// The Animator's parity check, the mimic gate of design D12 (openspec add-ability-animation, task 7.5): the capture's pose vectors are
+// The Animator's parity check, the mimic gate of: the capture's pose vectors are
 // solved with a rig, and each node's frame is compared with the part matrix the game left (docs/dev-tools.md, "Capture files"). The
 // report gives, for each node, the largest position error in voxels and the largest angle error in degrees, and a node outside the
 // tolerance is marked `approximate` in the rig file. Pure: no windows.h, no ImGui, no game. The program has none of the game's numbers:
@@ -60,7 +60,7 @@ CaptureLoad parse_capture(const std::string& json_text, const std::string& sourc
 // ---- the compare
 
 struct Tolerance {
-    double pos = 0.25;                            // voxels (accepted in task 1.3)
+    double pos = 0.25;                            // voxels
     double angle = 1.0;                           // degrees
 };
 

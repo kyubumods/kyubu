@@ -1,0 +1,97 @@
+# W3 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): a dragon's egg on Server.exe with two players at
+# the kill. The server rolls once for the one dragon; the egg it drops reaches both clients' Worlds (`dragon ground`, which reads the
+# zone's ground items on that client); the client picks it up with E, and then it is gone from the watcher's World too. The S twin
+# is server-dragon-egg-drop-0720; the pickup race is W3b.
+id = "watch-dragon-egg-drop-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto",
+    "both players 60 blocks north (the start is at a lake); `dragon egg 1`, `only bite`, `spawn red 1 wake 1`, the client next to it; `hurt 200`; both clients wait for the egg on their ground (`dragon ground`); the client stands on it and presses E; the watcher waits for none",
+]
+observations = [
+    "run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-egg-drop-0720-run1): one roll on the server for the one dragon (0.825 against 1.00), one egg dropped; the client's World held it 8.2 blocks off and the watcher's 9.8 (`dragon ground`, the zone's ground items, cube::Zone+0x30); the client took it with E (bags 0 -> 1) and both Worlds then held none; the watcher's bags were untouched (its shots face away from the egg)",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "2 calls: the client and the watcher"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+seconds = 480
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+# The E presses are a second apart: a press changes nothing to wait on until the item arrives in the bags.
+input = [
+    "until watch-dragon-egg-drop-0720: both in",
+    "until client draconix: player in the world",
+    "until watcher draconix: player in the world",
+    "console pet_build_proto:bags 1 64",
+    "until client bags: type 1 sub 64: -1 -> 0 stack(s)",
+    "console watcher pet_build_proto:bags 1 64",
+    "until watcher bags: type 1 sub 64: -1 -> 0 stack(s)",
+    "console draconix:dragon egg 1",
+    "until egg chance 1.00",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console watcher draconix:dragon tp 0 60",
+    "until watcher player moved by 0.0 60.0",
+    "console draconix:dragon only bite",
+    "until attacks: only",
+    "console draconix:dragon spawn red 1 wake 1",
+    "until client body on dragon",
+    "until watcher body on dragon",
+    "console draconix:dragon tp to 1",
+    "until client tp to 1.0 blocks",
+    "console watcher draconix:dragon tp to 8",
+    "until watcher tp to 8.0 blocks",
+    "until -> engaged",
+    "until attack bite 1 of -1 starts",
+    "console draconix:dragon hurt 200",
+    "until egg dropped: red",
+    "console draconix:dragon ground drop 1",
+    "until client ground drop: 1 dragon egg(s)",
+    "console watcher draconix:dragon ground drop 1",
+    "until watcher ground drop: 1 dragon egg(s)",
+    "shot watcher 01-the-watcher-sees-the-egg",
+    "console draconix:dragon tp to 0",
+    "until client tp to 0.0 blocks",
+    "hold e 0.3", "wait 1", "hold e 0.3", "wait 1", "hold e 0.3", "wait 1", "hold e 0.3", "wait 1", "hold e 0.3", "wait 1",
+    "until client bags: type 1 sub 64: 0 -> 1 stack(s)",
+    "console draconix:dragon ground taken 0",
+    "until client ground taken: 0 dragon egg(s)",
+    "console watcher draconix:dragon ground taken 0",
+    "until watcher ground taken: 0 dragon egg(s)",
+    "shot watcher 02-gone-for-the-watcher",
+]
+log_expect = { latest = [
+    "egg chance 1.00",
+    "an egg drops (red dragon)",
+    "egg dropped: red",
+], client = [
+    "egg item Red Dragon Egg defined",
+    "ground drop: 1 dragon egg(s)",
+    "bags: type 1 sub 64: 0 -> 1 stack(s), 1 item(s)",
+    "ground taken: 0 dragon egg(s)",
+], watcher = [
+    "egg item Red Dragon Egg defined",
+    "ground drop: 1 dragon egg(s)",
+    "ground taken: 0 dragon egg(s)",
+] }
+log_reject = { latest = ["ERROR", "not dropped", "world_drop is unavailable"], client = ["ERROR", "-> 0.0, stun", "ground drop: still", "ground taken: still"], watcher = ["ERROR", "ground drop: still", "ground taken: still", "bags: type 1 sub 64: 0 -> 1"] }
+script = """
+log watch-dragon-egg-drop-0720: W3 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 300 until calls @0x4257BC >= 2
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 2
+log watch-dragon-egg-drop-0720: both in
+"""

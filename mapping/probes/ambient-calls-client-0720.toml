@@ -1,0 +1,75 @@
+# The 1.6 sound, option, camera, time and particle members in single-player (openspec/release/api-calls.md, section 5). Replay it
+# with kyubu-mapping/tmp/fast_replay.sh ambient-calls-client-0720 <out> (the save of character Tester and world testworld).
+id = "ambient-calls-client-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "ambient_proto reads the camera and the options, plays its own wav, hit.wav, a missing name and two game sound ids",
+    "it sets the time to midnight, takes a picture, sets noon and starts one particle of each life and motion member",
+    "it reads the controller's live particles with FFI until the colliding one is 4 s old",
+]
+observations = [
+    "client-run6, 2026-11-29 (evidence/ambient-calls-2026-11-29), passed: 21 checks",
+    "the sound calls answered as expected; a headless run does not show that anything was heard",
+    "night.png: TIME 0:00 and a starry sky after world_time_set(0); the time was 8630 ms 90 steps later",
+    "for about 150 frames after entering a world the camera stays 100 blocks above the player, then it settles behind them",
+    "colliding particle: rests with vz 0 about 5 blocks below its start. Seeking: 4 blocks a second up, gone at the target",
+    "life 600: gone at 600 ms. scale_end: 0.258 at 1900 ms of 3999 from 0.4 to 0.1. drag 4: vx 4 to 0.17 in 807 ms. rise 2: vz 1.99 in 1 s",
+    "a plain effect keeps lifetime 4000 and no collision",
+]
+
+[[confirms]]
+entry = "cube::XAudio2Engine::loadSound"
+observed = "a handle for the mod's 22-byte name and for hit.wav, 0 for a missing name"
+
+[[confirms]]
+entry = "cube::GameController.audio"
+observed = "the engine at it loaded those names"
+
+[[confirms]]
+entry = "cube::GameController.sound_volume"
+observed = "1 with soundVolume 1 in options.cfg, 0 with 0"
+
+[[confirms]]
+entry = "cube::GameController.music_volume"
+observed = "2 with musicVolume 2 in options.cfg, 0 with 0"
+
+[[confirms]]
+entry = "cube::GameController.camera_position"
+observed = "5 blocks from the focus against camera_rotation; 100 blocks overhead while loading"
+
+[[confirms]]
+entry = "cube::GameController.camera_focus"
+observed = "the player on the ground plane, 1.58 blocks above its position"
+
+[[confirms]]
+entry = "cube::GameController.camera_rotation"
+observed = "the vector from it matches focus minus position at 90, 0, 180 and 120, 0, 130 (dot 1.00000)"
+
+[[confirms]]
+entry = "cube::GameController.particles"
+observed = "the effects' particles were found in it with their sizes"
+
+[[confirms]]
+entry = "cube::Particle"
+observed = "lifetime, block collision, velocity and size written in it took effect"
+
+[[confirms]]
+entry = "cube::World.time"
+observed = "a write of 0 shows as TIME 0:00 and the clock goes on from it"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/ambient_proto"]
+input = ["until amb: shot night", "shot night", "until amb: shot particles", "shot particles", "until amb: client done"]
+log_expect = { latest = ["amb: client done: 21 passed, 0 failed"] }
+log_reject = { latest = ["FAIL", "Lua error"] }
+script = """
+log ambient-calls-client-0720: script up
+wait world
+expect - hooks == 0
+"""

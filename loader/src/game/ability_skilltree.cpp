@@ -1,4 +1,4 @@
-// Learning the fourth ability in the skill tree (design D13).
+// Learning the fourth ability in the skill tree.
 #include "ability_skilltree.h"
 
 #include <algorithm>

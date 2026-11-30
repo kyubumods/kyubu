@@ -34,16 +34,16 @@ observed = "replaced in part by level_rework: only even counters 0 to 62 reached
 host = "Cube.exe"
 setup = "new-world"
 seconds = 700
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = [
     "until ra: A ready",
-    "console config level_rework dev_commands true",
-    "console level_rework:levels areas",
+    "console config ascent dev_commands true",
+    "console ascent:levels areas",
     "until ra: B ready",
-    "console level_rework:levels areas",
+    "console ascent:levels areas",
 ]
 script = """
-log region area levels of level_rework (task 5.2 of add-level-rework)
+log region area levels of ascent (task 5.2 of add-level-rework)
 wait world
 wait 40
 inspect player [@0x7691C8]

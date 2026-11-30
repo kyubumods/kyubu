@@ -1,0 +1,9 @@
+id = "worldgen_fast"
+name = "Faster world generation"
+version = "0.1.0"
+kyubu = "^1.1"
+sides = ["client"]
+description = "Development only (probe worldgen-fast-0720): generates each zone's 257 by 257 terrain heights on several cores at once, with the game's own height function, before the zone's terrain loop reads them. The zones come out exactly as in the base game. Options check that (verify, hash) and turn it off (enabled)."
+
+[native]
+common = "bin/worldgen_fast.dll"

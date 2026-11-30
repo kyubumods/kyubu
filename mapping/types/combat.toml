@@ -540,8 +540,8 @@ notes = "built by cube::World::hitCreature, applied by cube::World::applyHit; th
 offset = 0x0
 name = "entity_id"
 type = "uint64_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/packet.py"]
+status = "verified"
+evidence = ["cuwo:cuwo/packet.py", "probe:combat-events-client-0720"]
 source = "cuwo"
 notes = "the attacker's creature id (cuwo's name)"
 
@@ -558,8 +558,8 @@ notes = "the target's creature id: cube::World::applyHit looks it up first"
 offset = 0x10
 name = "damage"
 type = "float"
-status = "candidate"
-evidence = ["cuwo:cuwo/packet.py", "xref:cube::World::applyHit"]
+status = "verified"
+evidence = ["cuwo:cuwo/packet.py", "xref:cube::World::applyHit", "probe:combat-events-client-0720"]
 source = "cuwo"
 notes = "subtracted from the target's hp; negative heals"
 

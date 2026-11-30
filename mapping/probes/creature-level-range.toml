@@ -33,16 +33,16 @@ observed = "replaced by level_rework: 37 entity types showed their vanilla [lo, 
 host = "Cube.exe"
 setup = "new-world"
 seconds = 700
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = [
     "until lc: A ready",
-    "console config level_rework dev_commands true",
-    "console level_rework:levels creatures",
+    "console config ascent dev_commands true",
+    "console ascent:levels creatures",
     "until lc: B ready",
-    "console level_rework:levels creatures",
+    "console ascent:levels creatures",
 ]
 script = """
-log creature level range of level_rework (task 5.1 of add-level-rework)
+log creature level range of ascent (task 5.1 of add-level-rework)
 wait world
 wait 15
 inspect player [@0x7691C8]

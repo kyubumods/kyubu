@@ -1,0 +1,43 @@
+# Task 2.8 of add-dragon-pet (P9), second half: the pet item after the game saved and loaded the character. The run starts from the kept sandbox of pet-material-0720 (FROM=pet-material-0720 in fast_replay.sh), with no equip: the slot must hold the Dragon pet item of the first run.
+id = "pet-material-reload-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-22"
+steps = [
+    "Native replay from the kept sandbox of pet-material-0720: auto_enter loaded the saved character; nothing was equipped; the slot, the pet id and the companion were read back"
+]
+observations = [
+    "run passed (evidence/dragon-pet-mapping-2026-11-21/pet-material-reload-0720, started from the kept sandbox of pet-material-0720 with no equip): auto_enter loaded the saved character, owner level 5, and the slot held type 19, sub_type 101, modifier 7, material 1, level 1, the item the first run ended with, so the character save keeps a pet item's material, sub_type and xp",
+    "the game built the companion from the loaded item at once (new companion, level 1, xp 7, hp 100, the same multipliers 100/1/1/1/1)",
+]
+
+[[confirms]]
+entry = "cube::World::initCompanion"
+observed = "a pet item loaded from the saved character (type 19, sub_type 101, material 1, modifier 7) builds the companion in the first steps after the world loads"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pmr: ready",
+    "console pet_build_proto:state loaded",
+    "until pbp: loaded done",
+    "console pet_build_proto:owner 6",
+]
+log_expect = { latest = ["pbp: loaded done"] }
+log_reject = { latest = ["FAILED"] }
+script = """
+log pmr: script up
+wait world
+wait 30 until value i32 == 5 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 5
+expect - value u8 == 19 [[@0x76B1C8] + 0x8006D0] + 0x1020 + 0
+expect - value u8 == 101 [[@0x76B1C8] + 0x8006D0] + 0x1020 + 1
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1020 + 0xD
+expect - value u32 == 7 [[@0x76B1C8] + 0x8006D0] + 0x1020 + 4
+log pmr: ready
+wait 280 until value i32 == 6 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 2
+"""

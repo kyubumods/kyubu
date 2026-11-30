@@ -1,0 +1,85 @@
+# Ascent world-list card, concept B v2, rebuilt into the game's plasma scene (2026-11-25): mods-dev/world_card_proto 0.2.0
+# adds a plasma node with its own plasma::Widget to each saved world's card at the end of cube::GameController::updateWorldList
+# (0x4A2717), between the panel and the cube::WorldPreviewWidget node, and draws the flair from that widget's draw. Needs the
+# kept sandbox with six saved worlds (tmp/replay-seed-worldcards). Run it with
+#   FROM=seed-worldcards bash kyubu-mapping/tmp/fast_replay.sh world-card-plasma-0720 <out folder>
+# The two fixed waits are where the game logs nothing: the character screen after Start Game, and the hover before Select.
+id = "world-card-plasma-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.2"
+date = "2026-11-25"
+steps = [
+    "Built mods-dev/world_card_proto 0.2.0 (ninja world_card_proto); replayed natively in a kept sandbox with six saved worlds: Start Game, the character's Select, then the world list",
+    "Read the mod's log (cards decorated at the list's end, first draw), the node tree of the first card (world_card_proto:tree) and screenshots of the list",
+]
+observations = [
+    "the hook at cube::GameController::updateWorldListEndSite ran once at start-up with the six saved worlds' cards in world_rows (each a blackwidget clone whose last child is the cube::WorldPreviewWidget node): the mod made a node there with plasma::create_node, a plasma::Widget on the game's operator new and constructor, and its own copy of the widget vtable with draw (slot 1) and the deleting destructor (slot 0) replaced; the engine then called that draw once per card per frame (2220 to 2300 draws by the tree dump)",
+    "a node appended to the card with an identity transformation draws in the template's frame (the card's mesh lies at -253 to -147 and is deformed to 600 x 220 by the card's widget): the first run's pennant landed 250 px right and down. Attached with plasma::set_node_widget(card's own name, widget, fit), as updateWorldList attaches the preview, the draw's transform is the card's frame, 1:1 px from its top left; plasma::Node::setParent(preview, card) then put the preview back last, so the flair is drawn after the panel and under the thumbnail and the text",
+    "the card's nodes: the card (blackwidget, a plasma::SmoothMeshShape of 106 px in the template, its own Display) is the black outline; its child Shape (100 px, the template's mesh and Display, shared with every panel) is a dark fill with a light stroke, the 3 px edge that shows. Setting the card's Display fill to a colour changed nothing visible (it multiplies black)",
+    "the edge in a tier's colour: the Shape node's mesh cloned (virtual 13), set with plasma::Node::setShape, its strokeColors attribute (found by its name; values 0x28 after it, changed flag 0x24 after it) multiplied by the colour and attributesChanged(1) called: the six cards' edges drew purple, light grey and red with their stepped corners, symmetric, the dark fill unchanged, and the Back and Multiplayer Worlds panels stayed white",
+    "the flair: an elliptic gradient with a transparent outer ring (no hard line anywhere), the plate behind the thumbnail, the embers, motes and twinkles, and the light sweep (seen crossing the Treacherous card with the clock held at 0 s and the Hard card at 2 s, world_card_proto:time) are clipped inside the edge with a scissor rectangle within the engine's own; the pennant overhangs the top edge; the tier name is drawn with plasma::FontEngine::renderText, which needs no other call around it",
+    "a list rebuild (the Multiplayer Worlds button and back, run 7): updateWorldList destroyed the cards and the engine freed the mod's six widgets through their vtable slot 0 (the mod's, which calls the game's deleting destructor), then the hook decorated the one online_ world's card, and on the way back freed it and decorated the six again (built 13, freed 7, live 6); the game went on drawing, nothing faulted. The New world card stays vanilla",
+    "not exercised: a real scroll; a world created or deleted (the same rebuild); the 1024 px window still puts the Multiplayer Worlds button over the first card's pennant",
+]
+
+[[confirms]]
+entry = "cube::GameController::updateWorldListEndSite"
+observed = "a mid hook there ran once at start-up with edi the controller and the six cards in world_rows"
+
+[[confirms]]
+entry = "plasma::set_node_widget"
+observed = "attaching the mod's widget to the card by the card's name fitted it to the card: its draw got the card's frame"
+
+[[confirms]]
+entry = "plasma::Node::setShape"
+observed = "gave the card's Shape node its own mesh copy; recoloured strokes showed on that card only"
+
+[[confirms]]
+entry = "plasma::FontEngine::renderText"
+observed = "drew the tier name (outline pass, then fill) from a widget's draw with no other call around it"
+
+[[confirms]]
+entry = "cube::GameController::updateWorldList"
+observed = "rebuilt the cards at each Multiplayer Worlds toggle, freeing the old cards' nodes, shapes and widgets"
+
+[[confirms]]
+entry = "plasma::Widget::Widget"
+observed = "on 0x16C bytes from operator_new: registered the widget and set it as the node's widget; the engine drew it"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/world_card_proto"]
+input = [
+    "until world_card_proto: start menu drawn",
+    "click 511 457",
+    "wait 4",
+    "move 512 270", "wait 2", "click 691 325",
+    "until world_card_proto: first card drawn",
+    "wait 2",
+    "shot 01-world-list",
+    "console world_card_proto:tree",
+    "console world_card_proto:state",
+    "shot 02-world-list-later",
+    "console world_card_proto:time 0", "shot 10-clock-0s",
+    "console world_card_proto:time 1", "shot 11-clock-1s",
+    "console world_card_proto:time 2", "shot 12-clock-2s",
+    "console world_card_proto:time 3", "shot 13-clock-3s",
+    "console world_card_proto:time 4", "shot 14-clock-4s",
+    "console world_card_proto:time 5", "shot 15-clock-5s",
+    "console world_card_proto:time 6", "shot 16-clock-6s",
+    "console world_card_proto:time",
+    "click 855 52",
+    "until world_card_proto: world list built (2)",
+    "shot 20-multiplayer-list",
+    "click 855 52",
+    "until world_card_proto: world list built (3)",
+    "shot 21-back-to-saved-worlds",
+    "console world_card_proto:state",
+]
+script = """
+log world-card-plasma: script up
+wait 75
+expect - hooks == 0
+"""

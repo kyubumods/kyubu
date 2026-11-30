@@ -1,0 +1,66 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh dragon-attacks <out>).
+# Written 2026-11-15 for tasks 5.2 and 5.3 of add-dragon-boss. Question: does each attack (bite, flame, leap) hit a player who stands in its area once per hit through the game's hit path, with its effects, and does the client side play the clips and look at the target the server side tells?
+id = "dragon-attacks"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself; the script gives the player 20,000 hp",
+    "draconix:dragon spawn red 20, then draconix:dragon only bite (the brain uses that attack alone) and draconix:dragon tp 0 10: the player stands 20 blocks from the dragon, inside the wake radius, and stays there",
+    "the dragon wakes, charges and bites: `draconix: bite of` (the moment, the players in reach) and `draconix: hit bite on` (the hit's result and the hp before and after)",
+    "draconix:dragon only flame: it backs off or closes in and breathes fire: `hit flame on` every 0.25 s while the player is in the cone",
+    "draconix:dragon only leap, and the player moved 26 blocks further: it leaps, marks the landing spot, lands and slams: `will land at`, `comes down at`, `slam of`, `hit slam on`",
+    "the server side's `draconix: state <id> ... clip <clip> seq <n> ... target <id>` against the client side's `draconix: dragon <id> plays <clip> ... seq <n> target <id>`",
+    "screenshots of each attack and its effects",
+]
+observations = [
+    "written before its first run: the observations of the runs replace this line",
+]
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "used on the server side for the dragon's ground"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dat: A", "console draconix:dragon spawn red 20",
+    "until body on dragon",
+    "console draconix:dragon only bite",
+    "console draconix:dragon tp 0 10",
+    "until waking -> engaged", "shot 01-awake",
+    "until plays bite", "shot 02-bite-windup",
+    "until hit bite on", "shot 03-bite-hit",
+    "until hit bite on", 
+    "console draconix:dragon only flame",
+    "until plays flame", "shot 04-flame-windup",
+    "until hit flame on", "shot 05-flame", "shot 06-flame", "shot 07-flame",
+    "until (was flame)",
+    "console draconix:dragon only leap",
+    "console draconix:dragon tp 0 -26",
+    "until plays leap_jump", "shot 08-leap-takeoff",
+    "until marker climb", "shot 09-leap-climb",
+    "until landing spot marked", "shot 10-leap-mark",
+    "until plays leap_land", "shot 11-leap-fall",
+    "until marker strike", "shot 12-leap-strike",
+    "until slam of", "shot 13-leap-slam", "shot 14-leap-pillars", "shot 15-leap-pillars", "shot 16-leap-after",
+    "until (was leap_land)", "shot 17-leap-done",
+]
+log_expect = { latest = ["hit bite on", "hit flame on", "will land at", "comes down at", "hit slam on", "effect ring_strike", "effect ring_slam", "effect pillars", "effect debris", "effect ground_dust"] }
+# The script has no check on a log line, so its last wait is a time limit: the three attacks take about 70 s.
+script = """
+log dat: draconix attacks
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dat: A
+wait 130
+log dat: B
+expect cube::World::getBlock hooks == 0
+"""

@@ -1,4 +1,4 @@
-// The creature_body primitive: bodies of model pieces on a rig, drawn in place of a creature's own parts (openspec add-dragon-boss, D2;
+// The creature_body primitive: bodies of model pieces on a rig, drawn in place of a creature's own parts (
 // docs/game-api.md, "Creature bodies"). The pure part (definition, clips, pose) is creature_body_core.h.
 #pragma once
 #include <cstdint>

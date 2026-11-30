@@ -1,4 +1,4 @@
-// mod-config (openspec/changes/add-mod-config): declared options, the player's file, validation, the API.
+// mod-config: declared options, the player's file, validation, the API.
 #include "doctest.h"
 
 #include <filesystem>
@@ -74,7 +74,6 @@ std::string log_since(uint64_t seq) {
 
 // ------------------------------------------------------------------ declared options
 TEST_CASE("mod-config: valid declaration") {
-    // covers: mod-config/Valid declaration
     std::vector<std::string> errors;
     auto decls = parse_config_decl(text_of(kFx + "/cfg_demo/config.toml"), "mods/cfg_demo/config.toml", errors);
     REQUIRE(decls);
@@ -93,7 +92,6 @@ TEST_CASE("mod-config: valid declaration") {
 }
 
 TEST_CASE("mod-config: default of the wrong type") {
-    // covers: mod-config/Default of the wrong type
     std::vector<std::string> errors;
     auto decls = parse_config_decl(text_of(kFx + "/cfg_bad_default/config.toml"), "mods/cfg_bad_default/config.toml", errors);
     CHECK_FALSE(decls);
@@ -162,7 +160,6 @@ TEST_CASE("mod-config: declaration errors name the key") {
 }
 
 TEST_CASE("mod-config: mod without options") {
-    // covers: mod-config/Mod without options
     FxMod f("cfg_plain", "cfg_plain");
     std::string dir = temp_dir("plain");
     REQUIRE(f.attach(dir));
@@ -188,7 +185,6 @@ TEST_CASE("mod-config: options from a zip package") {
 
 // ------------------------------------------------------------------ the player's file
 TEST_CASE("mod-config: first run writes every default under its description") {
-    // covers: mod-config/First run
     FxMod f("cfg_demo", "cfg_demo");
     std::string dir = temp_dir("firstrun");
     REQUIRE(f.attach(dir));
@@ -202,7 +198,6 @@ TEST_CASE("mod-config: first run writes every default under its description") {
 }
 
 TEST_CASE("mod-config: the player's value is read before init") {
-    // covers: mod-config/Player's value
     std::string dir = temp_dir("player");
     fs::copy_file(P(kFx + "/player/changed.toml"), P(dir + "/cfg_demo.toml"));
     FxMod f("cfg_demo", "cfg_demo");
@@ -215,8 +210,33 @@ TEST_CASE("mod-config: the player's value is read before init") {
     CHECK(text_of(dir + "/cfg_demo.toml") == text_of(kFx + "/player/changed.toml"));   // nothing to add: untouched
 }
 
+TEST_CASE("mod-config: a renamed mod takes over the old options file once") {
+    std::string dir = temp_dir("rename");
+    std::string old_text;
+    {
+        FxMod old("cfg_demo", "oldname");
+        REQUIRE(old.attach(dir));
+        std::string err;
+        REQUIRE(config_set_text(&old.m, "radius", "7.5", &err) == KY_OK);
+        old_text = text_of(dir + "/oldname.toml");
+    }
+    {
+        FxMod fresh("cfg_demo", "newname");
+        fresh.m.manifest.replaces = {"oldname"};
+        REQUIRE(fresh.attach(dir));
+        CHECK(fresh.radius() == doctest::Approx(7.5));
+        CHECK(text_of(dir + "/newname.toml").find("radius = 7.5") != std::string::npos);
+        CHECK(text_of(dir + "/oldname.toml") == old_text);
+        std::string err;
+        REQUIRE(config_set_text(&fresh.m, "radius", "9.0", &err) == KY_OK);
+    }
+    FxMod again("cfg_demo", "newname");   // the new file exists: no second copy
+    again.m.manifest.replaces = {"oldname"};
+    REQUIRE(again.attach(dir));
+    CHECK(again.radius() == doctest::Approx(9.0));
+}
+
 TEST_CASE("mod-config: a mod update adds an option") {
-    // covers: mod-config/Mod update adds an option
     std::string dir = temp_dir("update");
     std::string before = text_of(kFx + "/player/changed.toml");
     write_text(dir + "/cfg_demo.toml", before);
@@ -232,7 +252,6 @@ TEST_CASE("mod-config: a mod update adds an option") {
 }
 
 TEST_CASE("mod-config: an option removed by an update stays and is reported once") {
-    // covers: mod-config/Option removed by an update
     std::string dir = temp_dir("removed");
     fs::copy_file(P(kFx + "/player/extra_key.toml"), P(dir + "/cfg_demo.toml"));
     uint64_t seq = Log::get().sequence();
@@ -248,7 +267,6 @@ TEST_CASE("mod-config: an option removed by an update stays and is reported once
 }
 
 TEST_CASE("mod-config: a value out of range falls back to the default") {
-    // covers: mod-config/Out of range
     std::string dir = temp_dir("range");
     fs::copy_file(P(kFx + "/player/out_of_range.toml"), P(dir + "/cfg_demo.toml"));
     uint64_t seq = Log::get().sequence();
@@ -275,7 +293,6 @@ TEST_CASE("mod-config: wrong types and choices in the player's file") {
 }
 
 TEST_CASE("mod-config: a broken file keeps every default and is not rewritten") {
-    // covers: mod-config/Broken file
     std::string dir = temp_dir("broken");
     fs::copy_file(P(kFx + "/player/broken.toml"), P(dir + "/cfg_demo.toml"));
     uint64_t seq = Log::get().sequence();
@@ -317,7 +334,6 @@ TEST_CASE("mod-config: values are written the way a player would") {
 }
 
 TEST_CASE("mod-config: set and restart") {
-    // covers: mod-config/Set and restart
     std::string dir = temp_dir("set");
     FxMod f("cfg_demo", "cfg_demo");
     REQUIRE(f.attach(dir));
@@ -340,7 +356,6 @@ TEST_CASE("mod-config: set and restart") {
 }
 
 TEST_CASE("mod-config: invalid set") {
-    // covers: mod-config/Invalid set
     std::string dir = temp_dir("invalid");
     FxMod f("cfg_demo", "cfg_demo");
     REQUIRE(f.attach(dir));
@@ -383,15 +398,15 @@ TEST_CASE("mod-config: reads check the key and the type") {
 
 TEST_CASE("mod-config: a 1.0 mod still loads (API size check)") {
     const KyubuApi* api = api_table();
-    CHECK(api->version == ((1u << 16) | 4u));   // 1.2 starts with the error code KY_E_DENIED; the management members are appended next (add-mod-manager); 1.3 appends creature_set_flags, 1.4 the creature-body members (add-dragon-boss)
+    CHECK(api->version == ((1u << 16) | 6u));   // 1.2 starts with the error code KY_E_DENIED; the management members are appended next; 1.3 appends creature_set_flags, 1.4 the creature-body members
     CHECK(api->size == sizeof(KyubuApi));
     // appended after the game API's members (creature_give_item is its last), so every 1.0 offset is unchanged
     CHECK(offsetof(KyubuApi, config_get_bool) == offsetof(KyubuApi, creature_give_item) + sizeof(void*));
-    // the ability calls (add-ability-api) are appended after the options: no earlier offset moves
+    // the ability calls are appended after the options: no earlier offset moves
     CHECK(offsetof(KyubuApi, ability_define) == offsetof(KyubuApi, config_set) + sizeof(void*));
     CHECK(offsetof(KyubuApi, ability_number) == offsetof(KyubuApi, ability_define) + sizeof(void*));
     CHECK(offsetof(KyubuApi, ability_slot_owner) + sizeof(void*) == offsetof(KyubuApi, ability_get));
-    // the ui calls follow ability_animation_bind, then the particle call (add-particle-effects); the light calls (add-light-api)
+    // the ui calls follow ability_animation_bind, then the particle call; the light calls
     // end the table
     CHECK(offsetof(KyubuApi, ability_animation_bind) + sizeof(void*) == offsetof(KyubuApi, ui_node_find));
     CHECK(offsetof(KyubuApi, render_get) + sizeof(void*) == offsetof(KyubuApi, particle_spawn));
@@ -400,9 +415,13 @@ TEST_CASE("mod-config: a 1.0 mod still loads (API size check)") {
     CHECK(offsetof(KyubuApi, light_remove) + sizeof(void*) == offsetof(KyubuApi, mods_count));
     CHECK(offsetof(KyubuApi, mods_package_hash) + sizeof(void*) == offsetof(KyubuApi, mods_option_count));
     CHECK(offsetof(KyubuApi, mods_rescan) + sizeof(void*) == offsetof(KyubuApi, mods_queue));
-    CHECK(offsetof(KyubuApi, mods_queue_get) + sizeof(void*) == offsetof(KyubuApi, game_restart));   // game_restart (D3) ends the table
+    CHECK(offsetof(KyubuApi, mods_queue_get) + sizeof(void*) == offsetof(KyubuApi, game_restart));   // game_restart ends the table
     CHECK(offsetof(KyubuApi, game_restart) + sizeof(void*) == offsetof(KyubuApi, creature_set_flags));   // creature_set_flags (1.3) ends the table
-    CHECK(offsetof(KyubuApi, creature_set_flags) + sizeof(void*) == offsetof(KyubuApi, body_define)); CHECK(offsetof(KyubuApi, creature_body_point) + sizeof(void*) == offsetof(KyubuApi, creature_set_yaw)); CHECK(offsetof(KyubuApi, creature_set_yaw) + sizeof(void*) == offsetof(KyubuApi, ability_animation_bind_for)); CHECK(offsetof(KyubuApi, ability_animation_bind_for) + sizeof(void*) == offsetof(KyubuApi, ability_cooldown_set)); CHECK(offsetof(KyubuApi, ability_cooldown_set) + sizeof(void*) == offsetof(KyubuApi, world_block)); CHECK(offsetof(KyubuApi, world_block) + sizeof(void*) == offsetof(KyubuApi, creature_hit)); CHECK(offsetof(KyubuApi, creature_hit) + sizeof(void*) == offsetof(KyubuApi, creature_state_get)); CHECK(offsetof(KyubuApi, creature_state_get) + sizeof(void*) == offsetof(KyubuApi, creature_state_set)); CHECK(offsetof(KyubuApi, creature_state_set) + sizeof(void*) == offsetof(KyubuApi, shot_take)); CHECK(offsetof(KyubuApi, shot_take) + sizeof(void*) == offsetof(KyubuApi, projectile_push)); CHECK(offsetof(KyubuApi, projectile_push) + sizeof(void*) == sizeof(KyubuApi));
+    CHECK(offsetof(KyubuApi, creature_set_flags) + sizeof(void*) == offsetof(KyubuApi, body_define)); CHECK(offsetof(KyubuApi, creature_body_point) + sizeof(void*) == offsetof(KyubuApi, creature_set_yaw)); CHECK(offsetof(KyubuApi, creature_set_yaw) + sizeof(void*) == offsetof(KyubuApi, ability_animation_bind_for)); CHECK(offsetof(KyubuApi, ability_animation_bind_for) + sizeof(void*) == offsetof(KyubuApi, ability_cooldown_set)); CHECK(offsetof(KyubuApi, ability_cooldown_set) + sizeof(void*) == offsetof(KyubuApi, world_block)); CHECK(offsetof(KyubuApi, world_block) + sizeof(void*) == offsetof(KyubuApi, creature_hit)); CHECK(offsetof(KyubuApi, creature_hit) + sizeof(void*) == offsetof(KyubuApi, creature_state_get)); CHECK(offsetof(KyubuApi, creature_state_get) + sizeof(void*) == offsetof(KyubuApi, creature_state_set)); CHECK(offsetof(KyubuApi, creature_state_set) + sizeof(void*) == offsetof(KyubuApi, shot_take)); CHECK(offsetof(KyubuApi, shot_take) + sizeof(void*) == offsetof(KyubuApi, projectile_push)); CHECK(offsetof(KyubuApi, projectile_push) + sizeof(void*) == offsetof(KyubuApi, worldgen_block_get)); CHECK(offsetof(KyubuApi, worldgen_stamp) + sizeof(void*) == offsetof(KyubuApi, worldgen_object_add)); CHECK(offsetof(KyubuApi, worldgen_spawn_add) + sizeof(void*) == offsetof(KyubuApi, worldgen_ground_height)); CHECK(offsetof(KyubuApi, worldgen_site) + sizeof(void*) == offsetof(KyubuApi, structure_register)); CHECK(offsetof(KyubuApi, structure_find) + sizeof(void*) == offsetof(KyubuApi, structure_layout)); CHECK(offsetof(KyubuApi, structure_layout) + sizeof(void*) == offsetof(KyubuApi, creature_body_rate)); CHECK(offsetof(KyubuApi, creature_body_rate) + sizeof(void*) == offsetof(KyubuApi, worldgen_plants_remove));
+    CHECK(offsetof(KyubuApi, worldgen_plants_remove) + sizeof(void*) == offsetof(KyubuApi, render_draw_register)); CHECK(offsetof(KyubuApi, render_draw_register) + sizeof(void*) == offsetof(KyubuApi, render_draw_unregister)); CHECK(offsetof(KyubuApi, render_draw_unregister) + sizeof(void*) == offsetof(KyubuApi, render_model_draw)); CHECK(offsetof(KyubuApi, render_model_draw) + sizeof(void*) == offsetof(KyubuApi, worldgen_blocks_get)); CHECK(offsetof(KyubuApi, worldgen_blocks_get) + sizeof(void*) == offsetof(KyubuApi, worldgen_blocks_set)); CHECK(offsetof(KyubuApi, worldgen_blocks_set) + sizeof(void*) == offsetof(KyubuApi, render_model_draw_look)); CHECK(offsetof(KyubuApi, render_model_draw_look) + sizeof(void*) == offsetof(KyubuApi, creature_body_fill)); CHECK(offsetof(KyubuApi, creature_body_fill) + sizeof(void*) == offsetof(KyubuApi, item_define)); CHECK(offsetof(KyubuApi, item_define) + sizeof(void*) == offsetof(KyubuApi, item_on_use)); CHECK(offsetof(KyubuApi, item_on_use) + sizeof(void*) == offsetof(KyubuApi, world_drop_item)); CHECK(offsetof(KyubuApi, world_drop_item) + sizeof(void*) == offsetof(KyubuApi, creature_pet_item_get)); CHECK(offsetof(KyubuApi, creature_pet_item_get) + sizeof(void*) == offsetof(KyubuApi, creature_combat_target)); CHECK(offsetof(KyubuApi, creature_combat_target) + sizeof(void*) == offsetof(KyubuApi, creature_box_set)); CHECK(offsetof(KyubuApi, creature_box_set) + sizeof(void*) == offsetof(KyubuApi, creature_pet_item_equip)); CHECK(offsetof(KyubuApi, creature_pet_item_equip) + sizeof(void*) == offsetof(KyubuApi, pet_ride_rule)); CHECK(offsetof(KyubuApi, pet_ride_rule) + sizeof(void*) == offsetof(KyubuApi, creature_stamina_get)); CHECK(offsetof(KyubuApi, creature_stamina_get) + sizeof(void*) == offsetof(KyubuApi, creature_stamina_set)); CHECK(offsetof(KyubuApi, creature_stamina_set) + sizeof(void*) == offsetof(KyubuApi, world_option_count)); CHECK(offsetof(KyubuApi, creature_equipment_get) + sizeof(void*) == offsetof(KyubuApi, creature_stats_get)); CHECK(offsetof(KyubuApi, creature_stats_get) + sizeof(void*) == offsetof(KyubuApi, creature_is_enemy)); CHECK(offsetof(KyubuApi, creature_is_enemy) + sizeof(void*) == offsetof(KyubuApi, creature_xp_add)); CHECK(offsetof(KyubuApi, creature_xp_add) + sizeof(void*) == offsetof(KyubuApi, creature_max_hp_rule)); CHECK(offsetof(KyubuApi, creature_max_hp_rule) + sizeof(void*) == offsetof(KyubuApi, creature_name_tag_rule)); CHECK(offsetof(KyubuApi, creature_name_tag_rule) + sizeof(void*) == offsetof(KyubuApi, sound_play)); CHECK(offsetof(KyubuApi, sound_play) + sizeof(void*) == offsetof(KyubuApi, sound_play_game)); CHECK(offsetof(KyubuApi, sound_play_game) + sizeof(void*) == offsetof(KyubuApi, game_option_get)); CHECK(offsetof(KyubuApi, game_option_get) + sizeof(void*) == offsetof(KyubuApi, world_time_get)); CHECK(offsetof(KyubuApi, world_time_get) + sizeof(void*) == offsetof(KyubuApi, world_time_set)); CHECK(offsetof(KyubuApi, world_time_set) + sizeof(void*) == offsetof(KyubuApi, camera_get)); CHECK(offsetof(KyubuApi, camera_get) + sizeof(void*) == offsetof(KyubuApi, ui_node_game)); CHECK(offsetof(KyubuApi, title_items_hide) + sizeof(void*) == offsetof(KyubuApi, ui_remove)); CHECK(offsetof(KyubuApi, ui_remove) + sizeof(void*) == offsetof(KyubuApi, render_draw_register_at)); CHECK(offsetof(KyubuApi, creature_copy_remove) + sizeof(void*) == offsetof(KyubuApi, creature_part_transform)); CHECK(offsetof(KyubuApi, creature_part_transform) + sizeof(void*) == offsetof(KyubuApi, area_plus_levels_set)); CHECK(offsetof(KyubuApi, net_disconnect) + sizeof(void*) == sizeof(KyubuApi));
+    // world options, then the 1.6 creature calls, end the table
+    CHECK(offsetof(KyubuApi, world_option_store) + sizeof(void*) == offsetof(KyubuApi, creature_list));
+    
     CHECK(offsetof(KyubuApi, animation_preview_clear) + sizeof(void*) == offsetof(KyubuApi, ability_animation_bind));
     CHECK(offsetof(KyubuApi, mod_state) + sizeof(void*) == offsetof(KyubuApi, game_available));
     CHECK(api_version_supported((1u << 16) | 0u));
@@ -410,13 +429,14 @@ TEST_CASE("mod-config: a 1.0 mod still loads (API size check)") {
     CHECK(api_version_supported((1u << 16) | 2u));
     CHECK(api_version_supported((1u << 16) | 3u));
     CHECK(api_version_supported((1u << 16) | 4u));
-    CHECK_FALSE(api_version_supported((1u << 16) | 5u));
+    CHECK(api_version_supported((1u << 16) | 5u));
+    CHECK(api_version_supported((1u << 16) | 6u));
+    CHECK_FALSE(api_version_supported((1u << 16) | 7u));
     CHECK_FALSE(api_version_supported(2u << 16));
 }
 
 // ------------------------------------------------------------------ change notification
 TEST_CASE("mod-config: reload after editing the file emits config.changed") {
-    // covers: mod-config/Reload after editing the file
     Loader& l = L();
     auto saved_phase = l.phase.load();
     auto saved_host = l.host.host;
@@ -470,7 +490,6 @@ TEST_CASE("mod-config: reload after editing the file emits config.changed") {
 
 // ------------------------------------------------------------------ mod loading
 TEST_CASE("mod-config: mod loading reads options before any entry point, and only for enabled mods") {
-    // covers: mod-config/Default of the wrong type (through mod loading), mod-config/Restricted script,
     // and "Disabled mods' files SHALL NOT be created or changed"
     Loader& l = L();
     Loader saved_dirs;
@@ -525,7 +544,7 @@ TEST_CASE("mod-config: mod loading reads options before any entry point, and onl
                    "fns=2 other=cfg_lua has no option 'radius'") != std::string::npos);
     CHECK(text_of(cfg + "cfg_lua.toml").find("volume = 0.25\n") != std::string::npos);
 
-    // the console command (covers: mod-config/Set from the console, at unit level; the in-game check is task 3.1)
+    // the console command (at unit level)
     register_builtin_commands();
     std::string out;
     auto run = [&](const std::string& line) {

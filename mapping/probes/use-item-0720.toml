@@ -1,0 +1,119 @@
+# Task 2.1 of add-dragon-pet: cube::GameController::useItem (0x4A2780), 07-20 build. Replayed natively with mods-dev/auto_enter and
+# mods-dev/give_item in the kept saved-world sandbox (kyubu-mapping/tmp/fast_replay.sh). The script traces useItem, the input gives two
+# cookies (type 1, sub_type 0) and presses Q (the quick item): the game calls useItem once from the quick-item site, starts the eat mode
+# (0x51), copies the cookie to Creature+0x1E8 and takes one from the stack. With the player stunned, a second press calls it again
+# and changes nothing. P is the player's cube::Creature, [[@0x76B1C8] + 0x8006D0]; the first slot of bag 0 is
+# [[[[@0x76B1C8] + 0x8006D0] + 0x11DC]] (a count word, then the ItemData).
+id = "use-item-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-21"
+steps = [
+    "Native replay (fast_replay.sh, 35 s): mods-dev/auto_enter entered the saved world testworld as Tester (level 1); the script traced useItem (0x4A2780) and watched current_mode",
+    "The seed's bag 1 holds 5 Life Potions in slot 0 (type 1, sub_type 1); the console command give_item:give 1 0 1, twice, put 2 cookies (type 1, sub_type 0) in slot 1",
+    "Key Q (the quick item) was held for 0.3 s seven times: five uses took the potions, the sixth a cookie, and before the seventh the script set the player's stun_time to 60000",
+]
+observations = [
+    "run 3 passed, 42 of 42 (evidence/dragon-pet-mapping-2026-11-21/use-item-0720): every call returned to 0x49213B, the instruction after the call at 0x492136 in update, so key Q is a caller and calls the function once per press",
+    "the potion stack counted 5, 4, 3, 2, 1 after each use and 0 after the fifth, when its slot was cleared (type 0, sub_type 0); the count drops by one inside the call",
+    "a potion use set current_mode to 80 (drink) and copied the item to Creature+0x1E8 (type 1, sub_type 1); the cookie use set it to 81 (eat) and copied type 1, sub_type 0; the stack went from 2 to 1",
+    "with stun_time 60000 the function was still called (7 calls) and nothing changed: the cookie stack stayed at 1, so the stun test is inside it",
+    "earlier runs of the same record: the first cookie given at level 2 landed in its own slot (level is part of the stack key, and a consumable's level is not its count), and the game's quick item is the first usable slot in bag order, here the seed's potions",
+    "not probed: the bag click (0x47D72B) and the ring menu (0x497E76) callers and the bomb branch (sub_type 7) are read from the code only",
+]
+
+[[confirms]]
+entry = "cube::GameController::useItem"
+observed = "called from the Q site once per press; takes one from the stack, clears an emptied slot, starts mode 80 (potion) or 81 (cookie), copies the item to Creature+0x1E8, and a stunned player still calls it with no effect"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/give_item"]
+input = [
+    "until use-item: ready",
+    "console give_item:give 1 0 1",
+    "console give_item:give 1 0 1",
+    "until use-item: press 1",
+    "hold q 0.3",
+    "until use-item: press 2",
+    "hold q 0.3",
+    "until use-item: press 3",
+    "hold q 0.3",
+    "until use-item: press 4",
+    "hold q 0.3",
+    "until use-item: press 5",
+    "hold q 0.3",
+    "until use-item: press 6",
+    "hold q 0.3",
+    "until use-item: press 7",
+    "hold q 0.3",
+    "until use-item: done"
+]
+script = """
+log use-item: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+trace args 1
+trace add @0x4A2780
+trace start
+watch mode u8 [[@0x76B1C8] + 0x8006D0] + 0x68
+expect - value i32 == 5 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 4
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 5
+log use-item: ready
+wait 60 until value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+expect - value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value i32 == 5 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log use-item: press 1
+wait 30 until calls @0x4A2780 >= 1
+wait 10 until value i32 == 4 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - calls @0x4A2780 == 1
+expect - value i32 == 4 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log use-item: press 2
+wait 30 until calls @0x4A2780 >= 2
+wait 10 until value i32 == 3 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - calls @0x4A2780 == 2
+expect - value i32 == 3 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log use-item: press 3
+wait 30 until calls @0x4A2780 >= 3
+wait 10 until value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - calls @0x4A2780 == 3
+expect - value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log use-item: press 4
+wait 30 until calls @0x4A2780 >= 4
+wait 10 until value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - calls @0x4A2780 == 4
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log use-item: press 5
+wait 30 until calls @0x4A2780 >= 5
+wait 10 until value i32 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - calls @0x4A2780 == 5
+expect - value i32 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1E8
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1E9
+expect - value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 4
+expect - value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 5
+expect - watch mode reached 80
+log use-item: press 6
+wait 30 until calls @0x4A2780 >= 6
+wait 10 until value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+expect - calls @0x4A2780 == 6
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1E8
+expect - value u8 == 0 [[@0x76B1C8] + 0x8006D0] + 0x1E9
+expect - watch mode reached 81
+expect - from @0x4A2780 @0x49213B
+inspect player [@0x76B1C8]
+inspect set data.stun_time 60000
+log use-item: press 7
+wait 30 until calls @0x4A2780 >= 7
+wait 3
+expect - calls @0x4A2780 == 7
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+trace report
+log use-item: done
+wait 2
+"""

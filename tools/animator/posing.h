@@ -1,4 +1,4 @@
-// The Animator's posing by hand (openspec add-ability-animation, task 6.4): pick a part with a ray, the turn and move handles of the
+// The Animator's posing by hand: pick a part with a ray, the turn and move handles of the
 // part in the frame of the rig, the maths of a drag on a handle, and the one function that writes a key into the clip's text. Pure:
 // no windows.h, no ImGui, no game. app.cpp only feeds it the pointer and draws what it returns.
 //

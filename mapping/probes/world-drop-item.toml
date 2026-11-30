@@ -1,0 +1,56 @@
+# Task 3.3 of add-dragon-pet: the loader's world_drop_item (mods-dev/world_drop_proto, a Lua dev mod with both sides) drops an item with the game's
+# cube::World::dropItem (0x59AEB0, mapped by world-drop-item-0720) from the server side's sim.world_step. Native replay (fast_replay.sh) with
+# auto_enter. The console command world_drop_proto:drop 1 0 2 makes the client side try world_drop_item (refused: server side only), and sends
+# the server side the position two blocks east; the server side tries it outside a step (refused), then inside the next step into a zone
+# 4000 blocks away (not loaded, refused) and at the place (dropped). Key E picks the cookie up. P is the player's cube::Creature,
+# [[@0x76B1C8] + 0x8006D0]; the seed's consumable bag holds 5 Life Potions in slot 0, so a picked-up cookie lands in slot 1, whose count word is
+# [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C and whose item (type, sub_type) is at + 4, + 5.
+id = "world-drop-item"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world; the console command world_drop_proto:drop 1 0 2 ran",
+    "The client side called world_drop_item and was refused; the server side called it from a channel handler (outside a step) and was refused, then from sim.world_step into an unloaded zone (refused) and two blocks east of the player (dropped)",
+    "key E picked the item up: the consumable bag's slot 1 went from empty to one cookie (type 1, sub_type 0)",
+]
+
+observations = [
+    "passed 3 runs of 3 (evidence/dragon-pet-mapping-2026-11-21/world-drop-item, 40 s each): the client side's world_drop_item was refused ('server-only'), the server side's call from a channel handler was refused ('not inside a World step'), a drop 4000 blocks east was refused ('the zone 32816, 32800 is not loaded'), and the drop at the player's place was accepted from sim.world_step",
+    "the player's own zone 32800, 32800 was reported not loaded at the first step after the command (1.4 s after the script's ready) and accepted at the fourth step (30 ms later): right after the world is entered the zone is still streaming in, so a caller must treat KY_E_NOT_FOUND as 'try again next step'; two earlier runs without a retry failed on exactly that",
+    "key E picked the cookie up: the consumable bag's slot 1 went from empty (count 0) to one cookie (type 1, sub_type 0), after the seed's five potions in slot 0",
+    "not probed: a drop seen by a joined client, the save of the zone, the first moment the item can be picked up (the 2 s wait is longer than dropTime)",
+]
+
+[[confirms]]
+entry = "cube::World::dropItem"
+observed = "the loader's world_drop_item called it inside the World step with the step's changed-zone set, for a loaded zone only, and key E picked the item up"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/world_drop_proto"]
+input = [
+    "until wdpp: ready",
+    "console world_drop_proto:drop 1 0 2",
+    "until wdp: dropped 1/0",
+    "wait 2",
+    "hold e 0.3",
+    "until wdpp: done"
+]
+log_expect = { latest = ["wdp: client side world_drop_item -> nil", "wdp: outside a step -> nil", "wdp: unloaded zone -> nil", "wdp: dropped 1/0 after"] }
+# The 2 s wait before the key is the one timed wait: dropTime of a dropped item is 500 to 799 ms and nothing in memory shows it end.
+script = """
+log wdpp: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 5 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect - value i32 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+log wdpp: ready
+wait 150 until value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+expect - value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+log wdpp: done
+wait 2
+"""

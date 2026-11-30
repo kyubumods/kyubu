@@ -1,4 +1,4 @@
-// The text of the console commands `anim list`, `anim show <id>` and `anim sample <id> <t>` (openspec add-ability-animation, task
+// The text of the console commands `anim list`, `anim show <id>` and `anim sample <id> <t>` (task
 // 3.7). Pure: it reads a ClipSet and returns lines, so the unit tests need no console and no game. `anim reload` is the
 // console's own (it scans the mods' files).
 #pragma once

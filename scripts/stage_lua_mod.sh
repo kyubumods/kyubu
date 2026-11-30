@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Copies a Lua gameplay mod into the install the user plays (kyubu-play/game/mods/<id>/), the way a player would install it.
+# Copies a Lua gameplay mod into a game install (<KYUBU_PLAY>/game/mods/<id>/), the way a player would install it.
 # usage: stage_lua_mod.sh <mod folder name under mods-gameplay> [--dry-run]
-# Env:   KYUBU_PLAY = the kyubu-play folder (default: two folders above this repository, next to kyubu-mapping)
+# Env:   KYUBU_PLAY = the folder that holds game/ (default: kyubu-play, two folders above this repository)
 #
 # It refuses while Cube.exe is running (the game holds the mod's files), checks that scripts/client.lua is the current
-# bundle when the mod has a src/ folder, and copies only what the game reads: mod.toml, config.toml, scripts/, assets/, symbols/
+# bundle when the mod has a src/ folder, and copies only what the game reads: mod.toml, config.toml, scripts/, assets/, data/, symbols/
 # Sources (src/), icon grids (icons-src/), briefs and tests stay behind. No update/ folder: the files go straight in.
 set -eu
 MOD=${1:?usage: stage_lua_mod.sh <mod folder name> [--dry-run]}
@@ -28,13 +28,13 @@ if [ -d "$SRC/src" ]; then
 fi
 
 LIST=""
-for part in mod.toml config.toml scripts assets symbols; do [ -e "$SRC/$part" ] && LIST="$LIST $part"; done
+for part in mod.toml config.toml scripts assets data symbols; do [ -e "$SRC/$part" ] && LIST="$LIST $part"; done
 echo "stage_lua_mod: $SRC -> $DEST"
 echo "stage_lua_mod: copying:$LIST"
 if [ "$DRY" = "--dry-run" ]; then (cd "$SRC" && find $LIST -type f | sort); exit 0; fi
 
 mkdir -p "$DEST"
-for part in scripts assets symbols; do rm -rf "${DEST:?}/$part"; done   # only this mod's own folders under mods/<id>/
+for part in scripts assets data symbols; do rm -rf "${DEST:?}/$part"; done   # only this mod's own folders under mods/<id>/
 for part in $LIST; do cp -r "$SRC/$part" "$DEST/"; done
 (cd "$DEST" && find . -type f | sort)
-echo "stage_lua_mod: done. Start the game from kyubu-play."
+echo "stage_lua_mod: done. Start the game from $PLAY."

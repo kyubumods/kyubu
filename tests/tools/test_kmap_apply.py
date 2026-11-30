@@ -1,4 +1,4 @@
-"""mapping/ghidra/mappings.json and the standalone mapping/ghidra/apply.py (add-mapping-workspace task 4.6).
+"""mapping/ghidra/mappings.json and the standalone mapping/ghidra/apply.py.
 
 The export and the script's build check run anywhere. The Ghidra tests import a binary into a fresh project under
 $KMAP_HOME/tmp and run the committed apply.py on it, as a modder would; they need KMAP_GHIDRA_TESTS=1 and a
@@ -102,7 +102,6 @@ def test_committed_mappings_cover_every_exported_entry():
 # --- the build check, without Ghidra ------------------------------------------------------------------------
 
 def test_build_check():
-    # covers: mapping-exports/Wrong binary (the check and the message; the Ghidra run is test_wrong_binary)
     m = apply_module()
     doc = committed()
     cube = doc['builds'][CUBE]
@@ -156,7 +155,6 @@ def run_apply(ctx, project, binary, runs, name, addresses=(), types=(), analyse=
 
 @ghidra_tests
 def test_wrong_binary(ctx, fresh_project, tmp_path):
-    # covers: mapping-exports/Wrong binary
     binary = tmp_path / 'NotCube.exe'
     binary.write_bytes(bytes(range(256)) * 64)
     doc = committed()
@@ -173,7 +171,6 @@ def test_wrong_binary(ctx, fresh_project, tmp_path):
 @ghidra_tests
 @pytest.mark.parametrize('bid', [CUBE, SERVER])
 def test_a_modders_own_project(ctx, fresh_project, bid):
-    # covers: mapping-exports/A modder's own project (and applying twice changes nothing)
     build = ctx.ws.build(bid)
     binary = ctx.input_path(build)
     if not binary.is_file():

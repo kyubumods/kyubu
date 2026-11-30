@@ -1,0 +1,74 @@
+# The finding of the multiplayer tests (add-dragon-pet, 2026-11-27): a Dragon pet could not reach an enemy on water (draconix's server
+# walker held it on the lake bed). The fast-join start is a lake: slimes are spawned there for the pet. At level 29 it swims to the
+# slime, down to its depth, and bites it (the user: swimming instead of flying over water); at level 30 it also breathes fire. Then the owner goes 60 blocks north, onto grass.
+id = "server-dragon-pet-water-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto",
+    "the client, at the lake: `equip 101 29 0 1`, `slime 38 1 1`; `equip 101 30 0 1`, `slime 38 1 1`; then `dragon tp 0 60`",
+]
+observations = [
+    "swim1, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-pet-water-0720-swim1), passed with swimming instead of flying: the pet floated at 85.1 in water 83.0 to 86.0, dived to the slime and killed it with four bites, burned and bit the next, and left the water on the way to its owner; passed again in the rerun of eight records. The observations below are of the flying build",
+    "run 3, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-pet-water-0720-run3), passed: the pet flew to the slime (from 86.7, its feet at 83.1), four bites took it 100 -> 0 in 7 s; at level 30 it bit and breathed fire on the next; it landed after the owner went ashore. The -water rerun after the last edit passed too",
+    "run 2 failed: the pet hovered over the surface and every bite missed a slime about 3 blocks under it (the fire hit); it now dives to the target's depth",
+    "run 1: no verdict, the client kept failing to connect and no logs were kept",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before its pet fought"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-pet-water-0720: joined",
+    "until client draconix: player in the world",
+    "console pet_build_proto:owner 40",
+    "console pet_build_proto:equip 101 29 0 1",
+    "until built for",
+    "until client black pet body on dragon pet",
+    "console pet_build_proto:slime 38 1 1",
+    "until swims at",
+    "until starts a bite",
+    "shot 01-bite",
+    "until pbps: fight over (batch 1)",
+    "console pet_build_proto:equip 101 30 0 1",
+    "until item level 30",
+    "console pet_build_proto:slime 38 1 1",
+    "until starts a flame",
+    "shot 02-flame",
+    "until pbps: fight over (batch 2)",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "until dragon pet -1 is out of the water",
+    "console draconix:dragon pets after",
+    "until client pets after:",
+    "shot 03-ashore",
+]
+log_expect = { latest = [
+    "swims at",
+    "starts a bite",
+    "hit pet bite",
+    "starts a flame",
+], client = [
+    "black pet body on dragon pet",
+] }
+log_reject = { latest = ["ERROR", "pet_combat is unavailable", "cannot be made", "cannot get to its target", "takes off"], client = ["ERROR", "cannot be made"] }
+script = """
+log server-dragon-pet-water-0720: a Dragon pet fights on water
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-pet-water-0720: joined
+"""

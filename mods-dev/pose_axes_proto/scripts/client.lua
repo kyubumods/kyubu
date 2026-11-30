@@ -1,4 +1,4 @@
--- pose_axes_proto, client side (task 2.8 of add-ability-animation, probe pose-axes). Same hook as pose_write_proto: 0x41F135 is the join site of
+-- pose_axes_proto, client side (probe pose-axes). Same hook as pose_write_proto: 0x41F135 is the join site of
 -- draw_creature (EDI = the draw record, Creature + 0x1498). For the local player the hook writes ONE euler axis of ONE part on every draw (+30 or
 -- -30 degrees, absolute), phase after phase: a baseline (no write) first, then the six writes of a part, then the next part. The phases run twice:
 -- the front view (the player's own yaw, which a new world starts at 180) and the left profile (the hook writes body_yaw = 90 on every draw of the
@@ -11,7 +11,7 @@ local GC_PLAYER = 0x8006C8
 local WARMUP, PHASE_S, SHOT_AT = 40, 5, 2
 local YAW = 0x30 -- body_yaw: Creature + 0x30 (the cuwo offset 0x20 plus the object's 0x10)
 
--- euler offsets of the task 2.3 table; `slot` is the record's model slot of the part (a float holding the model pointer, 0 = not drawn)
+-- euler offsets; `slot` is the record's model slot of the part (a float holding the model pointer, 0 = not drawn)
 local PARTS = {
   { "root", 0x60, nil }, { "body", 0x54, 0xC4 }, { "head", 0x84, 0xBC },
   { "handA", 0x24, 0xCC }, { "handB", 0x30, 0xCC }, { "tail", 0x90, 0xD4 },

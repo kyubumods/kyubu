@@ -1,0 +1,73 @@
+# S10 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 6.2 of add-dragon-den): a den on Server.exe with one joined client.
+# Both games make their own zones, so the den's generator runs on each (structure_register, worldgen_block_set): the client lists
+# the dens near it and goes over the nearest, both games build the den into the zones round it, and each logs per zone how many
+# blocks it wrote and recoloured (the same counts on both say both made the same den: run 1's counts are the expected ones). The server records the den's dragon from
+# the zone holding the room and makes it once the player is within 170 blocks; the client puts the body on it and lists the coin
+# piles. The single-player twin: dragon-den-0720.
+id = "server-dragon-den-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client, both with emtweaks and draconix",
+    "the client: `den list`, `den visit 0`, then `den go` once its room is made",
+]
+observations = [
+    "native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-den-0720-run1), failed on the record only: it refused `not built`, which is the normal line of a game dungeon the den claims. Both games built the den at 8395904 8397696 111 with the same counts: zone 32796 32803 388402 blocks written, 58316 recoloured, zone 32796 32804 262269 and 25227; the server queued the den's red dragon (level 23) and made it, the client put the body on it and listed 143 coins, and `den go` stood the player in the room",
+    "native run 2, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-den-0720-run2), passed with the counts as expectations on both logs",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before it went to the den"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 360
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-den-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:den list",
+    "until client den(s) within 4096 blocks",
+    "console draconix:den visit 0 room",
+    "until client draconix: den visit 0",
+    "until client blocks written",
+    "until blocks written",
+    "until dragon queued at",
+    "until client body on dragon",
+    "until client coins listed",
+    "console draconix:den go",
+    "until client draconix: den go:",
+    "shot 01-room",
+]
+log_expect = { latest = [
+    "structures: draconix:den is laid by a custom generator",
+    "zone 32796 32803: 388402 blocks written",
+    "its steps 0 short of the ground: 11532 blocks, 58316 rock blocks recolour",
+    "zone 32796 32804: 262269 blocks written, 25227 rock blocks recoloured",
+    "dragon queued at",
+], client = [
+    "den(s) within 4096 blocks",
+    "zone 32796 32803: 388402 blocks written",
+    "its steps 0 short of the ground: 11532 blocks, 58316 rock blocks recolour",
+    "zone 32796 32804: 262269 blocks written, 25227 rock blocks recoloured",
+    "body on dragon",
+    "coins listed",
+    "draconix: den go:",
+] }
+log_reject = { latest = ["ERROR", "generator was not registered", "was refused"], client = ["ERROR", "generator was not registered", "is not made yet here"] }
+script = """
+log server-dragon-den-0720: S10 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-den-0720: joined
+"""

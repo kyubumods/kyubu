@@ -1,0 +1,9 @@
+build = "cube-0x51EA955E"
+
+[[symbol]]
+name = "pace_probe:object_step_site"
+address = 0x60D3BD
+signature = "8B 85 DC D4 FF FF 01 47 34"
+convention = "cdecl"
+status = "candidate"
+notes = "In cube::World::update's loop over a zone's static objects, before the occupant test: EDI = the object (type +0, position +8, occupant id +0x40)"

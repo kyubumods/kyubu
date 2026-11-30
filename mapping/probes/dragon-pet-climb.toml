@@ -1,0 +1,49 @@
+# add-dragon-pet, the pet's flight: the server side's copy of the owner shows the game's real climb (the climb key, against a wall, off the ground, no glider).
+# The mod logs `its owner is on a wall` when that state turns on. Native replay (fast_replay.sh) with mods-dev/auto_enter; `ninja draconix emtweaks auto_enter` first.
+id = "dragon-pet-climb"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself; a level 1 black Dragon pet item is put in the pet slot",
+    "the player runs forward, jumping, with the climb key held, until something to climb stops them",
+]
+observations = [
+    "run 1 (2026-11-23) passed (evidence/dragon-pet-flight-2026-11-23/climb-run1): 40 s of running and jumping with the climb key held; the server side saw the owner on a wall once, for about 40 ms, and logged no take-off for a climb (the 0.25 s rule filtered that touch); the pet took off once, for water",
+    "not probed: a sustained climb up a cliff, gliding, a joined client, Server.exe",
+]
+
+[[confirms]]
+entry = "cube::CreatureData.flags"
+observed = "bit 0 (the climb key) read on the server side copy of the owner, with physics_flags bit 2 (at a wall) and bit 0 clear, during a touch of a wall"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 150
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+input = [
+    "until dpc: A",
+    "console pet_build_proto:owner 100",
+    "console pet_build_proto:equip 101 1 0 1",
+    "until walks from",
+    "hold ctrl+space+w 40",
+    "shot 01-after-run",
+    "console pet_build_proto:owner 77",
+    "until dpc: done"
+]
+log_expect = { latest = ["its owner is on a wall"] }
+log_reject = { latest = ["FAULTED"] }
+script = """
+log dpc: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+log dpc: A
+wait 120 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log dpc: done
+wait 2
+"""

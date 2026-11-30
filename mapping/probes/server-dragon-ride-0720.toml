@@ -1,0 +1,104 @@
+# S9 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): riding and flying a Dragon pet on Server.exe.
+# The ride and the flight are the client's (the ride rule, the flight step at gravityStartSite for the local player, the stamina
+# bar); the server sees its owner riding and moves the pet with the rider. Level 49 is refused, level 50 rides, walks, takes off,
+# runs out of stamina and falls, lands, takes off again, and R in the air lands first and then gets off. The 15-block rule (add-
+# dragon-pet 7.7) is not built yet, so this record has no monster dropping the rider. The single-player twins: dragon-pet-ride,
+# dragon-pet-fly.
+id = "server-dragon-ride-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto",
+    "the client: `dragon tp 0 60` (onto grass: the start is at a lake), `owner 60`, `equip 101 49`, `ride on` (refused), `equip 101 50`, `ride on`, W, Space, `dragon fly stamina 0.01`, Space (a climb in place: a forward flight came down in the lake, and the dragon takes off from the ground only), Space, R",
+]
+observations = [
+    "run 3 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/server-dragon-ride-0720-run3): a level 49 Dragon pet is refused (mode 106 -> 0); at level 50 the client rides it and the server sees its owner ride it (walk at 1.75 blocks a second); Space takes off (flight 1, the server plays climb and hover), a bar set to 0.01 runs out and the dragon falls and lands; Space takes off again (flight 2, stamina 0.61), R in the air brings it down to land, then the rider gets off and the server sees it (shot 02: the rider in the air with the stamina bar)",
+    "run 1: the ride was refused at level 49 and ridden at 50 (walk on the server), it took off, ran out of stamina and fell, but the forward flight (W) had carried it over the lake: it landed in water, where Space does not take off (on the ground only, as in single player); the record now climbs in place",
+    "run 2: all of it, but the record looked for the server's `ridden: flight clip climb` in the client's log; moved",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before it rode"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 420
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-ride-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 101 49 0 1",
+    "console pet_build_proto:ride skill 1",
+    "until client black pet body on dragon pet",
+    "console pet_build_proto:state s1",
+    "until client pbp: s1 done",
+    "console pet_build_proto:ride on lvl49",
+    "until client ride lvl49: mode 106 -> 0",
+    "console pet_build_proto:equip 101 50 0 1",
+    "until level 50: tier 5",
+    "console pet_build_proto:state s2",
+    "until client pbp: s2 done",
+    "console pet_build_proto:ride on lvl50",
+    "until client ride lvl50: on",
+    "until its owner rides it",
+    "shot 01-riding",
+    "hold w 2",
+    "until ridden: gait walk",
+    "console draconix:dragon fly log start",
+    "until client fly log start:",
+    "hold space 3",
+    "until client the dragon takes off: flight 1",
+    "shot 02-flying",
+    "console draconix:dragon fly stamina 0.01",
+    "until client fly stamina set to 0.010",
+    "hold space 1",
+    "until client out of stamina: the dragon falls",
+    "until client the dragon lands: flight 1",
+    "console draconix:dragon fly stamina 0.5",
+    "until client fly stamina set to 0.500",
+    "hold space 1",
+    "until client the dragon takes off: flight 2",
+    "key r",
+    "until client R in the air",
+    "until client the dragon lands: flight 2",
+    "until client the rider gets off",
+    "until its owner got off",
+    "shot 03-off",
+]
+log_expect = { latest = [
+    "its owner rides it",
+    "ridden: gait walk",
+    "its owner got off",
+    "ridden: flight clip climb",
+], client = [
+    "ride rule for the Dragon pet",
+    "ride lvl49: mode 106 -> 0",
+    "ride lvl50: on",
+    "the dragon takes off: flight 1",
+    "out of stamina: the dragon falls",
+    "the dragon lands: flight 1",
+    "the dragon takes off: flight 2",
+    "R in the air",
+    "the dragon lands: flight 2",
+    "the rider gets off -> 0",
+] }
+log_reject = { latest = ["ERROR", "pet_combat is unavailable", "cannot be made"], client = ["ERROR", "cannot be made", "item_define"] }
+script = """
+log server-dragon-ride-0720: S9 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-ride-0720: joined
+"""

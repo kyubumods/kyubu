@@ -1,8 +1,8 @@
-// The clip model and the pure evaluator of ability animation (openspec add-ability-animation, design D1, D5, D9).
+// The clip model and the pure evaluator of ability animation.
 // A clip and a time go in, an adjustment of a base pose comes out. No game, no hooks, no Lua, no ImGui, no windows.h: the
-// loader, the validator (3.2), `kanim` (3.6) and the Animator's curve view all link this one source, so they cannot disagree.
+// loader, the validator, `kanim` and the Animator's curve view all link this one source, so they cannot disagree.
 //
-// Two rules fix what a key means (design D1 leaves them open; recorded in the notes of 3.1):
+// Two rules fix what a key means:
 //  - The `ease` of a key shapes the segment that ARRIVES at it, from the previous key. The first key's ease is unused.
 //    `hold` keeps the previous key's value until the arriving key's `t`, then jumps.
 //  - `blend_out` is measured back from the end of the RUN (`Timing::run_ms`), not from the end of the clip, because the
@@ -54,7 +54,7 @@ struct Key {
 constexpr float kMaxPos = 100.0f;             // voxels
 constexpr float kMaxRotDeg = 720.0f;          // degrees
 
-// Where a track's value comes from (design D11, "Procedural tracks", milestone F). A generator is data, not code: a few numbers or one
+// Where a track's value comes from (milestone F). A generator is data, not code: a few numbers or one
 // bounded expression per axis, so a clip that has one is a data file at every trust level. A generator track has no keys.
 enum class Source : uint8_t { Keys, Osc, Spring, Expr };
 const char* source_name(Source s);                  // "keys", "osc", "spring", "expr"
@@ -89,7 +89,7 @@ struct Track {
     int line = 0;
 };
 
-// Groups of the game's hide mask (design D1). The bits are the loader's own; the provider (4.x) maps them to the game's.
+// Groups of the game's hide mask. The bits are the loader's own; the provider (4.x) maps them to the game's.
 enum HideGroup : uint32_t {
     kHideHead = 1u << 0, kHideHair = 1u << 1, kHideBody = 1u << 2, kHideShoulders = 1u << 3, kHideWeapons = 1u << 4,
 };

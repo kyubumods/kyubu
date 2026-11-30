@@ -11,13 +11,22 @@
 #include "cubeworld/layout.h"
 #include "handles.h"
 #include "creature_body.h"
+#include "creature_calls.h"
+#include "combat_events.h"
 #include "creature_flags.h"
 #include "lights.h"
+#include "render_draw.h"
+#include "creature_visuals.h"
+#include "draw_events.h"
 #include "loader.h"
 #include "log.h"
 #include "symbols.h"
 #include "world.h"
+#include "pet.h"
+#include "progression.h"
+#include "riding.h"
 #include "world_step.h"
+#include "worldgen.h"
 #include "net_transport.h"
 #include "shots.h"
 #include "server_hits.h"
@@ -78,7 +87,7 @@ const char* const kPrimNames[] = {
 constexpr Prim kAbilitySlotSet[] = {Prim::ability_state, Prim::ability_step, Prim::ability_bar, Prim::ability_stats,
                                     Prim::ability_icons};
 
-// Server.exe has no bar, icons or input: its slot is the state, the step runner and the stats (add-skills-unleashed-multiplayer 3.2).
+// Server.exe has no bar, icons or input: its slot is the state, the step runner and the stats.
 constexpr Prim kAbilityServerSet[] = {Prim::ability_state, Prim::ability_step, Prim::ability_stats};
 
 bool is_ability_primitive(int p) { return strncmp(kPrimNames[p], "ability_", 8) == 0; }
@@ -127,7 +136,7 @@ std::string type_problem(const std::string& name) {
 }
 
 // A verified field's offset stands on its own: its struct may still be a candidate for its size or its other fields
-// (cube::AppearanceData.scale, add-skills-unleashed-multiplayer 10.7). A `type` entry needs the struct verified.
+// (cube::AppearanceData.scale). A `type` entry needs the struct verified.
 std::string field_problem(const std::string& name) {
     auto dot = name.rfind('.');
     const CwLayoutType* t = dot == std::string::npos ? nullptr : layout_type(name.substr(0, dot));
@@ -258,10 +267,19 @@ void boot() {
     install_ability_skilltree_hook(); // only when the fourth slot and ability_skilltree are available
     install_animation_pose_hook();    // only when animation_pose is available; says why in the log when not
     install_creature_body_hooks();    // only when creature_body is available; says why in the log when not
+    install_creature_visual_hooks();  // after animation_pose: a frozen pose is written over a clip's
     install_creature_flag_hooks();    // only when creature_flags is available; says why in the log when not
+    install_render_draw_hook();       // only when render_draw is available; says why in the log when not
+    install_draw_event_hooks();       // render.lighting and particle.push, each when its primitive is available
     install_light_hook();             // only when lights is available; says why in the log when not
-    install_net_transport_hooks();    // the channel transport of a joined game (D10); says why in the log when off
+    install_net_transport_hooks();    // the channel transport of a joined game; says why in the log when off
+    install_pet_hooks();              // only when pet_combat is available; says why in the log when not
+    install_riding_hooks();           // the ride rule and the riding bar, each only when its primitive is available
+    install_creature_call_hooks();    // creature_max_hp_rule and creature_name_tag_rule
     install_world_step_hooks();       // only when world_step is available; says why in the log when not
+    install_combat_event_hooks();     // after world_step: the combat.hit handlers see creature_hit's stun
+    install_progression_hooks();      // the progression, item and player events, each when its primitive is available
+    install_worldgen_hook();          // only when worldgen is available; says why in the log when not
     install_shot_hooks();             // Server.exe, only when player_shots is available; says why in the log when not
     install_server_hit_hooks();       // Server.exe, only when server_hits is available; says why in the log when not
 }
@@ -310,15 +328,27 @@ void fill_table(KyubuApi& a) {
     fill_entity_state(a);
     fill_spawn(a);
     fill_items(a);
+    fill_mod_items(a);
     fill_ability_api(a);
     fill_animation_api(a);
     fill_ui(a);
     fill_particles(a);
+    fill_ambient(a);
     fill_lights(a);
+    fill_render_draw(a);
+    fill_creature_visuals(a);
     fill_creature_flags(a);
     fill_creature_body(a);
     fill_terrain(a);
+    fill_worldgen(a);
+    fill_worldgen_lists(a);
+    fill_worldgen_terrain(a);
+    fill_structures(a);
     fill_world_step(a);
+    fill_pet(a);
+    fill_riding(a);
+    fill_creature_calls(a);
+    fill_progression(a);
     fill_shots(a);
 }
 

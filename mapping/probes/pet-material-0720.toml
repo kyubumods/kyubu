@@ -1,0 +1,62 @@
+# Task 2.8 of add-dragon-pet (P9), first half: a pet item's material through equip, a kill record's xp write, the owner's level cap and a save. Native replay (fast_replay.sh) with mods-dev/auto_enter and mods-dev/pet_build_proto. The kept sandbox feeds pet-material-reload-0720 (the load).
+id = "pet-material-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world; pet_build_proto equipped a Dragon pet item (101) with material 1 and read the slot and the companion back after each step",
+    "A kill by the pet's own hit (the kill record writes the item's level and xp), then an item of level 3 at owner level 1 (the game's cap rewrites the item), then the final item (level 1, xp 7, material 1) the character is saved with"
+]
+observations = [
+    "run passed first time (evidence/dragon-pet-mapping-2026-11-21/pet-material-0720, about 25 s). A Dragon pet item (type 19, sub_type 101) written with material 1 into the slot Creature+0x1020: the game built the companion (new companion, caller 0x60E901) and the item still read material 1, level 1, modifier 0",
+    "kill record: the owner hit a still slime and the pet's own hit killed it: the item's modifier (xp) went 0 to 1 and the companion's xp 0 to 1; material stayed 1 (the game writes only level and xp back, as Infinite-Cubes' WorldUpdate does for the local player)",
+    "the owner's level cap: an item of level 3 written at owner level 1 was rebuilt twice (caller 0x60E6BD) and the game lowered the item's level to 1 and its modifier to 0; the material stayed 1",
+    "the final item (level 1, modifier 7, material 1) after a rebuild still read material 1; the script's expects held (type 19, sub_type 101, material 1, modifier 7 at slot+0, +1, +0xD, +4)",
+    "so the game keeps `material` through an equip, a kill record, the level cap and rebuilds; the whole 0x118-byte item is the unit it copies. From the source (Infinite-Cubes, not read in the binary): the character save and the network field copy the whole item and the whole Equipment, and the only code that rewrites a pet item is the level and xp write for the local player, the cap, and the egg (id 24, level above 1) to turtle (id 25) swap, which a sub_type 101 item does not meet",
+    "not probed: Pet Taming above 0; the taming feed (it builds a new item and would clear material); a joined client and Server.exe (task 8.1: the server writes the pet's level and xp back only for the local player of a client, so a pet on a server may not level, as the design's multiplayer risk says)",
+]
+
+[[confirms]]
+entry = "cube::World::initCompanion"
+observed = "a pet item with material 1 is built as a companion from the slot and keeps material 1 through the kill record's xp write, a rebuild and the owner's level cap"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pbpp: ready",
+    "console pet_build_proto:equip 101 1 0 1",
+    "console pet_build_proto:state m0",
+    "until pbp: m0 done",
+    "console pet_build_proto:slime 38 1 1",
+    "until pbps: slime",
+    "console pet_build_proto:root petkill pk",
+    "until pbpr: pk done",
+    "console pet_build_proto:state m1",
+    "until pbp: m1 done",
+    "console pet_build_proto:equip 101 3 0 1",
+    "console pet_build_proto:state m2",
+    "until pbp: m2 done",
+    "console pet_build_proto:equip 101 1 7 1",
+    "console pet_build_proto:state m3",
+    "until pbp: m3 done",
+    "console pet_build_proto:owner 5",
+]
+log_expect = { latest = ["pbp: m3 done"] }
+log_reject = { latest = ["FAILED"] }
+# The script ends when the input's last step sets the owner's level to 5; the seconds are the limit.
+script = """
+log pbpp: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: ready
+wait 280 until value i32 == 5 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value u8 == 19 [[@0x76B1C8] + 0x8006D0] + 0x1020 + 0
+expect - value u8 == 101 [[@0x76B1C8] + 0x8006D0] + 0x1020 + 1
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1020 + 0xD
+expect - value u32 == 7 [[@0x76B1C8] + 0x8006D0] + 0x1020 + 4
+log pbpp: done
+wait 10
+"""

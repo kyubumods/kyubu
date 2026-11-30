@@ -1,4 +1,4 @@
--- draw_arg5_proto, client side (task 2.6 of add-ability-animation, probe draw-arg5). draw_creature (0x4129C0) takes argument 5 from
+-- draw_arg5_proto, client side (probe draw-arg5). draw_creature (0x4129C0) takes argument 5 from
 -- GameController + 0x8006E0, which GameController::update (0x489130) sets from GameController + 0x2A4 near its end (static read). The
 -- question: a running counter, or the frame time? Every frame.begin stores the frame number and dt (ms since the previous frame); the first
 -- draw of the local player after it logs argument 5 with those. A draw of another creature with a different argument 5 in the same frame

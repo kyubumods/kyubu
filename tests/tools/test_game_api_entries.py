@@ -1,14 +1,12 @@
 """The game API's entry list (loader/src/game/entries.inc) against the mapping, primitives.md and kyubu_api.h
-(openspec add-game-api, design D1; task 3.2).
+.
 
 It fails when an entry is not listed under its primitive's section of mapping/atlas/primitives.md, when it is not
 `verified` for the builds its line names, when a `call` or `detour` entry has no `prototype`, when a member after
-the game marker in kyubu_api.h has no GAME_API line (or a GAME_API line names no member), and (openspec
-add-entity-spawner, D7) when a GAME_BUILDS line is malformed or an entry of a limited primitive names a build the
+the game marker in kyubu_api.h has no GAME_API line (or a GAME_API line names no member), and when a GAME_BUILDS line is malformed or an entry of a limited primitive names a build the
 primitive is not for (`field` and `type` entries are exempt: layouts are shared by both builds).
 
-An entry that is not `verified` passes only when primitives.md's row for it states the same status (openspec
-add-ability-api, task 4.1: `ability_stun` and `ability_ranks` list candidate entries on purpose and fall back at run
+An entry that is not `verified` passes only when primitives.md's row for it states the same status: `ability_stun` and `ability_ranks` list candidate entries on purpose and fall back at run
 time). Anywhere else a candidate entry fails.
 """
 import os
@@ -74,7 +72,7 @@ def game_members(header):
         if 0 <= section < end:
             end = section
         found += re.findall(r'\(\s*KYUBU_CALL\s*\*\s*(\w+)\s*\)', header[start:end])
-        start = header.find(GAME_MARKER, end)   # a later section marked the same way (abilities, add-ability-api 6.1)
+        start = header.find(GAME_MARKER, end)   # a later section marked the same way (abilities)
     return found
 
 
@@ -184,18 +182,16 @@ def test_the_entry_list_agrees_with_the_mapping(loaded):
 
 
 def test_unverified_entry(loaded):
-    # covers: game-api/Unverified entry
-    # cube::CreatureData.body_pitch is a candidate field (primitives.md, "Entity state", leaves it out)
+    # cube::AppearanceData.body_pitch is a candidate field (an appearance number nothing has confirmed)
     entries = read(ENTRIES).replace('GAME_API(game_available, none)',
-                                    'GAME_ENTRY(handles, "cube::CreatureData.body_pitch", field, BOTH)\n'
+                                    'GAME_ENTRY(handles, "cube::AppearanceData.body_pitch", field, BOTH)\n'
                                     'GAME_API(game_available, none)')
     found = [p for p in repo_problems(loaded, entries=entries) if 'not verified' in p]
     assert found, 'the test did not fail'
-    assert all('primitive handles, entry cube::CreatureData.body_pitch' in p for p in found), found
+    assert all('primitive handles, entry cube::AppearanceData.body_pitch' in p for p in found), found
 
 
 def test_unlisted_function(loaded):
-    # covers: game-api/Unlisted function
     game_available = 'KyubuResult (KYUBU_CALL* game_available)(const char* primitive, char* why, uint32_t cap);\n'
     header = read(API_HEADER).replace(
         game_available, game_available + '    KyubuResult (KYUBU_CALL* creature_frobnicate)(KyubuModHandle self, KyubuCreature c);\n')
@@ -208,11 +204,11 @@ def test_unlisted_function(loaded):
 
 
 def test_detour_without_prototype_and_unlisted_entry(loaded):
-    # cube::World::applyHit is verified in both builds and has no prototype
+    # winAccess (the SQLite in the game) is verified in both builds and has no prototype
     entries = read(ENTRIES).replace('GAME_API(game_available, none)',
-                                    'GAME_ENTRY(world, "cube::World::applyHit", call, BOTH)\n'
+                                    'GAME_ENTRY(world, "winAccess", call, BOTH)\n'
                                     'GAME_API(game_available, none)')
-    found = [p for p in repo_problems(loaded, entries=entries) if 'cube::World::applyHit' in p]
+    found = [p for p in repo_problems(loaded, entries=entries) if 'winAccess' in p]
     assert any('not listed under "## Foundation"' in p for p in found), found
     assert any('no prototype on cube-0x51EA955E' in p for p in found), found   # a targeted build
     assert not any('not verified' in p for p in found), found
@@ -221,34 +217,41 @@ def test_detour_without_prototype_and_unlisted_entry(loaded):
 def test_parser_ignores_the_lists_own_documentation():
     prims, entries, apis, limits, bad = parse_entries(read(ENTRIES))
     assert bad == []
-    assert list(prims) == ['world', 'handles', 'entity_state', 'spawn', 'behavior', 'behavior_companion',
-                           'behavior_path', 'items', 'ability_state', 'ability_stun', 'ability_step', 'ability_bar',
-                           'ability_stats', 'ability_icons', 'ability_ranks', 'ability_use', 'ability_iconfile', 'ability_skilltree', 'animation_pose', 'ui', 'particles', 'lights', 'creature_flags', 'terrain', 'world_step',
-                           'creature_root', 'creature_state', 'net_transport', 'creature_body', 'player_shots', 'server_hits'] and prims['world'] == 'Foundation'
+    assert list(prims) == [
+        'world', 'handles', 'entity_state', 'spawn', 'spawn_quest', 'behavior', 'behavior_companion',
+        'behavior_path', 'items', 'mod_items', 'pet_combat', 'pet_ride', 'creature_stamina', 'creature_flying',
+        'creature_disarmed', 'creature_unseen', 'creature_no_despawn', 'pet_item', 'world_drop', 'pet_equip', 'item_use', 'ability_state',
+        'ability_stun', 'ability_step', 'ability_bar', 'ability_stats', 'ability_icons', 'ability_ranks',
+        'ability_use', 'ability_iconfile', 'ability_skilltree', 'animation_pose', 'ui_write', 'ui_widgets',
+        'ui_title', 'ui', 'particles', 'particle_steer', 'sound', 'game_options', 'camera', 'lighting',
+        'particle_events', 'creature_tint', 'creature_marker', 'creature_pose_freeze', 'creature_copy',
+        'creature_parts', 'world_time', 'lights', 'render_draw', 'creature_flags', 'terrain', 'world_step',
+        'hit_defense', 'hit_events', 'hit_received', 'creature_root', 'creature_state', 'net_transport',
+        'creature_body', 'player_shots', 'server_hits', 'worldgen', 'worldgen_objects', 'worldgen_spawns',
+        'worldgen_terrain', 'worldgen_site', 'structures', 'structure_titles', 'structure_areas',
+        'structure_scenery', 'creature_detail', 'creature_threat', 'creature_name', 'creature_stats',
+        'creature_enemy', 'creature_xp', 'creature_max_hp', 'creature_name_tag', 'character_events', 'xp_rewards',
+        'xp_payout', 'item_generate_events', 'worldgen_levels', 'item_rules', 'recipes', 'player_update']
+    assert prims['world'] == 'Foundation'
     assert {p for p in prims if p.startswith('ability_')} == {p for p, s in prims.items() if s == 'Abilities'}
     assert prims['behavior_companion'] == prims['behavior_path'] == prims['behavior'] == 'Behavior'   # 8.3
-    assert limits == {'spawn': ('CLIENT', limits['spawn'][1]),   # the first GAME_BUILDS line (4.3)
-                      'behavior': ('CLIENT', limits['behavior'][1]),   # 6.2
-                      'behavior_companion': ('CLIENT', limits['behavior_companion'][1]),   # 8.3
-                      'behavior_path': ('CLIENT', limits['behavior_path'][1]),
-                      'items': ('CLIENT', limits['items'][1]),   # creature_give_item
-                      'animation_pose': ('CLIENT', limits['animation_pose'][1]),   # add-ability-animation 3.4
-                      'ui': ('CLIENT', limits['ui'][1]),   # the UI scene tree and the render device
-                      'particles': ('CLIENT', limits['particles'][1]),   # add-particle-effects: the push is mapped for Cube.exe only
-                      'lights': ('CLIENT', limits['lights'][1]),   # add-light-api: Server.exe draws nothing
-                      'creature_flags': ('CLIENT', limits['creature_flags'][1]),   # the hit sites are mapped for Cube.exe only
-                      'creature_body': ('CLIENT', limits['creature_body'][1]),   # the creature draw sites are Cube.exe only
-                      'player_shots': ('SERVER', limits['player_shots'][1]),     # the projectile packet's site is Server.exe only
-                      'server_hits': ('SERVER', limits['server_hits'][1]),       # the double push is Server.exe's
-                      # ability_step and ability_stats run on both builds: the server runs a mod ability's steps
-                      **{p: ('CLIENT', limits[p][1]) for p in ('ability_bar', 'ability_icons', 'ability_ranks',
-                                                                'ability_use', 'ability_iconfile', 'ability_skilltree')}}
+    # the primitives limited by a GAME_BUILDS line; ability_step and ability_stats run on both builds
+    client = [
+        'spawn_quest', 'behavior_path', 'items', 'mod_items', 'pet_ride', 'creature_stamina', 'creature_disarmed',
+        'pet_equip', 'item_use', 'ability_bar', 'ability_icons', 'ability_ranks', 'ability_use', 'ability_iconfile',
+        'ability_skilltree', 'animation_pose', 'ui_write', 'ui_widgets', 'ui_title', 'ui', 'particles',
+        'particle_steer', 'sound', 'game_options', 'camera', 'lighting', 'particle_events', 'creature_tint',
+        'creature_marker', 'creature_pose_freeze', 'creature_copy', 'creature_parts', 'lights', 'render_draw',
+        'hit_received', 'creature_body', 'structure_titles', 'structure_scenery', 'creature_name_tag',
+        'character_events', 'xp_payout', 'item_rules', 'recipes']
+    server = [
+        'player_shots', 'server_hits', 'player_update']
+    assert {p: v[0] for p, v in limits.items()} == {**{p: 'CLIENT' for p in client}, **{p: 'SERVER' for p in server}}
     assert ('game_available', 'none') in [(m, p) for m, p, _ in apis]
     assert all(kind in KINDS for _, _, kind, _, _ in entries)
 
 
 def test_limited_primitive_entries(loaded):
-    # covers: game-api/Primitives limited to some builds (the entries test half)
     # cube::World::update is a detour verified in both builds; the primitive is limited to Cube.exe
     id_line = 'GAME_ENTRY(handles, "cube::Creature.id", field, BOTH)\n'
     entries = read(ENTRIES).replace(id_line, id_line + 'GAME_ENTRY(handles, "cube::World::update", detour, BOTH)\n')
@@ -272,8 +275,7 @@ def test_limited_primitive_entries(loaded):
 
 
 def test_candidate_entry_needs_its_status_in_primitives_md(loaded):
-    # covers: add-ability-api task 4.1. Entries may stay candidate on purpose while primitives.md says so (stun_time was raised
-    # to verified in task 2.7, save_character with 2.8's table on 2026-10-05, load_character with 5.2's on 2026-10-05; none is left)
+    # to verified; none is left)
     assert repo_problems(loaded) == []
     candidates = ()
     primitives = read(PRIMITIVES)

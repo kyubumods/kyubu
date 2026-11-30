@@ -21,14 +21,21 @@ Kyubu is a mod loader for Cube World Alpha v0.1.1. It loads mods made of assets,
 | [registries.md](registries.md) | String ids and numbers: models, text, custom registries, per-save id maps. |
 | [abilities.md](abilities.md) | The fourth ability slot: defining an ability, claims, the placeholder, callbacks, ranks, limits. |
 | [animations.md](animations.md) | Ability animation clips: the `.anim.toml` format, binding a clip to an ability, borrowing a vanilla pose, tracks (the frame and the order of a pose), tools, limits. |
+| [structures.md](structures.md) | Structures in the world: pieces and structure files, placement, what a zone builds, props, custom generators in C and Lua, finding instances. |
 | [game-api.md](game-api.md) | The game API: primitives and their availability, result codes, sides, owners, creature handles, threads; adding a function. |
 | [hooks.md](hooks.md) | Symbol maps and hooking game code; the `hook_sample` walk-through. |
 | [game/README.md](game/README.md) | Game reference: every mapped type, function and probe, generated from `mapping/`. |
 | [sides-and-networking.md](sides-and-networking.md) | Client and server sides, side rules, channels, session manifest, vanilla servers. |
-| [dev-tools.md](dev-tools.md) | Console, dev mode, diagnostics panel, notices, `kanim`, the Animator and the rig file format, `kyubu-voxedit` (the voxel model editor). |
+| [dev-tools.md](dev-tools.md) | Console, dev mode, diagnostics panel, notices, `kanim`, the Animator and the rig file format, `kyubu-voxedit` (the voxel model editor), `kyubu-structures` (the structure preview). |
 | [probes.md](probes.md) | The `kyubu_probe` developer mod: inspector, field finder, call tracer; probe records and replays for mapping (native on Windows, Wine deprecated). |
-| the `level_rework` repository | The `level_rework` gameplay mod: the level, XP, creature and item tables, the compatibility rules for saves and multiplayer, its options. |
+| the `ascent` repository | The `ascent` gameplay mod: the level, XP, creature and item tables, the compatibility rules for saves and multiplayer, its options. |
+| the `armorer` repository | The `armorer` gameplay mod: armor and resistance block a share of each hit. |
+| the `bossbar` repository | The `bossbar` gameplay mod: boss health bars that other mods put up. |
+| the `draconix` repository | The `draconix` gameplay mod: dragon dens, the dragon boss and the dragon pet. |
+| the `lovely_options` repository | The `lovely_options` gameplay mod: faster sleeping, faster crafting and idle regeneration as world options. |
+| the `worldset` repository | The `worldset` gameplay mod: the Settings window of world creation, for any mod's on/off world option. |
 | the `mod_manager` repository | ModManager: the Mods page, the change queue, the catalog, modpacks and `tools/kcat`; the `label` / `group` / `restart` option fields. |
+| [third-party-mods.md](third-party-mods.md) | `kcat third-party`: putting a mod from someone else's GitHub repository in the catalog (pinned commit, scan, our own build, approval, updates). |
 | the `emtweaks` repository | The `emtweaks` gameplay mod (EMTweaks, the mod other mods depend on): the shockwave (a flat ring that expands and fades in the 3D world), the game's own particles by name (presets, the trace), their interfaces for other mods, the console commands and options, how it is drawn. |
 | the `skills_unleashed` repository | The `skills_unleashed` gameplay mod (SkillsUnleashed): one fourth ability for every specialization, delivered one at a time; its tuning table, the effects and combat helpers, the bundler, the icon style envelope and how to build and check an icon, testing and the limits. |
 

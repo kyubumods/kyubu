@@ -1,0 +1,10 @@
+id = "mod_item_use_proto"
+name = "Mod item use prototype"
+version = "0.1.0"
+kyubu = "^1.1"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe mod-item-use): defines two consumables (type 1 sub_type 64 and 65) and sets a use callback on each with item_on_use; the first takes one item, the second takes none."
+
+[scripts]
+client = "scripts/client.lua"

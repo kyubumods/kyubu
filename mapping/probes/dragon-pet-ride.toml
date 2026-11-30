@@ -1,0 +1,84 @@
+# Task 7.5 of add-dragon-pet (D15): the Dragon pet can be ridden from level 50. The mod's ride rule (pet_ride_rule for race 101) refuses level 49 and lets level 50 stay mounted; while
+# its owner rides it the pet neither follows nor fights and shows the walk clip for the rider's speed; the rider is disarmed (a held left button starts nothing); R gets off.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter; `ninja draconix emtweaks auto_enter` in toolchains/kyubu-mingw-c first. pet_build_proto:ride on writes the riding mode (106)
+# that the "[R] Ride" prompt would write (the crosshair cannot be aimed headless); :ride skill 1 gives the Pet Riding point the game needs. P is the player's cube::Creature, [[@0x76B1C8] + 0x8006D0].
+id = "dragon-pet-ride"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld at level 60 with one point of Pet Riding and a level 49 black Dragon pet",
+    "the riding mode is written: the game's riding step asks the mod's rule, which says no for level 49, and clears it",
+    "a level 50 pet is equipped and the mode written again: it holds; the pet's server side notes its owner rides it",
+    "W is held for 2 s: the pet shows a walking gait for the rider's speed; the left button is held 0.6 s: the ride is still on (the rider is disarmed)",
+    "R is pressed: the client sets the mode to 0 and the pet notes that its owner got off",
+]
+observations = [
+    "run 4 (2026-11-23) passed, about 75 s (evidence/dragon-pet-ride-2026-11-23/run4): the mod's ride rule (`ride rule for the Dragon pet (from level 50) -> 0`) refused a level 49 pet (the written mode 106 was cleared at the next step: `ride lvl49: mode 106 -> 0`) and kept a level 50 pet ridden (`ride held: mode 106 riding`); the pet's server side noted `its owner rides it (level 50, scale 0.0421, box height 3.01)` and the client `the player rides the Dragon pet`",
+    "W held 2 s: the pet showed `ridden: gait walk at 0.45 blocks a second`, then gallop at 2.5 (the clip choice follows the owner's speed with the walk-to-gallop rule), back to walk, and stand when the owner stopped; the clients played `pet_gallop` and `walk` from the speed the game shows (13 blocks a second seen at the peak); shot 02 shows the rider on the black dragon",
+    "left button held 0.6 s: still riding (`ride attack: mode 106 riding`; without the disarmed flag the attack block ends the ride, as `pet-ride-0720` showed)",
+    "R (key down and up one frame apart): the client got off after 0.12 s (`the rider gets off -> 0`), the pet noted `its owner got off after 6.8 s`, and the mode stayed 0. Two earlier runs got off at the press (run 2) and at the release (run 3) and the game's own R handler mounted again within 15 ms, so the mod waits 0.12 s after the release",
+    "not probed: the crosshair prompt (not aimed headless), the Pet Riding skill at 0, the pet dying under the rider, a stun, the seat's height against the body's `seat` point (the game seats the rider at its own formula from the box), another player's pet, a joined client, Server.exe",
+]
+
+[[confirms]]
+entry = "is_pet_race"
+observed = "with the mod's rule installed, the ride of a level 49 Dragon pet is cleared at the next step and that of a level 50 pet holds"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+input = [
+    "until pride: ready",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 101 49 0 1",
+    "console pet_build_proto:ride skill 1",
+    "until black pet body on dragon pet",
+    "console pet_build_proto:state s1",
+    "until pbp: s1 done",
+    "console pet_build_proto:ride on lvl49",
+    "until ride lvl49: mode 106 -> 0",
+    "console pet_build_proto:equip 101 50 0 1",
+    "until level 50: tier 5",
+    "console pet_build_proto:state s2",
+    "until pbp: s2 done",
+    "wheel down 12",
+    "console pet_build_proto:ride on lvl50",
+    "until ride lvl50: on",
+    "until its owner rides it",
+    "until the player rides the Dragon pet",
+    "console pet_build_proto:ride log held",
+    "until ride held: mode 106 riding",
+    "shot 01-riding-still",
+    "hold w 2",
+    "until ridden: gait walk",
+    "shot 02-riding-walk",
+    "hold mouse1 0.6",
+    "console pet_build_proto:ride log attack",
+    "until ride attack: mode 106 riding",
+    "key r",
+    "until the rider gets off",
+    "until its owner got off",
+    "console pet_build_proto:ride log off",
+    "until ride off:",
+    "shot 03-off",
+    "console pet_build_proto:owner 77",
+    "until pride: done",
+]
+log_expect = { latest = ["ride rule for the Dragon pet", "its owner rides it", "the player rides the Dragon pet", "ridden: gait walk", "the rider gets off -> 0", "its owner got off"] }
+log_reject = { latest = ["FAULTED", "cannot be made", "item_define"] }
+script = """
+log pride: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+log pride: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: done
+wait 2
+"""

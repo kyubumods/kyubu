@@ -31,7 +31,7 @@ public:
     std::vector<std::string> names_seen();   // every event name emitted so far (for docs checks)
     std::vector<std::pair<std::string, uint64_t>> counts();
 
-    // Events that are known to be unavailable on this build (subscribe returns KY_E_UNAVAILABLE).
+    // Events that are known to be unavailable on this build (subscribe returns KY_E_UNAVAILABLE); an empty `why` clears the mark.
     void set_unavailable(const std::string& name, const std::string& why);
 
 private:

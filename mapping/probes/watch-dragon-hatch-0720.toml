@@ -1,0 +1,98 @@
+# W4 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): an egg one player places and another breaks, on
+# Server.exe. The client (a collie pet out) places a red egg; the watcher sees its body; the watcher's hits (`hitboss` from the
+# watcher's console: the hitter is the watcher's player) break it, so the pet is the watcher's: the watcher's client equips the
+# hatched dragon, the client's pet slot and bags stay as they were, and both clients play the hatch on the watcher's new pet. The S
+# twin is server-dragon-egg-hatch-0720.
+id = "watch-dragon-hatch-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a watcher, all with emtweaks, draconix and pet_build_proto",
+    "both players 60 blocks north; the client equips a collie and places a red egg (`dragon egg use red`); the watcher hits it 5 times for 30 (`hitboss -2 30` on the watcher's console)",
+]
+observations = [
+    "run 2 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-hatch-0720-run2): the client placed egg -2 and both clients put its red body on; the watcher's five hits broke it, `hatches: hitter 2, placer 1 -> pet for 2` (the client was player 1, the watcher 2); only the watcher's client equipped the red pet (-> 0), the client's collie and bags stayed; both clients put the body on the hatched pet -3 and played the hatch, then idle",
+    "run 1: the same, but the server named the placer by the player nearest the egg (both stood on one spot: the watcher); the placer is now the placing connection's player (creature id + 1); the record's player ids came out of its expectations, as which game joins first decides them",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "2 calls: the client and the watcher"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+seconds = 480
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until watch-dragon-hatch-0720: both in",
+    "until client draconix: player in the world",
+    "until watcher draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console watcher draconix:dragon tp 0 60",
+    "until watcher player moved by 0.0 60.0",
+    "console pet_build_proto:equip 7 5 0 0",
+    "console pet_build_proto:state st0",
+    "until client pbp: st0 done",
+    "console pet_build_proto:bags 19 7",
+    "until client bags: type 19 sub 7: -1 -> 0 stack(s)",
+    "console draconix:dragon egg use red",
+    "until client egg used: red",
+    "until place red egg",
+    "until in the map, hp",
+    "until client body on (red)",
+    "until watcher body on (red)",
+    "shot watcher 01-the-watcher-sees-the-egg",
+    "console watcher pet_build_proto:hitboss -2 30",
+    "until hit 1 of 5",
+    "until hit 5 of 5",
+    "until hatches: hitter",
+    "console watcher pet_build_proto:hitboss 0",
+    "until watcher pet equipped (level 1)",
+    "until watcher body on the hatched dragon pet",
+    "until client body on the hatched dragon pet",
+    "shot watcher 02-hatching",
+    "shot 03-hatching-seen-by-the-client",
+    "until watcher stands, idle",
+    "until client stands, idle",
+    "console pet_build_proto:state st1",
+    "until client pbp: st1 done",
+    "shot watcher 04-hatched",
+]
+log_expect = { latest = [
+    "place red egg",
+    "in the map, hp",
+    "hit 5 of 5",
+    "broken, hp 0",
+    "hatches: hitter",
+    "built for",
+], client = [
+    "egg used: red",
+    "body on (red)",
+    "hatched for player",
+    "body on the hatched dragon pet",
+    "stands, idle",
+], watcher = [
+    "body on (red)",
+    "hatched for player",
+    "red dragon pet equipped (level 1) -> 0",
+    "body on the hatched dragon pet",
+    "stands, idle",
+] }
+log_reject = { latest = ["ERROR", "no companion was built", "hp not raised", "pet_combat is unavailable"], client = ["ERROR", "no dragon companion appeared", "cannot be made", "dragon pet equipped", "bags: type 19 sub 7: 0 -> 1"], watcher = ["ERROR", "no dragon companion appeared", "cannot be made"] }
+script = """
+log watch-dragon-hatch-0720: W4 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 300 until calls @0x4257BC >= 2
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 2
+log watch-dragon-hatch-0720: both in
+"""

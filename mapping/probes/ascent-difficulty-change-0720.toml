@@ -1,0 +1,44 @@
+# Tasks 3.3 and 4.4 of add-ascent-rebalance, split-ascent 3.1 and 3.2: `config` changes a loaded Normal world to Hard and its giants'
+# share of health to 0.8; the world stays as it was until it is loaded again. Run it with FROM=seed-ascent-normal, then
+# ascent-giant-health-0720 with FROM=ascent-difficulty-change-0720 (the restart).
+id = "ascent-difficulty-change-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = [
+    "Built ascent 0.2.0 and auto_enter; console commands ascent:difficulty, ascent:difficulty hard, ascent:difficulty in a world with no stored difficulty",
+]
+observations = [
+    "passed (evidence/ascent-2026-11-26/change and after-restart): the world stayed normal after storing hard; loaded again it read hard and its monster had 222.68 max hp (health x1.5 then)",
+    "passed again with health x2 (evidence/ascent-numbers-2026-11-26/change and after-restart): after the restart the monster had 296.91 max hp",
+    "split-ascent: passed with the loader that reads numbers in double precision (evidence/split-ascent-2026-11-26/difficulty-change); before that fix `config ascent boss_health 0.8` was refused",
+]
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "1, the level of the seed character: the world was entered"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent"]
+input = [
+    "until ascent: world testworld: difficulty",
+    "console config ascent difficulty hard",
+    "console config ascent boss_health 0.8",
+    "console config ascent",
+    "until config: boss_health",
+]
+script = """
+log ascent difficulty change: script up
+wait world
+expect cube::CreatureData.level value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 8
+"""
+log_expect = { latest = [
+    "ascent: world testworld: difficulty normal, boss health 0.50",
+    "config: difficulty = ",
+    "config: boss_health = 0.8",
+] }
+log_reject = { latest = ["ERROR", "FAULTED and disabled"] }

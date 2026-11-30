@@ -1,6 +1,6 @@
 # fixtures/manage
 
-The shared pieces of task 3.2 of add-mod-manager (listing every package, the D5 package hash):
+The shared pieces of listing every package and its package hash:
 `tests/unit/test_mod_management.cpp` copies these packages into a temporary game folder, and `kcat`
 (that change, section 5) must hash with the same rule and the same golden values.
 
@@ -17,7 +17,7 @@ The shared pieces of task 3.2 of add-mod-manager (listing every package, the D5 
 The test zips `zipped/` itself (a zip's timestamps only exist at creation), so only the folder
 hash has a golden vector here.
 
-## The folder-hash rule (design.md D5, "Package hash")
+## The folder-hash rule 
 
 For each file of the folder, relative path with `/`, its size in bytes and its own SHA-256, sorted
 by path (byte order of the relative path), one line each:

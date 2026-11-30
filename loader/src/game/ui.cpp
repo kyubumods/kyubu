@@ -1,17 +1,20 @@
-// The ui primitive: the UI's scene tree and the render device, read only (docs/game-api.md, ui_node_find, ui_node_get,
-// ui_node_child and render_get; mapping/atlas/primitives.md, Interface; mapping/atlas/ui.md, The title screen).
+// The UI's scene tree and the render device, read (docs/game-api.md, ui_node_find, ui_node_get, ui_node_child, ui_node_game and
+// render_get; mapping/atlas/primitives.md, Interface; mapping/atlas/ui.md, The title screen). The changes are in ui_write.cpp.
 //
 // The scene is plasma's tree of nodes under the engine's root. These functions take no GameCall: at the title screen no
 // World has stepped, so there is no game thread to ask for. They check the mod, the side, the primitive and that the call
 // is on the main thread, the thread that draws and that changes the tree, so a walk sees a tree that does not move. Every
 // address is read through safe_read. A node the caller names is accepted only when the tree holds it: its parent links lead
 // to the root and each node on the way is in its parent's child list. So the address of a node that was freed is
-// KY_E_GONE (a freed block that still looks like a node fails the child-list check), whatever its memory holds.
+// KY_E_GONE (a freed block that still looks like a node fails the child-list check), whatever its memory holds. A chain
+// that reaches a node the controller holds (ui_node_game's keys) is accepted too: the game keeps its templates outside the
+// tree.
 #include <windows.h>
 
 #include <cstddef>
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "api.h"
 #include "call.h"
@@ -22,45 +25,34 @@
 #include "log.h"
 #include "modmanager.h"
 #include "symbols.h"
+#include "ui_scene.h"
 
 namespace kyubu::game {
 
 namespace {
 
+// The nodes the controller keeps, by their field's name in mapping/ (ui_node_game's keys).
+struct Held {
+    const char* key;
+    size_t offset;
+};
+#define KY_HELD(f) {#f, offsetof(cube_GameController, f)}
+constexpr Held kHeld[] = {
+    KY_HELD(life_bar), KY_HELD(minimap), KY_HELD(land_name), KY_HELD(riding_bar), KY_HELD(landscape), KY_HELD(info),
+    KY_HELD(quest_tag), KY_HELD(small_quest_tag), KY_HELD(text_fx), KY_HELD(wait), KY_HELD(crosshair), KY_HELD(start_scene),
+    KY_HELD(logo), KY_HELD(picroma), KY_HELD(start_menu_node), KY_HELD(templates), KY_HELD(character_select),
+    KY_HELD(world_select), KY_HELD(world_create), KY_HELD(options_panel), KY_HELD(blackwidget_template),
+    KY_HELD(creation_back_button), KY_HELD(character_name), KY_HELD(server_name), KY_HELD(world_seed), KY_HELD(world_name),
+};
+#undef KY_HELD
+
 constexpr uint32_t kMaxDepth = 40, kMaxNodes = 20000, kMaxChildren = 4096;
 // The smallest KyubuUiNode a caller can pass: `size` and the count of children.
 constexpr uint32_t kNodeMinSize = offsetof(KyubuUiNode, children) + sizeof(uint32_t);
 
-// The checks every function of the primitive starts with: a mod handle, a mod that is not faulted, the client side, the
-// primitive, the main thread. Returns KY_OK, or the refusal (logged once) with the reason in `why`.
-KyubuResult guard(KyubuModHandle self, const char* fn) {
-    clear_refusal();
-    KyubuSide side = KY_SIDE_NONE;
-    Mod* mod = ModManager::get().from_handle(self, &side);
-    if (!mod || (side != KY_SIDE_CLIENT && side != KY_SIDE_SERVER)) return KY_E_INVALID_ARG;
-    if (mod->state == ModState::Faulted) return KY_E_FAULTED;
-    if (!api_side_allowed(fn, side))
-        return note_refusal(mod, side, fn, KY_E_SIDE, std::string(fn) + " is client-only and was called from the server side");
-    std::string why;
-    if (!available(Prim::ui, &why))
-        return note_refusal(mod, side, fn, KY_E_UNAVAILABLE, std::string("ui is unavailable: ") + why);
-    if (!kyubu::on_main_thread())
-        return note_refusal(mod, side, fn, KY_E_UNSAFE, std::string(fn) + " is not on the main thread (use run_on_main_thread)");
-    return KY_OK;
-}
-
 template <typename T>
 bool read(uintptr_t addr, T& out) {
     return addr && safe_read(addr, &out, sizeof out);
-}
-
-// The engine that draws the UI, through the controller's pointer. Null before the controller has one.
-const plasma_D3D9Engine* engine() {
-    const uintptr_t global = verified_symbol("cube::game_controller");
-    uintptr_t controller = 0, eng = 0;
-    if (!read(global, controller) || !controller) return nullptr;
-    if (!read(controller + offsetof(cube_GameController, engine), eng) || !eng) return nullptr;
-    return reinterpret_cast<const plasma_D3D9Engine*>(eng);
 }
 
 // One node of a walk: its address, its parent's and its depth.
@@ -102,7 +94,7 @@ bool walk(uintptr_t node, uintptr_t parent, uint32_t depth, uint32_t* budget, F&
     return false;
 }
 
-bool node_name(uintptr_t node, std::string& out) {
+bool read_name(uintptr_t node, std::string& out) {
     std_wstring w = {};
     if (!read(node + offsetof(plasma_Node, name), w)) return false;
     if (w.size > 4096 || w.capacity < w.size) return false;
@@ -138,10 +130,21 @@ KyubuResult describe(const Found& f, KyubuUiNode* out) {
         }
     }
     std::string name;
-    if (node_name(f.node, name)) {
+    if (read_name(f.node, name)) {
         for (char& c : name)
             if ((unsigned char)c < 0x20) c = '?';
         strncpy(info.name, name.c_str(), sizeof info.name - 1);
+    }
+    uintptr_t widget = 0, shape = 0, values = 0;
+    int32_t type = 0, key = 0, shown = 1;
+    if (display && read(display + offsetof(plasma_Display, key), key) && key >= 0 && key < 4096 &&
+        read(display + offsetof(plasma_Display, visible_values), values) && values)
+        read(values + key * sizeof(int32_t), shown);
+    if (shown) info.flags |= KY_UI_NODE_VISIBLE;
+    if (read(f.node + offsetof(plasma_Node, widget), widget) && widget) info.flags |= KY_UI_NODE_WIDGET;
+    if (read(f.node + offsetof(plasma_Node, shape), shape) && shape && read(shape + offsetof(plasma_Shape, type), type)) {
+        if (type == 3) info.flags |= KY_UI_NODE_TEXT;
+        if (type == 2) info.flags |= KY_UI_NODE_MESH;
     }
     const uint32_t n = out->size < sizeof info ? out->size : (uint32_t)sizeof info;
     memcpy(reinterpret_cast<char*>(out) + sizeof(uint32_t), reinterpret_cast<const char*>(&info) + sizeof(uint32_t),
@@ -165,28 +168,20 @@ bool has_child(uintptr_t parent, uintptr_t node) {
     return false;
 }
 
-// The node `address` names (0: the root), by its parent links up to the root, each checked against the parent's child list:
-// a few reads, not a walk of the tree. KY_E_GONE when the tree does not hold it.
-KyubuResult locate(uintptr_t address, Found* found) {
-    const plasma_D3D9Engine* eng = engine();
-    uintptr_t root = 0;
-    if (!eng || !read(reinterpret_cast<uintptr_t>(eng) + offsetof(plasma_D3D9Engine, root), root) || !root) return KY_E_PHASE;
-    if (!address || address == root) {
-        *found = Found{root, 0, 0};
-        return KY_OK;
-    }
-    uintptr_t cur = address, first_parent = 0;
-    for (uint32_t depth = 0; depth <= kMaxDepth; ++depth) {
-        if (cur == root) {
-            *found = Found{address, first_parent, depth};
-            return KY_OK;
-        }
-        uintptr_t parent = 0;
-        if (!read(cur + offsetof(plasma_Node, parent), parent) || !parent || !has_child(parent, cur)) return KY_E_GONE;
-        if (depth == 0) first_parent = parent;
-        cur = parent;
-    }
-    return KY_E_GONE;
+// Whether the controller holds `node` itself.
+bool held(uintptr_t node) {
+    const uintptr_t controller = ui_controller();
+    uintptr_t value = 0;
+    if (!controller || !node) return false;
+    for (const Held& h : kHeld)
+        if (read(controller + h.offset, value) && value == node) return true;
+    return false;
+}
+
+KyubuResult enter(KyubuModHandle self, const char* fn) {
+    Mod* mod = nullptr;
+    KyubuSide side = KY_SIDE_NONE;
+    return ui_enter(self, Prim::ui, fn, &mod, &side);
 }
 
 KyubuResult check_out(KyubuUiNode* out, const char* fn, KyubuModHandle self) {
@@ -198,18 +193,18 @@ KyubuResult check_out(KyubuUiNode* out, const char* fn, KyubuModHandle self) {
 }
 
 KyubuResult KYUBU_CALL k_ui_node_find(KyubuModHandle self, const char* name, uint32_t nth, KyubuUiNode* out) {
-    KyubuResult r = guard(self, "ui_node_find");
+    KyubuResult r = enter(self, "ui_node_find");
     if (r != KY_OK) return r;
     if (!name) return note_refusal(nullptr, KY_SIDE_CLIENT, "ui_node_find", KY_E_INVALID_ARG, "name is NULL");
     if ((r = check_out(out, "ui_node_find", self)) != KY_OK) return r;
-    Found root;
-    if ((r = locate(0, &root)) != KY_OK) return r;
+    UiNodeAt root;
+    if ((r = ui_locate(0, &root)) != KY_OK) return r;
     uint32_t budget = kMaxNodes, seen = 0;
     Found match;
     bool got = false;
     auto visit = [&](const Found& f) {
         std::string n;
-        if (!node_name(f.node, n) || n != name) return false;
+        if (!read_name(f.node, n) || n != name) return false;
         if (seen++ < nth) return false;
         match = f;
         got = true;
@@ -221,20 +216,20 @@ KyubuResult KYUBU_CALL k_ui_node_find(KyubuModHandle self, const char* name, uin
 }
 
 KyubuResult KYUBU_CALL k_ui_node_get(KyubuModHandle self, uintptr_t node, KyubuUiNode* out) {
-    KyubuResult r = guard(self, "ui_node_get");
+    KyubuResult r = enter(self, "ui_node_get");
     if (r != KY_OK) return r;
     if ((r = check_out(out, "ui_node_get", self)) != KY_OK) return r;
-    Found f;
-    if ((r = locate(node, &f)) != KY_OK) return r;
-    return describe(f, out);
+    UiNodeAt f;
+    if ((r = ui_locate(node, &f)) != KY_OK) return r;
+    return ui_describe(f, out);
 }
 
 KyubuResult KYUBU_CALL k_ui_node_child(KyubuModHandle self, uintptr_t node, uint32_t index, KyubuUiNode* out) {
-    KyubuResult r = guard(self, "ui_node_child");
+    KyubuResult r = enter(self, "ui_node_child");
     if (r != KY_OK) return r;
     if ((r = check_out(out, "ui_node_child", self)) != KY_OK) return r;
-    Found parent;
-    if ((r = locate(node, &parent)) != KY_OK) return r;
+    UiNodeAt parent;
+    if ((r = ui_locate(node, &parent)) != KY_OK) return r;
     uint32_t count = 0;
     uintptr_t kids[256];
     if (!children_of(parent.node, &count, kids, 256)) return KY_E_ACCESS;
@@ -242,15 +237,34 @@ KyubuResult KYUBU_CALL k_ui_node_child(KyubuModHandle self, uintptr_t node, uint
     return describe(Found{kids[index], parent.node, parent.depth + 1}, out);
 }
 
+KyubuResult KYUBU_CALL k_ui_node_game(KyubuModHandle self, const char* key, KyubuUiNode* out) {
+    Mod* mod = nullptr;
+    KyubuSide side = KY_SIDE_NONE;
+    KyubuResult r = ui_enter(self, Prim::ui_write, "ui_node_game", &mod, &side);
+    if (r != KY_OK) return r;
+    if ((r = check_out(out, "ui_node_game", self)) != KY_OK) return r;
+    const Held* found = nullptr;
+    for (const Held& h : kHeld)
+        if (key && strcmp(h.key, key) == 0) found = &h;
+    if (!found)
+        return note_refusal(mod, side, "ui_node_game", KY_E_NOT_FOUND,
+                            fmt("the game keeps no node named \"%.40s\" (docs/game-api.md lists them)", key ? key : "(NULL)"));
+    const uintptr_t controller = ui_controller();
+    uintptr_t node = 0;
+    if (!controller || !read(controller + found->offset, node) || !node) return KY_E_PHASE;
+    UiNodeAt at;
+    if ((r = ui_locate(node, &at)) != KY_OK) return r;
+    return ui_describe(at, out);
+}
+
 KyubuResult KYUBU_CALL k_render_get(KyubuModHandle self, KyubuRenderData* out) {
-    KyubuResult r = guard(self, "render_get");
+    KyubuResult r = enter(self, "render_get");
     if (r != KY_OK) return r;
     if (!out) return note_refusal(nullptr, KY_SIDE_CLIENT, "render_get", KY_E_INVALID_ARG, "out is NULL");
-    const plasma_D3D9Engine* eng = engine();
-    if (!eng) return KY_E_PHASE;
+    const uintptr_t base = ui_engine();
+    if (!base) return KY_E_PHASE;
     uintptr_t device = 0;
     int32_t width = 0, height = 0;
-    const uintptr_t base = reinterpret_cast<uintptr_t>(eng);
     if (!read(base + offsetof(plasma_D3D9Engine, device), device) || !device ||
         !read(base + offsetof(plasma_D3D9Engine, width), width) || !read(base + offsetof(plasma_D3D9Engine, height), height))
         return KY_E_PHASE;
@@ -262,11 +276,113 @@ KyubuResult KYUBU_CALL k_render_get(KyubuModHandle self, KyubuRenderData* out) {
 
 }  // namespace
 
+KyubuResult ui_enter(KyubuModHandle self, Prim prim, const char* fn, Mod** mod_out, KyubuSide* side_out) {
+    clear_refusal();
+    KyubuSide side = KY_SIDE_NONE;
+    Mod* mod = ModManager::get().from_handle(self, &side);
+    *mod_out = mod;
+    *side_out = side;
+    if (!mod || (side != KY_SIDE_CLIENT && side != KY_SIDE_SERVER)) return KY_E_INVALID_ARG;
+    if (mod->state == ModState::Faulted) return KY_E_FAULTED;
+    if (!api_side_allowed(fn, side))
+        return note_refusal(mod, side, fn, KY_E_SIDE, std::string(fn) + " is client-only and was called from the server side");
+    std::string why;
+    // every function reads the tree, so the read primitive comes first
+    if (!available(Prim::ui, &why))
+        return note_refusal(mod, side, fn, KY_E_UNAVAILABLE, std::string("ui is unavailable: ") + why);
+    if (!available(prim, &why))
+        return note_refusal(mod, side, fn, KY_E_UNAVAILABLE, std::string(prim_name(prim)) + " is unavailable: " + why);
+    if (!kyubu::on_main_thread())
+        return note_refusal(mod, side, fn, KY_E_UNSAFE, std::string(fn) + " is not on the main thread (use run_on_main_thread)");
+    return KY_OK;
+}
+
+namespace {
+thread_local uintptr_t t_building = 0;
+}
+
+void ui_set_building(uintptr_t controller) { t_building = controller; }
+
+uintptr_t ui_controller() {
+    const uintptr_t global = verified_symbol("cube::game_controller");
+    uintptr_t controller = 0;
+    return read(global, controller) && controller ? controller : t_building;
+}
+
+uintptr_t ui_engine() {
+    const uintptr_t controller = ui_controller();
+    uintptr_t eng = 0;
+    return controller && read(controller + offsetof(cube_GameController, engine), eng) ? eng : 0;
+}
+
+uintptr_t ui_root() {
+    const uintptr_t eng = ui_engine();
+    uintptr_t root = 0;
+    return eng && read(eng + offsetof(plasma_D3D9Engine, root), root) ? root : 0;
+}
+
+KyubuResult ui_locate(uintptr_t address, UiNodeAt* found) {
+    const uintptr_t root = ui_root();
+    if (!root) return KY_E_PHASE;
+    if (!address || address == root) {
+        *found = UiNodeAt{root, 0, 0};
+        return KY_OK;
+    }
+    const bool templates = available(Prim::ui_write);   // only verified fields of the controller can vouch for a node
+    uintptr_t cur = address, first_parent = 0;
+    uint32_t held_depth = 0;
+    bool vouched = false;   // a node on the way, or the node itself, is one the controller holds
+    for (uint32_t depth = 0; depth <= kMaxDepth; ++depth) {
+        if (cur == root) {
+            *found = UiNodeAt{address, first_parent, depth};
+            return KY_OK;
+        }
+        if (templates && held(cur)) {
+            vouched = true;
+            held_depth = depth;
+        }
+        uintptr_t parent = 0;
+        if (!read(cur + offsetof(plasma_Node, parent), parent) || !parent || !has_child(parent, cur)) break;
+        if (depth == 0) first_parent = parent;
+        cur = parent;
+    }
+    // outside the tree: its depth counts from the highest node the controller holds
+    if (!vouched) return KY_E_GONE;
+    *found = UiNodeAt{address, first_parent, held_depth};
+    return KY_OK;
+}
+
+KyubuResult ui_describe(const UiNodeAt& at, KyubuUiNode* out) { return describe(Found{at.node, at.parent, at.depth}, out); }
+
+bool ui_node_name(uintptr_t node, std::string& out) { return read_name(node, out); }
+
+bool ui_children(uintptr_t node, std::vector<uintptr_t>& out) {
+    uint32_t count = 0;
+    if (!children_of(node, &count, nullptr, 0)) return false;
+    out.assign(count, 0);
+    if (count && !children_of(node, &count, out.data(), (uint32_t)out.size())) return false;
+    if (count < out.size()) out.resize(count);
+    return true;
+}
+
+void ui_subtree(uintptr_t node, std::vector<uintptr_t>& out) {
+    uint32_t budget = kMaxNodes;
+    auto visit = [&](const Found& f) {
+        out.push_back(f.node);
+        return false;
+    };
+    walk(node, 0, 0, &budget, visit);
+}
+
 void fill_ui(KyubuApi& a) {
     a.ui_node_find = k_ui_node_find;
     a.ui_node_get = k_ui_node_get;
     a.ui_node_child = k_ui_node_child;
     a.render_get = k_render_get;
+    a.ui_node_game = k_ui_node_game;
+    fill_ui_write(a);
+    fill_ui_widgets(a);
+    fill_ui_title(a);
 }
 
 }  // namespace kyubu::game

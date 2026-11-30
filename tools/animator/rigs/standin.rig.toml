@@ -1,4 +1,4 @@
-# The stand-in rig of the Animator (openspec add-ability-animation, design D12, task 6.2).
+# The stand-in rig of the Animator.
 # A box figure with the parts of a clip: root, body, head, two hands (the weapon follows hand B), tail.
 # EVERY NUMBER HERE IS MADE UP. They are not the game's sizes or offsets. The frame and the order of angles are the ones that
 # docs/animations.md states ("Frame and order"); the numbers only block out timing and direction. The game's own rig is private.

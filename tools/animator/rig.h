@@ -1,4 +1,4 @@
-// The Animator's rig: a tree of nodes, a file format for it, and a solver (openspec add-ability-animation, design D12, task 6.2).
+// The Animator's rig: a tree of nodes, a file format for it, and a solver.
 // Text in, a `Rig` or a list of errors out; then a rig, a pose (or a clip and a time) in, a matrix per node out. Pure: no windows.h,
 // no ImGui, no game. The program's code holds no number derived from the game; the numbers are in a `*.rig.toml` file. The file
 // that ships in the repository is the stand-in rig (tools/animator/rigs/standin.rig.toml), whose numbers are made up.
@@ -11,8 +11,8 @@
 //   parent = "body"                # every node but one (the root) has one
 //   part   = "head"                # optional: the clip part a click on this node edits (`weapon_r` and `weapon_l` are accepted)
 //   model  = "box 8 8 8"           # optional: `box W D H` (x, y, z in voxels, centred on the node) or the name of a .cub model
-//   approximate = false            # optional: the parity check (7.5) sets it for a part outside the tolerance
-//   slot   = 3                     # optional: the capture matrix (0 to 16) this node is compared with by the parity check (7.5)
+//   approximate = false            # optional: the parity check sets it for a part outside the tolerance
+//   slot   = 3                     # optional: the capture matrix (0 to 16) this node is compared with by the parity check
 //   steps  = [["translate", 0, 0, 11], ["rot_x", "head.rot.x"], ["rot_y", "head.rot.y"], ["rot_z", "head.rot.z"],
 //             ["translate", "head.pos"]]
 //
@@ -21,7 +21,7 @@
 //   translate  three numbers (x y z in voxels)
 //   rot_x, rot_y, rot_z   one number, degrees; right-handed, x right, y forward, z up
 //   scale      one number (all axes) or three
-// The parity check reads one more table, optional, that says how a capture's matrices sit in the rig's frame (task 7.5):
+// The parity check reads one more table, optional, that says how a capture's matrices sit in the rig's frame:
 //
 //   [capture]
 //   unit   = 0.086                 # the capture's length unit per voxel (world units of the game: its matrices are scaled by it)
@@ -81,7 +81,7 @@
 //   fade_on_tick = 10              # the fade starts on this tick
 //   fade_speed   = 0.05            # part of the alpha a tick; 0 never fades
 //   color        = [1, 0.6, 0.1, 0.9]   # RGBA, 0 to 1: the alpha is the opacity at birth
-//   pixel_size   = 0               # blocks: the cells' side; 0 is the mod's default (0.25); negative draws a smooth ring
+//   pixel_size   = 0               # blocks: the cells' side; 0 is the mod's default; negative draws a smooth ring
 //
 //   [[pillars]]                    # rock pillars: stacks of chipped voxel stones that slide up out of the ground, stay, and sink back
 //   name   = "spikes"              # required: as a node's name; unique among the pillars
@@ -232,6 +232,8 @@ struct Emitter {
 constexpr int kMaxShockwaves = 16;
 constexpr int kMaxPillarSets = 16;
 constexpr int kMaxPillars = 256;            // in one set
+constexpr int kMaxFlakeSets = 16;
+constexpr int kMaxFlakeColors = 8;
 
 // A `[[shockwave]]`: see the top of this file. The fields after `at` are EMTweaks' (api/emtweaks.h, EmShockwaveDef).
 struct Shockwave {
@@ -244,6 +246,25 @@ struct Shockwave {
     float fade_speed = 0;
     float color[4] = {1, 1, 1, 1};
     float pixel_size = 0;                   // blocks; 0: the mod's default; below 0: smooth
+    int line = 0;
+};
+
+// A `[[flakes]]`: EMTweaks' flakes (api/emtweaks.h, EmFlakesDef), started at each marker `at`, moved by the mod's own code. A number
+// left at 0 takes EMTweaks' default; below 0 means none, as in EmFlakesDef. `ground`: they land at z 0.
+struct FlakeSet {
+    std::string name;
+    int parent = -1;
+    std::vector<Step> steps;
+    std::string at;
+    float extent[3] = {0, 0, 0};            // blocks
+    uint32_t count = 12;
+    uint32_t color_count = 1;
+    float colors[kMaxFlakeColors][3] = {{1, 1, 1}};
+    float voxel = 0;                        // blocks
+    uint32_t cells_min = 0, cells_max = 0;  // voxels in a piece
+    float speed = 0, speed_random = 0, lift = 0, gravity = 0, drag = 0, life = 0, spin = 0;
+    bool ground = true;
+    uint32_t seed = 1;
     int line = 0;
 };
 
@@ -312,8 +333,9 @@ struct Rig {
     std::vector<Emitter> emitters;          // in file order
     std::vector<Shockwave> shockwaves;      // in file order
     std::vector<Pillars> pillars;           // in file order
+    std::vector<FlakeSet> flake_sets;       // in file order
     std::vector<RigSound> sounds;           // in file order
-    bool has_effects() const { return !shockwaves.empty() || !pillars.empty(); }
+    bool has_effects() const { return !shockwaves.empty() || !pillars.empty() || !flake_sets.empty(); }
     // The node of this name, or -1.
     int find(const std::string& node_name) const;
     // Bit (1 << Part) of each clip part some node's steps read or answers to: the parts this rig can show moving.

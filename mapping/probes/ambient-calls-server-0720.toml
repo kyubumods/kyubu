@@ -1,0 +1,45 @@
+# The 1.6 sound, option, camera and time members on a joined game (openspec/release/api-calls.md, section 5). Replay it with
+# kyubu-mapping/tmp/fast_replay.sh ambient-calls-server-0720 <out>.
+id = "ambient-calls-server-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "native replay with fast_join: a Server.exe and a Cube.exe joined to it by mods-dev/auto_enter",
+    "ambient_proto (server side) sets the server's time to 1:00 every 250 steps",
+    "ambient_proto (client side): its own time_set is refused, the options, the sounds and the camera work, and it waits to read 1:00",
+]
+observations = [
+    "server-run2, 2026-11-29 (evidence/ambient-calls-2026-11-29), passed: 1 server check and 19 client checks",
+    "the server's time was 43220690 before and 3600000 after the write; the joined client then read 3646120",
+    "the joined client's own world_time_set was refused",
+    "camera, options, sounds and every particle member behaved as in single-player",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "reached once as the client joined"
+
+[[confirms]]
+entry = "cube::World.time"
+observed = "set to 3600000 on the server and read back; the joined client then read 1:00 and on"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-dev/ambient_proto"]
+input = ["until amb: server time", "until client amb: client done"]
+log_expect = { latest = ["amb: server time ok"], client = ["amb: client done: 19 passed, 0 failed"] }
+log_reject = { latest = ["FAIL", "Lua error"], client = ["FAIL", "Lua error"] }
+script = """
+log ambient-calls-server: script up
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log ambient-calls-server: joined
+"""

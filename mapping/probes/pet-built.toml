@@ -1,0 +1,74 @@
+# Task 3.5 of add-dragon-pet: the loader's creature.pet_built event (a mid hook at cube::World::initCompanionEndSite, the caller filtered to the
+# two World::update builds) and creature_combat_target (the game's combat target worked out from the threat and hit_counts maps).
+# Native replay (fast_replay.sh) with mods-dev/auto_enter and the dev mod mods-dev/pet_build_proto (its server side logs "pbpb:" lines for each
+# event and sets the rooted flag in the handler; "root target <label>" logs creature_combat_target of the pet every 60 steps for 600 steps).
+id = "pet-built"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world; pet_build_proto:equip 101 1 writes a level-1 Dragon pet item: one build, one creature.pet_built",
+    "Two still slimes are spawned (the owner hits the first every 50 steps); root target t1 logs creature_combat_target of the rooted pet for 600 steps",
+    "owner level 5 and equip 101 3: a rebuild of the same creature, one more event; unequip and equip 101 1 again: a new creature, one more event",
+]
+observations = [
+    "passed (evidence/dragon-pet-mapping-2026-11-21/pet-built, about 3 min; run 1 and 2 failed on my own faults: the primitive was off while hit_counts and parent_owner were candidates, then a Lua nil in the logger)",
+    "creature.pet_built came once per build, three in all: equip 101 1 (a new pet, id -1, owner 1, item type 19 sub 101 level 1), equip 101 3 at owner level 5 (the rebuild of the same creature, level 3), unequip and equip 101 1 (a new creature, id -4); never a fourth, and the item in the payload was the owner's slot as built",
+    "a write in the handler stands: the rooted flag set inside the event read back as rooted in the handler and 30 steps later, for each of the three builds (a rebuild included)",
+    "creature_combat_target of the rooted pet answered -3 at every 60th step for 600 steps (11 samples): the slime the owner hit (the owner hits the first live slime of the same list every 50 steps), not the other slime, -2, and no 0; the game's own AI step is held by rooted, so this is the loader's own reading of the owner's hit_counts",
+    "the hit box was read as 0.96 x 0.96 x 2.16 in the handler; no call lets a mod write it (creature_state_set never writes box), so a write that stands was not probed: task 5.5 and 6.1 need a writer",
+    "not probed: the taming feed's caller being left out (no feed run), the threat-map branch in game, a pet whose owner is in the ride-pet ability, Server.exe and a joined client (8.1)",
+]
+
+[[confirms]]
+entry = "cube::World::initCompanionEndSite"
+observed = "the mid hook with its caller filter raised creature.pet_built once for each of the three builds (new, rebuild, new again) and for no other; EDI the companion, [EBP+8] the owner id, [EBP-0x14] the World"
+
+[[confirms]]
+entry = "cube::Creature.hit_counts"
+observed = "creature_combat_target for a rooted pet gave the slime the owner hit, id -3, at all 11 samples, with a second live slime (-2) in the World"
+
+[[confirms]]
+entry = "cube::CreatureData.parent_owner"
+observed = "the companion's owner id was read from the creature's field at the filtered build: owner 1 in the payload of all three events"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pbpp: ready",
+    "console pet_build_proto:equip 101 1",
+    "until pbpb: built 1: 30 steps later",
+    "console pet_build_proto:slime 38 1 2",
+    "until pbps: slime",
+    "console pet_build_proto:root target t1",
+    "until pbpr: t1 done",
+    "console pet_build_proto:owner 5",
+    "console pet_build_proto:equip 101 3",
+    "until pbpb: built 2: 30 steps later",
+    "console pet_build_proto:unequip",
+    "console pet_build_proto:equip 101 1",
+    "until pbpb: built 3: 30 steps later",
+    "console pet_build_proto:owner 77",
+]
+log_expect = { latest = [
+    "pbpb: built 1: pet",
+    "pbpb: built 1: set_flags rooted -> true; flags rooted",
+    "pbpb: built 1: 30 steps later flags rooted",
+    "pbpr: t1: step 60 combat target",
+    "pbpb: built 2: pet",
+    "pbpb: built 3: pet",
+] }
+log_reject = { latest = ["FAILED", "pbpb: built 4"] }
+script = """
+log pbpp: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: ready
+wait 180 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: done
+wait 2
+"""

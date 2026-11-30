@@ -1,4 +1,4 @@
-// The join gate (openspec add-skills-unleashed-multiplayer, design D4): one protocol value for all gameplay mods.
+// The join gate: one protocol value for all gameplay mods.
 // A mod with `gate = true` in mod.toml is a gate mod. The loader derives one 32-bit value from the sorted ids and versions of the
 // gate mods that loaded, patches the client's version store to send it, and makes the server compare it (a mid hook that rewrites
 // the received version into the 3 the game's own compare wants). A client with another set of gate mods, another version of one,

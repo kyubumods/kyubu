@@ -134,6 +134,28 @@ TEST_CASE("a shockwave's and a set of pillars' fields are read") {
     CHECK(rig.has_effects());
 }
 
+TEST_CASE("a set of flakes is read, starts at its marker and ends with its life") {
+    const std::string flakes = "[[flakes]]\nname = \"chips\"\nparent = \"root\"\nsteps = [[\"translate\", 0, 0, 4]]\nat = \"hit\"\n"
+                               "extent = [0.5, 0.5, 1]\ncount = 10\ncolors = [[1, 0, 0], [0, 0, 1]]\nlife = 0.2\nseed = 3\n";
+    const Rig rig = good_rig(std::string(kNodes) + kWorld + flakes);
+    REQUIRE(rig.flake_sets.size() == 1);
+    CHECK(rig.flake_sets[0].count == 10);
+    CHECK(rig.flake_sets[0].color_count == 2);
+    CHECK(rig.has_effects());
+    const anim::Clip clip = marker_clip({{0.5f, "hit"}});
+    const EffectPlan plan = plan_effects(rig, clip, 1000, nullptr);
+    REQUIRE(plan.flakes.size() == 1);
+    REQUIRE(plan.flakes[0].size() == 1);
+    CHECK(flake_mesh(rig, plan, 400, false).empty());
+    const Mesh m = flake_mesh(rig, plan, 500, false);
+    CHECK(!m.empty());
+    CHECK(m.tris.size() % 6 == 0);
+    CHECK(same_mesh(m, flake_mesh(rig, plan, 500, false), m.tris.size()));
+    CHECK(flake_mesh(rig, plan, 800, false).empty());
+    CHECK(first_code(std::string(kNodes) + flakes) == "missing_field");
+    CHECK(first_code(std::string(kNodes) + kWorld + flakes + "cells = [8, 6]\n") != "");
+}
+
 TEST_CASE("the defaults of a shockwave and a set of pillars") {
     const Rig rig = good_rig(std::string(kNodes) + kWorld +
                              "[[shockwave]]\nname = \"s\"\nparent = \"root\"\nat = \"hit\"\n" + pillars(""));

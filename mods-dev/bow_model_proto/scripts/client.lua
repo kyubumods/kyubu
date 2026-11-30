@@ -1,4 +1,4 @@
--- bow_model_proto, client side (task 8.2b of add-skills-unleashed, probe bow-model).
+-- bow_model_proto, client side (probe bow-model).
 -- ModelLoader::itemModel(this, item) picks a model for an item from its type, sub_type, material, modifier and rarity (items
 -- atlas). A mod model is a slot of the same table (kyubu.model.add, from 2569). The hook gives an item the mod marks (here
 -- minus_modifier, +8, set to 0x4C49) the mod's slot through ModelLoader::get; every other item goes on to the game's own choice.

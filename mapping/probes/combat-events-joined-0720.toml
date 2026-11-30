@@ -1,0 +1,18 @@
+# The Cube.exe half of combat-events-server-0720, seen from the joined client. Its replay is that record's (client = "join"); this
+# record holds the client entry it confirms.
+id = "combat-events-joined-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "the joined Cube.exe of probe combat-events-server-0720, with combat_event_proto",
+    "a monster's hits on its player are forwarded by the server and read where cube::GameController::update handles them",
+]
+observations = [
+    "native run 2 of combat-events-server-0720, 2026-11-29 (client.log), passed: 'combat events: received hits installed'",
+    "the first three hits received from a slime had the damage the server listed for them",
+]
+
+[[confirms]]
+entry = "cube::GameController::receivedHitSite"
+observed = "combat.hit_applied there once per hit the server sent for the joined player, with the server's damage"

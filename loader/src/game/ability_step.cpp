@@ -1,4 +1,4 @@
-// The step runner and the ends of a mod ability (design D6). An activation is one creature running one mod ability, kept
+// The step runner and the ends of a mod ability. An activation is one creature running one mod ability, kept
 // from its first step until the pass after a World step ends it. The hook and the pass run on the game thread, inside the
 // World's lock; the one exception is a world that is left (ability_end_all), which can come from another thread, so the
 // table has a recursive mutex.
@@ -29,7 +29,7 @@ namespace kyubu::game {
 namespace {
 
 constexpr const char* kSite = "cube::World::abilityDispatchSite";
-constexpr double kSlowCallbackMs = 2.0;       // design "Risks": a slower callback slows the World step
+constexpr double kSlowCallbackMs = 2.0;       // a slower callback slows the World step
 constexpr uint64_t kSlowWarnEveryMs = 5000;   // one warning per ability in this time, not one per step
 
 struct Activation {
@@ -106,7 +106,7 @@ void run_callback(Activation& a, Which which, EndReason reason, uint32_t elapsed
     ctx.reason = (int32_t)reason;
     ctx.watch = a.watch ? 1u : 0u;
     ctx.restarts = a.restarts;
-    // The markers of the bound clip crossed since the previous step, from the mode time on this side (design D6). on_end gets those
+    // The markers of the bound clip crossed since the previous step, from the mode time on this side. on_end gets those
     // between the last step and the end time, so a marker at the clip's end is told once; on_start gets none.
     std::vector<std::string> marker_names;
     std::vector<const char*> marker_ptrs;

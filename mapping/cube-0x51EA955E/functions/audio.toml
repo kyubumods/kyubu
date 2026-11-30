@@ -35,11 +35,23 @@ notes = "CoInitializeEx, the XAudio2 object into this+4, the mastering voice int
 name = "cube::XAudio2Engine::loadSound"
 address = 0x623A60
 convention = "thiscall"
+prototype = "int32_t __thiscall cube::XAudio2Engine::loadSound(void* this, const std::string* name)"
 subsystem = "audio"
-status = "candidate"
-evidence = ["vtable:cube::XAudio2Engine:7", "manual:builds a cube::XAudio2Engine::Sound from a file or data2.db", "correlated:cube-0x51D2CE9C:cube::XAudio2Engine::loadSound"]
+status = "verified"
+evidence = ["vtable:cube::XAudio2Engine:7", "manual:builds a cube::XAudio2Engine::Sound from a file or data2.db", "correlated:cube-0x51D2CE9C:cube::XAudio2Engine::loadSound", "probe:ambient-calls-client-0720"]
 source = "kyubu"
-notes = "stores the Sound vtable; reads the file with CreateFileW, or the blob with cube::Database::getBuffer and asset_decode"
+notes = "vtable slot 7. The handle of the sound of that name (kept by name; 0: none): the file with CreateFileW, or the blob of data2.db. Name guessed: it is the lookup-or-load"
+
+[[function]]
+name = "cube::XAudio2Engine::play"
+address = 0x623610
+convention = "thiscall"
+prototype = "void __thiscall cube::XAudio2Engine::play(void* this, int32_t handle, float volume, float pan, float pitch, int32_t flag)"
+subsystem = "audio"
+status = "verified"
+evidence = ["vtable:cube::XAudio2Engine:6", "xref:play_sound"]
+source = "kyubu"
+notes = "vtable slot 6: plays a loaded sound on a new source voice with that volume and frequency ratio; nothing at volume 0 or below. pan and flag are not read"
 
 [[function]]
 name = "cube::Music::Music"
@@ -55,8 +67,42 @@ notes = "stores the vtable; the object is about 1.9 MB (operator new of 1966832 
 name = "play_sound"
 address = 0x484350
 convention = "thiscall"
+prototype = "void __thiscall play_sound(cube::GameController* this, int32_t id, const cube::LongVector3* position, float volume, float pitch)"
 subsystem = "audio"
-status = "candidate"
+status = "verified"
 evidence = ["string:\"pickup.wav\"", "manual:a switch from sound id to the .wav name, with a distance (sqrt)", "correlated:cube-0x51D2CE9C:play_sound"]
 source = "kyubu"
-notes = "(sound id, position, volume, ...); id 0 is hit.wav; called by the game controller's update, render and mouse handler, the speech widget, and 0x484320 (volume 1.0)"
+notes = "ids 0 to 100. Silent past 100 blocks from camera_position, else volume times 1 - distance/100 times sound_volume/100. Called by the controller update, render and mouse handler, and the speech widget"
+
+[[function]]
+name = "cube::GameController::queuedSoundPlaySite"
+address = 0x49560B
+convention = "cdecl"
+kind = "site"
+subsystem = "audio"
+status = "candidate"
+evidence = ["xref:play_sound", "manual:queued-sound loop, before it loads pitch and volume"]
+source = "kyubu"
+notes = "ESI is the queued sound action (id +0xC, pitch +0x10, volume +0x14); a volume of 0 written here silences that one sound"
+
+[[function]]
+name = "cube::World::walkStepSoundSite"
+address = 0x61EEE7
+convention = "cdecl"
+kind = "site"
+subsystem = "audio"
+status = "candidate"
+evidence = ["manual:sound 32 or 33-35 queued at each half turn of the walk"]
+source = "kyubu"
+notes = "in cube::World::update: EDI is the creature, the sound action at EBP-0xF8 (id +0xC, pitch +0x10); the volume is written after this site, so change the pitch or id here"
+
+[[function]]
+name = "cube::World::landingSoundSite"
+address = 0x61C1DF
+convention = "cdecl"
+kind = "site"
+subsystem = "audio"
+status = "candidate"
+evidence = ["manual:sound 32 at volume 0.5 queued on a landing"]
+source = "kyubu"
+notes = "in cube::World::update: the creature at [EBP-0x2B14], the sound action at EBP-0x470 (id +0xC, pitch +0x10); the volume is written after this site"

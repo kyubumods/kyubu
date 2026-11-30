@@ -1,4 +1,4 @@
-// GameCall: the guard every game-API function starts with (openspec add-game-api, design D5).
+// GameCall: the guard every game-API function starts with.
 #pragma once
 #include "common.h"
 
@@ -36,6 +36,7 @@ public:
     const std::string& why() const { return why_; }
     KyubuSide side() const { return side_; }
     cube_World* world() const { return access_ ? access_->world() : nullptr; }
+    Mod* mod() const { return mod_; }
 
     // The creature a handle names on this call's side. Null, with the result set, when there is none. Handles need the
     // `handles` primitive (its destructor detour is what makes a gone creature's handle fail): without it,

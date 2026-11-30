@@ -1,0 +1,6 @@
+[options.flag]
+type = "bool"
+default = false
+scope = "world"
+label = "Prototype flag"
+description = "Development only: logged, nothing else."

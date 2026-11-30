@@ -1,0 +1,97 @@
+# Task 5.4 of add-dragon-pet (D6): breaking an egg equips a level-1 dragon pet for the player whose hit broke it, the old pet goes whole to the bags, and the
+# companion wakes up where the egg stood (the `hatch` clip on the dragon body at pet_scale, then the idle). Native replay (fast_replay.sh) with mods-dev/auto_enter;
+# `ninja draconix emtweaks auto_enter` in toolchains/kyubu-mingw-c first. pet_build_proto:equip 7 5 0 0 writes a level 5 pet (sub_type 7) into the pet slot and
+# :mark gives it five upgrade entries (a stand-in for a name): it must be in the pets tab (bags tab 3, slot 0) after the hatch, upgrades kept.
+# The egg is used and hit as in dragon-pet-egg. P is the player's cube::Creature, [[@0x76B1C8] + 0x8006D0]; the pet slot is P + 0x1020 (type, sub_type at +0, +1).
+id = "dragon-pet-hatch"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself; a level 5 pet (sub_type 7, five upgrade entries) is put in the pet slot",
+    "dragon egg give red; five Q presses drink the potions, the sixth uses the egg; five mouse1 hits break it",
+    "the server side names the breaker from the egg's threat map, tells the clients; the breaker's client equips the pet item (type 19, sub_type 101, material 0, level 1)",
+    "the game builds the companion (creature.pet_built): the mod roots it, sets its box and puts it where the egg stood; the client puts the dragon body on it and plays hatch, then idle",
+    "shots at the start, 2 s and 6 s into the hatch, and when it stands; the old pet is read in the pets tab",
+]
+observations = [
+    "run 5 (2026-11-22) passed, about 70 s (evidence/dragon-pet-hatch-2026-11-22/run5; runs 1 to 4 differed only in the probe's own steps): with a level 5 pet (sub_type 7, five upgrade entries, id -1) equipped and a red egg placed, the fifth hit logged `egg -2 hatches: hitter 1, placer 1 -> pet for 1` (the egg's threat map: the creature whose threat grew in the tick of the break), the clients were told, the breaker's client called creature_pet_item_equip (`red dragon pet equipped (level 1) -> 0`)",
+    "the game built the companion in the same step (`dragon pet -1 built for 1 (item level 1 material 0): box 0 rooted 0`) and the mod set it down at the egg's feet plus its stand lift (`8396928.0 8396926.5 214.6 yaw 180 -> teleport 0 yaw 0`); the client put the red dragon body on it at pet_scale and played hatch (`body on the hatched dragon pet -1, hatch (5500 ms) -> 0`), and 5.5 s later switched to idle (`stands, idle -> 0`)",
+    "the pet slot then held type 19, sub_type 101, material 0, level 1, no upgrades (`st1`), and the old level 5 pet stood in the pets tab (bags tab 3, slot 0): type 19, sub_type 7 (script `expect`)",
+    "shots 02 to 05 (montage.png of run 5): the dragon lies asleep among the egg's red flakes at the break and 0.7 s into the clip, has lifted its head 2.9 s in, and stands after the clip; the camera was zoomed out with `wheel down 12` before the hits, and the shots lag the game by 0.7 to 7 s, so a shot is placed by a log line and the steps before it",
+    "the companion's id was -1, as the old pet's (a rebuild keeps the id): the owner's Creature+0x11C8 is negative for a runtime creature, so a test `> 0` skips it",
+    "not probed: a hit by a pet (breaker_of's pet branch is unit-tested only), another player breaking an egg (a server with two clients), a black egg, the unequip and re-equip of the Dragon pet (its body is not put back: 5.5), the companion's hp and the box in a later frame, Server.exe",
+]
+
+[[confirms]]
+entry = "cube::World::initCompanionEndSite"
+observed = "creature.pet_built fires for the Dragon pet equipped by the mod's own creature_pet_item_equip, and the mod's writes at the event (rooted, box, position) stand"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dph: A",
+    "console pet_build_proto:equip 7 5 0 0",
+    "console pet_build_proto:mark",
+    "console pet_build_proto:state st0",
+    "until pbp: st0 done",
+    "console draconix:dragon egg give red",
+    "until dph: have red",
+    "until dph: press 1", "hold q 0.3", "until dph: press 2", "hold q 0.3", "until dph: press 3", "hold q 0.3", "until dph: press 4", "hold q 0.3",
+    "until dph: press 5", "hold q 0.3",
+    "until dph: press 6", "hold q 0.3",
+    "until body on (red)", "shot 01-egg-placed",
+    "until dph: used",
+    "wheel down 12", "wait 3", "hold mouse1 0.3", "until hit 1 of 5",
+    "wait 3", "hold mouse1 0.3", "until hit 2 of 5",
+    "wait 3", "hold mouse1 0.3", "until hit 3 of 5",
+    "wait 3", "hold mouse1 0.3", "until hit 4 of 5", "wait 3", "hold mouse1 0.3", "until hit 5 of 5", "shot 02-break",
+    "until body on the hatched dragon pet", "shot 03-hatch-start",
+    "wait 2", "shot 04-hatch-2s",
+    "wait 4", "shot 05-hatch-6s",
+    "until stands, idle", "shot 06-stands",
+    "console pet_build_proto:state st1",
+    "until pbp: st1 done",
+    "until dph: done"
+]
+log_expect = { latest = ["egg item Red Dragon Egg defined", "pet item Red Dragon defined", "egg used: red", "hit 5 of 5", "hatches: hitter", "-> pet for", "red dragon pet equipped (level 1) -> 0", "dragon pet", "built for", "box 0 rooted 0", "set down at the egg's place", "teleport 0 yaw 0", "body on the hatched dragon pet", "stands, idle -> 0", "st1: owner level 1", "slot item type 19 sub 101 modifier 0 material 0 level 1 upgrades 0"] }
+log_reject = { latest = ["FAULTED", "item_on_use", "hp not raised", "no companion was built", "no dragon companion appeared", "item_define", "cannot be made"] }
+script = """
+log dph: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 180
+log dph: A
+wait 60 until value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+log dph: have red
+log dph: press 1
+wait 30 until value i32 == 4 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dph: press 2
+wait 30 until value i32 == 3 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dph: press 3
+wait 30 until value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dph: press 4
+wait 30 until value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dph: press 5
+wait 30 until value i32 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log dph: press 6
+wait 60 until value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+log dph: used
+wait 120 until value u8 == 101 [[@0x76B1C8] + 0x8006D0] + 0x1021
+expect - value u8 == 19 [[@0x76B1C8] + 0x8006D0] + 0x1020
+log dph: pet slot holds the dragon
+expect - value u8 == 19 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 36] + 4
+expect - value u8 == 7 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 36] + 5
+log dph: old pet in the bags
+wait 30
+log dph: done
+wait 2
+"""

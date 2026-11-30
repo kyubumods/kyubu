@@ -1,4 +1,4 @@
-// The lights primitive (openspec add-light-api): point lights of mods in the frame's light vector.
+// The lights primitive: point lights of mods in the frame's light vector.
 #pragma once
 #include <cstdint>
 #include <string>

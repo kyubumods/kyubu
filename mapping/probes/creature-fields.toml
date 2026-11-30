@@ -42,8 +42,8 @@ entry = "cube::CreatureData.body_yaw"
 observed = "turning (the cursor moved right) changed body_yaw 18 times, in degrees: -102.2 to -123.2"
 
 [[confirms]]
-entry = "cube::CreatureData.body_pitch"
-observed = "changed 300 times while walking, but only by noise (about 1e-38); not shown to mean pitch"
+entry = "cube::CreatureData.body_roll"
+observed = "changed 300 times while walking, but only by noise (about 1e-38): a straight walk has no side lean"
 
 [[confirms]]
 entry = "cube::CreatureData.hp"
@@ -227,7 +227,7 @@ expect cube::CreatureData.pos watch pos_y increased
 expect cube::CreatureData.pos watch pos_x changed
 expect cube::CreatureData.velocity watch vel_y changed
 expect cube::CreatureData.body_yaw watch yaw changed
-expect cube::CreatureData.body_pitch watch pitch changed
+expect cube::CreatureData.body_roll watch pitch changed
 expect cube::CreatureData.current_mode watch mode changed
 expect cube::CreatureData.mode_start_time watch mode_start changed
 watch clear

@@ -22,6 +22,14 @@
 ---@field world? number sim.world_step: the cube::World's address
 ---@field step_out? number sim.world_step: the address of the step's output
 ---@field effects? number sim.world_step: the address of the step's set of changed zones
+---@field attacker? KyubuCreature combat.*: the attacker, absent when there is none
+---@field target? KyubuCreature combat.*: the target
+---@field attacker_id? number combat.*: the attacker's game id, 0 for none
+---@field target_id? number combat.*: the target's game id
+---@field magic? boolean combat.hit_defense / combat.hit: a spell, resisted instead of armored
+---@field damage? number combat.*: combat.hit_defense, before the defense; else what the target loses (writable in combat.hit)
+---@field defense? number combat.hit_defense: the armor or resistance about to be taken off (writable)
+---@field stun_ms? number combat.hit / combat.hit_applied: the hit's stun (writable in combat.hit)
 ---@field device? lightuserdata render.*: IDirect3DDevice9*
 ---@field width? number render.*: back buffer width
 ---@field height? number render.*: back buffer height
@@ -45,6 +53,20 @@
 ---@field address? string net.connect / net.disconnect: peer address
 ---@field port? number net.connect / net.disconnect: peer port
 ---@field world? string lifecycle.world_enter / world_exit: world name
+---@field zone? number worldgen.zone / structure.built: the cube::Zone's address
+---@field zone_x? number worldgen.zone / structure.built: the zone's x (256 block columns each)
+---@field zone_y? number worldgen.zone / structure.built: the zone's y
+---@field seed? number worldgen.zone: the world seed
+---@field id? string structure.built: the structure, "<mod id>:<id>"
+---@field anchor? integer[] structure.built: the instance's anchor block {x, y, z}
+---@field pieces? number structure.built: the pieces with blocks in this zone
+---@field props? number structure.built: the props of this zone
+---@field blocks? number structure.built: the blocks written
+---@field owner? KyubuCreature creature.pet_built: the pet's owner (absent when it is not in the World)
+---@field creature? KyubuCreature creature.pet_built: the companion
+---@field owner_id? number creature.pet_built: the owner's game id
+---@field creature_id? number creature.pet_built: the companion's game id
+---@field item? KyubuItemSpec creature.pet_built: the owner's pet item as built
 local KyubuEvent = {}
 
 ---Cancels the event (only has an effect when `cancellable` is true).
@@ -376,6 +398,12 @@ function game.creature_body_offset(creature, part, channel, v, group) end
 ---@return boolean? ok true; nil when the call fails
 ---@return string? why the reason
 function game.creature_body_weight(creature, group, weight) end
+---Sets the speed the body's clips run at (0 to 8; 1 as written). It stays until set again.
+---@param creature KyubuCreature
+---@param rate number
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.creature_body_rate(creature, rate) end
 ---Reads the playing clip (clip index from 0, time and fade_left in ms) and the markers passed since the last read.
 ---@param creature KyubuCreature
 ---@return {clip: integer, time: number, fade_left: number, loop: boolean, markers: string[]}? state
@@ -400,6 +428,153 @@ function game.creature_body_point(creature, piece, p, clip, t) end
 ---@return boolean? ok true; nil when the call fails
 ---@return string? why the reason
 function game.creature_give_item(creature, item) end
+---Reads a creature's pet item (equipment slot 12) as this side's copy of it holds it; both sides, any creature. An empty slot gives type 0.
+---@param creature KyubuCreature
+---@return KyubuItemSpec? item {type, sub_type, rarity, material, modifier, level}; nil when the call fails
+---@return string? why the reason
+function game.creature_pet_item_get(creature) end
+---Equips a pet item on the local player (client side), as the game's click on the pet slot does: the item in the pet slot goes whole into the bags,
+---then `item` (type 19) is written to the slot and the game rebuilds the companion. A full bag grows, so it never refuses for room.
+---@param creature KyubuCreature
+---@param item KyubuItemSpec
+---@return boolean? ok
+---@return string? why the reason
+function game.creature_pet_item_equip(creature, item) end
+---The id of the creature the game's combat AI targets for `creature` (a pet: what its owner has hit most; else the top of its threat map),
+---0 for none. Server side; it answers while the creature is rooted.
+---@param creature KyubuCreature
+---@return number? id nil when the call fails
+---@return string? why the reason
+function game.creature_combat_target(creature) end
+---Writes a creature's hit box in blocks (each side 0.05 to 64; the `box` of c:state()). Only the side that owns the creature may write it;
+---the game may reset it at a rebuild, so write it again on creature.pet_built.
+---@param creature KyubuCreature
+---@param x number
+---@param y number
+---@param z number
+---@return boolean? ok nil when the call fails
+---@return string? why the reason
+function game.creature_box_set(creature, x, y, z) end
+---Gives an item kind of this mod a name and a model (client side; a consumable with sub_type 10 or more, or a pet item, type 19).
+---`def` is {type, sub_type, material?, name?, model?}: no material means every material; `name` is printable ASCII (after "Pet: " for
+---a pet item); `model` is a "<mod id>:<name>" id of kyubu.model.add. Absent name or model keep the game's.
+---@param def table
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.item_define(def) end
+---Sets the use callback of a consumable this mod defined with item_define (client side). Using the item runs `fn` instead of the game's
+---eat or drink action, after the game's stun test; `fn({type, sub_type, material, level, count})` returns true to take one item from
+---the stack. `key` is {type = 1, sub_type, material?} with the same material as the definition; `fn` nil removes the callback.
+---@param key table
+---@param fn (fun(use: table): boolean?)?
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.item_on_use(key, fn) end
+---Sets this mod's ride rule for pets of an entity type (client side): `fn({race, pet_id, pet})` says whether the local player may ride
+---the pet (`pet` is absent when it is not in the World), in place of the game's own is-this-race-ridable test at the "[R] Ride" prompt
+---and in each riding step. The game's other conditions stay (the Pet Riding skill, the player's own pet). `fn` nil removes the rule.
+---@param entity_type integer 19 to 255
+---@param fn (fun(query: table): boolean?)?
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.pet_ride_rule(entity_type, fn) end
+---The player's stamina, 0 to 1: the HUD's stamina bar, which climbing, gliding fast, swimming and the dodge spend (client side). Not the
+---riding stamina, the drops under the pet.
+---@param creature KyubuCreature
+---@return number? value 0 to 1; nil when the call fails
+---@return string? why the reason
+function game.creature_stamina_get(creature) end
+---The creatures of this side's World, by ascending game id.
+---@param query? { hostile_mask?: integer, pos?: { x: number, y: number, z: number }, radius?: number } bit n of hostile_mask keeps hostile type n; radius in blocks from pos
+---@return KyubuCreature[]? creatures nil when the call fails
+---@return string? why the reason
+function game.creature_list(query) end
+---Whom a creature is angry at: its threat map as this side holds it.
+---@param creature KyubuCreature
+---@return { id: integer, value: number }[]? threats nil when the call fails
+---@return string? why the reason
+function game.creature_threat_list(creature) end
+---The creatures that hold threat for this one: each entry's id is the holder's.
+---@param creature KyubuCreature
+---@param radius? number blocks from the creature; 0 or nil searches the whole World
+---@return { id: integer, value: number }[]? threats nil when the call fails
+---@return string? why the reason
+function game.creature_threats_on(creature, radius) end
+---Sets the threat a creature holds for a game id, adding the entry when there is none (the side that owns the creature).
+---@param creature KyubuCreature
+---@param id integer
+---@param value number
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.creature_threat_set(creature, id, value) end
+---Removes a creature's threat entry for a game id (the side that owns the creature).
+---@param creature KyubuCreature
+---@param id integer
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.creature_threat_erase(creature, id) end
+---Sets the factor of a creature's maximum health; hp is not changed (the side that owns the creature).
+---@param creature KyubuCreature
+---@param multiplier number above 0, at most 1000000
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.creature_hp_multiplier_set(creature, multiplier) end
+---The creature's name as this side holds it ("" for none).
+---@param creature KyubuCreature
+---@return string? name nil when the call fails
+---@return string? why the reason
+function game.creature_name_get(creature) end
+---Writes a creature's name (the side that owns the creature).
+---@param creature KyubuCreature
+---@param name string at most 15 bytes
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.creature_name_set(creature, name) end
+---The item in one equipment slot (0 to 12; 12 is the pet item). An empty slot reads as type 0.
+---@param creature KyubuCreature
+---@param slot integer
+---@return { type: integer, sub_type: integer, rarity: integer, material: integer, modifier: integer, level: integer }? item nil when the call fails
+---@return string? why the reason
+function game.creature_equipment_get(creature, slot) end
+---The numbers the game fights with. riding_speed is 0 on Server.exe.
+---@param creature KyubuCreature
+---@return { damage: number, armor: number, resistance: number, riding_speed: number }? stats nil when the call fails
+---@return string? why the reason
+function game.creature_stats_get(creature) end
+---Whether the game counts two creatures as enemies.
+---@param a KyubuCreature
+---@param b KyubuCreature
+---@return boolean? enemies nil when the call fails
+---@return string? why the reason
+function game.creature_is_enemy(a, b) end
+---Gives experience and runs the game's level-up (the owning side).
+---@param creature KyubuCreature
+---@param amount integer at least 1
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.creature_xp_add(creature, amount) end
+---Sets this mod's rule over the kind line of the looked-at creature's name tag (client side); nil removes it.
+---@param fn (fun(text: string, tag: { id: integer, creature: KyubuCreature? }): string?)?
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.creature_name_tag_rule(fn) end
+---Writes the player's stamina, 0 to 1 (client side). The game's step refills it at 0.1 a second unless the creature is gliding or on a
+---wall, so a mod that holds a value writes it every step.
+---@param creature KyubuCreature
+---@param value number
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.creature_stamina_set(creature, value) end
+---Drops an item on the ground with the game's own drop: it rests on the solid block below (x, y, z in units, 65,536 to the block),
+---is saved with its zone and can be picked up. Server side only, and only inside a World step (`sim.world_step`, or later in the
+---same step). Nil and the reason for a zone that is not loaded, or outside a step.
+---@param item KyubuItemSpec
+---@param x integer
+---@param y integer
+---@param z integer
+---@return boolean? ok true; nil when the call fails
+---@return string? why the reason
+function game.world_drop_item(item, x, y, z) end
 ---Reads the ability a creature is in. `number` 0 means none (then `id` is ""); `id` is "" too for a number the registry has no name for.
 ---Either side.
 ---@param creature KyubuCreature
@@ -477,7 +652,7 @@ function game.ability_animation_bind(ability_id, clip_id) end
 ---@return boolean? ok
 ---@return string? why
 function game.ability_animation_bind_for(ability_id, creature_id, clip_id) end
----The UI's scene tree and the render device are read only, client side only, and on the main thread (docs/game-api.md).
+---The UI's scene tree and the render device: client side only, and on the main thread (docs/game-api.md).
 ---What kyubu.game.ui_node_find, ui_node_get and ui_node_child return.
 ---@class KyubuUiNode
 ---@field node integer the node's address (a plasma::Node*): its identity, valid only while the node exists
@@ -486,6 +661,10 @@ function game.ability_animation_bind_for(ability_id, creature_id, clip_id) end
 ---@field children integer how many children it has
 ---@field depth integer 0 for the root of the tree
 ---@field colour number[] the node's display colour, {r, g, b, a}; {1, 1, 1, 1} when it has none
+---@field visible boolean the node's own visible switch
+---@field widget boolean it has a corner, a size, a cursor and can take a click
+---@field text boolean its shape is a text
+---@field mesh boolean its shape is a mesh
 
 ---The `nth` (0 first) node named `name`, walking the scene tree from its root in drawing order.
 ---@param name string
@@ -505,6 +684,138 @@ function game.ui_node_get(node) end
 ---@return KyubuUiNode? node
 ---@return string? why the reason
 function game.ui_node_child(node, index) end
+---The interface's tree can be read and changed: client side only, on the main thread (docs/game-api.md).
+---@class KyubuUiTransform
+---@field x? number the node's anchor, in its parent's units
+---@field y? number
+---@field scale_x? number 1 is as the game made it
+---@field scale_y? number
+---@field left? number a widget node's top-left corner, in its parent widget's frame
+---@field top? number
+---@field width? number a widget node's size
+---@field height? number
+
+---@class KyubuUiTextStyle
+---@field pixel_size? number
+---@field outline? number
+---@field centre? boolean whether the text is centred on its anchor's x
+
+---@class KyubuUiTextLine
+---@field text string one line, UTF-8, up to 255 bytes
+---@field x number window pixels
+---@field y number
+---@field size? number pixels, default 18
+---@field outline? number pixels of black outline, default 0 (the game's menus use 3 or 4)
+---@field rgba? integer 0xRRGGBBAA, default white
+---@field centre_x? boolean x is the line's middle
+---@field centre_y? boolean y is the line's middle
+
+---@class KyubuUiDraw
+---@field node integer the widget's node
+---@field device integer the game's IDirect3DDevice9*, as an address
+---@field screen_width integer
+---@field screen_height integer
+---@field transform number[] the node's units to window pixels: X = x*t[1] + y*t[3] + t[5], Y = x*t[2] + y*t[4] + t[6]
+
+---A node the game keeps, by name ("life_bar", "land_name", "logo", "blackwidget_template", ...; docs/game-api.md).
+---@param key string
+---@return KyubuUiNode? node
+---@return string? why the reason
+function game.ui_node_game(key) end
+---Copies a node and everything under it under `parent`, drawn after the parent's other children.
+---@param node integer
+---@param parent? integer nil is the root
+---@return integer? copy the copy's address
+---@return string? why the reason
+function game.ui_node_clone(node, parent) end
+---Moves a node under `parent` and draws it last there.
+---@param node integer
+---@param parent? integer nil is the root
+---@return true? ok
+---@return string? why
+function game.ui_node_set_parent(node, parent) end
+---@param node integer
+---@param visible boolean
+---@return true? ok
+---@return string? why
+function game.ui_node_set_visible(node, visible) end
+---With `child` nil every text at and under the node; else the texts of the nodes of that name.
+---@param node integer
+---@param child string?
+---@param text string
+---@return true? ok
+---@return string? why
+function game.ui_node_set_text(node, child, text) end
+---@param node integer
+---@return KyubuUiTransform? t only what the node has
+---@return string? why
+function game.ui_node_transform_get(node) end
+---Writes the pairs given: x with y, scale_x with scale_y, left with top, width with height.
+---@param node integer
+---@param t KyubuUiTransform
+---@return true? ok
+---@return string? why
+function game.ui_node_transform_set(node, t) end
+---Lengthens the meshes at and under a node in their middle; the ends keep their shape. Adds to what was there.
+---@param node integer
+---@param add_width number
+---@param add_height? number default 0
+---@return true? ok
+---@return string? why
+function game.ui_node_stretch(node, add_width, add_height) end
+---@param node integer a text node
+---@return KyubuUiTextStyle? style
+---@return string? why
+function game.ui_text_style_get(node) end
+---@param node integer a text node
+---@param t KyubuUiTextStyle
+---@return true? ok
+---@return string? why
+function game.ui_text_style_set(node, t) end
+---The mouse in a widget node's frame: over it when 0 <= x < width and 0 <= y < height.
+---@param node integer
+---@return number? x
+---@return number|string y_or_why
+function game.ui_node_cursor(node) end
+---Calls `fn(node)` when the player clicks the widget node. A node the game already connected (its own buttons) is refused:
+---copy it.
+---@param node integer
+---@param fn fun(node: integer)
+---@return integer? handle for ui_remove
+---@return string? why
+function game.ui_node_on_click(node, fn) end
+---A node of the mod's own that calls `fn(draw)` each time the game draws it.
+---@param parent integer? nil is the root
+---@param fn fun(draw: KyubuUiDraw)
+---@return integer? node
+---@return integer|string handle_or_why the handle for ui_remove, or the reason
+function game.ui_widget_create(parent, fn) end
+---A line in the game's font. Only inside a widget's draw.
+---@param t KyubuUiTextLine
+---@return true? ok
+---@return string? why
+function game.ui_text_draw(t) end
+---@param text string
+---@param size number
+---@return number? width pixels
+---@return string? why
+function game.ui_text_width(text, size) end
+---A row of the title menu, above Exit.
+---@param label string up to 63 bytes
+---@param fn fun()
+---@return integer? handle for ui_remove
+---@return string? why
+function game.title_item_add(label, fn) end
+---Removes every title row and its clicks while true.
+---@param hidden boolean
+---@return true? ok
+---@return string? why
+function game.title_items_hide(hidden) end
+---Ends a click handler, a widget (its node is hidden) or a title row of this mod.
+---@param id integer
+---@return true? ok
+---@return string? why
+function game.ui_remove(id) end
 ---The game's Direct3D 9 device (an IDirect3DDevice9*, as an address) and the size of the client area the engine draws into.
 ---@return {device: integer, width: integer, height: integer}? info
 ---@return string? why the reason
@@ -515,6 +826,117 @@ function game.render_get() end
 ---@return true? ok
 ---@return string? why the reason
 function game.particle_spawn(p) end
+---Plays a sound file by name: a mod's own assets/sounds/ file or one of the game's. Local. Client side only.
+---@param name string
+---@param opts? KyubuSoundSpec
+---@return true? ok
+---@return string? why the reason
+function game.sound_play(name, opts) end
+---Plays one of the game's own sounds by id (0 is hit.wav), heard from `opts.pos` or at the camera. Client side only.
+---@param id integer 0 to 100
+---@param opts? KyubuSoundSpec without `range`
+---@return true? ok
+---@return string? why the reason
+function game.sound_play_game(id, opts) end
+---The player's sound or music option. Client side only.
+---@param name "sound_volume"|"music_volume"
+---@return integer? value 0 to 100
+---@return string? why the reason
+function game.option_get(name) end
+---Where the camera is and looks: eye and focus in world units, forward a unit vector, rotation in degrees. Client side only.
+---@return {eye: number[], focus: number[], forward: number[], rotation: number[]}? camera
+---@return string? why the reason
+function game.camera_get() end
+---Multiplies the creature's drawn colour; nil ends this mod's tint. Client side.
+---@param creature KyubuCreature
+---@param rgb? number[]
+---@return true? ok
+---@return string? why the reason
+function game.creature_set_tint(creature, rgb) end
+---Draws a model where the game draws the creature's stun mark; nil ends this mod's mark.
+---@param creature KyubuCreature
+---@param model_slot? integer
+---@param max_scale? number
+---@return true? ok
+---@return string? why the reason
+function game.creature_marker_set(creature, model_slot, max_scale) end
+---Draws the creature in one pose until turned off. The creature still moves and acts.
+---@param creature KyubuCreature
+---@param on boolean
+---@return true? ok
+---@return string? why the reason
+function game.creature_pose_freeze(creature, on) end
+---Draws the creature once more somewhere else. With no id a copy is made; with an id it is moved.
+---@param creature KyubuCreature
+---@param copy {pos: number[], yaw: number?, color: number[]?, opacity: number?, mode: integer?, mode_ms: integer?}
+---@param id? integer
+---@return integer? id
+---@return string? why the reason
+function game.creature_copy_set(creature, copy, id) end
+---@param id integer
+---@return true? ok
+---@return string? why the reason
+function game.creature_copy_remove(id) end
+---Where a part was in the creature's last draw. Parts: 0 root, 1 trunk, 2 body, 3 head, 4 hair, 7 weapon, 9 and 10 hands.
+---@param creature KyubuCreature
+---@param part integer
+---@return {matrix: number[], pos: number[], model_size: number[], hand_scale: number, weapon_scale: number, look_pitch: number}? t
+---@return string? why the reason
+function game.creature_part_transform(creature, part) end
+
+---The four levels at which a region's missions and dungeons roll their "+N" (nil: the game's 5, 10, 15, 19).
+---@param levels integer[]|nil four rising levels, 0 to 127
+---@return boolean|nil ok
+---@return string|nil why
+function game.area_plus_levels_set(levels) end
+
+---Whether the player may use a consumable (nil removes the rule). Client side.
+---@param rule (fn: fun(query: table): string|boolean|nil)|nil
+---@return boolean|nil ok
+---@return string|nil why
+function game.item_use_rule(rule) end
+
+---Whether a creature may equip an item: "no", "yes", "class" (the class test alone) or nothing. Client side.
+---@param rule (fn: fun(query: table): string|boolean|nil)|nil
+---@return boolean|nil ok
+---@return string|nil why
+function game.item_equip_rule(rule) end
+
+---How many formulas a character knows. Client side.
+---@param creature kyubu.Creature
+---@return integer|nil count
+---@return string|nil why
+function game.creature_recipe_count(creature) end
+
+---One known formula, index from 0. Client side.
+---@param creature kyubu.Creature
+---@param index integer
+---@return table|nil item
+---@return string|nil why
+function game.creature_recipe_get(creature, index) end
+
+---Writes one known formula. Client side.
+---@param creature kyubu.Creature
+---@param index integer
+---@param item table {type, sub_type, rarity, material, modifier, level}
+---@return boolean|nil ok
+---@return string|nil why
+function game.creature_recipe_set(creature, index, item) end
+
+---Ends a joined player's connection. Server side.
+---@param connection number the socket of net.connect or net.player_update
+---@return boolean|nil ok
+---@return string|nil why
+function game.net_disconnect(connection) end
+---The time of day of the side's World, milliseconds from midnight.
+---@return integer? ms
+---@return string? why the reason
+function game.world_time_get() end
+---Sets the time of day, 0 to 86400000. A joined client's call is refused.
+---@param ms integer
+---@return true? ok
+---@return string? why the reason
+function game.world_time_set(ms) end
 ---Starts a point light: it lights the models, the particles and the ground round `pos`, as the game's lamps and spell flashes do.
 ---Daylight hides it. At most 16 lights of mods are alive at once. Local: other players do not see it. Client side only.
 ---@param l KyubuLightSpec
@@ -543,19 +965,132 @@ function game.light_remove(id) end
 ---@return integer? g
 ---@return integer? b
 function game.world_block(x, y, z) end
+---The block at x, y, z (blocks, rounded down) of the zone being generated. Only inside a `worldgen.zone` handler.
+---@param x number
+---@param y number
+---@param z number
+---@return integer? type
+---@return integer|string? r_or_why red, or the reason ("outside": not in the zone)
+---@return integer? g
+---@return integer? b
+function game.worldgen_block_get(x, y, z) end
+---Writes one block of the zone being generated (the game's setBlock). Only inside a `worldgen.zone` handler; a block outside the
+---zone or outside z -256 to 1023 is not written (nil, "outside").
+---@param x number
+---@param y number
+---@param z number
+---@param type integer the type byte: the kind in bits 0 to 4, 0x40 inside a building
+---@param r integer?
+---@param g integer?
+---@param b integer?
+---@return boolean? ok
+---@return string? why
+function game.worldgen_block_set(x, y, z, type, r, g, b) end
+---The blocks of many cells of the zone being generated, in one call. Only inside a `worldgen.zone` handler.
+---@param cells integer[] a flat list: x, y, z of each cell
+---@return integer[]? blocks a flat list: type, r, g, b of each cell
+---@return string? why "not_found" when a cell's column is outside the zone
+function game.worldgen_blocks_get(cells) end
+---Writes many cells of the zone being generated, in order, in one call. Only inside a `worldgen.zone` handler.
+---@param cells integer[] a flat list: x, y, z, type, r, g, b of each cell
+---@return integer? written the cells written (those outside the zone or the z range are not)
+---@return string? why
+function game.worldgen_blocks_set(cells) end
+---Fills the box min <= c < max with one block, clipped to the zone being generated. Only inside a `worldgen.zone` handler.
+---@param x0 number
+---@param y0 number
+---@param z0 number
+---@param x1 number
+---@param y1 number
+---@param z1 number
+---@param type integer
+---@param r integer?
+---@param g integer?
+---@param b integer?
+---@return integer? written
+---@return integer|string? clipped_or_why
+function game.worldgen_fill(x0, y0, z0, x1, y1, z1, type, r, g, b) end
+---Stamps a voxel model (4 bytes a voxel: red, green, blue, type; x fastest, then y, then z) turned by `rotation` quarter turns
+---counter-clockwise, its lowest corner at x, y, z, clipped to the zone being generated. Voxels of kind 0 are skipped (written as
+---air with `air`); `interior` marks every block as inside a building. Only inside a `worldgen.zone` handler.
+---@param model {size_x: integer, size_y: integer, size_z: integer, voxels: string}
+---@param x number
+---@param y number
+---@param z number
+---@param rotation integer?
+---@param options {air: boolean?, interior: boolean?}?
+---@return integer? written
+---@return integer|string? clipped_or_why
+function game.worldgen_stamp(model, x, y, z, rotation, options) end
+---Adds an object (door, chest, furniture, trap: a game object type) to the zone being generated, with an empty inventory. `pos` is
+---world units (65,536 per block), the middle of the footprint at its bottom; `box` its size in blocks before the turn. The zone's
+---saved state keeps an opened chest or door as for the game's own. Only inside a `worldgen.zone` handler.
+---@param object {type: integer, pos: number[], rotation: integer?, box: number[], state: integer?}
+---@return integer? index
+---@return string? why
+function game.worldgen_object_add(object) end
+---Adds a light (a game plant model such as a torch, 51 to 54) to the zone being generated; `lit` (default true) makes it give light
+---of `color`. Only inside a `worldgen.zone` handler.
+---@param light {type: integer, pos: number[], scale: number?, rotation: number?, color: number[]?, lit: boolean?, support: boolean?, sway: boolean?}
+---@return boolean? ok
+---@return string? why
+function game.worldgen_light_add(light) end
+---Adds a creature spawn to the zone being generated, dressed and equipped the game's way; it is kept when the game refreshes the
+---zone's population. Server side only (Server.exe, single player). Returns the id the creature will have. Only inside a
+---`worldgen.zone` handler.
+---@param spawn {type: integer, hostile: integer?, level: integer, pos: number[], rotation: number?, radius: number?, flags: integer?, power_base: integer?}
+---@return number? creature_id
+---@return string? why
+function game.worldgen_spawn_add(spawn) end
+---The ground at block column x, y: the z of the highest solid block (neither air nor water), so the block above it is not solid.
+---Without `terrain`, read from the zone being generated (its trees, houses and dungeons included; "outside" for a column of
+---another zone). With `terrain` true, the game's terrain height from the seed (before trees, cliffs, rivers and buildings), for
+---any column whose region is loaded. Only inside a `worldgen.zone` handler.
+---@param x integer
+---@param y integer
+---@param terrain boolean?
+---@return integer? z
+---@return string? why
+function game.worldgen_ground_height(x, y, terrain) end
+---What the game put in the zone being generated: its map cell (`cell_kind` 3 dungeon, 5 palace; `cell_style`, `cell_level`,
+---`cell_power` the "+N") and the scenery record of its 8 by 8 square (`record_kind` 1 settlement, 5 ruins, ...), with the booleans
+---`dungeon`, `palace`, `settlement`, `ruins`. A dungeon a mod structure claimed (placement `vanilla_dungeon`) has `dungeon` false,
+---`claimed` true and `structure` its name ("<mod id>:<id>"): the game did not build its dungeon there. Only inside a `worldgen.zone`
+---handler.
+---@return {dungeon: boolean, palace: boolean, settlement: boolean, ruins: boolean, claimed: boolean, flags: integer, cell_kind: integer, cell_style: integer, cell_level: integer, cell_power: integer, record_kind: integer, structure: string?}? site
+---@return string? why
+function game.worldgen_site() end
+---The grid-placed instances of mods' structures whose anchor column lies within `radius` blocks of column x, y on each axis, nearest
+---first: of structure `id` ("<mod id>:<id>"), or of all with nil. An anchor whose region is not loaded yet is listed with
+---`unchecked` true and z 0: it may be rejected once the region is. On the game thread, or inside a `worldgen.zone` handler.
+---@param id string?
+---@param x integer
+---@param y integer
+---@param radius integer 0 to 65,536
+---@return {id: string, x: integer, y: integer, z: integer, unchecked: boolean}[]? instances
+---@return string? why
+function game.structure_find(id, x, y, radius) end
+---The layout of the instance of structure `id` anchored at column x, y (as `structure_find` lists it), as the zones build it: its
+---box (min <= c < max), its counts and its placed pieces. `failed` when it has no valid layout (nothing is built there).
+---@param id string
+---@param x integer
+---@param y integer
+---@return {failed: boolean, box_min: integer[], box_max: integer[], props: integer, fills: integer, pieces: {name: string, x: integer, y: integer, z: integer, rotation: integer, box_min: integer[], box_max: integer[]}[]}? layout
+---@return string? why
+function game.structure_layout(id, x, y) end
 ---A hit through the game's own cube::World::hitCreature, as a melee hit: armor (resistance when `magic`), dodge, block, the hit flash,
 ---the damage number, kills, XP and threat. The stun and the knock are exactly the ones given. Only inside a World step (a
 ---`sim.world_step` handler, or later in the same step). On a joined client the hit is sent to the server, as the game's own.
 ---@param attacker KyubuCreature? nil for none
 ---@param target KyubuCreature
----@param hit {damage: number, stun_ms?: integer, knock?: number[], magic?: boolean} knock {x, y, z}, blocks per second
+---@param hit {damage: number, stun_ms?: integer, knock?: number[], magic?: boolean, ignore_defense?: boolean} knock {x, y, z}, blocks per second
 ---@return boolean? landed true when it went through, false when void, dodged or blocked
 ---@return string? why the reason it was refused
 function game.hit(attacker, target, hit) end
 ---Same as kyubu.game.hit.
 ---@param attacker KyubuCreature?
 ---@param target KyubuCreature
----@param hit {damage: number, stun_ms?: integer, knock?: number[], magic?: boolean}
+---@param hit {damage: number, stun_ms?: integer, knock?: number[], magic?: boolean, ignore_defense?: boolean}
 ---@return boolean? landed
 ---@return string? why
 function game.creature_hit(attacker, target, hit) end
@@ -605,7 +1140,22 @@ function animation.bind_for(ability_id, creature_id, clip_id) end
 ---@field spreading? number how far they scatter, 0 to 64 (the default is 3; the sites use 3 and 8)
 ---@field accel? {x: number, y: number, z: number}|number[] the default is 0, 0, 10, the game's hit effect
 ---@field color? number[] {red, green, blue} or {red, green, blue, alpha}, each 0 to 1; the default is white
+---@field collide? boolean they stop at solid blocks and rest where they land
+---@field life_ms? integer each particle's whole life, at most 60000; 0 (the default) is the game's 4000
+---@field life_jitter_ms? integer each life is cut by up to this much, at random
+---@field scale_end? number the size goes from `scale` to this over the life; 0 (the default) keeps `scale`
+---@field drag? number 0 to 64: the speed is multiplied by e^(-drag * seconds)
+---@field rise? number an upward acceleration, blocks a second squared (gravity is 30 down)
+---@field seek? {target: {x: integer, y: integer, z: integer}|integer[], speed: number, reach?: number, shrink?: number} fly to `target` (world units) at `speed` blocks a second and end within `reach` (0.25)
 local _ParticleSpec = {}
+
+---How kyubu.game.sound_play plays a sound; every key is optional.
+---@class KyubuSoundSpec
+---@field pos? {x: integer, y: integer, z: integer}|integer[] the sound's place, world units: quieter with the distance from the camera
+---@field volume? number 0 to 16; 1 (the default) is the sound as it is at the player's sound option
+---@field pitch? number above 0 to 2; 1 by default
+---@field range? number sound_play only: silent from this many blocks on; 0 (the default) is 100
+local _SoundSpec = {}
 
 ---@class KyubuItemSpec
 ---@field type integer cube::ItemData.type, 1 to 25 (3 is a weapon, 12 coins)
@@ -674,6 +1224,26 @@ function KyubuCreature:set_state(t) end
 ---@return boolean? ok
 ---@return string? why the reason
 function KyubuCreature:give_item(item) end
+---Same as kyubu.game.creature_pet_item_get(c).
+---@return KyubuItemSpec? item
+---@return string? why the reason
+function KyubuCreature:pet_item() end
+---Same as kyubu.game.creature_pet_item_equip(c, item).
+---@param item KyubuItemSpec
+---@return boolean? ok
+---@return string? why the reason
+function KyubuCreature:equip_pet(item) end
+---Same as kyubu.game.creature_combat_target(c).
+---@return number? id
+---@return string? why the reason
+function KyubuCreature:combat_target() end
+---Same as kyubu.game.creature_box_set(c, x, y, z).
+---@param x number
+---@param y number
+---@param z number
+---@return boolean? ok
+---@return string? why the reason
+function KyubuCreature:set_box(x, y, z) end
 ---Same as kyubu.game.ability_get(c).
 ---@return KyubuAbilityInfo? info
 ---@return string? why the reason
@@ -695,6 +1265,9 @@ function KyubuCreature:set_cooldown(ability, ms) end
 ---@field unstoppable boolean? a hit gives no push, no stun and no slow (a mod that snares, freezes, launches or pulls must skip it)
 ---@field invulnerable boolean? a hit does no damage (no hp loss, no number)
 ---@field rooted boolean? does not walk, is not knocked back and does not act; its AI stays in place (both exes)
+---@field flying boolean? no gravity and no fall: its vertical velocity is the one the mod writes (the game's collision holds); the owner's side, Cube.exe
+---@field disarmed boolean? the local player's attack, skill and teleport input starts nothing and ability_start refuses; the owner's side, Cube.exe
+---@field unseen boolean? hostile creatures drop it from their threat maps and never pick it as a first target; set from the server side, Cube.exe
 
 ---A creature's movement and combat state (kyubu.game.creature_state_get, creature_state_set).
 ---@class KyubuCreatureState
@@ -707,6 +1280,19 @@ function KyubuCreature:set_cooldown(ability, ms) end
 ---@field stun_ms integer? the stun left; 0 or less is none
 ---@field slowed_ms integer? the slow left
 ---@field charge number? the charged mp
+---@field hp number? written only when given
+---@field accel {x: number, y: number, z: number}? the push the creature moves with
+---@field mp number? the mana
+---@field roll_ms integer? the dodge roll's time left
+---@field riding_stamina number? the drops under a pet
+---@field hit_flash number? 0 to 1, the white blink of a hit; the game fades it
+---@field stealth number? 0 to 1; the game raises or drains it every step
+---@field body_roll number? the body's lean, degrees
+---@field on_ground boolean? read only
+---@field in_water boolean? read only
+---@field at_wall boolean? read only
+---@field climbing boolean? read only
+---@field gliding boolean? read only
 
 ---What kyubu.game.creature_get reads.
 ---@class KyubuCreatureInfo
@@ -718,6 +1304,11 @@ function KyubuCreature:set_cooldown(ability, ms) end
 ---@field pos {x: integer, y: integer, z: integer} world units: 65,536 per block; x east, y north, z up
 ---@field yaw number facing, degrees counter-clockwise from north (+y)
 ---@field flags KyubuCreatureFlags what creature_set_flags set
+---@field max_hp number the game's maximum health
+---@field hp_multiplier number the factor of max_hp that creature_hp_multiplier_set writes
+---@field xp integer the experience held towards the next level
+---@field owner_id integer the game id of the owner (a pet's player), 0 for none
+---@field pet_id integer the game id of the creature's pet, 0 for none
 
 ---This mod's options (docs/config.md), declared in its config.toml; the player's values live in
 ---kyubu/config/<id>.toml. Available at every trust level, and only for the mod's own options.
@@ -862,6 +1453,66 @@ function kyubu.interface(name, min_version) end
 ---@return true|nil ok
 ---@return string? err
 function kyubu.command(name, help, fn) end
+
+---Lays one of this mod's structures with `fn` instead of the built-in grower (docs/structures.md); nil gives the grower back. `fn`
+---runs once per attempt, on the zone thread (or the caller's, for structure_layout), and must not call the game. Every trust level.
+---@param id string the structure's own id, without "<mod id>:"
+---@param fn fun(b: KyubuStructureBuilder)|nil
+---@return true|nil ok
+---@return string? err "not found" when the mod has no such structure
+function kyubu.structure_register(id, fn) end
+
+---The builder of one attempt of a custom generator: good only inside its call (a later use raises). Indices count from 0.
+---@class KyubuStructureBuilder
+local KyubuStructureBuilder = {}
+---The anchor block (its z by the structure's terrain rule) and the attempt's number, 0 first.
+---@return {x: integer, y: integer, z: integer, attempt: integer}
+function KyubuStructureBuilder:attempt() end
+---A whole number in [0, bound) from the attempt's generator, the whole 32 bits without a bound. Use it, not math.random.
+---@param bound? integer
+---@return integer
+function KyubuStructureBuilder:random(bound) end
+---@param name string the piece's name (its .cub's stem)
+---@return integer|nil index
+---@return string? err "not found"
+function KyubuStructureBuilder:piece(name) end
+---@param piece integer
+---@param name string
+---@return integer|nil index
+---@return string? err "not found"
+function KyubuStructureBuilder:connector(piece, name) end
+---Puts a piece turned by `rotation` quarter turns with the lowest corner of the turned piece at x, y, z.
+---@return integer|nil placed
+---@return string? err
+function KyubuStructureBuilder:place(piece, x, y, z, rotation) end
+---Puts a piece so that its connector `conn` meets connector `at_conn` of placed piece `at` face to face.
+---@return integer|nil placed
+---@return string? err "the connectors cannot meet"
+function KyubuStructureBuilder:attach(at, at_conn, piece, conn, rotation) end
+---Closes a connector with its kind's cap piece (growth.cap).
+---@return integer|nil placed
+---@return string? err
+function KyubuStructureBuilder:cap(at, at_conn) end
+---Whether a piece placed so would overlap nothing, and would lie within growth.reach and growth.height. Nothing is placed.
+---@return boolean free
+---@return boolean within
+function KyubuStructureBuilder:fits(piece, x, y, z, rotation) end
+---The connectors of placed pieces that meet no other.
+---@return {placed: integer, connector: integer}[]
+function KyubuStructureBuilder:open() end
+---A box min <= c < max of one block, stamped before the pieces; type 0 carves.
+---@return true|nil ok
+---@return string? err
+function KyubuStructureBuilder:fill(x0, y0, z0, x1, y1, z1, type, r, g, b) end
+---A prop, after the pieces' own. `box` defaults to {1, 1, 1}, `facing` to 0 (0 +x, 1 +y, 2 -x, 3 -y, 4 +z, 5 -z).
+---@param t {kind: string, pos: integer[], box?: integer[], facing?: integer, params?: table<string, string|number>}
+---@return true|nil ok
+---@return string? err
+function KyubuStructureBuilder:prop(t) end
+---Marks the attempt failed; `reason` goes to the log.
+---@param reason? string
+---@return true|nil ok
+function KyubuStructureBuilder:fail(reason) end
 
 -- ---------------------------------------------------------------- symbols & memory
 ---Resolves a symbol from the symbol maps (verified symbols only).

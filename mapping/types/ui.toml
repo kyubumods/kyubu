@@ -52,8 +52,8 @@ notes = "the node's plasma::Display: its colour and mask settings. plasma::D3D9D
 offset = 0x38
 name = "transformation"
 type = "void*"
-status = "candidate"
-evidence = ["xref:cube::GameController::onResize"]
+status = "verified"
+evidence = ["xref:cube::GameController::onResize", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node's plasma::Transformation. Its position is keyed like plasma::Display.visible_values: x and y floats at [+0x94] + [+0x68] * 8, minus a pivot read at [+0x19C] + [+0x170] * 8; after a write the game calls the transformation's vtable slot 1 with 1"
 
@@ -61,10 +61,19 @@ notes = "the node's plasma::Transformation. Its position is keyed like plasma::D
 offset = 0x40
 name = "widget"
 type = "plasma::Widget*"
-status = "candidate"
-evidence = ["xref:cube::GameController::onResize"]
+status = "verified"
+evidence = ["xref:cube::GameController::onResize", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the widget on the node, if any: onResize reads cube::GameController.start_menu_node + 0x40 to place the start menu"
+
+[[type.field]]
+offset = 0x34
+name = "shape"
+type = "void*"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the node's plasma::Shape (a mesh or a text), or null; plasma::Node::clone gives the copy its own"
 
 [[type]]
 name = "plasma::Display"
@@ -80,8 +89,8 @@ notes = "the part of a node that says how it is coloured and masked. The game's 
 offset = 0x68
 name = "key"
 type = "int32_t"
-status = "candidate"
-evidence = ["xref:cube::GameController::update", "xref:cube::GameController::onMouseDown"]
+status = "verified"
+evidence = ["xref:cube::GameController::update", "xref:cube::GameController::onMouseDown", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the index of the attribute value in use; the game reads and writes visible_values at this index"
 
@@ -89,8 +98,8 @@ notes = "the index of the attribute value in use; the game reads and writes visi
 offset = 0x94
 name = "visible_values"
 type = "int32_t*"
-status = "candidate"
-evidence = ["xref:cube::GameController::update", "xref:cube::GameController::onMouseDown"]
+status = "verified"
+evidence = ["xref:cube::GameController::update", "xref:cube::GameController::onMouseDown", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node's visibility: [visible_values + key * 4] is 1 when the node is shown and 0 when hidden. The game shows and hides its panels by writing this word (Start Game writes 0 to start_scene's and 1 to character_select's); 0x411C80 (node, bool) does the same for a node"
 
@@ -267,13 +276,22 @@ evidence = ["probe:title-scene", "xref:plasma::D3D9Drawing::draw"]
 source = "kyubu"
 notes = "IDirect3DDevice9*, the game's one device; every draw call goes through its vtable. Also the global d3d9_device"
 
+[[type.field]]
+offset = 0x34
+name = "fonts"
+type = "void*"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the plasma::FontEngine: renderText's and getFont's this"
+
 [[type]]
 name = "cube::StartMenuWidget"
 kind = "class"
 size = 0x168
 builds = ["cube-0x51D2CE9C", "cube-0x51EA955E"]
-status = "candidate"
-evidence = ["rtti:cube::StartMenuWidget", "manual:operator new(0x168) in cube::GameController::GameController", "xref:cube::StartMenuWidget::draw"]
+status = "verified"
+evidence = ["rtti:cube::StartMenuWidget", "manual:operator new(0x168) in cube::GameController::GameController", "xref:cube::StartMenuWidget::draw", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the title screen's menu: no child nodes, it draws its three rows itself (cube::StartMenuWidget::draw). Built on cube::GameController.start_menu_node, size 200 x 100; the rows are 50 px apart, so they reach y 140"
 
@@ -281,8 +299,8 @@ notes = "the title screen's menu: no child nodes, it draws its three rows itself
 offset = 0x4
 name = "engine"
 type = "plasma::D3D9Engine*"
-status = "candidate"
-evidence = ["xref:plasma::Widget::Widget", "xref:cube::StartMenuWidget::draw"]
+status = "verified"
+evidence = ["xref:plasma::Widget::Widget", "xref:cube::StartMenuWidget::draw", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the first constructor argument, stored by every plasma widget; the draw takes the font engine from its +0x34"
 
@@ -290,8 +308,8 @@ notes = "the first constructor argument, stored by every plasma widget; the draw
 offset = 0x148
 name = "node"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["xref:plasma::Widget::Widget", "xref:cube::StartMenuWidget::draw"]
+status = "verified"
+evidence = ["xref:plasma::Widget::Widget", "xref:cube::StartMenuWidget::draw", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the widget's node (the node's widget field points back); the draw passes it to the engine's vtable +0x40 before drawing the rows"
 
@@ -299,8 +317,8 @@ notes = "the widget's node (the node's widget field points back); the draw passe
 offset = 0x160
 name = "hover"
 type = "int32_t"
-status = "candidate"
-evidence = ["xref:cube::StartMenuWidget::draw", "xref:cube::GameController::onMouseDown"]
+status = "verified"
+evidence = ["xref:cube::StartMenuWidget::draw", "xref:cube::GameController::onMouseDown", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the row under the cursor, set by each draw: -1 none, 0 Start Game, 1 Options, 2 Exit. A left click acts on it while start_scene and start_menu_node are visible; any other value is ignored, so 3 is free"
 
@@ -312,3 +330,264 @@ status = "candidate"
 evidence = ["xref:cube::StartMenuWidget::StartMenuWidget"]
 source = "kyubu"
 notes = "the third constructor argument"
+
+[[type]]
+name = "cube::SpeechContext"
+kind = "struct"
+size = 0x10
+builds = ["cube-0x51EA955E"]
+status = "verified"
+evidence = ["manual:the constructor 0x465FD0 makes two trees, at +0 and +8", "xref:cube::World::addScenery"]
+source = "kyubu"
+notes = "the tags and variables a dictionary sentence is generated with (Speech::Context in the game's own words), on the stack of each sentence's builder"
+
+[[type.field]]
+offset = 0x0
+name = "tags"
+type = "std::map"
+status = "verified"
+evidence = ["xref:cube::World::addScenery", "manual:addScenery inserts its tags at +0, its '@' variables at +8"]
+source = "kyubu"
+notes = "std::set<std::wstring>: the '#<name>_<tag>' tags that pick a sentence's branches"
+
+[[type.field]]
+offset = 0x8
+name = "variables"
+type = "std::map"
+status = "verified"
+evidence = ["xref:cube::World::addScenery", "manual:addScenery inserts its tags at +0, its '@' variables at +8", "probe:dragon-den-quest-name-0720"]
+source = "kyubu"
+notes = "std::map<std::wstring, std::wstring>: '@<name>_<form>' and '@name' to their text; key at node+0x10, value at node+0x28"
+
+[[type]]
+name = "plasma::Transformation"
+kind = "class"
+size = 0
+builds = ["cube-0x51EA955E"]
+status = "verified"
+evidence = ["xref:cube::GameController::onResize", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "a node's place: animatable attributes, each with an index and an array of values; after a write the game calls the vtable's slot 1 (attributesChanged) with 1"
+
+[[type.field]]
+offset = 0x68
+name = "translation_key"
+type = "int32_t"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "an animatable attribute: the index in use at +0x20 of it and its values at +0x4C. The translation: x and y at translation_values + key * 8, less the pivot"
+
+[[type.field]]
+offset = 0x94
+name = "translation_values"
+type = "float*"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "float[2] per key"
+
+[[type.field]]
+offset = 0xC0
+name = "deformation_key"
+type = "int32_t"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "an animatable attribute: the index in use at +0x20 of it and its values at +0x4C. The deformation: a 4x4 matrix, the identity when unchanged"
+
+[[type.field]]
+offset = 0xEC
+name = "deformation_values"
+type = "float*"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "float[16] per key; rows 0 and 1 scale x and y"
+
+[[type.field]]
+offset = 0x170
+name = "pivot_key"
+type = "int32_t"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "an animatable attribute: the index in use at +0x20 of it and its values at +0x4C. The pivot the translation is stored less"
+
+[[type.field]]
+offset = 0x19C
+name = "pivot_values"
+type = "float*"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "float[2] per key"
+
+[[type]]
+name = "plasma::Shape"
+kind = "class"
+size = 0
+builds = ["cube-0x51EA955E"]
+status = "verified"
+evidence = ["rtti:plasma::Shape", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the base of a node's shapes; vtable slot 1 is attributesChanged(1), slot 12 stretchPositions(origin, size, target origin, target size, from matrix, to matrix)"
+
+[[type.field]]
+offset = 0x48
+name = "type"
+type = "int32_t"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "2 a mesh (plasma::SmoothMeshShape), 3 a text (plasma::TextShape)"
+
+[[type]]
+name = "plasma::TextShape"
+kind = "class"
+size = 0
+builds = ["cube-0x51EA955E"]
+status = "verified"
+evidence = ["rtti:plasma::TextShape", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "a text shape"
+
+[[type.field]]
+offset = 0x1BC
+name = "pixel_size"
+type = "float"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "a scalable font's size in pixels"
+
+[[type.field]]
+offset = 0x1C0
+name = "stroke"
+type = "float"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the outline's radius in pixels"
+
+[[type.field]]
+offset = 0x1EC
+name = "flags"
+type = "int32_t"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "bit 0 centres the text on its x"
+
+[[type]]
+name = "plasma::SmoothMeshShape"
+kind = "class"
+size = 0
+builds = ["cube-0x51EA955E"]
+status = "verified"
+evidence = ["rtti:plasma::SmoothMeshShape", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "a mesh shape of the interface: panels, frames and bars"
+
+[[type.field]]
+offset = 0x878
+name = "bounds_min"
+type = "float[2]"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the least x and y of its points"
+
+[[type.field]]
+offset = 0x880
+name = "bounds_max"
+type = "float[2]"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the greatest x and y of its points"
+
+[[type]]
+name = "plasma::Widget"
+kind = "class"
+size = 0x160
+builds = ["cube-0x51EA955E"]
+status = "verified"
+evidence = ["xref:plasma::Widget::Widget", "xref:plasma::Widget::~Widget", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "a node's widget: vtable slot 0 is the deleting destructor, slot 1 draw(); the destructor operator deletes every connection of its map"
+
+[[type.field]]
+offset = 0x148
+name = "node"
+type = "plasma::Node*"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the widget's node (the node's widget field points back)"
+
+[[type.field]]
+offset = 0x150
+name = "connections"
+type = "std::map"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "std::map<int, plasma::Widget::Connection*> by event; 3 is the pointer's release on the widget (a click). A clone's map is empty"
+
+[[type]]
+name = "plasma::Widget::Connection"
+kind = "class"
+size = 0
+builds = ["cube-0x51EA955E"]
+status = "verified"
+evidence = ["rtti:plasma::Widget::Connection", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "a callback connected to a widget's event: a one-slot vtable (invoke, thiscall, no argument), allocated with operator_new, freed by the widget"
+
+[[type.field]]
+offset = 0x4
+name = "enabled_only"
+type = "uint8_t"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "1 on the game's click connections"
+
+[[type]]
+name = "cube::WorldPreviewWidget"
+kind = "class"
+size = 0
+builds = ["cube-0x51EA955E"]
+status = "verified"
+evidence = ["vtable:cube::WorldPreviewWidget:1", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the widget of a world card's preview node, the last child updateWorldList adds to a card"
+
+[[type.field]]
+offset = 0x160
+name = "world_info"
+type = "cube::WorldInfo*"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the world the card is for; null on the New world card"
+
+[[type]]
+name = "plasma::ScalableFont"
+kind = "class"
+size = 0
+builds = ["cube-0x51EA955E"]
+status = "verified"
+evidence = ["xref:plasma::ScalableFont::drawText", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "a loaded font of the interface; plasma::FontEngine::getFont keeps one per name and loads it on the first call"
+
+[[type.field]]
+offset = 0xE0
+name = "base_size"
+type = "float"
+status = "verified"
+evidence = ["xref:plasma::ScalableFont::drawText", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the size the glyph advances are in: measureText gives widths at this size, and drawText scales by its size over this"

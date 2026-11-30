@@ -1,0 +1,11 @@
+id = "ambient_proto"
+name = "ambient calls probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probes ambient-calls-client-0720 and ambient-calls-server-0720): calls the 1.6 sound, option, camera, time and particle members and reads the live particles to check them."
+
+[scripts]
+client = "scripts/client.lua"
+server = "scripts/server.lua"

@@ -72,7 +72,7 @@ kyubu.command("equip_gate_probe:check", "equip_gate_probe:check: call can_equip_
   say(("equip_gate_probe: %d creature_power level(s), %d mismatch(es)"):format(#POWER_LEVELS, bad_power))
 end)
 
--- Task 4.2 of add-level-rework (probe level-strength): `equip_gate_probe:strength` calls creature_power for the levels 1 to 100 and the
+-- (probe level-strength): `equip_gate_probe:strength` calls creature_power for the levels 1 to 100 and the
 -- game's maxHp for a few levels, all on stand-in creatures (zeroed for creature_power; a copy of the player with another level for maxHp), and
 -- logs every value. With level_rework loaded, creature_power must return N for every N, and maxHp must follow the vanilla max HP of
 -- the level old(N); a vanilla run (no mod) of the same command prints the reference values to compare with.
@@ -109,7 +109,7 @@ kyubu.command("equip_gate_probe:strength", "equip_gate_probe:strength: creature_
   end
 end)
 
--- Task 4.5 of add-level-rework (probe pet-levels): `equip_gate_probe:pets` calls can_equip_item with a pet item (type 0x13, the stored level at +0x10) on
+-- (probe pet-levels): `equip_gate_probe:pets` calls can_equip_item with a pet item (type 0x13, the stored level at +0x10) on
 -- stand-in creatures of chosen levels, and logs each result beside two answers: the mod's rule (the pet's level, clamped to 1-100, at most the
 -- creature's level, and the class rule) and vanilla's (power of the pet's stored level at most power of the creature's level). Cases where they
 -- differ, such as a level-99 character and a level-100 pet (both power 84) or a level-100 character and a level-600 pet, show which one the game
@@ -149,7 +149,7 @@ kyubu.command("equip_gate_probe:pets", "equip_gate_probe:pets: call can_equip_it
   say(("equip_gate_probe: %d pet case(s), %d where the rules differ, %d mismatch(es) with the mod's rule"):format(#PET_CASES, differ, bad))
 end)
 
--- Task 6.2 of add-level-rework (probe item-levels): `equip_gate_probe:items` calls can_equip_item with a copy of the player's weapon (stored level
+-- (probe item-levels): `equip_gate_probe:items` calls can_equip_item with a copy of the player's weapon (stored level
 -- changed) on stand-in warriors, and logs each result beside the mod's rule (the item's power, 1 to 100, at most the character's level,
 -- and the class rule) and vanilla's (power against power).
 local ITEM_CASES = {

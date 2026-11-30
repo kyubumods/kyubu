@@ -1,0 +1,47 @@
+# Replay with kmap probe replay (client = "join", fast_join = true): Server.exe runs mods-dev/worldgen_proto, a client joins with the seed character.
+# Written 2026-11-14 for task 2.6 of add-structure-generation (does a joined client, and the server, run generateDungeon).
+id = "worldgen-dungeon-join-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.4"
+date = "2026-11-14"
+steps = [
+    "Server.exe starts with mods-dev/worldgen_proto; a client joins by auto_enter with the seed character",
+    "the client runs teleport:tp dungeons, then teleport:tp dungeon 1 (client-side mod, the server follows)",
+    "server trace counts generateDungeon and the site; the client log shows its own generateDungeon via worldgen_proto (dungeon zones read at the site)",
+]
+observations = [
+    "run 2 (evidence/structure-generation-2026-11-14/worldgen-dungeon-join-run2), passed: the joined client ran teleport:tp dungeons 1 and teleport:tp dungeon 1 (the nearest, 5753 blocks away); Server.exe called cube::World::generateDungeon once, for zone 32812 32819 (tile kind 3, 51 objects, 1,392 plants, 85 spawns)",
+    "the client's worldgen_proto read the same zone at its own site in client/kyubu/logs/latest.log: kind 3, 51 objects, 1,392 plants, 85 spawns, the same object and plant type counts as the server, 0 outside, 0 bad, on the thread of its other zones (28 zones in all)",
+    "run 1 failed only because the input waited for 'connected to', which is in the client log, not the server's; the script now logs 'worldgen: server zones' after 10 site calls",
+    "not covered: the client's own generateDungeon call count (the probe traces the server only); the client's dungeon zone is shown by its site and lists",
+]
+
+[[confirms]]
+entry = "cube::World::generateDungeon"
+observed = "called once on Server.exe for the dungeon zone the joined client teleported to; the client built the same zone at its own site"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 420
+mods = ["mods-dev/worldgen_proto", "mods-dev/teleport"]
+input = ["until worldgen: server zones", "console teleport:tp dungeons 1", "console teleport:tp dungeon 1", "until worldgen: server settled", "shot 01-dungeon"]
+script = """
+log worldgen: server script up
+trace args 8
+trace add cube::Zone::Zone
+trace add cube::World::generateDungeon
+trace add cube::World::zoneGeneratedSite
+trace start
+wait 120 until calls cube::World::zoneGeneratedSite >= 10
+log worldgen: server zones
+wait 200 until calls cube::World::generateDungeon >= 1
+wait 15
+trace stop
+trace report
+log worldgen: server settled
+expect cube::World::generateDungeon calls cube::World::generateDungeon >= 1
+expect - hooks == 0
+"""

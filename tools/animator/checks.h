@@ -1,4 +1,4 @@
-// The Animator's checks panel (openspec add-ability-animation, task 6.7). One function: the clip's text in, a list of findings out.
+// The Animator's checks panel. One function: the clip's text in, a list of findings out.
 // Pure: no windows.h, no ImGui. The findings are the loader's validator (anim::parse_clip, linked in, so the Animator says what the
 // game would say) and two of the Animator's own, which the loader cannot make: a clip longer than the ability's length that the
 // author typed in the window, and a part the rig has no node for.

@@ -202,3 +202,25 @@ status = "verified"
 evidence = ["manual:returns this + index * 4", "xref:cube::World::update", "correlated:cube-0x51D2CE9C:cube::FloatVector3::at"]
 source = "kyubu"
 notes = "the address of component index (0 x, 1 y, 2 z). 1,202 calls; the World step writes the capped walk back through it (0x61AAD5, 0x61AAF5). Shared by any array of 4-byte items, so a caller may not hold a FloatVector3"
+
+[[function]]
+name = "cube::GameController::cameraFocusBlendSite"
+address = 0x49C60A
+convention = "cdecl"
+kind = "site"
+subsystem = "core"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:the call that blends the camera's focus toward its target height"]
+source = "kyubu"
+notes = "EAX is the address of the blend's int64 target (the focus height, world units), EDI the controller; another address in EAX gives the blend another target"
+
+[[function]]
+name = "cube::GameController::cameraZoomBlendSite"
+address = 0x4965FA
+convention = "cdecl"
+kind = "site"
+subsystem = "core"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:the call that blends the camera's distance toward the wheel's"]
+source = "kyubu"
+notes = "EAX is the address of the blend's float target (the camera distance), EDI the controller; another address in EAX gives the blend another target"

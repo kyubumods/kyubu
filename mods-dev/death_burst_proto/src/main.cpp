@@ -1,4 +1,4 @@
-// death_burst_proto: probe death-burst-call (task 2.2 of add-dragon-boss). Question: can a mod burst a model of its own with the
+// death_burst_proto: probe death-burst-call. Question: can a mod burst a model of its own with the
 // game's createParticles at creature_death_burst_site, and skip the game's own burst by clearing [creature+0x1D10]?
 //  - draw_creature_end_site: remembers the model loader (frame EBP+0x14); after `delay` calls kills one creature
 //    (hp 0 < old hp < 1000, so not the boosted player) by writing its hp (creature+0x16C) to 0.

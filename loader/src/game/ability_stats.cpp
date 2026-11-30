@@ -1,4 +1,4 @@
-// The stat detours (design D5). Vanilla numbers (0..110) and numbers nobody defined call the original, so vanilla's values
+// The stat detours. Vanilla numbers (0..110) and numbers nobody defined call the original, so vanilla's values
 // stay as they are. The detours run on every HUD frame and about 150 times a second for modeDuration: one range compare and
 // an array look-up, no lock, no log.
 #include "ability_stats.h"

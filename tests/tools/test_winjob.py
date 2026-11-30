@@ -1,4 +1,4 @@
-"""kmap's Job Object (add-native-replay D8): a process and the one it starts end when the job closes."""
+"""kmap's Job Object: a process and the one it starts end when the job closes."""
 import os
 import subprocess
 import sys

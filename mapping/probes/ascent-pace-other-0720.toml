@@ -1,0 +1,32 @@
+# Task 6.1 of add-ascent-rebalance, now LovelyOptions: a second world (auto_enter world = testworl2) is untouched.
+# Run with FROM=ascent-pace-reload-0720 after setting world = "testworl2" in that sandbox's kyubu/config/auto_enter.toml.
+id = "ascent-pace-other-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = ["Built ascent and auto_enter; a second world (auto_enter world = testworl2) is untouched."]
+observations = ["passed (evidence/ascent-pace-2026-11-26/other)", "split-ascent: passed (evidence/split-ascent-2026-11-26/options-other)"]
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "1, the level of the seed character: the world was entered"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent", "mods-gameplay/lovely_options"]
+input = [
+    "until lovely_options: world testworl2:",
+]
+script = """
+log lovely options: script up
+wait world
+expect cube::CreatureData.level value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 8
+"""
+log_expect = { latest = [
+    "ascent: world testworl2: difficulty normal",
+    "lovely_options: world testworl2: idle_regen_enabled off, idle_regen_delay 20, idle_regen_percent 1, faster_sleep_enabled off, sleep_speed 10, sleep_regen 2, faster_crafting_enabled off, craft_speed 10",
+] }
+log_reject = { latest = ["ERROR", "FAULTED and disabled"] }

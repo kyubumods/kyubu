@@ -3,8 +3,21 @@
 
 [Game reference](../README.md) › [ui](../ui.md) › `plasma::Widget::Connection`
 
-- **Kind:** class (RTTI)
-- **Status:** verified (source: RTTI)
+- **Kind:** class
+- **Status:** verified (source: kyubu)
+- **Builds:** Cube.exe only
+- **C:** `plasma_Widget_Connection` in `cubeworld/types.h`
+- **Lua:** `cubeworld.cast("plasma_Widget_Connection", address)`
+- **Evidence:** `rtti:plasma::Widget::Connection`, `probe:ui-calls-0720`
+- **Confirmed by:** [ui-calls-0720](../probes.md#ui-calls-0720)
+
+a callback connected to a widget's event: a one-slot vtable (invoke, thiscall, no argument), allocated with operator_new, freed by the widget
+
+## Fields
+
+| Offset | Name | Type | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|
+| 0x4 | `enabled_only` | `uint8_t` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | 1 on the game's click connections |
 
 ## Methods
 

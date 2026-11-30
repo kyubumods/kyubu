@@ -623,7 +623,7 @@ static const CwLayoutField cw_layout_fields_cube_AppearanceData[] = {
     {"hair_red", "uint8_t", (uint32_t)offsetof(cube_AppearanceData, hair_red), (uint32_t)sizeof(((cube_AppearanceData*)0)->hair_red), 1, CW_KIND_UINT, 0, NULL},
     {"hair_green", "uint8_t", (uint32_t)offsetof(cube_AppearanceData, hair_green), (uint32_t)sizeof(((cube_AppearanceData*)0)->hair_green), 1, CW_KIND_UINT, 0, NULL},
     {"hair_blue", "uint8_t", (uint32_t)offsetof(cube_AppearanceData, hair_blue), (uint32_t)sizeof(((cube_AppearanceData*)0)->hair_blue), 1, CW_KIND_UINT, 0, NULL},
-    {"flags", "uint16_t", (uint32_t)offsetof(cube_AppearanceData, flags), (uint32_t)sizeof(((cube_AppearanceData*)0)->flags), 1, CW_KIND_UINT, 0, NULL},
+    {"flags", "uint16_t", (uint32_t)offsetof(cube_AppearanceData, flags), (uint32_t)sizeof(((cube_AppearanceData*)0)->flags), 1, CW_KIND_UINT, 1, NULL},
     {"scale", "cube::FloatVector3", (uint32_t)offsetof(cube_AppearanceData, scale), (uint32_t)sizeof(((cube_AppearanceData*)0)->scale), 1, CW_KIND_STRUCT, 1, "cube_FloatVector3"},
     {"head_model", "int16_t", (uint32_t)offsetof(cube_AppearanceData, head_model), (uint32_t)sizeof(((cube_AppearanceData*)0)->head_model), 1, CW_KIND_INT, 0, NULL},
     {"hair_model", "int16_t", (uint32_t)offsetof(cube_AppearanceData, hair_model), (uint32_t)sizeof(((cube_AppearanceData*)0)->hair_model), 1, CW_KIND_INT, 0, NULL},
@@ -702,14 +702,14 @@ static const CwLayoutField cw_layout_fields_cube_LongVector3[] = {
 
 static const CwLayoutField cw_layout_fields_cube_CreatureData[] = {
     {"pos", "cube::LongVector3", (uint32_t)offsetof(cube_CreatureData, pos), (uint32_t)sizeof(((cube_CreatureData*)0)->pos), 1, CW_KIND_STRUCT, 1, "cube_LongVector3"},
-    {"body_roll", "float", (uint32_t)offsetof(cube_CreatureData, body_roll), (uint32_t)sizeof(((cube_CreatureData*)0)->body_roll), 1, CW_KIND_FLOAT, 0, NULL},
-    {"body_pitch", "float", (uint32_t)offsetof(cube_CreatureData, body_pitch), (uint32_t)sizeof(((cube_CreatureData*)0)->body_pitch), 1, CW_KIND_FLOAT, 0, NULL},
+    {"body_pitch", "float", (uint32_t)offsetof(cube_CreatureData, body_pitch), (uint32_t)sizeof(((cube_CreatureData*)0)->body_pitch), 1, CW_KIND_FLOAT, 1, NULL},
+    {"body_roll", "float", (uint32_t)offsetof(cube_CreatureData, body_roll), (uint32_t)sizeof(((cube_CreatureData*)0)->body_roll), 1, CW_KIND_FLOAT, 1, NULL},
     {"body_yaw", "float", (uint32_t)offsetof(cube_CreatureData, body_yaw), (uint32_t)sizeof(((cube_CreatureData*)0)->body_yaw), 1, CW_KIND_FLOAT, 1, NULL},
     {"velocity", "cube::FloatVector3", (uint32_t)offsetof(cube_CreatureData, velocity), (uint32_t)sizeof(((cube_CreatureData*)0)->velocity), 1, CW_KIND_STRUCT, 1, "cube_FloatVector3"},
     {"accel", "cube::FloatVector3", (uint32_t)offsetof(cube_CreatureData, accel), (uint32_t)sizeof(((cube_CreatureData*)0)->accel), 1, CW_KIND_STRUCT, 1, "cube_FloatVector3"},
     {"extra_vel", "cube::FloatVector3", (uint32_t)offsetof(cube_CreatureData, extra_vel), (uint32_t)sizeof(((cube_CreatureData*)0)->extra_vel), 1, CW_KIND_STRUCT, 1, "cube_FloatVector3"},
     {"look_pitch", "float", (uint32_t)offsetof(cube_CreatureData, look_pitch), (uint32_t)sizeof(((cube_CreatureData*)0)->look_pitch), 1, CW_KIND_FLOAT, 0, NULL},
-    {"physics_flags", "uint32_t", (uint32_t)offsetof(cube_CreatureData, physics_flags), (uint32_t)sizeof(((cube_CreatureData*)0)->physics_flags), 1, CW_KIND_UINT, 0, NULL},
+    {"physics_flags", "uint32_t", (uint32_t)offsetof(cube_CreatureData, physics_flags), (uint32_t)sizeof(((cube_CreatureData*)0)->physics_flags), 1, CW_KIND_UINT, 1, NULL},
     {"hostile_type", "uint8_t", (uint32_t)offsetof(cube_CreatureData, hostile_type), (uint32_t)sizeof(((cube_CreatureData*)0)->hostile_type), 1, CW_KIND_UINT, 1, NULL},
     {"entity_type", "uint32_t", (uint32_t)offsetof(cube_CreatureData, entity_type), (uint32_t)sizeof(((cube_CreatureData*)0)->entity_type), 1, CW_KIND_UINT, 1, NULL},
     {"current_mode", "uint8_t", (uint32_t)offsetof(cube_CreatureData, current_mode), (uint32_t)sizeof(((cube_CreatureData*)0)->current_mode), 1, CW_KIND_UINT, 1, NULL},
@@ -746,12 +746,12 @@ static const CwLayoutField cw_layout_fields_cube_CreatureData[] = {
     {"not_used8", "uint8_t", (uint32_t)offsetof(cube_CreatureData, not_used8), (uint32_t)sizeof(((cube_CreatureData*)0)->not_used8), 1, CW_KIND_UINT, 0, NULL},
     {"level", "int32_t", (uint32_t)offsetof(cube_CreatureData, level), (uint32_t)sizeof(((cube_CreatureData*)0)->level), 1, CW_KIND_INT, 1, NULL},
     {"current_xp", "int32_t", (uint32_t)offsetof(cube_CreatureData, current_xp), (uint32_t)sizeof(((cube_CreatureData*)0)->current_xp), 1, CW_KIND_INT, 1, NULL},
-    {"parent_owner", "uint64_t", (uint32_t)offsetof(cube_CreatureData, parent_owner), (uint32_t)sizeof(((cube_CreatureData*)0)->parent_owner), 1, CW_KIND_UINT, 0, NULL},
+    {"parent_owner", "uint64_t", (uint32_t)offsetof(cube_CreatureData, parent_owner), (uint32_t)sizeof(((cube_CreatureData*)0)->parent_owner), 1, CW_KIND_UINT, 1, NULL},
     {"unknown_or_not_used1", "uint32_t", (uint32_t)offsetof(cube_CreatureData, unknown_or_not_used1), (uint32_t)sizeof(((cube_CreatureData*)0)->unknown_or_not_used1), 1, CW_KIND_UINT, 0, NULL},
     {"unknown_or_not_used2", "uint32_t", (uint32_t)offsetof(cube_CreatureData, unknown_or_not_used2), (uint32_t)sizeof(((cube_CreatureData*)0)->unknown_or_not_used2), 1, CW_KIND_UINT, 0, NULL},
     {"power_base", "uint8_t", (uint32_t)offsetof(cube_CreatureData, power_base), (uint32_t)sizeof(((cube_CreatureData*)0)->power_base), 1, CW_KIND_UINT, 0, NULL},
     {"unknown_or_not_used4", "int32_t", (uint32_t)offsetof(cube_CreatureData, unknown_or_not_used4), (uint32_t)sizeof(((cube_CreatureData*)0)->unknown_or_not_used4), 1, CW_KIND_INT, 0, NULL},
-    {"start_chunk", "cube::IntVector3", (uint32_t)offsetof(cube_CreatureData, start_chunk), (uint32_t)sizeof(((cube_CreatureData*)0)->start_chunk), 1, CW_KIND_STRUCT, 0, "cube_IntVector3"},
+    {"start_chunk", "cube::IntVector3", (uint32_t)offsetof(cube_CreatureData, start_chunk), (uint32_t)sizeof(((cube_CreatureData*)0)->start_chunk), 1, CW_KIND_STRUCT, 1, "cube_IntVector3"},
     {"super_weird", "uint32_t", (uint32_t)offsetof(cube_CreatureData, super_weird), (uint32_t)sizeof(((cube_CreatureData*)0)->super_weird), 1, CW_KIND_UINT, 0, NULL},
     {"spawn_pos", "cube::LongVector3", (uint32_t)offsetof(cube_CreatureData, spawn_pos), (uint32_t)sizeof(((cube_CreatureData*)0)->spawn_pos), 1, CW_KIND_STRUCT, 0, "cube_LongVector3"},
     {"not_used19", "uint8_t", (uint32_t)offsetof(cube_CreatureData, not_used19), (uint32_t)sizeof(((cube_CreatureData*)0)->not_used19), 1, CW_KIND_UINT, 0, NULL},
@@ -782,20 +782,27 @@ static const CwLayoutField cw_layout_fields_std_map[] = {
 static const CwLayoutField cw_layout_fields_cube_Creature[] = {
     {"id", "uint64_t", (uint32_t)offsetof(cube_Creature, id), (uint32_t)sizeof(((cube_Creature*)0)->id), 1, CW_KIND_UINT, 1, NULL},
     {"data", "cube::CreatureData", (uint32_t)offsetof(cube_Creature, data), (uint32_t)sizeof(((cube_Creature*)0)->data), 1, CW_KIND_STRUCT, 1, "cube_CreatureData"},
-    {"hit_flash", "float", (uint32_t)offsetof(cube_Creature, hit_flash), (uint32_t)sizeof(((cube_Creature*)0)->hit_flash), 1, CW_KIND_FLOAT, 0, NULL},
-    {"stealth", "float", (uint32_t)offsetof(cube_Creature, stealth), (uint32_t)sizeof(((cube_Creature*)0)->stealth), 1, CW_KIND_FLOAT, 0, NULL},
+    {"hit_flash", "float", (uint32_t)offsetof(cube_Creature, hit_flash), (uint32_t)sizeof(((cube_Creature*)0)->hit_flash), 1, CW_KIND_FLOAT, 1, NULL},
+    {"stealth", "float", (uint32_t)offsetof(cube_Creature, stealth), (uint32_t)sizeof(((cube_Creature*)0)->stealth), 1, CW_KIND_FLOAT, 1, NULL},
     {"stamina", "float", (uint32_t)offsetof(cube_Creature, stamina), (uint32_t)sizeof(((cube_Creature*)0)->stamina), 1, CW_KIND_FLOAT, 1, NULL},
+    {"riding_stamina", "float", (uint32_t)offsetof(cube_Creature, riding_stamina), (uint32_t)sizeof(((cube_Creature*)0)->riding_stamina), 1, CW_KIND_FLOAT, 1, NULL},
+    {"pet_id", "uint64_t", (uint32_t)offsetof(cube_Creature, pet_id), (uint32_t)sizeof(((cube_Creature*)0)->pet_id), 1, CW_KIND_UINT, 1, NULL},
     {"inventory", "cube::Inventory", (uint32_t)offsetof(cube_Creature, inventory), (uint32_t)sizeof(((cube_Creature*)0)->inventory), 1, CW_KIND_STRUCT, 1, "cube_Inventory"},
     {"ability_cooldowns", "std::map", (uint32_t)offsetof(cube_Creature, ability_cooldowns), (uint32_t)sizeof(((cube_Creature*)0)->ability_cooldowns), 1, CW_KIND_STRUCT, 1, "std_map"},
     {"threat", "std::map", (uint32_t)offsetof(cube_Creature, threat), (uint32_t)sizeof(((cube_Creature*)0)->threat), 1, CW_KIND_STRUCT, 1, "std_map"},
-    {"hit_counts", "std::map", (uint32_t)offsetof(cube_Creature, hit_counts), (uint32_t)sizeof(((cube_Creature*)0)->hit_counts), 1, CW_KIND_STRUCT, 0, "std_map"},
+    {"hit_counts", "std::map", (uint32_t)offsetof(cube_Creature, hit_counts), (uint32_t)sizeof(((cube_Creature*)0)->hit_counts), 1, CW_KIND_STRUCT, 1, "std_map"},
     {"spent_mp", "float", (uint32_t)offsetof(cube_Creature, spent_mp), (uint32_t)sizeof(((cube_Creature*)0)->spent_mp), 1, CW_KIND_FLOAT, 0, NULL},
+    {"fall_start_height", "float", (uint32_t)offsetof(cube_Creature, fall_start_height), (uint32_t)sizeof(((cube_Creature*)0)->fall_start_height), 1, CW_KIND_FLOAT, 1, NULL},
     {"behavior_time", "int32_t", (uint32_t)offsetof(cube_Creature, behavior_time), (uint32_t)sizeof(((cube_Creature*)0)->behavior_time), 1, CW_KIND_INT, 1, NULL},
     {"behavior", "cube::Behavior*", (uint32_t)offsetof(cube_Creature, behavior), (uint32_t)sizeof(((cube_Creature*)0)->behavior), 1, CW_KIND_POINTER, 1, NULL},
+    {"character_style", "void*", (uint32_t)offsetof(cube_Creature, character_style), (uint32_t)sizeof(((cube_Creature*)0)->character_style), 1, CW_KIND_POINTER, 1, NULL},
+    {"despawn_distance", "float", (uint32_t)offsetof(cube_Creature, despawn_distance), (uint32_t)sizeof(((cube_Creature*)0)->despawn_distance), 1, CW_KIND_FLOAT, 1, NULL},
+    {"dungeon_mission_target", "uint8_t", (uint32_t)offsetof(cube_Creature, dungeon_mission_target), (uint32_t)sizeof(((cube_Creature*)0)->dungeon_mission_target), 1, CW_KIND_UINT, 1, NULL},
 };
 
 static const CwLayoutField cw_layout_fields_cube_Field[] = {
     {"base_z", "int32_t", (uint32_t)offsetof(cube_Field, base_z), (uint32_t)sizeof(((cube_Field*)0)->base_z), 1, CW_KIND_INT, 1, NULL},
+    {"ground_z", "int32_t", (uint32_t)offsetof(cube_Field, ground_z), (uint32_t)sizeof(((cube_Field*)0)->ground_z), 1, CW_KIND_INT, 0, NULL},
     {"blocks", "cube::Block*", (uint32_t)offsetof(cube_Field, blocks), (uint32_t)sizeof(((cube_Field*)0)->blocks), 1, CW_KIND_POINTER, 1, "cube_Block"},
     {"size", "int32_t", (uint32_t)offsetof(cube_Field, size), (uint32_t)sizeof(((cube_Field*)0)->size), 1, CW_KIND_INT, 1, NULL},
 };
@@ -811,65 +818,83 @@ static const CwLayoutField cw_layout_fields_cube_World[] = {
     {"joined", "bool", (uint32_t)offsetof(cube_World, joined), (uint32_t)sizeof(((cube_World*)0)->joined), 1, CW_KIND_BOOL, 1, NULL},
     {"local_player", "cube::Creature*", (uint32_t)offsetof(cube_World, local_player), (uint32_t)sizeof(((cube_World*)0)->local_player), 1, CW_KIND_POINTER, 1, "cube_Creature"},
     {"regions", "cube::Region*[1048576]", (uint32_t)offsetof(cube_World, regions), (uint32_t)sizeof(((cube_World*)0)->regions), 1048576, CW_KIND_POINTER, 1, "cube_Region"},
+    {"climate_records", "void*[1048576]", (uint32_t)offsetof(cube_World, climate_records), (uint32_t)sizeof(((cube_World*)0)->climate_records), 1048576, CW_KIND_POINTER, 1, NULL},
     {"lock", "win32::CriticalSection", (uint32_t)offsetof(cube_World, lock), (uint32_t)sizeof(((cube_World*)0)->lock), 1, CW_KIND_STRUCT, 1, "win32_CriticalSection"},
+    {"time", "int32_t", (uint32_t)offsetof(cube_World, time), (uint32_t)sizeof(((cube_World*)0)->time), 1, CW_KIND_INT, 1, NULL},
+    {"seed", "int32_t", (uint32_t)offsetof(cube_World, seed), (uint32_t)sizeof(((cube_World*)0)->seed), 1, CW_KIND_INT, 1, NULL},
+    {"generation_seed", "int32_t", (uint32_t)offsetof(cube_World, generation_seed), (uint32_t)sizeof(((cube_World*)0)->generation_seed), 1, CW_KIND_INT, 0, NULL},
 };
 
 static const CwLayoutField cw_layout_fields_cube_GameController[] = {
     {"window_width", "int32_t", (uint32_t)offsetof(cube_GameController, window_width), (uint32_t)sizeof(((cube_GameController*)0)->window_width), 1, CW_KIND_INT, 0, NULL},
     {"window_height", "int32_t", (uint32_t)offsetof(cube_GameController, window_height), (uint32_t)sizeof(((cube_GameController*)0)->window_height), 1, CW_KIND_INT, 0, NULL},
-    {"camera_position", "cube::LongVector3", (uint32_t)offsetof(cube_GameController, camera_position), (uint32_t)sizeof(((cube_GameController*)0)->camera_position), 1, CW_KIND_STRUCT, 0, "cube_LongVector3"},
-    {"quit_requested", "uint8_t", (uint32_t)offsetof(cube_GameController, quit_requested), (uint32_t)sizeof(((cube_GameController*)0)->quit_requested), 1, CW_KIND_UINT, 0, NULL},
+    {"camera_position", "cube::LongVector3", (uint32_t)offsetof(cube_GameController, camera_position), (uint32_t)sizeof(((cube_GameController*)0)->camera_position), 1, CW_KIND_STRUCT, 1, "cube_LongVector3"},
+    {"camera_focus", "cube::LongVector3", (uint32_t)offsetof(cube_GameController, camera_focus), (uint32_t)sizeof(((cube_GameController*)0)->camera_focus), 1, CW_KIND_STRUCT, 1, "cube_LongVector3"},
+    {"sound_volume", "int32_t", (uint32_t)offsetof(cube_GameController, sound_volume), (uint32_t)sizeof(((cube_GameController*)0)->sound_volume), 1, CW_KIND_INT, 1, NULL},
+    {"music_volume", "int32_t", (uint32_t)offsetof(cube_GameController, music_volume), (uint32_t)sizeof(((cube_GameController*)0)->music_volume), 1, CW_KIND_INT, 1, NULL},
+    {"quit_requested", "uint8_t", (uint32_t)offsetof(cube_GameController, quit_requested), (uint32_t)sizeof(((cube_GameController*)0)->quit_requested), 1, CW_KIND_UINT, 1, NULL},
+    {"camera_rotation", "float[3]", (uint32_t)offsetof(cube_GameController, camera_rotation), (uint32_t)sizeof(((cube_GameController*)0)->camera_rotation), 3, CW_KIND_FLOAT, 1, NULL},
     {"render_origin", "int64_t[2]", (uint32_t)offsetof(cube_GameController, render_origin), (uint32_t)sizeof(((cube_GameController*)0)->render_origin), 2, CW_KIND_INT, 0, NULL},
+    {"chunk_origin", "int32_t[2]", (uint32_t)offsetof(cube_GameController, chunk_origin), (uint32_t)sizeof(((cube_GameController*)0)->chunk_origin), 2, CW_KIND_INT, 0, NULL},
+    {"view_distance", "int32_t", (uint32_t)offsetof(cube_GameController, view_distance), (uint32_t)sizeof(((cube_GameController*)0)->view_distance), 1, CW_KIND_INT, 0, NULL},
+    {"chunks", "void*", (uint32_t)offsetof(cube_GameController, chunks), (uint32_t)sizeof(((cube_GameController*)0)->chunks), 1, CW_KIND_POINTER, 0, NULL},
     {"world", "cube::World", (uint32_t)offsetof(cube_GameController, world), (uint32_t)sizeof(((cube_GameController*)0)->world), 1, CW_KIND_STRUCT, 1, "cube_World"},
     {"socket", "uint32_t", (uint32_t)offsetof(cube_GameController, socket), (uint32_t)sizeof(((cube_GameController*)0)->socket), 1, CW_KIND_UINT, 1, NULL},
     {"player", "cube::Creature*", (uint32_t)offsetof(cube_GameController, player), (uint32_t)sizeof(((cube_GameController*)0)->player), 1, CW_KIND_POINTER, 1, "cube_Creature"},
+    {"map_open", "uint8_t", (uint32_t)offsetof(cube_GameController, map_open), (uint32_t)sizeof(((cube_GameController*)0)->map_open), 1, CW_KIND_UINT, 1, NULL},
+    {"build_mode", "uint8_t", (uint32_t)offsetof(cube_GameController, build_mode), (uint32_t)sizeof(((cube_GameController*)0)->build_mode), 1, CW_KIND_UINT, 1, NULL},
     {"engine", "plasma::D3D9Engine*", (uint32_t)offsetof(cube_GameController, engine), (uint32_t)sizeof(((cube_GameController*)0)->engine), 1, CW_KIND_POINTER, 1, "plasma_D3D9Engine"},
+    {"audio", "void*", (uint32_t)offsetof(cube_GameController, audio), (uint32_t)sizeof(((cube_GameController*)0)->audio), 1, CW_KIND_POINTER, 1, NULL},
+    {"particles", "std::list", (uint32_t)offsetof(cube_GameController, particles), (uint32_t)sizeof(((cube_GameController*)0)->particles), 1, CW_KIND_STRUCT, 1, "std_list"},
     {"text_fx", "plasma::Node*", (uint32_t)offsetof(cube_GameController, text_fx), (uint32_t)sizeof(((cube_GameController*)0)->text_fx), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"minimap", "plasma::Node*", (uint32_t)offsetof(cube_GameController, minimap), (uint32_t)sizeof(((cube_GameController*)0)->minimap), 1, CW_KIND_POINTER, 1, "plasma_Node"},
-    {"land_name", "plasma::Node*", (uint32_t)offsetof(cube_GameController, land_name), (uint32_t)sizeof(((cube_GameController*)0)->land_name), 1, CW_KIND_POINTER, 0, "plasma_Node"},
+    {"land_name", "plasma::Node*", (uint32_t)offsetof(cube_GameController, land_name), (uint32_t)sizeof(((cube_GameController*)0)->land_name), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"life_bar", "plasma::Node*", (uint32_t)offsetof(cube_GameController, life_bar), (uint32_t)sizeof(((cube_GameController*)0)->life_bar), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"riding_bar", "plasma::Node*", (uint32_t)offsetof(cube_GameController, riding_bar), (uint32_t)sizeof(((cube_GameController*)0)->riding_bar), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"ability_bar", "std::vector", (uint32_t)offsetof(cube_GameController, ability_bar), (uint32_t)sizeof(((cube_GameController*)0)->ability_bar), 1, CW_KIND_STRUCT, 1, "std_vector"},
     {"ability_icons", "std::map", (uint32_t)offsetof(cube_GameController, ability_icons), (uint32_t)sizeof(((cube_GameController*)0)->ability_icons), 1, CW_KIND_STRUCT, 1, "std_map"},
     {"skill_icons", "std::map", (uint32_t)offsetof(cube_GameController, skill_icons), (uint32_t)sizeof(((cube_GameController*)0)->skill_icons), 1, CW_KIND_STRUCT, 1, "std_map"},
     {"skill_buttons", "std::vector", (uint32_t)offsetof(cube_GameController, skill_buttons), (uint32_t)sizeof(((cube_GameController*)0)->skill_buttons), 1, CW_KIND_STRUCT, 1, "std_vector"},
     {"landscape", "plasma::Node*", (uint32_t)offsetof(cube_GameController, landscape), (uint32_t)sizeof(((cube_GameController*)0)->landscape), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"info", "plasma::Node*", (uint32_t)offsetof(cube_GameController, info), (uint32_t)sizeof(((cube_GameController*)0)->info), 1, CW_KIND_POINTER, 1, "plasma_Node"},
-    {"quest_tag", "plasma::Node*", (uint32_t)offsetof(cube_GameController, quest_tag), (uint32_t)sizeof(((cube_GameController*)0)->quest_tag), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"small_quest_tag", "plasma::Node*", (uint32_t)offsetof(cube_GameController, small_quest_tag), (uint32_t)sizeof(((cube_GameController*)0)->small_quest_tag), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"start_scene", "plasma::Node*", (uint32_t)offsetof(cube_GameController, start_scene), (uint32_t)sizeof(((cube_GameController*)0)->start_scene), 1, CW_KIND_POINTER, 0, "plasma_Node"},
+    {"quest_tag", "plasma::Node*", (uint32_t)offsetof(cube_GameController, quest_tag), (uint32_t)sizeof(((cube_GameController*)0)->quest_tag), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"small_quest_tag", "plasma::Node*", (uint32_t)offsetof(cube_GameController, small_quest_tag), (uint32_t)sizeof(((cube_GameController*)0)->small_quest_tag), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"start_scene", "plasma::Node*", (uint32_t)offsetof(cube_GameController, start_scene), (uint32_t)sizeof(((cube_GameController*)0)->start_scene), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"logo", "plasma::Node*", (uint32_t)offsetof(cube_GameController, logo), (uint32_t)sizeof(((cube_GameController*)0)->logo), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"picroma", "plasma::Node*", (uint32_t)offsetof(cube_GameController, picroma), (uint32_t)sizeof(((cube_GameController*)0)->picroma), 1, CW_KIND_POINTER, 1, "plasma_Node"},
-    {"templates", "plasma::Node*", (uint32_t)offsetof(cube_GameController, templates), (uint32_t)sizeof(((cube_GameController*)0)->templates), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"character_select", "plasma::Node*", (uint32_t)offsetof(cube_GameController, character_select), (uint32_t)sizeof(((cube_GameController*)0)->character_select), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"world_select", "plasma::Node*", (uint32_t)offsetof(cube_GameController, world_select), (uint32_t)sizeof(((cube_GameController*)0)->world_select), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"world_create", "plasma::Node*", (uint32_t)offsetof(cube_GameController, world_create), (uint32_t)sizeof(((cube_GameController*)0)->world_create), 1, CW_KIND_POINTER, 0, "plasma_Node"},
+    {"templates", "plasma::Node*", (uint32_t)offsetof(cube_GameController, templates), (uint32_t)sizeof(((cube_GameController*)0)->templates), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"character_select", "plasma::Node*", (uint32_t)offsetof(cube_GameController, character_select), (uint32_t)sizeof(((cube_GameController*)0)->character_select), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"world_select", "plasma::Node*", (uint32_t)offsetof(cube_GameController, world_select), (uint32_t)sizeof(((cube_GameController*)0)->world_select), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"world_create", "plasma::Node*", (uint32_t)offsetof(cube_GameController, world_create), (uint32_t)sizeof(((cube_GameController*)0)->world_create), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"wait", "plasma::Node*", (uint32_t)offsetof(cube_GameController, wait), (uint32_t)sizeof(((cube_GameController*)0)->wait), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"crosshair", "plasma::Node*", (uint32_t)offsetof(cube_GameController, crosshair), (uint32_t)sizeof(((cube_GameController*)0)->crosshair), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"zoom_crosshair", "plasma::Node*", (uint32_t)offsetof(cube_GameController, zoom_crosshair), (uint32_t)sizeof(((cube_GameController*)0)->zoom_crosshair), 1, CW_KIND_POINTER, 0, "plasma_Node"},
     {"locked_enemy", "plasma::Node*", (uint32_t)offsetof(cube_GameController, locked_enemy), (uint32_t)sizeof(((cube_GameController*)0)->locked_enemy), 1, CW_KIND_POINTER, 0, "plasma_Node"},
     {"locked_friend", "plasma::Node*", (uint32_t)offsetof(cube_GameController, locked_friend), (uint32_t)sizeof(((cube_GameController*)0)->locked_friend), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"blackwidget_template", "plasma::Node*", (uint32_t)offsetof(cube_GameController, blackwidget_template), (uint32_t)sizeof(((cube_GameController*)0)->blackwidget_template), 1, CW_KIND_POINTER, 0, "plasma_Node"},
+    {"blackwidget_template", "plasma::Node*", (uint32_t)offsetof(cube_GameController, blackwidget_template), (uint32_t)sizeof(((cube_GameController*)0)->blackwidget_template), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"skills_open", "uint8_t", (uint32_t)offsetof(cube_GameController, skills_open), (uint32_t)sizeof(((cube_GameController*)0)->skills_open), 1, CW_KIND_UINT, 1, NULL},
     {"skill_widget", "void*", (uint32_t)offsetof(cube_GameController, skill_widget), (uint32_t)sizeof(((cube_GameController*)0)->skill_widget), 1, CW_KIND_POINTER, 0, NULL},
-    {"start_menu_node", "plasma::Node*", (uint32_t)offsetof(cube_GameController, start_menu_node), (uint32_t)sizeof(((cube_GameController*)0)->start_menu_node), 1, CW_KIND_POINTER, 0, "plasma_Node"},
+    {"start_menu_node", "plasma::Node*", (uint32_t)offsetof(cube_GameController, start_menu_node), (uint32_t)sizeof(((cube_GameController*)0)->start_menu_node), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"start_menu", "cube::StartMenuWidget*", (uint32_t)offsetof(cube_GameController, start_menu), (uint32_t)sizeof(((cube_GameController*)0)->start_menu), 1, CW_KIND_POINTER, 0, "cube_StartMenuWidget"},
-    {"character_name", "plasma::Node*", (uint32_t)offsetof(cube_GameController, character_name), (uint32_t)sizeof(((cube_GameController*)0)->character_name), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"characters", "std::vector", (uint32_t)offsetof(cube_GameController, characters), (uint32_t)sizeof(((cube_GameController*)0)->characters), 1, CW_KIND_STRUCT, 0, "std_vector"},
-    {"creation_back_button", "plasma::Node*", (uint32_t)offsetof(cube_GameController, creation_back_button), (uint32_t)sizeof(((cube_GameController*)0)->creation_back_button), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"server_name", "plasma::Node*", (uint32_t)offsetof(cube_GameController, server_name), (uint32_t)sizeof(((cube_GameController*)0)->server_name), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"world_seed", "plasma::Node*", (uint32_t)offsetof(cube_GameController, world_seed), (uint32_t)sizeof(((cube_GameController*)0)->world_seed), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"world_name", "plasma::Node*", (uint32_t)offsetof(cube_GameController, world_name), (uint32_t)sizeof(((cube_GameController*)0)->world_name), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"worlds", "std::vector", (uint32_t)offsetof(cube_GameController, worlds), (uint32_t)sizeof(((cube_GameController*)0)->worlds), 1, CW_KIND_STRUCT, 0, "std_vector"},
+    {"character_name", "plasma::Node*", (uint32_t)offsetof(cube_GameController, character_name), (uint32_t)sizeof(((cube_GameController*)0)->character_name), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"characters", "std::vector", (uint32_t)offsetof(cube_GameController, characters), (uint32_t)sizeof(((cube_GameController*)0)->characters), 1, CW_KIND_STRUCT, 1, "std_vector"},
+    {"creation_back_button", "plasma::Node*", (uint32_t)offsetof(cube_GameController, creation_back_button), (uint32_t)sizeof(((cube_GameController*)0)->creation_back_button), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"server_name", "plasma::Node*", (uint32_t)offsetof(cube_GameController, server_name), (uint32_t)sizeof(((cube_GameController*)0)->server_name), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"world_seed", "plasma::Node*", (uint32_t)offsetof(cube_GameController, world_seed), (uint32_t)sizeof(((cube_GameController*)0)->world_seed), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"world_name", "plasma::Node*", (uint32_t)offsetof(cube_GameController, world_name), (uint32_t)sizeof(((cube_GameController*)0)->world_name), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"world_rows", "std::vector", (uint32_t)offsetof(cube_GameController, world_rows), (uint32_t)sizeof(((cube_GameController*)0)->world_rows), 1, CW_KIND_STRUCT, 1, "std_vector"},
+    {"worlds", "std::vector", (uint32_t)offsetof(cube_GameController, worlds), (uint32_t)sizeof(((cube_GameController*)0)->worlds), 1, CW_KIND_STRUCT, 1, "std_vector"},
     {"name_error", "plasma::Node*", (uint32_t)offsetof(cube_GameController, name_error), (uint32_t)sizeof(((cube_GameController*)0)->name_error), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"connection_error", "plasma::Node*", (uint32_t)offsetof(cube_GameController, connection_error), (uint32_t)sizeof(((cube_GameController*)0)->connection_error), 1, CW_KIND_POINTER, 1, "plasma_Node"},
-    {"options_panel", "plasma::Node*", (uint32_t)offsetof(cube_GameController, options_panel), (uint32_t)sizeof(((cube_GameController*)0)->options_panel), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"selected_character", "int32_t", (uint32_t)offsetof(cube_GameController, selected_character), (uint32_t)sizeof(((cube_GameController*)0)->selected_character), 1, CW_KIND_INT, 0, NULL},
-    {"selected_world", "int32_t", (uint32_t)offsetof(cube_GameController, selected_world), (uint32_t)sizeof(((cube_GameController*)0)->selected_world), 1, CW_KIND_INT, 0, NULL},
+    {"options_panel", "plasma::Node*", (uint32_t)offsetof(cube_GameController, options_panel), (uint32_t)sizeof(((cube_GameController*)0)->options_panel), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"selected_character", "int32_t", (uint32_t)offsetof(cube_GameController, selected_character), (uint32_t)sizeof(((cube_GameController*)0)->selected_character), 1, CW_KIND_INT, 1, NULL},
+    {"selected_world", "int32_t", (uint32_t)offsetof(cube_GameController, selected_world), (uint32_t)sizeof(((cube_GameController*)0)->selected_world), 1, CW_KIND_INT, 1, NULL},
 };
 
 static const CwLayoutField cw_layout_fields_cube_Hit[] = {
-    {"entity_id", "uint64_t", (uint32_t)offsetof(cube_Hit, entity_id), (uint32_t)sizeof(((cube_Hit*)0)->entity_id), 1, CW_KIND_UINT, 0, NULL},
+    {"entity_id", "uint64_t", (uint32_t)offsetof(cube_Hit, entity_id), (uint32_t)sizeof(((cube_Hit*)0)->entity_id), 1, CW_KIND_UINT, 1, NULL},
     {"target_id", "uint64_t", (uint32_t)offsetof(cube_Hit, target_id), (uint32_t)sizeof(((cube_Hit*)0)->target_id), 1, CW_KIND_UINT, 1, NULL},
-    {"damage", "float", (uint32_t)offsetof(cube_Hit, damage), (uint32_t)sizeof(((cube_Hit*)0)->damage), 1, CW_KIND_FLOAT, 0, NULL},
+    {"damage", "float", (uint32_t)offsetof(cube_Hit, damage), (uint32_t)sizeof(((cube_Hit*)0)->damage), 1, CW_KIND_FLOAT, 1, NULL},
     {"critical", "uint8_t", (uint32_t)offsetof(cube_Hit, critical), (uint32_t)sizeof(((cube_Hit*)0)->critical), 1, CW_KIND_UINT, 0, NULL},
     {"stun_duration", "int32_t", (uint32_t)offsetof(cube_Hit, stun_duration), (uint32_t)sizeof(((cube_Hit*)0)->stun_duration), 1, CW_KIND_INT, 1, NULL},
     {"slow_duration", "int32_t", (uint32_t)offsetof(cube_Hit, slow_duration), (uint32_t)sizeof(((cube_Hit*)0)->slow_duration), 1, CW_KIND_INT, 0, NULL},
@@ -888,12 +913,26 @@ static const CwLayoutField cw_layout_fields_cube_Light[] = {
 };
 
 static const CwLayoutField cw_layout_fields_cube_MissionData[] = {
-    {"origin_x", "uint64_t", (uint32_t)offsetof(cube_MissionData, origin_x), (uint32_t)sizeof(((cube_MissionData*)0)->origin_x), 1, CW_KIND_UINT, 0, NULL},
-    {"origin_y", "uint64_t", (uint32_t)offsetof(cube_MissionData, origin_y), (uint32_t)sizeof(((cube_MissionData*)0)->origin_y), 1, CW_KIND_UINT, 0, NULL},
-    {"size", "float", (uint32_t)offsetof(cube_MissionData, size), (uint32_t)sizeof(((cube_MissionData*)0)->size), 1, CW_KIND_FLOAT, 0, NULL},
-    {"place_category_id", "uint32_t", (uint32_t)offsetof(cube_MissionData, place_category_id), (uint32_t)sizeof(((cube_MissionData*)0)->place_category_id), 1, CW_KIND_UINT, 0, NULL},
-    {"area_level", "uint32_t", (uint32_t)offsetof(cube_MissionData, area_level), (uint32_t)sizeof(((cube_MissionData*)0)->area_level), 1, CW_KIND_UINT, 0, NULL},
+    {"origin_x", "uint64_t", (uint32_t)offsetof(cube_MissionData, origin_x), (uint32_t)sizeof(((cube_MissionData*)0)->origin_x), 1, CW_KIND_UINT, 1, NULL},
+    {"origin_y", "uint64_t", (uint32_t)offsetof(cube_MissionData, origin_y), (uint32_t)sizeof(((cube_MissionData*)0)->origin_y), 1, CW_KIND_UINT, 1, NULL},
+    {"size", "float", (uint32_t)offsetof(cube_MissionData, size), (uint32_t)sizeof(((cube_MissionData*)0)->size), 1, CW_KIND_FLOAT, 1, NULL},
+    {"place_category_id", "uint32_t", (uint32_t)offsetof(cube_MissionData, place_category_id), (uint32_t)sizeof(((cube_MissionData*)0)->place_category_id), 1, CW_KIND_UINT, 1, NULL},
+    {"style", "uint32_t", (uint32_t)offsetof(cube_MissionData, style), (uint32_t)sizeof(((cube_MissionData*)0)->style), 1, CW_KIND_UINT, 1, NULL},
+    {"seed", "uint32_t", (uint32_t)offsetof(cube_MissionData, seed), (uint32_t)sizeof(((cube_MissionData*)0)->seed), 1, CW_KIND_UINT, 1, NULL},
+    {"area_level", "uint32_t", (uint32_t)offsetof(cube_MissionData, area_level), (uint32_t)sizeof(((cube_MissionData*)0)->area_level), 1, CW_KIND_UINT, 1, NULL},
     {"dword28", "uint32_t", (uint32_t)offsetof(cube_MissionData, dword28), (uint32_t)sizeof(((cube_MissionData*)0)->dword28), 1, CW_KIND_UINT, 0, NULL},
+    {"mission_kind", "uint32_t", (uint32_t)offsetof(cube_MissionData, mission_kind), (uint32_t)sizeof(((cube_MissionData*)0)->mission_kind), 1, CW_KIND_UINT, 0, NULL},
+    {"mission_progress", "uint8_t", (uint32_t)offsetof(cube_MissionData, mission_progress), (uint32_t)sizeof(((cube_MissionData*)0)->mission_progress), 1, CW_KIND_UINT, 0, NULL},
+};
+
+static const CwLayoutField cw_layout_fields_cube_Particle[] = {
+    {"type", "int32_t", (uint32_t)offsetof(cube_Particle, type), (uint32_t)sizeof(((cube_Particle*)0)->type), 1, CW_KIND_INT, 1, NULL},
+    {"age", "int32_t", (uint32_t)offsetof(cube_Particle, age), (uint32_t)sizeof(((cube_Particle*)0)->age), 1, CW_KIND_INT, 1, NULL},
+    {"position", "cube::LongVector3", (uint32_t)offsetof(cube_Particle, position), (uint32_t)sizeof(((cube_Particle*)0)->position), 1, CW_KIND_STRUCT, 1, "cube_LongVector3"},
+    {"velocity", "float[3]", (uint32_t)offsetof(cube_Particle, velocity), (uint32_t)sizeof(((cube_Particle*)0)->velocity), 3, CW_KIND_FLOAT, 1, NULL},
+    {"size", "float", (uint32_t)offsetof(cube_Particle, size), (uint32_t)sizeof(((cube_Particle*)0)->size), 1, CW_KIND_FLOAT, 1, NULL},
+    {"collides_with_blocks", "uint8_t", (uint32_t)offsetof(cube_Particle, collides_with_blocks), (uint32_t)sizeof(((cube_Particle*)0)->collides_with_blocks), 1, CW_KIND_UINT, 1, NULL},
+    {"lifetime", "int32_t", (uint32_t)offsetof(cube_Particle, lifetime), (uint32_t)sizeof(((cube_Particle*)0)->lifetime), 1, CW_KIND_INT, 1, NULL},
 };
 
 static const CwLayoutField cw_layout_fields_cube_ParticleData[] = {
@@ -905,6 +944,16 @@ static const CwLayoutField cw_layout_fields_cube_ParticleData[] = {
     {"particle_type", "uint32_t", (uint32_t)offsetof(cube_ParticleData, particle_type), (uint32_t)sizeof(((cube_ParticleData*)0)->particle_type), 1, CW_KIND_UINT, 0, NULL},
     {"spreading", "float", (uint32_t)offsetof(cube_ParticleData, spreading), (uint32_t)sizeof(((cube_ParticleData*)0)->spreading), 1, CW_KIND_FLOAT, 0, NULL},
     {"reserved", "uint32_t", (uint32_t)offsetof(cube_ParticleData, reserved), (uint32_t)sizeof(((cube_ParticleData*)0)->reserved), 1, CW_KIND_UINT, 0, NULL},
+};
+
+static const CwLayoutField cw_layout_fields_cube_Plant[] = {
+    {"type", "int32_t", (uint32_t)offsetof(cube_Plant, type), (uint32_t)sizeof(((cube_Plant*)0)->type), 1, CW_KIND_INT, 1, NULL},
+    {"pos", "cube::LongVector3", (uint32_t)offsetof(cube_Plant, pos), (uint32_t)sizeof(((cube_Plant*)0)->pos), 1, CW_KIND_STRUCT, 1, "cube_LongVector3"},
+    {"scale", "float", (uint32_t)offsetof(cube_Plant, scale), (uint32_t)sizeof(((cube_Plant*)0)->scale), 1, CW_KIND_FLOAT, 1, NULL},
+    {"rotation", "float", (uint32_t)offsetof(cube_Plant, rotation), (uint32_t)sizeof(((cube_Plant*)0)->rotation), 1, CW_KIND_FLOAT, 1, NULL},
+    {"daylight", "float", (uint32_t)offsetof(cube_Plant, daylight), (uint32_t)sizeof(((cube_Plant*)0)->daylight), 1, CW_KIND_FLOAT, 0, NULL},
+    {"color", "cube::FloatVector3", (uint32_t)offsetof(cube_Plant, color), (uint32_t)sizeof(((cube_Plant*)0)->color), 1, CW_KIND_STRUCT, 1, "cube_FloatVector3"},
+    {"flags", "uint32_t", (uint32_t)offsetof(cube_Plant, flags), (uint32_t)sizeof(((cube_Plant*)0)->flags), 1, CW_KIND_UINT, 1, NULL},
 };
 
 static const CwLayoutField cw_layout_fields_cube_Projectile[] = {
@@ -920,8 +969,18 @@ static const CwLayoutField cw_layout_fields_cube_Projectile[] = {
     {"age", "int32_t", (uint32_t)offsetof(cube_Projectile, age), (uint32_t)sizeof(((cube_Projectile*)0)->age), 1, CW_KIND_INT, 1, NULL},
 };
 
+static const CwLayoutField cw_layout_fields_cube_RegionCell[] = {
+    {"kind", "uint8_t", (uint32_t)offsetof(cube_RegionCell, kind), (uint32_t)sizeof(((cube_RegionCell*)0)->kind), 1, CW_KIND_UINT, 1, NULL},
+    {"style", "uint8_t", (uint32_t)offsetof(cube_RegionCell, style), (uint32_t)sizeof(((cube_RegionCell*)0)->style), 1, CW_KIND_UINT, 1, NULL},
+    {"seed", "int32_t", (uint32_t)offsetof(cube_RegionCell, seed), (uint32_t)sizeof(((cube_RegionCell*)0)->seed), 1, CW_KIND_INT, 1, NULL},
+    {"level", "int32_t", (uint32_t)offsetof(cube_RegionCell, level), (uint32_t)sizeof(((cube_RegionCell*)0)->level), 1, CW_KIND_INT, 1, NULL},
+    {"rarity", "uint8_t", (uint32_t)offsetof(cube_RegionCell, rarity), (uint32_t)sizeof(((cube_RegionCell*)0)->rarity), 1, CW_KIND_UINT, 1, NULL},
+};
+
 static const CwLayoutField cw_layout_fields_cube_Region[] = {
+    {"cells", "cube::RegionCell[4096]", (uint32_t)offsetof(cube_Region, cells), (uint32_t)sizeof(((cube_Region*)0)->cells), 4096, CW_KIND_STRUCT, 1, "cube_RegionCell"},
     {"zones", "cube::Zone*[4096]", (uint32_t)offsetof(cube_Region, zones), (uint32_t)sizeof(((cube_Region*)0)->zones), 4096, CW_KIND_POINTER, 1, "cube_Zone"},
+    {"records", "cube::MissionData[64]", (uint32_t)offsetof(cube_Region, records), (uint32_t)sizeof(((cube_Region*)0)->records), 64, CW_KIND_STRUCT, 1, "cube_MissionData"},
 };
 
 static const CwLayoutField cw_layout_fields_cube_Server[] = {
@@ -929,17 +988,26 @@ static const CwLayoutField cw_layout_fields_cube_Server[] = {
 };
 
 static const CwLayoutField cw_layout_fields_cube_Spawn[] = {
-    {"hostile_type", "int32_t", (uint32_t)offsetof(cube_Spawn, hostile_type), (uint32_t)sizeof(((cube_Spawn*)0)->hostile_type), 1, CW_KIND_INT, 0, NULL},
-    {"entity_type", "uint32_t", (uint32_t)offsetof(cube_Spawn, entity_type), (uint32_t)sizeof(((cube_Spawn*)0)->entity_type), 1, CW_KIND_UINT, 0, NULL},
-    {"level", "int32_t", (uint32_t)offsetof(cube_Spawn, level), (uint32_t)sizeof(((cube_Spawn*)0)->level), 1, CW_KIND_INT, 0, NULL},
-    {"power_base", "uint8_t", (uint32_t)offsetof(cube_Spawn, power_base), (uint32_t)sizeof(((cube_Spawn*)0)->power_base), 1, CW_KIND_UINT, 0, NULL},
-    {"appearance", "cube::AppearanceData", (uint32_t)offsetof(cube_Spawn, appearance), (uint32_t)sizeof(((cube_Spawn*)0)->appearance), 1, CW_KIND_STRUCT, 0, "cube_AppearanceData"},
+    {"spawn_radius", "float", (uint32_t)offsetof(cube_Spawn, spawn_radius), (uint32_t)sizeof(((cube_Spawn*)0)->spawn_radius), 1, CW_KIND_FLOAT, 1, NULL},
+    {"pos", "cube::LongVector3", (uint32_t)offsetof(cube_Spawn, pos), (uint32_t)sizeof(((cube_Spawn*)0)->pos), 1, CW_KIND_STRUCT, 1, "cube_LongVector3"},
+    {"hostile_type", "int32_t", (uint32_t)offsetof(cube_Spawn, hostile_type), (uint32_t)sizeof(((cube_Spawn*)0)->hostile_type), 1, CW_KIND_INT, 1, NULL},
+    {"entity_type", "uint32_t", (uint32_t)offsetof(cube_Spawn, entity_type), (uint32_t)sizeof(((cube_Spawn*)0)->entity_type), 1, CW_KIND_UINT, 1, NULL},
+    {"level", "int32_t", (uint32_t)offsetof(cube_Spawn, level), (uint32_t)sizeof(((cube_Spawn*)0)->level), 1, CW_KIND_INT, 1, NULL},
+    {"creature_id", "int64_t", (uint32_t)offsetof(cube_Spawn, creature_id), (uint32_t)sizeof(((cube_Spawn*)0)->creature_id), 1, CW_KIND_INT, 1, NULL},
+    {"rotation", "float", (uint32_t)offsetof(cube_Spawn, rotation), (uint32_t)sizeof(((cube_Spawn*)0)->rotation), 1, CW_KIND_FLOAT, 1, NULL},
+    {"power_base", "uint8_t", (uint32_t)offsetof(cube_Spawn, power_base), (uint32_t)sizeof(((cube_Spawn*)0)->power_base), 1, CW_KIND_UINT, 1, NULL},
+    {"appearance", "cube::AppearanceData", (uint32_t)offsetof(cube_Spawn, appearance), (uint32_t)sizeof(((cube_Spawn*)0)->appearance), 1, CW_KIND_STRUCT, 1, "cube_AppearanceData"},
+};
+
+static const CwLayoutField cw_layout_fields_cube_SpeechContext[] = {
+    {"tags", "std::map", (uint32_t)offsetof(cube_SpeechContext, tags), (uint32_t)sizeof(((cube_SpeechContext*)0)->tags), 1, CW_KIND_STRUCT, 1, "std_map"},
+    {"variables", "std::map", (uint32_t)offsetof(cube_SpeechContext, variables), (uint32_t)sizeof(((cube_SpeechContext*)0)->variables), 1, CW_KIND_STRUCT, 1, "std_map"},
 };
 
 static const CwLayoutField cw_layout_fields_cube_StartMenuWidget[] = {
-    {"engine", "plasma::D3D9Engine*", (uint32_t)offsetof(cube_StartMenuWidget, engine), (uint32_t)sizeof(((cube_StartMenuWidget*)0)->engine), 1, CW_KIND_POINTER, 0, "plasma_D3D9Engine"},
-    {"node", "plasma::Node*", (uint32_t)offsetof(cube_StartMenuWidget, node), (uint32_t)sizeof(((cube_StartMenuWidget*)0)->node), 1, CW_KIND_POINTER, 0, "plasma_Node"},
-    {"hover", "int32_t", (uint32_t)offsetof(cube_StartMenuWidget, hover), (uint32_t)sizeof(((cube_StartMenuWidget*)0)->hover), 1, CW_KIND_INT, 0, NULL},
+    {"engine", "plasma::D3D9Engine*", (uint32_t)offsetof(cube_StartMenuWidget, engine), (uint32_t)sizeof(((cube_StartMenuWidget*)0)->engine), 1, CW_KIND_POINTER, 1, "plasma_D3D9Engine"},
+    {"node", "plasma::Node*", (uint32_t)offsetof(cube_StartMenuWidget, node), (uint32_t)sizeof(((cube_StartMenuWidget*)0)->node), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"hover", "int32_t", (uint32_t)offsetof(cube_StartMenuWidget, hover), (uint32_t)sizeof(((cube_StartMenuWidget*)0)->hover), 1, CW_KIND_INT, 1, NULL},
     {"controller", "cube::GameController*", (uint32_t)offsetof(cube_StartMenuWidget, controller), (uint32_t)sizeof(((cube_StartMenuWidget*)0)->controller), 1, CW_KIND_POINTER, 0, "cube_GameController"},
 };
 
@@ -950,12 +1018,55 @@ static const CwLayoutField cw_layout_fields_cube_StepOutput[] = {
     {"shots", "std::list", (uint32_t)offsetof(cube_StepOutput, shots), (uint32_t)sizeof(((cube_StepOutput*)0)->shots), 1, CW_KIND_STRUCT, 0, "std_list"},
 };
 
+static const CwLayoutField cw_layout_fields_std_string_storage[] = {
+    {"buf", "char[16]", (uint32_t)offsetof(std_string_storage, buf), (uint32_t)sizeof(((std_string_storage*)0)->buf), 16, CW_KIND_INT, 1, NULL},
+    {"ptr", "char*", (uint32_t)offsetof(std_string_storage, ptr), (uint32_t)sizeof(((std_string_storage*)0)->ptr), 1, CW_KIND_POINTER, 1, NULL},
+};
+
+static const CwLayoutField cw_layout_fields_std_string[] = {
+    {"bx", "std::string_storage", (uint32_t)offsetof(std_string, bx), (uint32_t)sizeof(((std_string*)0)->bx), 1, CW_KIND_STRUCT, 1, "std_string_storage"},
+    {"size", "uint32_t", (uint32_t)offsetof(std_string, size), (uint32_t)sizeof(((std_string*)0)->size), 1, CW_KIND_UINT, 1, NULL},
+    {"capacity", "uint32_t", (uint32_t)offsetof(std_string, capacity), (uint32_t)sizeof(((std_string*)0)->capacity), 1, CW_KIND_UINT, 1, NULL},
+};
+
+static const CwLayoutField cw_layout_fields_cube_WorldInfo[] = {
+    {"name", "std::string", (uint32_t)offsetof(cube_WorldInfo, name), (uint32_t)sizeof(((cube_WorldInfo*)0)->name), 1, CW_KIND_STRUCT, 1, "std_string"},
+};
+
+static const CwLayoutField cw_layout_fields_cube_WorldPreviewWidget[] = {
+    {"world_info", "cube::WorldInfo*", (uint32_t)offsetof(cube_WorldPreviewWidget, world_info), (uint32_t)sizeof(((cube_WorldPreviewWidget*)0)->world_info), 1, CW_KIND_POINTER, 1, "cube_WorldInfo"},
+};
+
 static const CwLayoutField cw_layout_fields_cube_Zone[] = {
+    {"plants", "std::list", (uint32_t)offsetof(cube_Zone, plants), (uint32_t)sizeof(((cube_Zone*)0)->plants), 1, CW_KIND_STRUCT, 1, "std_list"},
+    {"objects", "std::vector", (uint32_t)offsetof(cube_Zone, objects), (uint32_t)sizeof(((cube_Zone*)0)->objects), 1, CW_KIND_STRUCT, 1, "std_vector"},
+    {"spawns", "std::vector", (uint32_t)offsetof(cube_Zone, spawns), (uint32_t)sizeof(((cube_Zone*)0)->spawns), 1, CW_KIND_STRUCT, 1, "std_vector"},
+    {"items", "std::vector", (uint32_t)offsetof(cube_Zone, items), (uint32_t)sizeof(((cube_Zone*)0)->items), 1, CW_KIND_STRUCT, 1, "std_vector"},
+    {"zone_x", "int32_t", (uint32_t)offsetof(cube_Zone, zone_x), (uint32_t)sizeof(((cube_Zone*)0)->zone_x), 1, CW_KIND_INT, 1, NULL},
+    {"zone_y", "int32_t", (uint32_t)offsetof(cube_Zone, zone_y), (uint32_t)sizeof(((cube_Zone*)0)->zone_y), 1, CW_KIND_INT, 1, NULL},
     {"tile_kind", "uint8_t", (uint32_t)offsetof(cube_Zone, tile_kind), (uint32_t)sizeof(((cube_Zone*)0)->tile_kind), 1, CW_KIND_UINT, 0, NULL},
     {"tile_style", "uint8_t", (uint32_t)offsetof(cube_Zone, tile_style), (uint32_t)sizeof(((cube_Zone*)0)->tile_style), 1, CW_KIND_UINT, 0, NULL},
+    {"tile_seed", "int32_t", (uint32_t)offsetof(cube_Zone, tile_seed), (uint32_t)sizeof(((cube_Zone*)0)->tile_seed), 1, CW_KIND_INT, 1, NULL},
     {"level", "int32_t", (uint32_t)offsetof(cube_Zone, level), (uint32_t)sizeof(((cube_Zone*)0)->level), 1, CW_KIND_INT, 0, NULL},
     {"power_base", "uint8_t", (uint32_t)offsetof(cube_Zone, power_base), (uint32_t)sizeof(((cube_Zone*)0)->power_base), 1, CW_KIND_UINT, 0, NULL},
+    {"base_spawn_count", "int32_t", (uint32_t)offsetof(cube_Zone, base_spawn_count), (uint32_t)sizeof(((cube_Zone*)0)->base_spawn_count), 1, CW_KIND_INT, 1, NULL},
     {"fields", "cube::Field*", (uint32_t)offsetof(cube_Zone, fields), (uint32_t)sizeof(((cube_Zone*)0)->fields), 1, CW_KIND_POINTER, 1, "cube_Field"},
+};
+
+static const CwLayoutField cw_layout_fields_cube_ZoneItem[] = {
+    {"item", "cube::ItemData", (uint32_t)offsetof(cube_ZoneItem, item), (uint32_t)sizeof(((cube_ZoneItem*)0)->item), 1, CW_KIND_STRUCT, 1, "cube_ItemData"},
+    {"position", "int64_t[3]", (uint32_t)offsetof(cube_ZoneItem, position), (uint32_t)sizeof(((cube_ZoneItem*)0)->position), 3, CW_KIND_INT, 1, NULL},
+};
+
+static const CwLayoutField cw_layout_fields_cube_ZoneObject[] = {
+    {"type", "int32_t", (uint32_t)offsetof(cube_ZoneObject, type), (uint32_t)sizeof(((cube_ZoneObject*)0)->type), 1, CW_KIND_INT, 1, NULL},
+    {"pos", "cube::LongVector3", (uint32_t)offsetof(cube_ZoneObject, pos), (uint32_t)sizeof(((cube_ZoneObject*)0)->pos), 1, CW_KIND_STRUCT, 1, "cube_LongVector3"},
+    {"rotation", "int32_t", (uint32_t)offsetof(cube_ZoneObject, rotation), (uint32_t)sizeof(((cube_ZoneObject*)0)->rotation), 1, CW_KIND_INT, 1, NULL},
+    {"size", "cube::FloatVector3", (uint32_t)offsetof(cube_ZoneObject, size), (uint32_t)sizeof(((cube_ZoneObject*)0)->size), 1, CW_KIND_STRUCT, 1, "cube_FloatVector3"},
+    {"state", "uint8_t", (uint32_t)offsetof(cube_ZoneObject, state), (uint32_t)sizeof(((cube_ZoneObject*)0)->state), 1, CW_KIND_UINT, 1, NULL},
+    {"transition_ms", "int32_t", (uint32_t)offsetof(cube_ZoneObject, transition_ms), (uint32_t)sizeof(((cube_ZoneObject*)0)->transition_ms), 1, CW_KIND_INT, 0, NULL},
+    {"occupant_id", "int64_t", (uint32_t)offsetof(cube_ZoneObject, occupant_id), (uint32_t)sizeof(((cube_ZoneObject*)0)->occupant_id), 1, CW_KIND_INT, 0, NULL},
+    {"linked_index", "int32_t", (uint32_t)offsetof(cube_ZoneObject, linked_index), (uint32_t)sizeof(((cube_ZoneObject*)0)->linked_index), 1, CW_KIND_INT, 0, NULL},
 };
 
 static const CwLayoutField cw_layout_fields_plasma_D3D9Drawing[] = {
@@ -966,6 +1077,7 @@ static const CwLayoutField cw_layout_fields_plasma_D3D9Drawing[] = {
 };
 
 static const CwLayoutField cw_layout_fields_plasma_D3D9Engine[] = {
+    {"fonts", "void*", (uint32_t)offsetof(plasma_D3D9Engine, fonts), (uint32_t)sizeof(((plasma_D3D9Engine*)0)->fonts), 1, CW_KIND_POINTER, 1, NULL},
     {"root", "plasma::Node*", (uint32_t)offsetof(plasma_D3D9Engine, root), (uint32_t)sizeof(((plasma_D3D9Engine*)0)->root), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"cursor_x", "float", (uint32_t)offsetof(plasma_D3D9Engine, cursor_x), (uint32_t)sizeof(((plasma_D3D9Engine*)0)->cursor_x), 1, CW_KIND_FLOAT, 0, NULL},
     {"cursor_y", "float", (uint32_t)offsetof(plasma_D3D9Engine, cursor_y), (uint32_t)sizeof(((plasma_D3D9Engine*)0)->cursor_y), 1, CW_KIND_FLOAT, 0, NULL},
@@ -979,8 +1091,8 @@ static const CwLayoutField cw_layout_fields_plasma_D3D9Engine[] = {
 };
 
 static const CwLayoutField cw_layout_fields_plasma_Display[] = {
-    {"key", "int32_t", (uint32_t)offsetof(plasma_Display, key), (uint32_t)sizeof(((plasma_Display*)0)->key), 1, CW_KIND_INT, 0, NULL},
-    {"visible_values", "int32_t*", (uint32_t)offsetof(plasma_Display, visible_values), (uint32_t)sizeof(((plasma_Display*)0)->visible_values), 1, CW_KIND_POINTER, 0, NULL},
+    {"key", "int32_t", (uint32_t)offsetof(plasma_Display, key), (uint32_t)sizeof(((plasma_Display*)0)->key), 1, CW_KIND_INT, 1, NULL},
+    {"visible_values", "int32_t*", (uint32_t)offsetof(plasma_Display, visible_values), (uint32_t)sizeof(((plasma_Display*)0)->visible_values), 1, CW_KIND_POINTER, 1, NULL},
     {"colour_index", "uint32_t", (uint32_t)offsetof(plasma_Display, colour_index), (uint32_t)sizeof(((plasma_Display*)0)->colour_index), 1, CW_KIND_UINT, 1, NULL},
     {"colour_table", "float*", (uint32_t)offsetof(plasma_Display, colour_table), (uint32_t)sizeof(((plasma_Display*)0)->colour_table), 1, CW_KIND_POINTER, 1, NULL},
     {"flags", "uint32_t", (uint32_t)offsetof(plasma_Display, flags), (uint32_t)sizeof(((plasma_Display*)0)->flags), 1, CW_KIND_UINT, 0, NULL},
@@ -1001,25 +1113,52 @@ static const CwLayoutField cw_layout_fields_plasma_Node[] = {
     {"name", "std::wstring", (uint32_t)offsetof(plasma_Node, name), (uint32_t)sizeof(((plasma_Node*)0)->name), 1, CW_KIND_STRUCT, 1, "std_wstring"},
     {"parent", "plasma::Node*", (uint32_t)offsetof(plasma_Node, parent), (uint32_t)sizeof(((plasma_Node*)0)->parent), 1, CW_KIND_POINTER, 1, "plasma_Node"},
     {"children", "std::list", (uint32_t)offsetof(plasma_Node, children), (uint32_t)sizeof(((plasma_Node*)0)->children), 1, CW_KIND_STRUCT, 1, "std_list"},
-    {"transformation", "void*", (uint32_t)offsetof(plasma_Node, transformation), (uint32_t)sizeof(((plasma_Node*)0)->transformation), 1, CW_KIND_POINTER, 0, NULL},
+    {"shape", "void*", (uint32_t)offsetof(plasma_Node, shape), (uint32_t)sizeof(((plasma_Node*)0)->shape), 1, CW_KIND_POINTER, 1, NULL},
+    {"transformation", "void*", (uint32_t)offsetof(plasma_Node, transformation), (uint32_t)sizeof(((plasma_Node*)0)->transformation), 1, CW_KIND_POINTER, 1, NULL},
     {"display", "plasma::Display*", (uint32_t)offsetof(plasma_Node, display), (uint32_t)sizeof(((plasma_Node*)0)->display), 1, CW_KIND_POINTER, 1, "plasma_Display"},
-    {"widget", "plasma::Widget*", (uint32_t)offsetof(plasma_Node, widget), (uint32_t)sizeof(((plasma_Node*)0)->widget), 1, CW_KIND_POINTER, 0, NULL},
+    {"widget", "plasma::Widget*", (uint32_t)offsetof(plasma_Node, widget), (uint32_t)sizeof(((plasma_Node*)0)->widget), 1, CW_KIND_POINTER, 1, "plasma_Widget"},
+};
+
+static const CwLayoutField cw_layout_fields_plasma_ScalableFont[] = {
+    {"base_size", "float", (uint32_t)offsetof(plasma_ScalableFont, base_size), (uint32_t)sizeof(((plasma_ScalableFont*)0)->base_size), 1, CW_KIND_FLOAT, 1, NULL},
+};
+
+static const CwLayoutField cw_layout_fields_plasma_Shape[] = {
+    {"type", "int32_t", (uint32_t)offsetof(plasma_Shape, type), (uint32_t)sizeof(((plasma_Shape*)0)->type), 1, CW_KIND_INT, 1, NULL},
+};
+
+static const CwLayoutField cw_layout_fields_plasma_SmoothMeshShape[] = {
+    {"bounds_min", "float[2]", (uint32_t)offsetof(plasma_SmoothMeshShape, bounds_min), (uint32_t)sizeof(((plasma_SmoothMeshShape*)0)->bounds_min), 2, CW_KIND_FLOAT, 1, NULL},
+    {"bounds_max", "float[2]", (uint32_t)offsetof(plasma_SmoothMeshShape, bounds_max), (uint32_t)sizeof(((plasma_SmoothMeshShape*)0)->bounds_max), 2, CW_KIND_FLOAT, 1, NULL},
+};
+
+static const CwLayoutField cw_layout_fields_plasma_TextShape[] = {
+    {"pixel_size", "float", (uint32_t)offsetof(plasma_TextShape, pixel_size), (uint32_t)sizeof(((plasma_TextShape*)0)->pixel_size), 1, CW_KIND_FLOAT, 1, NULL},
+    {"stroke", "float", (uint32_t)offsetof(plasma_TextShape, stroke), (uint32_t)sizeof(((plasma_TextShape*)0)->stroke), 1, CW_KIND_FLOAT, 1, NULL},
+    {"flags", "int32_t", (uint32_t)offsetof(plasma_TextShape, flags), (uint32_t)sizeof(((plasma_TextShape*)0)->flags), 1, CW_KIND_INT, 1, NULL},
+};
+
+static const CwLayoutField cw_layout_fields_plasma_Transformation[] = {
+    {"translation_key", "int32_t", (uint32_t)offsetof(plasma_Transformation, translation_key), (uint32_t)sizeof(((plasma_Transformation*)0)->translation_key), 1, CW_KIND_INT, 1, NULL},
+    {"translation_values", "float*", (uint32_t)offsetof(plasma_Transformation, translation_values), (uint32_t)sizeof(((plasma_Transformation*)0)->translation_values), 1, CW_KIND_POINTER, 1, NULL},
+    {"deformation_key", "int32_t", (uint32_t)offsetof(plasma_Transformation, deformation_key), (uint32_t)sizeof(((plasma_Transformation*)0)->deformation_key), 1, CW_KIND_INT, 1, NULL},
+    {"deformation_values", "float*", (uint32_t)offsetof(plasma_Transformation, deformation_values), (uint32_t)sizeof(((plasma_Transformation*)0)->deformation_values), 1, CW_KIND_POINTER, 1, NULL},
+    {"pivot_key", "int32_t", (uint32_t)offsetof(plasma_Transformation, pivot_key), (uint32_t)sizeof(((plasma_Transformation*)0)->pivot_key), 1, CW_KIND_INT, 1, NULL},
+    {"pivot_values", "float*", (uint32_t)offsetof(plasma_Transformation, pivot_values), (uint32_t)sizeof(((plasma_Transformation*)0)->pivot_values), 1, CW_KIND_POINTER, 1, NULL},
+};
+
+static const CwLayoutField cw_layout_fields_plasma_Widget[] = {
+    {"node", "plasma::Node*", (uint32_t)offsetof(plasma_Widget, node), (uint32_t)sizeof(((plasma_Widget*)0)->node), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"connections", "std::map", (uint32_t)offsetof(plasma_Widget, connections), (uint32_t)sizeof(((plasma_Widget*)0)->connections), 1, CW_KIND_STRUCT, 1, "std_map"},
+};
+
+static const CwLayoutField cw_layout_fields_plasma_Widget_Connection[] = {
+    {"enabled_only", "uint8_t", (uint32_t)offsetof(plasma_Widget_Connection, enabled_only), (uint32_t)sizeof(((plasma_Widget_Connection*)0)->enabled_only), 1, CW_KIND_UINT, 1, NULL},
 };
 
 static const CwLayoutField cw_layout_fields_std_list_node[] = {
     {"next", "std::list_node*", (uint32_t)offsetof(std_list_node, next), (uint32_t)sizeof(((std_list_node*)0)->next), 1, CW_KIND_POINTER, 1, "std_list_node"},
     {"prev", "std::list_node*", (uint32_t)offsetof(std_list_node, prev), (uint32_t)sizeof(((std_list_node*)0)->prev), 1, CW_KIND_POINTER, 1, "std_list_node"},
-};
-
-static const CwLayoutField cw_layout_fields_std_string_storage[] = {
-    {"buf", "char[16]", (uint32_t)offsetof(std_string_storage, buf), (uint32_t)sizeof(((std_string_storage*)0)->buf), 16, CW_KIND_INT, 1, NULL},
-    {"ptr", "char*", (uint32_t)offsetof(std_string_storage, ptr), (uint32_t)sizeof(((std_string_storage*)0)->ptr), 1, CW_KIND_POINTER, 1, NULL},
-};
-
-static const CwLayoutField cw_layout_fields_std_string[] = {
-    {"bx", "std::string_storage", (uint32_t)offsetof(std_string, bx), (uint32_t)sizeof(((std_string*)0)->bx), 1, CW_KIND_STRUCT, 1, "std_string_storage"},
-    {"size", "uint32_t", (uint32_t)offsetof(std_string, size), (uint32_t)sizeof(((std_string*)0)->size), 1, CW_KIND_UINT, 1, NULL},
-    {"capacity", "uint32_t", (uint32_t)offsetof(std_string, capacity), (uint32_t)sizeof(((std_string*)0)->capacity), 1, CW_KIND_UINT, 1, NULL},
 };
 
 static const CwLayoutField cw_layout_fields_std_tree_node[] = {
@@ -1043,32 +1182,47 @@ static const CwLayoutType cw_layout_types[] = {
     {"std::vector", "std_vector", (uint32_t)sizeof(std_vector), 1, 3, cw_layout_fields_std_vector},
     {"cube::Inventory", "cube_Inventory", (uint32_t)sizeof(cube_Inventory), 0, 2, cw_layout_fields_cube_Inventory},
     {"std::map", "std_map", (uint32_t)sizeof(std_map), 1, 2, cw_layout_fields_std_map},
-    {"cube::Creature", "cube_Creature", (uint32_t)sizeof(cube_Creature), 1, 12, cw_layout_fields_cube_Creature},
-    {"cube::Field", "cube_Field", (uint32_t)sizeof(cube_Field), 1, 3, cw_layout_fields_cube_Field},
+    {"cube::Creature", "cube_Creature", (uint32_t)sizeof(cube_Creature), 1, 18, cw_layout_fields_cube_Creature},
+    {"cube::Field", "cube_Field", (uint32_t)sizeof(cube_Field), 1, 4, cw_layout_fields_cube_Field},
     {"std::list", "std_list", (uint32_t)sizeof(std_list), 1, 2, cw_layout_fields_std_list},
     {"win32::CriticalSection", "win32_CriticalSection", (uint32_t)sizeof(win32_CriticalSection), 1, 0, NULL},
-    {"cube::World", "cube_World", (uint32_t)sizeof(cube_World), 1, 6, cw_layout_fields_cube_World},
-    {"cube::GameController", "cube_GameController", (uint32_t)sizeof(cube_GameController), 1, 49, cw_layout_fields_cube_GameController},
+    {"cube::World", "cube_World", (uint32_t)sizeof(cube_World), 1, 10, cw_layout_fields_cube_World},
+    {"cube::GameController", "cube_GameController", (uint32_t)sizeof(cube_GameController), 1, 63, cw_layout_fields_cube_GameController},
     {"cube::Hit", "cube_Hit", (uint32_t)sizeof(cube_Hit), 1, 11, cw_layout_fields_cube_Hit},
     {"cube::Light", "cube_Light", (uint32_t)sizeof(cube_Light), 1, 4, cw_layout_fields_cube_Light},
-    {"cube::MissionData", "cube_MissionData", (uint32_t)sizeof(cube_MissionData), 0, 6, cw_layout_fields_cube_MissionData},
+    {"cube::MissionData", "cube_MissionData", (uint32_t)sizeof(cube_MissionData), 0, 10, cw_layout_fields_cube_MissionData},
+    {"cube::Particle", "cube_Particle", (uint32_t)sizeof(cube_Particle), 1, 7, cw_layout_fields_cube_Particle},
     {"cube::ParticleData", "cube_ParticleData", (uint32_t)sizeof(cube_ParticleData), 1, 8, cw_layout_fields_cube_ParticleData},
+    {"cube::Plant", "cube_Plant", (uint32_t)sizeof(cube_Plant), 1, 7, cw_layout_fields_cube_Plant},
     {"cube::Projectile", "cube_Projectile", (uint32_t)sizeof(cube_Projectile), 1, 10, cw_layout_fields_cube_Projectile},
-    {"cube::Region", "cube_Region", (uint32_t)sizeof(cube_Region), 1, 1, cw_layout_fields_cube_Region},
+    {"cube::RegionCell", "cube_RegionCell", (uint32_t)sizeof(cube_RegionCell), 1, 5, cw_layout_fields_cube_RegionCell},
+    {"cube::Region", "cube_Region", (uint32_t)sizeof(cube_Region), 1, 3, cw_layout_fields_cube_Region},
     {"cube::Server", "cube_Server", (uint32_t)sizeof(cube_Server), 1, 1, cw_layout_fields_cube_Server},
-    {"cube::Spawn", "cube_Spawn", (uint32_t)sizeof(cube_Spawn), 0, 5, cw_layout_fields_cube_Spawn},
-    {"cube::StartMenuWidget", "cube_StartMenuWidget", (uint32_t)sizeof(cube_StartMenuWidget), 0, 4, cw_layout_fields_cube_StartMenuWidget},
+    {"cube::Spawn", "cube_Spawn", (uint32_t)sizeof(cube_Spawn), 1, 9, cw_layout_fields_cube_Spawn},
+    {"cube::SpeechContext", "cube_SpeechContext", (uint32_t)sizeof(cube_SpeechContext), 1, 2, cw_layout_fields_cube_SpeechContext},
+    {"cube::StartMenuWidget", "cube_StartMenuWidget", (uint32_t)sizeof(cube_StartMenuWidget), 1, 4, cw_layout_fields_cube_StartMenuWidget},
     {"cube::StepOutput", "cube_StepOutput", (uint32_t)sizeof(cube_StepOutput), 1, 4, cw_layout_fields_cube_StepOutput},
-    {"cube::Zone", "cube_Zone", (uint32_t)sizeof(cube_Zone), 1, 5, cw_layout_fields_cube_Zone},
+    {"std::string_storage", "std_string_storage", (uint32_t)sizeof(std_string_storage), 1, 2, cw_layout_fields_std_string_storage},
+    {"std::string", "std_string", (uint32_t)sizeof(std_string), 1, 3, cw_layout_fields_std_string},
+    {"cube::WorldInfo", "cube_WorldInfo", (uint32_t)sizeof(cube_WorldInfo), 0, 1, cw_layout_fields_cube_WorldInfo},
+    {"cube::WorldPreviewWidget", "cube_WorldPreviewWidget", (uint32_t)sizeof(cube_WorldPreviewWidget), 1, 1, cw_layout_fields_cube_WorldPreviewWidget},
+    {"cube::Zone", "cube_Zone", (uint32_t)sizeof(cube_Zone), 1, 13, cw_layout_fields_cube_Zone},
+    {"cube::ZoneItem", "cube_ZoneItem", (uint32_t)sizeof(cube_ZoneItem), 1, 2, cw_layout_fields_cube_ZoneItem},
+    {"cube::ZoneObject", "cube_ZoneObject", (uint32_t)sizeof(cube_ZoneObject), 1, 8, cw_layout_fields_cube_ZoneObject},
     {"plasma::D3D9Drawing", "plasma_D3D9Drawing", (uint32_t)sizeof(plasma_D3D9Drawing), 1, 4, cw_layout_fields_plasma_D3D9Drawing},
-    {"plasma::D3D9Engine", "plasma_D3D9Engine", (uint32_t)sizeof(plasma_D3D9Engine), 1, 10, cw_layout_fields_plasma_D3D9Engine},
+    {"plasma::D3D9Engine", "plasma_D3D9Engine", (uint32_t)sizeof(plasma_D3D9Engine), 1, 11, cw_layout_fields_plasma_D3D9Engine},
     {"plasma::Display", "plasma_Display", (uint32_t)sizeof(plasma_Display), 1, 5, cw_layout_fields_plasma_Display},
     {"std::wstring_storage", "std_wstring_storage", (uint32_t)sizeof(std_wstring_storage), 1, 2, cw_layout_fields_std_wstring_storage},
     {"std::wstring", "std_wstring", (uint32_t)sizeof(std_wstring), 1, 3, cw_layout_fields_std_wstring},
-    {"plasma::Node", "plasma_Node", (uint32_t)sizeof(plasma_Node), 1, 6, cw_layout_fields_plasma_Node},
+    {"plasma::Node", "plasma_Node", (uint32_t)sizeof(plasma_Node), 1, 7, cw_layout_fields_plasma_Node},
+    {"plasma::ScalableFont", "plasma_ScalableFont", (uint32_t)sizeof(plasma_ScalableFont), 1, 1, cw_layout_fields_plasma_ScalableFont},
+    {"plasma::Shape", "plasma_Shape", (uint32_t)sizeof(plasma_Shape), 1, 1, cw_layout_fields_plasma_Shape},
+    {"plasma::SmoothMeshShape", "plasma_SmoothMeshShape", (uint32_t)sizeof(plasma_SmoothMeshShape), 1, 2, cw_layout_fields_plasma_SmoothMeshShape},
+    {"plasma::TextShape", "plasma_TextShape", (uint32_t)sizeof(plasma_TextShape), 1, 3, cw_layout_fields_plasma_TextShape},
+    {"plasma::Transformation", "plasma_Transformation", (uint32_t)sizeof(plasma_Transformation), 1, 6, cw_layout_fields_plasma_Transformation},
+    {"plasma::Widget", "plasma_Widget", (uint32_t)sizeof(plasma_Widget), 1, 2, cw_layout_fields_plasma_Widget},
+    {"plasma::Widget::Connection", "plasma_Widget_Connection", (uint32_t)sizeof(plasma_Widget_Connection), 1, 1, cw_layout_fields_plasma_Widget_Connection},
     {"std::list_node", "std_list_node", (uint32_t)sizeof(std_list_node), 1, 2, cw_layout_fields_std_list_node},
-    {"std::string_storage", "std_string_storage", (uint32_t)sizeof(std_string_storage), 1, 2, cw_layout_fields_std_string_storage},
-    {"std::string", "std_string", (uint32_t)sizeof(std_string), 1, 3, cw_layout_fields_std_string},
     {"std::tree_node", "std_tree_node", (uint32_t)sizeof(std_tree_node), 1, 5, cw_layout_fields_std_tree_node},
 };
 
@@ -1082,7 +1236,7 @@ static const CwLayoutEnum cw_layout_enums[] = {
     {"cube::Specialization", "cube_Specialization", 1, 1, 8, cw_layout_values_cube_Specialization},
 };
 
-#define CW_LAYOUT_TYPE_COUNT 39
+#define CW_LAYOUT_TYPE_COUNT 54
 #define CW_LAYOUT_ENUM_COUNT 7
 
 #endif

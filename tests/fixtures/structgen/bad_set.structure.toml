@@ -1,0 +1,8 @@
+# A bad test structure for structgen: its folder holds bad_connector, whose door is not on the piece's surface.
+kinds = ["door2x3", "hatch"]
+pieces = ["."]
+start = "room_a"
+
+[growth.cap]
+door2x3 = "room_a"
+hatch = "room_a"

@@ -1,0 +1,41 @@
+# Run A on Server.exe: worldgen_save_proto saves the 9th zone with a changed block (task 2.5 of add-structure-generation).
+id = "worldgen-save-server-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.4"
+date = "2026-11-14"
+steps = [
+    "Server.exe with mods-dev/worldgen_save_proto, a client joins; the mod saves one zone at the site",
+]
+observations = [
+    "run 1 (evidence/structure-generation-2026-11-14/worldgen-save-server-run1, passed): Server.exe called cube::World::saveZone once (on one thread) for the zone the mod saved at the site; world_server_*.db grew from the empty file to 4,096 bytes; the mod sets zone+0x75 = 1 as on the client",
+]
+
+[[confirms]]
+entry = "cube::World::saveZone"
+observed = "see observations of run 1"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-dev/worldgen_save_proto"]
+input = ["until worldgen: server traced", "shot 01-joined"]
+script = """
+log worldgen: server script up
+trace args 8
+trace add cube::World::saveZone
+trace add cube::Serializer::loadZone
+trace add cube::World::zoneGeneratedSite
+trace add cube::Zone::Zone
+trace add cube::World::computeLight
+trace start
+wait 120 until calls cube::World::zoneGeneratedSite >= 20
+wait 10
+trace stop
+trace report
+log worldgen: server traced
+expect cube::World::saveZone calls cube::World::saveZone >= 1
+expect cube::World::saveZone threads cube::World::saveZone == 1
+"""

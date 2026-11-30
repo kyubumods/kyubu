@@ -7,9 +7,10 @@
 name = "plasma::Widget::Widget"
 address = 0x627260
 convention = "thiscall"
+prototype = "void* __thiscall plasma::Widget::Widget(void* this, void* engine, void* node, const void* name)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["rtti:plasma::Widget", "manual:stores both vtables; called by every cube widget constructor", "correlated:cube-0x51D2CE9C:plasma::Widget::Widget"]
+status = "verified"
+evidence = ["rtti:plasma::Widget", "manual:stores both vtables; called by every cube widget constructor", "correlated:cube-0x51D2CE9C:plasma::Widget::Widget", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "stores 0x71E724, and 0x71E7D4 at +0x24; the base constructor. 0x627450 stores the same vtables and is called by the clone (slot 40) and by the plasma buttons, lists and edits: the copy constructor"
 
@@ -49,8 +50,8 @@ address = 0x6294D0
 convention = "thiscall"
 prototype = "void __thiscall plasma::Widget::getCursor(void* this, float* out_xy)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::StartMenuWidget::draw", "manual:15 callers; one stack argument, callee pops (ret 4)", "correlated:cube-0x51D2CE9C:plasma::Widget::getCursor"]
+status = "verified"
+evidence = ["xref:cube::StartMenuWidget::draw", "manual:15 callers; one stack argument, callee pops (ret 4)", "correlated:cube-0x51D2CE9C:plasma::Widget::getCursor", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "writes the cursor in the widget's frame to out_xy[0..1]: the engine's cursor (this+4 is the engine; plasma::D3D9Engine.cursor_x, cursor_y) minus the widget's world position (matrix from 0x62D7F0; own position at +0x68, +0x6C). StartMenuWidget::draw tests it against the rows"
 
@@ -58,10 +59,10 @@ notes = "writes the cursor in the widget's frame to out_xy[0..1]: the engine's c
 name = "plasma::Widget::setPosition"
 address = 0x62A650
 convention = "thiscall"
-prototype = "void __thiscall plasma::Widget::setPosition(void* this, float x, float y, int update)"
+prototype = "void __thiscall plasma::Widget::setPosition(void* this, float x, float y, int32_t update)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::GameController::onResize", "manual:three stack arguments, callee pops (ret 0xC)", "correlated:cube-0x51D2CE9C:plasma::Widget::setPosition"]
+status = "verified"
+evidence = ["xref:cube::GameController::onResize", "manual:three stack arguments, callee pops (ret 0xC)", "correlated:cube-0x51D2CE9C:plasma::Widget::setPosition", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "puts the widget's top-left corner at (x, y) in its parent's frame; onResize places the start menu at ((W - width) / 2, H / 2 + 50) and the Back button at (20, 20) with it; the last argument is 1 at every call"
 
@@ -69,10 +70,10 @@ notes = "puts the widget's top-left corner at (x, y) in its parent's frame; onRe
 name = "plasma::Widget::setSize"
 address = 0x62C570
 convention = "thiscall"
-prototype = "void __thiscall plasma::Widget::setSize(void* this, float width, float height, int update)"
+prototype = "void __thiscall plasma::Widget::setSize(void* this, float width, float height, int32_t update)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::GameController::GameController", "manual:three stack arguments, callee pops (ret 0xC)", "correlated:cube-0x51D2CE9C:plasma::Widget::setSize"]
+status = "verified"
+evidence = ["xref:cube::GameController::GameController", "manual:three stack arguments, callee pops (ret 0xC)", "correlated:cube-0x51D2CE9C:plasma::Widget::setSize", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "sizes the widget (and its plate); the constructor sizes the start menu 200 x 100 and the cloned buttons 200 or 300 x 40 with it; the last argument is 1 at every call"
 
@@ -134,9 +135,10 @@ notes = "called by 0x4C8720 (Direct3DCreate9, 1024x768, c:\\windows\\fonts), und
 name = "plasma::create_node"
 address = 0x64F4E0
 convention = "thiscall"
+prototype = "void* __thiscall plasma::create_node(void* engine, void* transformation, void* shape, void* display, void* parent, const void* name)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["manual:calls the Node, Transformation and Display constructors", "correlated:cube-0x51D2CE9C:plasma::create_node"]
+status = "verified"
+evidence = ["manual:calls the Node, Transformation and Display constructors", "correlated:cube-0x51D2CE9C:plasma::create_node", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "thiscall on the engine; a new named node; the last argument is the name (a wstring)"
 
@@ -156,8 +158,8 @@ address = 0x6326D0
 convention = "thiscall"
 prototype = "void* __thiscall plasma::Node::clone(void* this, void* parent)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::GameController::GameController", "manual:create_node, widget slot 40, recurses into children; ret 4", "correlated:cube-0x51D2CE9C:plasma::Node::clone"]
+status = "verified"
+evidence = ["xref:cube::GameController::GameController", "manual:create_node, widget slot 40, recurses into children; ret 4", "correlated:cube-0x51D2CE9C:plasma::Node::clone", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "copies this node and its children under parent and returns the copy: shape (+0x34), transformation (+0x38), display (+0x3C) and widget (+0x40, plasma::Widget::clone, which starts an empty connection list). How the constructor makes every button from the button template"
 
@@ -178,8 +180,8 @@ address = 0x636950
 convention = "thiscall"
 prototype = "void __thiscall plasma::Node::setParent(void* this, void* parent)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::GameController::update", "manual:unlinks from the old parent (+0x28) first; ret 4", "correlated:cube-0x51D2CE9C:plasma::Node::setParent"]
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:unlinks from the old parent (+0x28) first; ret 4", "correlated:cube-0x51D2CE9C:plasma::Node::setParent", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "moves the node under parent (null detaches it); update moves options_panel between start_scene and templates with it"
 
@@ -189,8 +191,8 @@ address = 0x636AD0
 convention = "thiscall"
 prototype = "void __thiscall plasma::Node::setText(void* this, const void* text)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::GameController::GameController", "manual:one stack argument, a std::wstring*; ret 4", "correlated:cube-0x51D2CE9C:plasma::Node::setText"]
+status = "verified"
+evidence = ["xref:cube::GameController::GameController", "manual:one stack argument, a std::wstring*; ret 4", "correlated:cube-0x51D2CE9C:plasma::Node::setText", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "sets the text of the node's text shape (a button's label: Back, Create World, Multiplayer Worlds...)"
 
@@ -420,8 +422,8 @@ address = 0x583320
 convention = "thiscall"
 prototype = "void __thiscall cube::StartMenuWidget::draw(cube::StartMenuWidget* this)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["vtable:cube::StartMenuWidget:1", "manual:only user of the Start Game, Options and Exit strings", "correlated:cube-0x51D2CE9C:cube::StartMenuWidget::draw"]
+status = "verified"
+evidence = ["vtable:cube::StartMenuWidget:1", "manual:only user of the Start Game, Options and Exit strings", "correlated:cube-0x51D2CE9C:cube::StartMenuWidget::draw", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "no arguments. With the font resource1.dat bound, sets hover from the cursor (widget space: x in [0, width), y in [10, 40), [60, 90), [110, 140)) and draws each row centred at y 30, 80, 130, size 18, white with a black 4 px outline; the hovered row is cyan"
 
@@ -431,8 +433,8 @@ address = 0x583AF5
 convention = "cdecl"
 kind = "site"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::StartMenuWidget::draw", "manual:no relative call or jump in its first 5 bytes", "correlated:cube-0x51D2CE9C:cube::StartMenuWidget::drawEndSite"]
+status = "verified"
+evidence = ["xref:cube::StartMenuWidget::draw", "manual:no relative call or jump in its first 5 bytes", "correlated:cube-0x51D2CE9C:cube::StartMenuWidget::drawEndSite", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "in cube::StartMenuWidget::draw after the Exit row and before the font is released, reached only when the font loaded; esi is the widget. A mod can draw a fourth row here with the same font and set hover to 3 (see the ui atlas page, The start menu)"
 
@@ -442,8 +444,8 @@ address = 0x489020
 convention = "cdecl"
 kind = "site"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::GameController::update", "manual:join of the start-scene test; safe 5 bytes (safesites)", "correlated:cube-0x51D2CE9C:cube::GameController::startMenuShownSite", "manual:placed in 07-20 by aligned instructions; the code nearby changed"]
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:join of the start-scene test; safe 5 bytes (safesites)", "correlated:cube-0x51D2CE9C:cube::GameController::startMenuShownSite", "manual:placed in 07-20 by aligned instructions; the code nearby changed", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "in cube::GameController::update, right after the block that, while start_scene is visible, sets start_menu_node and logo visible exactly while options_panel is hidden; [esp+0x10] is the controller. A screen of a mod's own hides both again here, before the frame is drawn"
 
@@ -453,8 +455,8 @@ address = 0x639800
 convention = "thiscall"
 prototype = "void* __thiscall plasma::FontEngine::getFont(void* this, const std::wstring* name)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::StartMenuWidget::draw", "manual:this is engine+0x34; one arg, a std::wstring* name", "correlated:cube-0x51D2CE9C:plasma::FontEngine::getFont"]
+status = "verified"
+evidence = ["xref:cube::StartMenuWidget::draw", "manual:this is engine+0x34; one arg, a std::wstring* name", "correlated:cube-0x51D2CE9C:plasma::FontEngine::getFont", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "returns the loaded font of that name (resource1.dat for the start menu) or null; the start menu skips its draw when null"
 
@@ -464,8 +466,8 @@ address = 0x65BC70
 convention = "thiscall"
 prototype = "void __thiscall plasma::ScalableFont::drawText(void* this, const std::wstring* text, float x, float y, float size, float outline, float spacing, float line_gap, float wrap_width, const float* fill, const float* outline_colour, const float* vector_colour, int32_t flags, bool snap)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::StartMenuWidget::draw", "manual:FreeType kerning per glyph; next to ScalableFont's vtable code", "correlated:cube-0x51D2CE9C:plasma::ScalableFont::drawText"]
+status = "verified"
+evidence = ["xref:cube::StartMenuWidget::draw", "manual:FreeType kerning per glyph; next to ScalableFont's vtable code", "correlated:cube-0x51D2CE9C:plasma::ScalableFont::drawText", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "args (const std::wstring* text, x, y, size, outline, spacing, line_gap, wrap_width as floats, then fill, outline and vector-only RGBA float[4] pointers, flags, bool snap); callee pops (ret 0x34). Flags: 1 centre on x, 2 right-align, 0x10 wrap. See the ui atlas page"
 
@@ -475,8 +477,8 @@ address = 0x65D530
 convention = "thiscall"
 prototype = "void __thiscall plasma::ScalableFont::measureText(void* this, const std::wstring* text, float* out_min, float* out_max, uint32_t align_flags, int32_t start, bool whole_line)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:plasma::ScalableFont::drawText", "manual:drawText calls it to find a line's width for flags 1 and 2; ret 0x18", "correlated:cube-0x51D2CE9C:plasma::ScalableFont::measureText"]
+status = "verified"
+evidence = ["xref:plasma::ScalableFont::drawText", "manual:drawText calls it to find a line's width for flags 1 and 2; ret 0x18", "correlated:cube-0x51D2CE9C:plasma::ScalableFont::measureText", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "lays the text out as drawText does and writes its bounds as two float[2]. With align_flags 0, start -1 and whole_line true, out_max.x is the pen advance of the longest line in font units; drawText scales by size / font+0xE0. Not virtual."
 
@@ -529,10 +531,10 @@ address = 0x49AE36
 convention = "cdecl"
 kind = "site"
 subsystem = "ui"
-status = "candidate"
-evidence = ["xref:cube::GameController::update", "manual:CreatureLevelDisplay's hook site (07-20 build); its 8 bytes occur once", "correlated:cube-0x51D2CE9C:cube::GameController::lookAtNameSite"]
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:CreatureLevelDisplay's hook site (07-20 build); its 8 bytes occur once", "correlated:cube-0x51D2CE9C:cube::GameController::lookAtNameSite", "probe:creature-calls-client-0720"]
 source = "kyubu"
-notes = "in cube::GameController::update, where the name of the creature being looked at is appended (0x424BA0): at the site the name string is at [esp+4]. ToufouMaster's CreatureLevelDisplay mod swaps it for \"LV <level> <name>\" here"
+notes = "in cube::GameController::update, where the creature's kind line of the looked-at name tag is written (0x424BA0): at the site its std::wstring is at [esp+4] and the tag's creature at *[esp+0x38]. A hook may pass a string of its own there"
 
 # The list behind the look-at name (read statically on 2026-10-12 for add-skills-unleashed: a creature that must show no name).
 
@@ -714,9 +716,10 @@ notes = "(map*, const int* key) -> wstring*. cube::World::World fills the skill-
 name = "wstring_assign_cstr"
 address = 0x468000
 convention = "thiscall"
+prototype = "std::wstring* __thiscall wstring_assign_cstr(std::wstring* this, const wchar_t* text)"
 subsystem = "ui"
-status = "candidate"
-evidence = ["manual:wstring::assign(const wchar_t*): measures it, then assigns", "correlated:cube-0x51D2CE9C:wstring_assign_cstr"]
+status = "verified"
+evidence = ["manual:wstring::assign(const wchar_t*): measures it, then assigns", "correlated:cube-0x51D2CE9C:wstring_assign_cstr", "probe:structure-title-0720"]
 source = "kyubu"
 notes = "(wstring*, const wchar_t*), ret 4. Follows wstring_map_index in the World constructor's name tables"
 
@@ -740,3 +743,137 @@ status = "candidate"
 evidence = ["manual:map<wstring, wstring>::operator[]; skill_description_fill uses it", "correlated:cube-0x51D2CE9C:wstring_map_index_ws"]
 source = "kyubu"
 notes = "(map*, const wstring* key) -> the value wstring*, ret 4. skill_description_fill stores each @placeholder of a skill text through it, on the map at +8 of its third argument"
+
+[[function]]
+name = "cube::Speech::cellName"
+address = 0x4E5A20
+convention = "thiscall"
+prototype = "std::wstring* __thiscall cube::Speech::cellName(void* this, std::wstring* out, cube::World* world, cube::RegionCell* cell, int32_t x, int32_t y)"
+subsystem = "ui"
+status = "candidate"
+evidence = ["manual:names table, form singular; '@' becomes randomName(cell seed); ret 0x14"]
+source = "kyubu"
+notes = "a zone cell's label (city quarters, portals): constructs `out`. Empty for a dungeon cell (no key; probe structure-title-calls-0720), whose name is its area's, cube::Speech::regionName. Callers: the map (0x4C9F49), the overload at 0x4E5C10 (banner)"
+
+[[function]]
+name = "cube::Speech::regionName"
+address = 0x4E5590
+convention = "thiscall"
+prototype = "std::wstring* __thiscall cube::Speech::regionName(void* this, std::wstring* out, cube::World* world, cube::MissionData* record)"
+subsystem = "ui"
+status = "verified"
+evidence = ["manual:name key of (+0x18, +0x1C); '@' = randomName(+0x20); ret 0xC", "probe:structure-title-calls-0720", "probe:structure-title-0720"]
+source = "kyubu"
+notes = "the name of a scenery record (area): \"Duralan Castle\" for a dungeon's castle record (kind 14, the dungeon style). Constructs `out`. Used by the place banner (through the landscape name) and the world map's area labels, which pass the map's own copy of the record"
+
+[[function]]
+name = "cube::GameController::ridingBarFillSite"
+address = 0x491817
+convention = "cdecl"
+kind = "site"
+subsystem = "ui"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:riding stamina x 5 + 0.9999, capped at 5, shows that many children", "probe:pet-ride-0720"]
+source = "kyubu"
+notes = "the riding bar fill, EAX the player, ESI the bar node (cube::GameController.riding_bar). It loads the stamina here, so a value put in XMM0 after this instruction replaces it. The bar shows whenever a companion exists, riding or not."
+
+[[function]]
+name = "cube::GameController::updateWorldList"
+address = 0x4A23D0
+convention = "thiscall"
+prototype = "void __thiscall cube::GameController::updateWorldList(cube::GameController* this)"
+subsystem = "ui"
+status = "candidate"
+evidence = ["xref:cube::WorldPreviewWidget::WorldPreviewWidget", "manual:one blackwidget clone per world into world_rows", "probe:world-card-plasma-0720"]
+source = "kyubu"
+notes = "builds the world list's cards: for each world of the list in use and the New world card, a clone of blackwidget_template under world_select with its own Transformation and Display, 600 x 220, at (300, 50 + 230 a row), with a cube::WorldPreviewWidget node moved in last; the clones go in world_rows"
+
+[[function]]
+name = "cube::GameController::updateWorldListEndSite"
+address = 0x4A2717
+convention = "cdecl"
+kind = "site"
+subsystem = "ui"
+status = "verified"
+evidence = ["xref:cube::GameController::updateWorldList", "manual:no relative call or jump in its first 5 bytes", "probe:world-card-plasma-0720", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "both the empty list and the loop's end reach it: in cube::GameController::updateWorldList after the last card and before world_select's initializeWidgets; edi is the controller. The cards are in world_rows: a mod can add nodes to them here (mods-dev/world_card_proto)"
+
+[[function]]
+name = "cube::WorldPreviewWidget::draw"
+address = 0x605AE0
+convention = "thiscall"
+prototype = "void __thiscall cube::WorldPreviewWidget::draw(void* this)"
+subsystem = "ui"
+status = "verified"
+evidence = ["vtable:cube::WorldPreviewWidget:1", "probe:world-card-draw-0720"]
+source = "kyubu"
+notes = "draws one card's content in the card's frame: the world's voxel preview turning under the pointer, then the name, explored area and seed (renderText); for the New world card (world info +0x160 null) only its title"
+
+[[function]]
+name = "plasma::FontEngine::renderText"
+address = 0x639B30
+convention = "thiscall"
+prototype = "void __thiscall plasma::FontEngine::renderText(void* this, const std::wstring* font, const std::wstring* text, float spacing, float leading, float x, float y, float size, float stroke, const float* fill, const float* outline, const float* extrusion, int32_t flags, float width, bool hinted)"
+subsystem = "ui"
+status = "verified"
+evidence = ["xref:cube::WorldPreviewWidget::draw", "manual:ret 0x38; getFont, engine vtable +0x40, draw, +0x44", "probe:world-card-plasma-0720", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "this is engine+0x34. Finds the font, locks, and wraps the font's drawing in the engine's begin and end text calls (vtable +0x40, +0x44), which a bare ScalableFont::drawText lacks. Flags: bit 0 centres on x, bit 2 on y. Widgets draw an outline pass (stroke 3) then a fill pass"
+
+[[function]]
+name = "plasma::Node::setShape"
+address = 0x636990
+convention = "thiscall"
+prototype = "void __thiscall plasma::Node::setShape(void* this, void* shape)"
+subsystem = "ui"
+status = "candidate"
+evidence = ["manual:the shape at node+0x34; the shape's node set at +0x50", "probe:world-card-plasma-0720"]
+source = "kyubu"
+notes = "frees the old shape if this node was its last, else leaves its set; joins the new one's. With a mesh's clone (virtual 13 of plasma::SmoothMeshShape) a node gets its own copy of a mesh shared with a template; plasma::Node::setDisplay (0x6368E0) does the same for a Display"
+
+[[function]]
+name = "plasma::Engine::drawWindow"
+address = 0x650980
+convention = "thiscall"
+prototype = "void __thiscall plasma::Engine::drawWindow(void* this)"
+subsystem = "ui"
+status = "candidate"
+evidence = ["xref:cube::GameController::render", "manual:called on the controller's engine after the world passes, before EndScene"]
+source = "kyubu"
+notes = "draws the plasma UI over the 3D scene, inside the scene's BeginScene and EndScene. At its entry the render target holds the world without the UI (mods-dev/world_create_proto copies it there)"
+
+# The calls of the ui write, widget and title primitives (kyubu_api.h, ui_node_game and after).
+
+[[function]]
+name = "plasma::Node::setChildText"
+address = 0x636A00
+convention = "thiscall"
+prototype = "void __thiscall plasma::Node::setChildText(void* this, const void* name, const void* text, int32_t deep)"
+subsystem = "ui"
+status = "verified"
+evidence = ["manual:recursive by name, then plasma::Node::setText; ret 0xC", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "sets the text of every node of a name at or under this one (two std::wstring*: the name, the text). With deep 1 the text goes to that node and all under it through setText; cube::GameController::update fills the life bar with it"
+
+[[function]]
+name = "plasma::Widget::getPosition"
+address = 0x62B510
+convention = "thiscall"
+prototype = "void __thiscall plasma::Widget::getPosition(void* this, float* out_xy)"
+subsystem = "ui"
+status = "verified"
+evidence = ["xref:plasma::Widget::setPosition", "manual:ret 4", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "writes the widget's top-left corner in the frame of the nearest parent that carries a widget: what setPosition takes (setPosition compares with it first)"
+
+[[function]]
+name = "plasma::Widget::getSize"
+address = 0x62DE60
+convention = "thiscall"
+prototype = "void __thiscall plasma::Widget::getSize(void* this, float* out_wh)"
+subsystem = "ui"
+status = "verified"
+evidence = ["xref:plasma::Widget::getSizeWidth", "manual:ret 4", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "writes the widget's width and height in the same frame; getSizeWidth and getSizeHeight return one each"

@@ -1,0 +1,53 @@
+# split-ascent 3.2: a world whose options hold hard and boss_health 0.8. A giant has 0.8 x 2 times the game's health (5938.22 against
+# 3711.39 at the default 0.5). Run it with FROM=ascent-difficulty-change-0720 through kyubu-mapping/tmp/fast_replay.sh, after that record.
+id = "ascent-giant-health-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = ["Built ascent 0.5.0; the restart after ascent-difficulty-change-0720"]
+observations = ["split-ascent: passed: the restarted world is Hard with giants at 0.8, max HP 5938.22 (evidence/split-ascent-2026-11-26/giant-health)"]
+
+[[confirms]]
+entry = "cube::World::hitCreature"
+observed = "the damage argument scaled at entry shows in the target's lost hp"
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "1, the level of the seed character: the world was entered"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent", "mods-dev/ascent_probe"]
+log_expect = { latest = [
+    "ascent: world testworld: difficulty hard, boss health 0.80",
+    "spawned monster id -1 hostile 1 level 20 max hp 296.91",
+    "spawned animal id -2 hostile 3 level 20 max hp 296.91",
+    "spawned pet id -3 hostile 5 level 20 max hp 148.46",
+    "troll without the pool level 20 max hp 296.91",
+    "max_hp_multiplier 2500.0000 to 2500.0000, max HP 5938.22 to 5938.22",
+    "ascent_probe: player max hp 265.01",
+    "hit monster on player: landed true, damage dealt 11.960,",
+    "hit monster on pet: landed true, damage dealt 10.511,",
+    "hit player on monster: landed true, damage dealt 0.000, stun left 3000",
+    "the monster's 900 ms shorter",
+    "hit pet on animal: landed true, damage dealt 0.000, stun left 3000",
+    "roll time held at 300 ms: 0 hits counted",
+    "ascent_probe: roll done",
+    "roll time held at 100 ms: 0 hits counted",
+] }
+log_reject = { latest = [
+    "ascent_probe: roll time held at 0 ms: 0 hits counted",
+] }
+input = [
+    "until ascent_probe: roll done",
+    "console config ascent dev_commands true",
+    "console ascent:levels creatures",
+]
+script = """
+log ascent difficulty: script up
+wait world
+expect cube::CreatureData.level value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 90
+"""

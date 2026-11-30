@@ -1,0 +1,41 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh bossbar-text <out>).
+# Written 2026-11-16 for the BossBar mod. Question: does the game's own text, drawn through plasma::FontEngine::drawText, put the bar's name where the mod's
+# layout says, in the game's font with its outline?
+id = "bossbar-text"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-16"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "bossbar:test 100 Dragon puts up a bar; pictures 0.5 s into its fill-up, when it is full, and the status line",
+]
+observations = [
+    "replay passed (evidence/bossbar-text-2026-11-16): the name DRAGON is drawn in the game's font with its black outline, centred over the bar at 1024 x 768, 343 draws, no crash",
+    "first try drew from the end of cube::ChatWidget::draw: that draw is not reached in play (0 names). Calling plasma::FontEngine::drawText (0x639B30) with the font engine read from engine+0x34 works; passing engine+0x34 itself crashed in getFont",
+    "the y of drawText is the text's baseline: the glyphs lie above it",
+]
+
+[[confirms]]
+entry = "plasma::ScalableFont::drawText"
+observed = "called by BossBar from a mid hook at the end of cube::ChatWidget::draw, once for the outline and once for the fill (see the pictures)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/bossbar"]
+input = [
+    "until bb: A", "console bossbar:test 100 Dragon", "shot 01-filling",
+    "until bb: B", "shot 02-full", "console bossbar:status",
+]
+script = """
+log bossbar-text: BossBar's name in the game's text
+wait world
+wait 6
+log bb: A
+wait 4
+log bb: B
+wait 3
+log bb: done
+expect plasma::ScalableFont::drawText hooks == 0
+"""

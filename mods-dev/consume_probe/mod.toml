@@ -1,0 +1,10 @@
+id = "consume_probe"
+name = "Consume probe"
+version = "0.1.0"
+kyubu = "^1.5"
+sides = ["client"]
+trust = "full"
+description = "Dev: gives a consumable in the bags a level and uses it"
+
+[scripts]
+client = "scripts/client.lua"

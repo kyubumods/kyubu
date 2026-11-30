@@ -1,4 +1,4 @@
-// The player_shots primitive (openspec add-skills-unleashed-multiplayer 10.9, design D16): the projectile packets joined clients
+// The player_shots primitive: the projectile packets joined clients
 // send, copied on Server.exe's receive thread for a mod to take, and projectile_push into the World's own list.
 #pragma once
 #include "common.h"

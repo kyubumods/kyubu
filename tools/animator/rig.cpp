@@ -51,6 +51,7 @@ uint32_t Rig::parts_used() const {
         if (e.amount.is_ref) used |= 1u << static_cast<int>(e.amount.part);
     }
     for (const Shockwave& s : shockwaves) steps_use(s.steps);
+    for (const FlakeSet& s : flake_sets) steps_use(s.steps);
     for (const Pillars& p : pillars) steps_use(p.steps);
     return used;
 }
@@ -543,6 +544,63 @@ void read_shockwave(Ctx& c, const toml::table& t, const std::string& base, const
     if (const toml::node* n = t.get("pixel_size")) number_in(c, *n, join(base, "pixel_size"), -1, 16, s.pixel_size);
 }
 
+void read_flakes(Ctx& c, const toml::table& t, const std::string& base, const Rig& rig, const std::vector<FlakeSet>& done, FlakeSet& f) {
+    check_keys(c, t, base, {"name", "parent", "steps", "at", "extent", "count", "colors", "voxel", "cells", "speed", "speed_random", "lift", "gravity",
+                            "drag", "life", "spin", "ground", "seed"});
+    read_effect_head(c, t, base, rig, done, "flakes", f);
+    if (const toml::node* n = t.get("extent")) {
+        const toml::array* a = n->as_array();
+        if (!a || a->size() != 3) c.add(line_of(*n), join(base, "extent"), "bad_value", "extent must be three numbers (blocks)", "Write `[0.6, 0.6, 0.8]`.");
+        else
+            for (size_t i = 0; i < 3; ++i) number_in(c, (*a)[i], at(join(base, "extent"), i), 0, 64, f.extent[i]);
+    }
+    int64_t v = 0;
+    if (const toml::node* n = t.get("count"))
+        if (whole_in(c, *n, join(base, "count"), 1, 128, v)) f.count = static_cast<uint32_t>(v);
+    if (const toml::node* n = t.get("colors")) {
+        const toml::array* a = n->as_array();
+        if (!a || a->empty() || a->size() > static_cast<size_t>(kMaxFlakeColors)) {
+            c.add(line_of(*n), join(base, "colors"), "bad_value", "colors must be 1 to 8 colours", "Write `[[0.7, 0.1, 0.1], [0.5, 0.1, 0.1]]`.");
+        } else {
+            f.color_count = static_cast<uint32_t>(a->size());
+            for (size_t i = 0; i < a->size(); ++i) {
+                const toml::array* rgb = (*a)[i].as_array();
+                if (!rgb || rgb->size() != 3) {
+                    c.add(line_of((*a)[i]), at(join(base, "colors"), i), "bad_value", "a colour must be three numbers, each 0 to 1", "Write `[0.7, 0.1, 0.1]`.");
+                    continue;
+                }
+                for (size_t k = 0; k < 3; ++k) number_in(c, (*rgb)[k], at(at(join(base, "colors"), i), k), 0, 1, f.colors[i][k]);
+            }
+        }
+    }
+    if (const toml::node* n = t.get("voxel")) number_in(c, *n, join(base, "voxel"), 0, 1, f.voxel);
+    if (const toml::node* n = t.get("cells")) {
+        const toml::array* a = n->as_array();
+        int64_t lo = 0, hi = 0;
+        if (!a || a->size() != 2) c.add(line_of(*n), join(base, "cells"), "bad_value", "cells must be two whole numbers, least first", "Write `[5, 10]`.");
+        else if (whole_in(c, (*a)[0], at(join(base, "cells"), 0), 1, 64, lo) && whole_in(c, (*a)[1], at(join(base, "cells"), 1), lo, 64, hi)) {
+            f.cells_min = static_cast<uint32_t>(lo);
+            f.cells_max = static_cast<uint32_t>(hi);
+        }
+    }
+    if (const toml::node* n = t.get("speed")) number_in(c, *n, join(base, "speed"), 0, 64, f.speed);
+    if (const toml::node* n = t.get("speed_random")) number_in(c, *n, join(base, "speed_random"), -1, 1, f.speed_random);
+    if (const toml::node* n = t.get("lift")) number_in(c, *n, join(base, "lift"), -1, 64, f.lift);
+    if (const toml::node* n = t.get("gravity")) number_in(c, *n, join(base, "gravity"), -1, 128, f.gravity);
+    if (const toml::node* n = t.get("drag")) number_in(c, *n, join(base, "drag"), -1, 32, f.drag);
+    if (const toml::node* n = t.get("life")) {
+        if (number_in(c, *n, join(base, "life"), 0, 10, f.life) && f.life != 0.0f && f.life < 0.05f)
+            c.add(line_of(*n), join(base, "life"), "bad_value", "life is 0 (the default) or 0.05 to 10 seconds", "Write `life = 0.9`.");
+    }
+    if (const toml::node* n = t.get("spin")) number_in(c, *n, join(base, "spin"), -1, 7200, f.spin);
+    if (const toml::node* n = t.get("ground")) {
+        if (const auto* b = n->as_boolean()) f.ground = b->get();
+        else c.add(line_of(*n), join(base, "ground"), "bad_type", "ground must be true or false", "Write `ground = true`.");
+    }
+    if (const toml::node* n = t.get("seed"))
+        if (whole_in(c, *n, join(base, "seed"), 0, 2147483647, v)) f.seed = static_cast<uint32_t>(v);
+}
+
 void read_pillars(Ctx& c, const toml::table& t, const std::string& base, const Rig& rig, const std::vector<Pillars>& done, Pillars& p) {
     check_keys(c, t, base, {"name", "parent", "steps", "at", "count", "radius", "clear", "wave", "delay", "width", "height", "taper", "cell",
                             "lean", "turn", "rise_ms", "hold_ms", "sink_ms", "color", "color_random", "color_top", "seed", "stones",
@@ -725,7 +783,7 @@ void read_capture(Ctx& c, const toml::node& n, CaptureMap& m) {
 }
 
 void read_rig(Ctx& c, const toml::table& t, Rig& rig) {
-    check_keys(c, t, "", {"name", "node", "capture", "particles", "emitter", "shockwave", "pillars", "sound"});
+    check_keys(c, t, "", {"name", "node", "capture", "particles", "emitter", "shockwave", "pillars", "flakes", "sound"});
     if (const toml::node* cn = t.get("capture")) read_capture(c, *cn, rig.capture);
     if (const toml::node* pn = t.get("particles")) read_particles(c, *pn, rig.particles);
     if (const std::string* nm = string_field(c, t, 0, "", "name", true, "\"stand-in rig\"")) {
@@ -830,9 +888,10 @@ void read_rig(Ctx& c, const toml::table& t, Rig& rig) {
     if (const toml::node* en = t.get("emitter")) read_emitters(c, *en, rig);
     if (const toml::node* sn = t.get("shockwave")) read_effects(c, *sn, "shockwave", kMaxShockwaves, rig, rig.shockwaves, read_shockwave);
     if (const toml::node* pn = t.get("pillars")) read_effects(c, *pn, "pillars", kMaxPillarSets, rig, rig.pillars, read_pillars);
+    if (const toml::node* fn = t.get("flakes")) read_effects(c, *fn, "flakes", kMaxFlakeSets, rig, rig.flake_sets, read_flakes);
     if (const toml::node* sn = t.get("sound")) read_effects(c, *sn, "sound", kMaxSounds, rig, rig.sounds, read_sound);
     if (rig.has_effects() && !rig.particles.present)
-        c.add(0, "particles", "missing_field", "a rig with a `[[shockwave]]` or `[[pillars]]` needs a `[particles]` table: their lengths are in blocks",
+        c.add(0, "particles", "missing_field", "a rig with a `[[shockwave]]`, `[[pillars]]` or `[[flakes]]` needs a `[particles]` table: their lengths are in blocks",
               "Add `[particles]` with `block` (voxels in a block) and `gravity` (blocks a second squared).");
     if (!c.errors.empty()) return;
     if (roots == 0) {

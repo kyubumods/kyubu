@@ -1,0 +1,53 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh dragon-brain-wake <out>).
+# Written 2026-11-15 for task 5.1 of add-dragon-boss. Question: does the sleeping dragon wake when the player walks in, fight, and, when the player is gone, walk home, lie down and sleep again?
+id = "dragon-brain-wake"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "draconix:dragon spawn red 20 puts a sleeping dragon 30 blocks ahead; the player walks toward it (w held) into the wake radius of 24 blocks",
+    "the log lines `draconix: brain <id> <state> -> <state>` (server side) give the brain's states; `is vulnerable` and `is invulnerable` the creature flag",
+    "draconix:dragon tp 0 -130 takes the player out of the leash (60 blocks from the dragon's home): after 8 s the dragon walks home, lies down and sleeps",
+    "screenshots at each state",
+]
+observations = [
+    "written before its first run: the observations of the runs replace this line",
+]
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "used on the server side for the dragon's ground"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dbw: A", "console draconix:dragon spawn red 20",
+    "until body on dragon", "shot 01-asleep",
+    "hold w 1",
+    "until sleeping -> waking", "shot 02-waking",
+    "until waking -> engaged", "shot 03-engaged",
+    "until landed 1", "shot 04-fighting",
+    "console draconix:dragon tp 0 -130",
+    "until engaged -> returning", "shot 05-returning",
+    "until returning -> lying_down", "shot 06-lying-down",
+    "until lying_down -> sleeping", "shot 07-asleep-again",
+]
+log_expect = { latest = ["sleeping -> waking", "waking -> engaged", "is vulnerable", "engaged -> returning", "is invulnerable", "returning -> lying_down", "lying_down -> sleeping"] }
+# The script has no check on a log line, so its last wait is a time limit: the wake-up, a fight, 8 s alone, the walk home and the lying down take about 90 s.
+script = """
+log dbw: draconix brain
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dbw: A
+wait 150
+log dbw: B
+expect cube::World::getBlock hooks == 0
+"""

@@ -1,0 +1,84 @@
+# Task 5.6 of add-dragon-pet (D9, D14): the Dragon pet fights what its owner fights, with the boss's bite and flame clips at pet_scale: it walks to the target, stands and
+# faces it, bites at the clip's snap (a hit through the game's hit path, the damage the pet's damage stat), and from level 30 breathes fire at a target past its bite's reach.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter; `ninja draconix emtweaks auto_enter` in toolchains/kyubu-mingw-c first. pet_build_proto:equip 101 <level> 0 1
+# writes a Dragon pet item (black) into the pet slot; :slime 38 1 1 spawns a still hostile slime 6 blocks north of the player that the owner hits for 1 every 50 steps
+# for 25 s (the pet fights what its owner hits). P is the player's cube::Creature, [[@0x76B1C8] + 0x8006D0].
+id = "dragon-pet-fight"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself; the owner is set to level 40; a level 29 black Dragon pet item is put in the pet slot",
+    "a still slime is spawned 6 blocks north of the player and hit by the owner: the pet walks to it, stands, faces it and bites; the bites' hits are logged with the slime's hp",
+    "the same with a level 30 pet: it breathes fire at the slime as it comes into its band, then bites",
+    "shots of a bite and of the fire",
+]
+observations = [
+    "run 1 (2026-11-22) passed, about 70 s (evidence/dragon-pet-fight-2026-11-22/run1): a level 29 black Dragon pet (owner level 40) walked to a still slime 6 blocks north that its owner hit for 1 every 50 steps (`starts a bite on -2 (level 29): 1.69 blocks off, -15 degrees off its line`), stood, and bit four times 2.9 s apart (the 1.7 s clip, then the 1.2 s cooldown): the snap at 700 to 708 ms of the clip (`pet bite of -1 at 707 ms: jaw -0.32 0.94 -0.16 from it, 1 enemy(ies) in reach, 0 refused (damage stat 30.3)`), a hit through creature_hit each time (`hit pet bite on -2 damage 30.3 -> 0 landed 1 hp 100.0 -> 71.7`: 28.3 after armour; 71.7, 43.5, 15.2, 0): the slime died on the fourth bite and the bite in progress ended (`its target is gone`); no flame at level 29 (its log has no `starts a flame`)",
+    "the same with a level 30 pet (item level 30, owner level 40): it breathed fire at once as the slime came into its band (`starts a flame on -2 (level 30): 3.36 blocks off, -7 degrees off its line`, the band is 1.13 to 3.42 blocks), 13 ticks 0.25 s apart from 1556 to 4552 ms of the clip, each a hit (`hit pet flame on -2 damage 7.7 landed 1 hp 100.0 -> 94.3`, 5.7 a tick after resistance, 74 of the slime's 100 hp in all), the cone from the mouth `from -0.37 0.77 0.21 toward -0.43 0.90 0.06` (blocks from the pet, aimed down at the target by the look), then the walk in (`the flame is over`) and a bite 1.71 blocks off that killed it; the pet stood still through each clip",
+    "the clients played the clips and the sounds: db_lunge.wav at the bite's start and db_chomp.wav on each landed bite (volume 0.93 to 0.94, pitch 1.00: the boss's own sounds unpitched), db_inhale.wav and db_flame.wav at the flame's markers; shots 01 to 04 show the black pet beside the slime and, in 04, the fire's particles (small at pet scale)",
+    "numbers: the damage stat creature_damage called through its symbol read 30.3 for the level 29 pet and 30.8 for the level 30 pet (owner level 40: the level 1 pet's was 9.0 in pet-stats-0720); creatures_are_enemies called through its symbol held for the slime (type 1) against the pet (0 refused); the pet's reach 0.96 blocks from the body's centre to the jaws at the snap, the flame band 1.13 to 3.42 (the boss's measured numbers times the scale ratio 0.125); the pet's level read from the companion (`info.level`)",
+    "run 2 (the same record with a `state k1` after the first kill; evidence/dragon-pet-fight-2026-11-22/run2) passed too: the companion's xp read 0 before the fight and 1 after the slime's death by the fourth bite (`pbp: k1 companion: ... level 29 xp 1`): a kill by the pet's hit is credited to the pet",
+    "not probed: a creature that is not an enemy standing in the cone (a player, another pet, an egg: the code skips types 0 and 5 and eggs before it asks the game), a target the pet cannot reach (the give-up after 8 s), a target beyond 20 blocks, the owner more than 40 blocks away, a pet in the air, a second player in the flame (no server replay yet), a joined client, Server.exe, the stun (250 ms on a bite: a guess, not read back from the slime)",
+]
+
+[[confirms]]
+entry = "creatures_are_enemies"
+observed = "called with the pet's and a still slime's creature pointers from the bite's and the fire's hits: true for the slime (hostile type 1) against a Dragon pet (type 5), 0 refused at each of the 20 bite and fire moments (18 hits)"
+
+[[confirms]]
+entry = "creature_damage"
+observed = "called on the companion before each hit: 30.3 at level 29 and 30.8 at level 30 with the owner at level 40"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 400
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+input = [
+    "until dpg: A",
+    "console pet_build_proto:owner 40",
+    "console pet_build_proto:equip 101 29 0 1",
+    "until black pet body on dragon pet",
+    "console pet_build_proto:state st0",
+    "until pbp: st0 done",
+    "wheel down 12",
+    "console pet_build_proto:slime 38 1 1",
+    "until starts a bite",
+    "shot 01-bite-starts",
+    "until hit pet bite",
+    "shot 02-bite-hit",
+    "until (bite 3)",
+    "until pbps: fight over (batch 1)",
+    "console pet_build_proto:state k1",
+    "until pbp: k1 done",
+    "console pet_build_proto:unequip",
+    "console pet_build_proto:state gap",
+    "until pbp: gap done",
+    "console pet_build_proto:equip 101 30 0 1",
+    "until item level 30",
+    "console pet_build_proto:slime 38 1 1",
+    "until starts a flame",
+    "shot 03-flame-starts",
+    "until hit pet flame",
+    "shot 04-flame-hit",
+    "until pbps: fight over (batch 2)",
+    "console pet_build_proto:owner 77",
+    "until dpg: done"
+]
+log_expect = { latest = ["starts a bite", "pet bite of", "hit pet bite", "starts a flame", "pet flame of", "hit pet flame"] }
+log_reject = { latest = ["FAULTED", "cannot be made", "item_define"] }
+script = """
+log dpg: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dpg: A
+wait 600 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log dpg: done
+wait 2
+"""

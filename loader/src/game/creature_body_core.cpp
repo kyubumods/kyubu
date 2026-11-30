@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <mutex>
 #include <set>
+
+#include "animation_pack.h"
 
 namespace kyubu::game::body {
 
@@ -19,6 +22,24 @@ std::string first_error(const std::vector<anim::ClipError>& errs) {
     return errs.empty() ? std::string("unknown error") : anim::format_error(errs[0]);
 }
 
+// The clip lists alive, by a hash of their names and texts: a second body with the same clips takes the first one's.
+using SharedClips = std::shared_ptr<const std::vector<BodyDef::ClipDef>>;
+std::mutex g_shared_mu;
+std::vector<std::pair<uint64_t, std::weak_ptr<const std::vector<BodyDef::ClipDef>>>> g_shared;
+
+SharedClips find_shared(uint64_t key) {
+    std::lock_guard<std::mutex> lock(g_shared_mu);
+    for (const auto& [k, weak] : g_shared)
+        if (k == key) return weak.lock();
+    return nullptr;
+}
+
+void keep_shared(uint64_t key, const SharedClips& list) {
+    std::lock_guard<std::mutex> lock(g_shared_mu);
+    g_shared.erase(std::remove_if(g_shared.begin(), g_shared.end(), [&](const auto& e) { return e.first == key || e.second.expired(); }), g_shared.end());
+    g_shared.emplace_back(key, list);
+}
+
 }  // namespace
 
 int BodyDef::clip_index(const std::string& n) const {
@@ -33,7 +54,8 @@ int BodyDef::piece_index(const std::string& n) const {
     return -1;
 }
 
-DefineResult define(const std::string& name, const std::string& rig_text, const std::vector<ClipSpec>& clips, const std::vector<PieceSpec>& pieces) {
+DefineResult define(const std::string& name, const std::string& rig_text, const std::vector<ClipSpec>& clips, const std::vector<PieceSpec>& pieces,
+                    const void* clip_pack, size_t clip_pack_size) {
     DefineResult r;
     auto def = std::make_shared<BodyDef>();
     def->name = name;
@@ -91,7 +113,26 @@ DefineResult define(const std::string& name, const std::string& rig_text, const 
     }
     const uint32_t used = def->rig.parts_used();
     std::set<std::string> seen;
+    std::vector<uint64_t> text_hash;
+    text_hash.reserve(clips.size());
+    std::string key_bytes;
     for (const ClipSpec& cs : clips) {
+        text_hash.push_back(anim::clip_text_hash(cs.text));
+        key_bytes.append(cs.name).push_back('\0');
+        key_bytes.append(reinterpret_cast<const char*>(&text_hash.back()), sizeof(uint64_t));
+    }
+    const uint64_t shared_key = anim::clip_text_hash(key_bytes);
+    SharedClips shared = find_shared(shared_key);
+    if (shared && shared->size() != clips.size()) shared = nullptr;
+    std::shared_ptr<std::vector<BodyDef::ClipDef>> built;
+    if (!shared) {
+        built = std::make_shared<std::vector<BodyDef::ClipDef>>();
+        built->reserve(clips.size());
+    }
+    anim::ClipPack pack;
+    const bool have_pack = !shared && clip_pack && pack.open(clip_pack, clip_pack_size);
+    for (size_t ci = 0; ci < clips.size(); ++ci) {
+        const ClipSpec& cs = clips[ci];
         if (!good_clip_name(cs.name)) {
             r.error = "clip name '" + cs.name + "' is not 1 to 64 of a-z, 0-9, '_', '-' and '.'";
             return r;
@@ -100,28 +141,38 @@ DefineResult define(const std::string& name, const std::string& rig_text, const 
             r.error = "clip '" + cs.name + "' is given twice";
             return r;
         }
-        anim::ClipLoad cl = anim::parse_clip(cs.text, cs.name + ".anim.toml");
-        if (!cl.ok) {
-            r.error = "clip '" + cs.name + "' is refused: " + first_error(cl.errors);
-            return r;
+        if (built) {
+            BodyDef::ClipDef cd;
+            cd.name = cs.name;
+            if (!have_pack || !pack.get(cs.name, text_hash[ci], &cd.clip)) {
+                anim::ClipLoad cl = anim::parse_clip(cs.text, cs.name + ".anim.toml");
+                if (!cl.ok) {
+                    r.error = "clip '" + cs.name + "' is refused: " + first_error(cl.errors);
+                    return r;
+                }
+                cd.clip = std::move(cl.clip);
+            }
+            cd.duration_ms = anim::resolve_duration(cd.clip, 0.0f);
+            if (!(cd.duration_ms > 0)) {
+                r.error = "clip '" + cs.name + "' has no duration of its own (duration = \"ability\" is for abilities)";
+                return r;
+            }
+            built->push_back(std::move(cd));
         }
-        BodyDef::ClipDef cd;
-        cd.name = cs.name;
-        cd.duration_ms = anim::resolve_duration(cl.clip, 0.0f);
-        if (!(cd.duration_ms > 0)) {
-            r.error = "clip '" + cs.name + "' has no duration of its own (duration = \"ability\" is for abilities)";
-            return r;
-        }
-        for (const anim::Track& tr : cl.clip.tracks) {
+        const BodyDef::ClipDef& have = built ? built->back() : (*shared)[ci];
+        for (const anim::Track& tr : have.clip.tracks) {
             const int pi = static_cast<int>(tr.part);
             if (!(used & (1u << pi))) {
                 r.error = "clip '" + cs.name + "' writes the pose value '" + anim::part_name(tr.part) + "' that no node of the rig reads";
                 return r;
             }
         }
-        cd.clip = std::move(cl.clip);
-        def->clips.push_back(std::move(cd));
     }
+    if (built) {
+        shared = std::move(built);
+        keep_shared(shared_key, shared);
+    }
+    def->clips.list = std::move(shared);
     r.def = std::move(def);
     return r;
 }
@@ -160,10 +211,13 @@ bool Instance::play(int clip, float start_ms, bool loop, float fade_ms) {
     return true;
 }
 
+void Instance::set_rate(float rate) { rate_ = std::clamp(rate, 0.0f, kMaxRate); }
+
 void Instance::advance(float dt_ms, std::vector<MarkerHit>* markers) {
     if (cur_ < 0 || !(dt_ms > 0)) return;
     const BodyDef::ClipDef& cd = def->clips[cur_];
-    const float from = cur_t_, to = cur_t_ + dt_ms;
+    const float step = dt_ms * rate_;
+    const float from = cur_t_, to = cur_t_ + step;
     const double dur = cd.duration_ms;
     if (markers && !cd.clip.markers.empty()) {
         std::vector<int> order(cd.clip.markers.size());
@@ -189,7 +243,7 @@ void Instance::advance(float dt_ms, std::vector<MarkerHit>* markers) {
     }
     if (fade_left_ > 0) {
         fade_left_ -= dt_ms;
-        prev_t_ += dt_ms;
+        prev_t_ += step;
         if (fade_left_ <= 0) {
             fade_left_ = 0;
             prev_ = -1;

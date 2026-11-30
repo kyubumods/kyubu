@@ -1,0 +1,11 @@
+id = "worldgen_lists_proto"
+name = "worldgen objects, lights and spawns probe (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe worldgen-lists-add-*): a chest, a torch and a skeleton in each generated zone; finds the skeletons."
+
+[scripts]
+client = "scripts/main.lua"
+server = "scripts/main.lua"

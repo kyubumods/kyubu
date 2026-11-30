@@ -1,4 +1,4 @@
-// Unit tests of `anim capture`'s words, sheet layout, labels, PNG and pose.json (openspec add-ability-animation, task 7.3;
+// Unit tests of `anim capture`'s words, sheet layout, labels, PNG and pose.json (
 // mods-dev/anim_capture). No game and no Direct3D.
 #include "doctest.h"
 

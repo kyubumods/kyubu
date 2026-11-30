@@ -102,7 +102,7 @@ def game_members(header):
         if 0 <= section < end:
             end = section
         found += re.findall(r'\(\s*KYUBU_CALL\s*\*\s*(\w+)\s*\)', header[start:end])
-        start = header.find(GAME_MARKER, end)   # a later section marked the same way (abilities, add-ability-api 6.1)
+        start = header.find(GAME_MARKER, end)   # a later section marked the same way (abilities)
     return found
 
 

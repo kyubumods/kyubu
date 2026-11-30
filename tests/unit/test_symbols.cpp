@@ -53,7 +53,6 @@ status = "verified"
     CHECK(a == (uintptr_t)&sym_target);
 
     std::string why;
-    // covers: hook-framework/Wrong RVA
     CHECK(t.resolve("Test::bad", &a, &why) == KY_E_UNAVAILABLE);
     CHECK(why.find("signature mismatch") != std::string::npos);
 
@@ -99,7 +98,6 @@ signature = "C3"
 }
 
 TEST_CASE("hook-framework: mod adds a symbol") {
-    // covers: hook-framework/Mod adds a symbol
     auto& t = SymbolTable::get();
     uintptr_t base = (uintptr_t)GetModuleHandleW(nullptr);
     t.set_image(base, base);   // do not depend on another test case having set the image

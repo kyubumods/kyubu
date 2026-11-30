@@ -1,0 +1,74 @@
+# S2 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 6.2 of add-dragon-boss): on Server.exe, `dragon spawn` from a joined
+# client asks the server side for a sleeping dragon over draconix:spawn; the server spawns it (creature_spawn, behaviour still),
+# replies on draconix:spawned, and the client puts the 26-piece body and the sleep clip on it by the reply's id. Then `dragon walk`
+# (draconix:walk) has the server side walk it over the ground and tell the client the walk clip on draconix:state.
+# The single-player twins: dragon-sleep-spawn, dragon-walk-ground, dragon-gait-walk.
+id = "server-dragon-spawn-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a fast-joined client, both with emtweaks and draconix",
+    "the client: `dragon spawn red 20`, then (once the body is on) `dragon walk 0 20` and `dragon stop`",
+]
+observations = [
+    "native run 2, 2026-11-25 (evidence/dragon-mp-2026-11-25/server-dragon-spawn-0720-run2), FAILED as expected before boss 6.1: the client asked over draconix:spawn and the server side got it, but creature_spawn returned -5 (spawn not mapped for Server.exe), so no reply and no body. The request carried z 0.0 (the client player 0.5 s after its join, not yet on the ground?): check it once spawn works. Run 1 typed `dragon spawn` (unknown command): the command is `draconix:dragon`",
+    "native run 3, 2026-11-26 (evidence/dragon-mp-2026-11-25/server-dragon-spawn-0720-run3), after 6.1: creature_spawn worked on Server.exe (-> 0, id -1, in the map), the client put the red body on it; the walk failed: the server side had no World (world_ptr read the game controller, which Server.exe lacks), so no box, no hp raise, no step, no state. The request still had z 0.0: the client was on PLEASE WAIT 1 s after its join",
+    "runs 4 to 6 (2026-11-26/27) are not about the record: Shift held at startup (safe mode), then the PC stopped presenting frames (a control, watch-join-quit-0720, failed the same way)",
+    "native run 7, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-spawn-0720-run7), passed, after two mod fixes (the server side keeps the World of sim.world_step; the client logs `player in the world`, which the record now waits for): spawn at z 84.1 -> 0, box 10 x 10 x 9, hp 275.4 -> 4131 (x15), lift -4.91 to ground 89.33; it woke (1 player within 24), walked, and the client played sleep, walk, idle from draconix:state. The shots face south and the dragon is 30 blocks north: no body in frame",
+    "native run 8, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-spawn-0720-run8), passed after 6.2 (state, circles and the spawn's announcement go to every client): spawn at z 73.2 -> 0, hp 4131, the client put the body on and played sleep, walk_left, walk, idle. The record now moves the player 60 blocks north (`dragon tp 0 60`) before the shots, so the south-facing camera has the dragon 30 blocks ahead, and walks it to `0 -20` (between the player and the spot it slept on): it shows far off in the fog in 02-walking; the sleeping body lies too low to see in 01",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before it asked for the dragon"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-spawn-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon spawn red 20",
+    "until draconix: spawn red level 20",
+    "until client body on dragon",
+    "console draconix:dragon tp 0 60",
+    "until client draconix: player moved by",
+    "shot 01-sleeping",
+    "console draconix:dragon walk 0 -20",
+    "until client plays walk",
+    "shot 02-walking",
+    "console draconix:dragon stop",
+    "until client plays idle",
+    "shot 03-stopped",
+]
+# The server: the spawn and the creature in its map; it walks (a state line per clip). The client: the reply, the body on the id,
+# the walk clip the server told it.
+log_expect = { latest = [
+    "draconix: server side ready",
+    "draconix: spawn red level 20 (wake",
+    "in the map, lift",
+    "draconix: state ",
+], client = [
+    "draconix: client side ready",
+    "asked the server side for a sleeping dragon",
+    "spawned, waiting for it in this World",
+    "draconix: red body on dragon",
+    "plays walk",
+] }
+log_reject = { latest = ["ERROR", "did not spawn the dragon", ") -> -"], client = ["ERROR", "did not spawn the dragon", "cannot reach the server side"] }
+script = """
+log server-dragon-spawn-0720: S2 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-spawn-0720: joined
+"""

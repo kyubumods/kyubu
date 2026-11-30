@@ -41,7 +41,7 @@ observed = "hooked by the mod, so not traced; moved to 0x4160C5 in 8.3 (the old 
 host = "Server.exe"
 setup = "menu"
 client = "join"
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 seconds = 300
 input = [
     "until 8.3: joined",
@@ -53,7 +53,7 @@ input = [
     "shot 03-later",
 ]
 script = """
-log level_rework on both sides: the server takes the modded client (task 8.3 of add-level-rework)
+log ascent on both sides: the server takes the modded client (task 8.3 of add-level-rework)
 trace args 4
 trace add @0x428230
 trace add @0x4257BC

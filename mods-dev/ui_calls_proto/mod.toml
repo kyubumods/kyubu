@@ -1,0 +1,10 @@
+id = "ui_calls_proto"
+name = "interface calls probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe ui-calls-0720): calls the 1.6 interface members at the title screen: game nodes, copies, places, clicks, an own widget with text, and title menu rows."
+
+[scripts]
+client = "scripts/client.lua"

@@ -1,0 +1,71 @@
+# Task 6.1 of add-dragon-boss (M7): the Server.exe twins of applyHit's effect sites (Cube.exe's in probe hit-skip-sites). The dev mod
+# mods-dev/world_step_proto (server side only, so the join gate holds) hits a monster in front of the joined player three times with
+# kyubu.game.hit during a World step: a stun of 300, 400 and 500 ms and a knock up of 4. The hit goes through hitCreature into applyHit,
+# so it passes the push, the velocity reset and its end, and the stun write. No vanilla hit sets Hit+0x1C, so the slow site stays unpassed.
+id = "server-hit-sites-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = [
+    "native replay: Server.exe with world_step_proto and a fast-joined client",
+    "traced the five effect sites of the server's applyHit while world_step_proto hit a monster three times (stun and knock up)",
+]
+observations = [
+    "native run 1, 2026-11-26 (evidence/dragon-server-twins-2026-11-25/server-hit-sites-0720), passed: world_step_proto's three hits (stun 300, 400, 500 ms, knock up 4) landed with the exact stun",
+    "the push, the velocity reset, its end and the stun write were each passed 3 times, once per hit; the slow site 0 times (no hit sets Hit+0x1C); no ERROR on either game",
+]
+
+[[confirms]]
+entry = "cube::World::hitPushSite"
+observed = "passed at least once per hit with a knock up"
+
+[[confirms]]
+entry = "cube::World::hitVelocityResetSite"
+observed = "passed at least once per hit with a stun"
+
+[[confirms]]
+entry = "cube::World::hitVelocityResetEndSite"
+observed = "passed after each reset"
+
+[[confirms]]
+entry = "cube::World::hitStunSite"
+observed = "passed at least once per hit with a stun"
+
+[[confirms]]
+entry = "cube::World::hitSlowSite"
+observed = "not passed: no hit sets Hit+0x1C, so the jle before it skips it"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-dev/world_step_proto"]
+input = [
+    "until server-hit-sites-0720: done",
+    "shot 01-client",
+]
+log_expect = { latest = [
+    "world_step_proto: server: done: 3 of 3 hits with the exact stun",
+] }
+log_reject = { latest = ["ERROR"], client = ["ERROR"] }
+script = """
+log server-hit-sites-0720: applyHit's effect sites on Server.exe (add-dragon-boss 6.1)
+trace add @0x4CEE47
+trace add @0x4CEE5C
+trace add @0x4CEE71
+trace add @0x4CEE78
+trace add @0x4CEEE1
+trace start
+wait 280 until calls @0x4CEEE1 >= 3
+trace stop
+trace report
+expect cube::World::hitPushSite calls @0x4CEE47 >= 3
+expect cube::World::hitVelocityResetSite calls @0x4CEE5C >= 3
+expect cube::World::hitVelocityResetEndSite calls @0x4CEE71 >= 3
+expect cube::World::hitStunSite calls @0x4CEEE1 >= 3
+expect cube::World::hitSlowSite calls @0x4CEE78 == 0
+expect - hooks == 0
+log server-hit-sites-0720: done
+"""

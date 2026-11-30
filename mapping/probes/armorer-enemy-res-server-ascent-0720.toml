@@ -1,0 +1,51 @@
+# add-world-options: a server world's "Enemy res altered" reaches a joined player, whose own worlds have it off. With Ascent.
+# Run once with KEEP=1 --keep: the server's world is new, its options file is written with the default, and the client logs it off (the run fails).
+# Then set enemy_res_altered = true in tmp/replay-armorer-enemy-res-server-ascent-0720/game/Save/world_server_26879.kyubu-options/armorer.toml and run it again
+# with KEEP=1: a server host edits the world's file and restarts.
+# Ascent only accepts its own characters: prefix both runs with KMAP_FAST_JOIN_SAVE=<KMAP_HOME>/tmp/replay-seed-level-rework/Save/characters.db.
+id = "armorer-enemy-res-server-ascent-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = [
+    "native replay: Server.exe and a joining Cube.exe, both with the mods; the server world's file edited to turn the option on",
+]
+observations = [
+    "run 2026-11-26: with Ascent the same: run 1 off, run 2 passed",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "the modded client was accepted"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+mods = ["mods-gameplay/ascent", "mods-gameplay/armorer"]
+seconds = 300
+input = [
+    "until client world options, from the server",
+    "console config armorer enemy_res_altered false",
+    "until client the server decides",
+]
+script = """
+log armorer enemy res on a server: script up
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+wait 30
+trace stop
+"""
+log_expect = { latest = [
+    "world options of server_26879: enemy_res_altered = true",
+    "armorer: enemy res altered",
+    "world options: told connection",
+], client = [
+    "world options, from the server: enemy_res_altered = true",
+    "armorer: enemy res altered",
+    "in a joined game the server decides it",
+] }
+log_reject = { client = ["ERROR", "did not answer", "no join gate is in force"] }

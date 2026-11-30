@@ -22,7 +22,6 @@ Registries& fresh() {
 }  // namespace
 
 TEST_CASE("content-registries: vanilla lookup") {
-    // covers: content-registries/Vanilla lookup
     Registries& R = fresh();
     uint32_t n = 0;
     CHECK(R.lookup("kyubu:models", "cubeworld:airship", &n) == KY_OK);
@@ -36,8 +35,6 @@ TEST_CASE("content-registries: vanilla lookup") {
 }
 
 TEST_CASE("content-registries: namespaces, phases, freeze and numbering") {
-    // covers: content-registries/Foreign namespace
-    // covers: content-registries/Re-launch stability
     Registries& R = fresh();
     CHECK(R.add("a", "kyubu:models", "b:thing", "x", 1, nullptr) == KY_E_NAMESPACE);
     CHECK(R.add("demo", "kyubu:models", "demo:crate", "demo-crate.cub", 14, nullptr) == KY_OK);
@@ -77,7 +74,6 @@ TEST_CASE("content-registries: remap, latest wins") {
 }
 
 TEST_CASE("content-registries: custom registries") {
-    // covers: content-registries/Registry owned by a library mod
     Registries& R = fresh();
     CHECK(R.create("lib", "lib:spells", 1, true) == KY_OK);
     CHECK(R.create("b", "lib:other", 1, true) == KY_E_NAMESPACE);
@@ -94,7 +90,6 @@ TEST_CASE("content-registries: custom registries") {
 }
 
 TEST_CASE("content-registries: per-save id maps") {
-    // covers: content-registries/Mod removed
     Registries& R = fresh();
     R.add("demo", "kyubu:models", "demo:crate", "demo-crate.cub", 14, nullptr);
     R.add("b", "kyubu:models", "b:alpha", "b-alpha.cub", 11, nullptr);
@@ -124,7 +119,6 @@ TEST_CASE("content-registries: per-save id maps") {
 }
 
 TEST_CASE("ability-registry: vanilla names") {
-    // covers: ability-registry/Vanilla names
     Registries& R = fresh();
     uint32_t n = 0;
     CHECK(R.lookup("kyubu:abilities", "cubeworld:smash", &n) == KY_OK);   // before the freeze too: fixed numbers
@@ -150,8 +144,6 @@ TEST_CASE("ability-registry: vanilla names") {
 }
 
 TEST_CASE("ability-registry: mod numbers follow the load order, and are released") {
-    // covers: ability-registry/Mod numbers follow the load order
-    // covers: ability-registry/Released when a mod is removed
     Registries& R = fresh();
     // "b" is defined first on purpose: the load order decides, not the call order.
     CHECK(R.add_defined("b", "kyubu:abilities", "b:second", "y", 1) == KY_OK);
@@ -194,7 +186,6 @@ TEST_CASE("ability-registry: mod numbers follow the load order, and are released
 }
 
 TEST_CASE("ability-registry: no add, no remap") {
-    // covers: ability-registry/No remap
     Registries& R = fresh();
     CHECK(R.add("demo", "kyubu:abilities", "demo:plain", "x", 1, nullptr) == KY_E_INVALID_ARG);
     CHECK(R.remap("demo", "kyubu:abilities", "cubeworld:smash", "x", 1) == KY_E_INVALID_ARG);
@@ -213,7 +204,6 @@ TEST_CASE("ability-registry: no add, no remap") {
 }
 
 TEST_CASE("ability-registry: over the cap") {
-    // covers: ability-registry/Over the cap
     Registries& R = fresh();
     for (int i = 0; i < 144; ++i) {
         char id[32];

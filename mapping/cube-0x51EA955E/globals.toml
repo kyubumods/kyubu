@@ -59,3 +59,43 @@ status = "verified"
 evidence = ["xref:render_init", "correlated:cube-0x51D2CE9C:plasma::d3d9_engine"]
 source = "kyubu"
 notes = "the one plasma::D3D9Engine, made by render_init and also kept at cube::GameController.engine"
+
+[[global]]
+name = "cube::title_label_start_game"
+address = 0x71A1DC
+type = "wchar_t[11]"
+subsystem = "ui"
+status = "verified"
+evidence = ["xref:cube::StartMenuWidget::draw", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the wide string literal of the title menu's Start Game row, in .rdata; only cube::StartMenuWidget::draw reads it, so a first character of 0 draws nothing"
+
+[[global]]
+name = "cube::title_label_options"
+address = 0x71A1F4
+type = "wchar_t[8]"
+subsystem = "ui"
+status = "verified"
+evidence = ["xref:cube::StartMenuWidget::draw", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the wide string literal of the title menu's Options row, in .rdata; only cube::StartMenuWidget::draw reads it, so a first character of 0 draws nothing"
+
+[[global]]
+name = "cube::title_label_exit"
+address = 0x71A204
+type = "wchar_t[5]"
+subsystem = "ui"
+status = "verified"
+evidence = ["xref:cube::StartMenuWidget::draw", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the wide string literal of the title menu's Exit row, in .rdata; only cube::StartMenuWidget::draw reads it, so a first character of 0 draws nothing"
+
+[[global]]
+name = "plasma::SmoothMeshShape::vftable"
+address = 0x71E92C
+type = "void*[20]"
+subsystem = "ui"
+status = "verified"
+evidence = ["rtti:plasma::SmoothMeshShape", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the vtable of the interface's panel meshes: a shape that holds it has the bounds of plasma::SmoothMeshShape"

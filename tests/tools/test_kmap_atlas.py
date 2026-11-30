@@ -1,4 +1,4 @@
-"""The atlas lint in kmap check: page set, sections, Depth line and references (add-mapping-workspace task 6.1)."""
+"""The atlas lint in kmap check: page set, sections, Depth line and references."""
 import os
 import re
 import shutil
@@ -67,7 +67,6 @@ def test_unwritten_atlas_passes(kmap_repo):
 
 
 def test_unmapped_reference(kmap_repo):
-    # covers: game-atlas/Unmapped reference
     atlas = with_atlas(kmap_repo)
     page = atlas / 'combat.md'
     edit(page, '## Entry points\n\nNot written yet.',
@@ -82,7 +81,6 @@ def test_unmapped_reference(kmap_repo):
 
 
 def test_missing_section(kmap_repo):
-    # covers: game-atlas/Missing section
     atlas = with_atlas(kmap_repo)
     edit(atlas / 'ui.md', '## Open questions\n\nNot written yet.\n\n', '')
     code, problems = fails(kmap_repo)
@@ -149,14 +147,14 @@ def test_committed_atlas_in_repository():
 
 
 @pytest.mark.parametrize('stem', [
-    'core', 'world', 'saves',        # task 6.2
-    'creatures', 'combat', 'ai',     # task 6.3
-    'ui',                            # task 6.4
-    'items', 'travel',               # task 6.5
-    'rendering', 'audio', 'input', 'network',  # task 6.6
+    'core', 'world', 'saves',
+    'creatures', 'combat', 'ai',  
+    'ui',
+    'items', 'travel',
+    'rendering', 'audio', 'input', 'network',
 ])
 def test_reconnaissance_pages(stem):
-    """Tasks 6.2 to 6.6: the page is at reconnaissance depth, every section is written, and the subsystem has
+    """The page is at reconnaissance depth, every section is written, and the subsystem has
     candidate or better entries (key classes and entry points) that the page names."""
     from kmap import atlas, config, db
     ctx = config.Context(ROOT)
@@ -179,8 +177,7 @@ def test_reconnaissance_pages(stem):
 
 
 def test_ui_reconnaissance_names_the_framework():
-    # covers: game-atlas/UI reconnaissance names the framework
-    """Task 6.4: the ui page names the plasma:: widget base class, how a cube::*Widget is created and attached, and
+    """The ui page names the plasma:: widget base class, how a cube::*Widget is created and attached, and
     how the .plx files are loaded, each as a reference to a mapping entry."""
     from kmap import atlas, config, db
     ctx = config.Context(ROOT)
@@ -227,8 +224,7 @@ def summary_counts(text):
 
 
 def test_recon_complete():
-    # covers: game-atlas/Recon complete
-    """Task 6.7, the reconnaissance milestone: every one of the 13 pages is at reconnaissance depth or deeper, and
+    """The reconnaissance milestone: every one of the 13 pages is at reconnaissance depth or deeper, and
     the committed survey-summary.md (current with mapping/) shows a candidate or better entry in each subsystem."""
     from kmap import atlas, config, db, report
     ctx = config.Context(ROOT)
@@ -248,8 +244,7 @@ OLD_CANDIDATES = ['World::openSave', 'Map::openSave', 'Server::simLoop', 'Server
 
 
 def test_old_candidates_resolved():
-    # covers: game-atlas/Old candidates resolved
-    """Task 7.5: the foundation deep dive is declared done (core and world at deep-dive depth), and none of the four
+    """The foundation deep dive is declared done (core and world at deep-dive depth), and none of the four
     1.0.1 candidates is still a candidate. Each still resolves (the names shipped, see exported-names.lock) to a
     verified entry whose notes record the resolution and whose evidence meets the promotion rule."""
     from kmap import atlas, config, db, rules
@@ -277,10 +272,9 @@ RESOLVER_SITES = {0x45A0E0: 'cube::GameController::GameController', 0x4890A0: 'M
 
 
 def test_resolvers_classified():
-    # covers: game-atlas/Resolvers classified
-    """Task 8.4: each of the three sites 1.0.1 listed as model resolvers has a recorded role or rejection (in its
+    """Each of the three sites 1.0.1 listed as model resolvers has a recorded role or rejection (in its
     entry's notes and on the creatures page), the old names still resolve, and add-mod-loader task 7.7 is checked
-    with a reference to the atlas. The scenario's WHEN (creatures at deep-dive depth) is declared by task 8.5."""
+    with a reference to the atlas. The scenario's WHEN (creatures at deep-dive depth) is declared by."""
     from kmap import config, db
     ctx = config.Context(ROOT)
     loaded = db.load(ctx)
@@ -306,7 +300,6 @@ DESIGN_NOTE = 'Design note: hook points for a new ability id'
 
 
 def test_hook_points_for_a_new_ability():
-    # covers: game-atlas/Hook points for a new ability
     """The combat page has the design note, a table of hook points. Every name in a row's first
     column resolves to a verified entry, and the row says which side (client, server or both) the hook runs on."""
     from kmap import atlas, config, db
@@ -335,15 +328,14 @@ def test_hook_points_for_a_new_ability():
 PRIMITIVES = ('Entity state', 'Entity list', 'Spawn', 'Animation and mode', 'Damage', 'Items', 'Camera', 'Drawing',
               'UI widgets', 'World travel', 'Abilities')
 FIRST_SLICES = ('Entity state', 'Entity list', 'Spawn', 'Animation and mode', 'Damage')   # creatures, combat
-FOUNDATION = 'Foundation'   # add-game-api's base layer, before the primitives
+FOUNDATION = 'Foundation'   # the base layer, before the primitives
 
 
 def test_ready_for_the_api_spec():
-    # covers: game-atlas/Ready for the API spec
-    """Task 10.1: primitives.md has a section per planned primitive, each with a table of the entries it builds on
+    """Primitives.md has a section per planned primitive, each with a table of the entries it builds on
     and their statuses. Every entry names a mapping entry (qualified or not) whose status matches the one stated.
     The first two slices' primitives cite only verified entries; each other primitive cites at least one candidate
-    or better entry, or lists its gaps. add-game-api 2.3: a Foundation section comes first and, like the first
+    or better entry, or lists its gaps. A Foundation section comes first and, like the first
     slices, cites only verified entries."""
     from kmap import atlas, config, db
     ctx = config.Context(ROOT)

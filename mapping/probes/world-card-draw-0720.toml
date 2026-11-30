@@ -1,0 +1,64 @@
+# Ascent world-list redesign, concept B (2026-11-25): can a mod draw a tier pennant, a frame, a glow and particles in each
+# saved world's card? The dev mod mods-dev/world_card_proto 0.1.0 hooks the entry of cube::WorldPreviewWidget::draw (0x605AE0,
+# by RVA: it has no mapping entry yet) and draws with D3D9 quads in the card's frame (the engine's current transform), then the
+# tier name with the game's drawText. Needs a kept sandbox whose Save/ has a character and the user's worlds.db (six worlds):
+# tmp/replay-seed-worldcards, made by copying replay-seed-testworld and replacing Save/worlds.db. Run it with
+#   FROM=seed-worldcards bash kyubu-mapping/tmp/fast_replay.sh world-card-draw-0720 <out folder>
+id = "world-card-draw-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.2"
+date = "2026-11-25"
+steps = [
+    "Built mods-dev/world_card_proto 0.1.0 (ninja world_card_proto); replayed natively in a kept sandbox with six saved worlds, setup menu: Start Game, the character's Select, then the world list",
+    "Read the log lines the mod writes for each distinct card (name, seed, size, the engine transform, the origin two ways) and the screenshots of the list at rest and after scrolling it",
+]
+observations = [
+    "the hook on the entry of cube::WorldPreviewWidget::draw (0x605AE0, by RVA, so it survives the exe's relocation) ran once per card per frame: about 6 world cards and 1 'New world' card per frame (draws 6146, cards 5268, new-world cards 878 in one reading), with this = the widget and the WorldInfo at this+0x160 (null for the 'New world' card); the six saved worlds were seen as six distinct WorldInfo (name at +0x8 as an MSVC std::string, seed int32 at +0x20)",
+    "the card's frame is the engine's current transform (D3D9Engine+0x224, row-vector, 1:1 pixels at 1024 x 768): m0 = m5 = 1, origin (212, y), and plasma::Widget::getCursor gives the same origin (engine cursor minus the widget-frame cursor) to the pixel; getSizeWidth/Height gave 600 x 220 for every card; the cards are 230 px apart; while the list slid in from y 46 to y 10 the drawn frames followed it with no lag",
+    "quads drawn at the entry with DrawPrimitiveUP (XYZRHW|DIFFUSE, alpha blended, the device from the global d3d9_device, states saved and restored) lie over the game's panel and under the game's thumbnail, name, explored area and seed: the coloured 3 px frame, left stripe, glow, particles, pennant and pixel icon all showed, the text stayed on top and unharmed; the glow's left edge is a hard line because it fades only downwards",
+    "the game's own text from there needs the bracket FontEngine::renderText makes: engine vtable +0x40 (begin text drawing) and +0x44 (end), argument 0; without it getFont and drawText ran and nothing was drawn (runs 1 to 8); with it the tier name drew centred on the pennant with the game's font, outlined for Hard and Treacherous",
+    "the 1024 x 768 window puts the 'Multiplayer Worlds...' button over the right end of the first card (it is placed from the window's right edge), and a pennant 66 px from the card's right edge reaches under it; the pennant is cosmetic and the button's clicks are unaffected, but a final layout should keep clear of the button at 1024 wide",
+    "not exercised: the list did not scroll to a wheel in the headless replay (wheel down 15 at the list), so a real scroll was not seen, only the slide-in; the 'Multiplayer Worlds' list (online_ worlds) was not opened; no thumbnails or state of the game's own drawing were altered (the 3D preview model drew as before)",
+]
+
+[[confirms]]
+entry = "plasma::Widget::getCursor"
+observed = "engine cursor minus its result gave the card's origin, equal to the engine transform's translation to 0.1 px, for all six cards"
+
+[[confirms]]
+entry = "plasma::FontEngine::getFont"
+observed = "returned a font for the wide string resource1.dat (pointer form, 13 characters) from inside the widget's draw"
+
+[[confirms]]
+entry = "plasma::ScalableFont::drawText"
+observed = "drew the tier name on the pennant (size 11, outline 3 then fill, flag 1) when called between the engine's text-drawing begin and end calls; nothing showed without them"
+
+[[confirms]]
+entry = "d3d9_device"
+observed = "the global held the live device: DrawPrimitiveUP with the saved and restored states drew quads in each card, and the game's own drawing after them was unaffected"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/world_card_proto"]
+input = [
+    "until world_card_proto: start menu drawn",
+    "wait 3",
+    "click 511 457",
+    "wait 8", "shot 00a-after-start",
+    "move 512 270", "wait 3", "shot 00b-character-hover", "click 691 325",
+    "wait 8", "shot 00c-after-select",
+    "console world_card_proto:state",
+    "wait 2",
+    "shot 01-world-list",
+    "console world_card_proto:state",
+    "move 512 400", "wait 1", "wheel down 15", "wait 3",
+    "shot 02-scrolled",
+    "console world_card_proto:state",
+]
+script = """
+log world-card-draw: script up
+wait 75
+expect - hooks == 0
+"""

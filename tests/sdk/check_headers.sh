@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Compiles the SDK headers with every toolchain available here (task 4.4), and the generated cubeworld headers
-# (kmap export, add-mapping-workspace task 4.3). A missing toolchain is skipped; finding none at all fails.
+# Compiles the SDK headers with every toolchain available here, and the generated cubeworld headers
+# (kmap export). A missing toolchain is skipped; finding none at all fails.
 # MSVC runs when cl is on PATH (an x86 developer environment: vcvarsall.bat x86); on Linux, clang in MSVC mode
 # checks the _MSC_VER code paths.
 set -u

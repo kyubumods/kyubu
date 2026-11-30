@@ -1,0 +1,48 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-15 for task 2.8 of add-structure-generation: the same with worldgen_skip_proto: a skipped kind-3 call leaves the zone without dungeon blocks or lists
+id = "worldgen-cells-skip-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter; worldgen_cells_proto hooks cube::World::dungeonCellSite and zoneGeneratedSite (server side)",
+    "the console runs teleport:tp dungeons 1, then teleport:tp dungeon 1 (the nearest level 1 dungeon)",
+    "the mod lists each region's dungeon cells from cube::Region.cells when the region is first met, and checks the generated zones' copies; worldgen_skip_proto hooks generateDungeon and returns for large 0 (the kind-3 call)",
+]
+observations = [
+    "run 2 (evidence/worldgen-cells-2026-11-15/skip-run2), passed, no ERROR: worldgen_skip_proto returned from generateDungeon for zone 32803 32796 (large 0), the same castle as worldgen-cells-0720",
+    "the skipped zone: 604,900 stored blocks (1,235,431 built), 2 objects (103), 2 spawns (48), 0 with the dungeon flag 0x1000 (42); no other zone had flagged spawns",
+    "the zone's copied cell is unchanged (tile_kind 3, the castle's seed and level), so the world map still shows the game's dungeon there",
+    "run 1 (skip-run1) gave the same counts but kyubu_probe's trace of generateDungeon failed (its entry already held the Lua hook's jump); the record no longer traces it",
+]
+
+[[confirms]]
+entry = "cube::World::dungeonCellSite"
+observed = "seen before the skipped call with the castle's cell; skipping generateDungeon there (large 0) left the zone without dungeon blocks, objects or flagged spawns"
+
+[[confirms]]
+entry = "region_generate"
+observed = "traced again; the same 16 cells as worldgen-cells-0720"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_cells_proto", "mods-dev/worldgen_skip_proto", "mods-dev/teleport"]
+input = ["until worldgen_cells: server: hooks", "until worldgen-cells: world entered", "console teleport:tp dungeons 1", "console teleport:tp dungeon 1", "until worldgen_cells: server: dungeon zone done", "shot 01-dungeon"]
+log_expect = { latest = ["worldgen_cells: server: hooks", "dungeon cells, ", "worldgen_cells: server: dungeon cell at zone", ": match", "worldgen_cells: server: dungeon zone done", "worldgen_skip: server: skipped zone"] }
+log_reject = { latest = ["ERROR", "worldgen_cells: server: error", "MISMATCH", "BAD cell", "MORE THAN 16"] }
+script = """
+log worldgen-cells: script up
+trace add region_generate
+trace add cube::World::dungeonCellSite
+trace start
+wait world
+log worldgen-cells: world entered
+wait 240 until calls cube::World::dungeonCellSite >= 30
+trace stop
+trace report
+expect region_generate calls region_generate >= 1
+expect cube::World::dungeonCellSite calls cube::World::dungeonCellSite >= 30
+log worldgen-cells: done
+"""

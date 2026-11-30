@@ -18,7 +18,7 @@ observations = [
     "at the menu +8 holds the uint64 1, the player's key in World.creatures; +0x10 on matches cuwo's EntityData",
     "menu values at +0x10: pos near the world centre, hp 100, level 1, class 1, appearance scales, name Wollay",
     "in the world, data.hp (Creature+0x16C) reads 265, what the HUD shows (265/265) for a level 1 warrior",
-    "the finder ranked +0x18 first (data.pos.y), then data.body_pitch (+0x2C) and data.velocity (+0x34, y 10.4)",
+    "the finder ranked +0x18 first (data.pos.y), then data.body_roll (+0x2C) and data.velocity (+0x34, y 10.4)",
     "data.pos.y changed 30 times in 5.2 s of walking; render ran 21 times in those 5 s: a new position each frame",
     "data.pos.x stayed at the world centre: gamepilot's character spawns facing +y (body_yaw 0) and walks along y",
     "inspect player shows id and every data.* row with its [V] or [C] marker; the tracer left 0 hooks",

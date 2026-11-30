@@ -68,11 +68,11 @@ void boot_main() {
     l.test_mode = l.has_arg(L"--kyubu-test") || !l.arg_value(L"--kyubu-test").empty();
     l.test_suite = narrow(l.arg_value(L"--kyubu-test"));
 
-    // --kyubu-headless (add-native-replay): dev mode only.
+    // --kyubu-headless: dev mode only.
     const auto hl = headless::resolve_flag(l.has_arg(L"--kyubu-headless"), l.dev_mode);
     headless::set_enabled(hl == headless::FlagResult::On && l.host.host == KY_HOST_CLIENT);
 
-    // A process started by game_restart waits for the old one to end before it takes the log (mod-management D3).
+    // A process started by game_restart waits for the old one to end before it takes the log.
     const RestartWait restart = restart_wait_for_parent();
 
     Log& log = Log::get();
@@ -114,7 +114,7 @@ void boot_main() {
             KWARN("Mod '%s' disabled after the previous crash", disable.c_str());
         }
     }
-    // The queue ModManager wrote last session (D2): applied before the mod scan, and skipped in safe mode, which
+    // The queue ModManager wrote last session: applied before the mod scan, and skipped in safe mode, which
     // keeps the file for the next normal start. A boot with no pending file only purges the old backups.
     const PendingResult pending = apply_pending();
     const std::string pending_error = pending_notice(pending);

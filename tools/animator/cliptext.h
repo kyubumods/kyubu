@@ -1,4 +1,4 @@
-// The Animator's edits of a clip's text (openspec add-ability-animation, tasks 6.4 and 6.5): the few changes a key can take, each
+// The Animator's edits of a clip's text: the few changes a key can take, each
 // made in the text itself so that comments, layout and every other key stay as the author wrote them. Pure: no windows.h, no ImGui.
 // posing.cpp (a drag on a handle) and timeline.cpp (keys moved, deleted, pasted) are built on these.
 //

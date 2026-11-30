@@ -76,7 +76,7 @@ function cubeworld.check() end
 ---@field hair_red integer uint8_t at 0x2 (candidate)
 ---@field hair_green integer uint8_t at 0x3 (candidate)
 ---@field hair_blue integer uint8_t at 0x4 (candidate)
----@field flags integer uint16_t at 0x6 (candidate)
+---@field flags integer uint16_t at 0x6 (verified)
 ---@field scale cube_FloatVector3 cube::FloatVector3 at 0x8 (verified)
 ---@field head_model integer int16_t at 0x14 (candidate)
 ---@field hair_model integer int16_t at 0x16 (candidate)
@@ -155,14 +155,14 @@ function cubeworld.check() end
 ---cube::CreatureData (0x1168 bytes, verified, from cuwo). Get one with cubeworld.cast("cube_CreatureData", address).
 ---@class cube_CreatureData
 ---@field pos cube_LongVector3 cube::LongVector3 at 0x0 (verified)
----@field body_roll number float at 0x18 (candidate)
----@field body_pitch number float at 0x1C (candidate)
+---@field body_pitch number float at 0x18 (verified)
+---@field body_roll number float at 0x1C (verified)
 ---@field body_yaw number float at 0x20 (verified)
 ---@field velocity cube_FloatVector3 cube::FloatVector3 at 0x24 (verified)
 ---@field accel cube_FloatVector3 cube::FloatVector3 at 0x30 (verified)
 ---@field extra_vel cube_FloatVector3 cube::FloatVector3 at 0x3C (verified)
 ---@field look_pitch number float at 0x48 (candidate)
----@field physics_flags integer uint32_t at 0x4C (candidate)
+---@field physics_flags integer uint32_t at 0x4C (verified)
 ---@field hostile_type integer uint8_t at 0x50 (verified)
 ---@field entity_type integer uint32_t at 0x54 (verified)
 ---@field current_mode integer uint8_t at 0x58 (verified)
@@ -199,12 +199,12 @@ function cubeworld.check() end
 ---@field not_used8 integer uint8_t at 0x17D (candidate)
 ---@field level integer int32_t at 0x180 (verified)
 ---@field current_xp integer int32_t at 0x184 (verified)
----@field parent_owner ffi.cdata* uint64_t at 0x188 (candidate)
+---@field parent_owner ffi.cdata* uint64_t at 0x188 (verified)
 ---@field unknown_or_not_used1 integer uint32_t at 0x190 (candidate)
 ---@field unknown_or_not_used2 integer uint32_t at 0x194 (candidate)
 ---@field power_base integer uint8_t at 0x198 (candidate)
 ---@field unknown_or_not_used4 integer int32_t at 0x19C (candidate)
----@field start_chunk cube_IntVector3 cube::IntVector3 at 0x1A0 (candidate)
+---@field start_chunk cube_IntVector3 cube::IntVector3 at 0x1A0 (verified)
 ---@field super_weird integer uint32_t at 0x1AC (candidate)
 ---@field spawn_pos cube_LongVector3 cube::LongVector3 at 0x1B0 (candidate)
 ---@field not_used19 integer uint8_t at 0x1C8 (candidate)
@@ -238,20 +238,27 @@ function cubeworld.check() end
 ---@class cube_Creature
 ---@field id ffi.cdata* uint64_t at 0x8 (verified)
 ---@field data cube_CreatureData cube::CreatureData at 0x10 (verified)
----@field hit_flash number float at 0x1184 (candidate)
----@field stealth number float at 0x1190 (candidate)
+---@field hit_flash number float at 0x1184 (verified)
+---@field stealth number float at 0x1190 (verified)
 ---@field stamina number float at 0x1194 (verified)
+---@field riding_stamina number float at 0x1198 (verified)
+---@field pet_id ffi.cdata* uint64_t at 0x11C8 (verified)
 ---@field inventory cube_Inventory cube::Inventory at 0x11DC (verified)
 ---@field ability_cooldowns std_map std::map at 0x139C (verified)
 ---@field threat std_map std::map at 0x13A4 (verified)
----@field hit_counts std_map std::map at 0x13AC (candidate)
+---@field hit_counts std_map std::map at 0x13AC (verified)
 ---@field spent_mp number float at 0x13B4 (candidate)
+---@field fall_start_height number float at 0x13BC (verified)
 ---@field behavior_time integer int32_t at 0x13C4 (verified)
 ---@field behavior ffi.cdata* cube::Behavior* at 0x13E4 (verified)
+---@field character_style ffi.cdata* void* at 0x1D28 (verified)
+---@field despawn_distance number float at 0x1D2C (verified)
+---@field dungeon_mission_target integer uint8_t at 0x1D38 (verified)
 
 ---cube::Field (0x20 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_Field", address).
 ---@class cube_Field
 ---@field base_z integer int32_t at 0x10 (verified)
+---@field ground_z integer int32_t at 0x14 (candidate)
 ---@field blocks cube_Block cube::Block* at 0x18 (verified)
 ---@field size integer int32_t at 0x1C (verified)
 
@@ -270,65 +277,83 @@ function cubeworld.check() end
 ---@field joined boolean bool at 0xB4 (verified)
 ---@field local_player cube_Creature cube::Creature* at 0xB8 (verified)
 ---@field regions cube_Region[] cube::Region*[1048576] at 0xBC (verified)
+---@field climate_records ffi.cdata*[] void*[1048576] at 0x4000BC (verified)
 ---@field lock win32_CriticalSection win32::CriticalSection at 0x8000C0 (verified)
+---@field time integer int32_t at 0x80015C (verified)
+---@field seed integer int32_t at 0x800164 (verified)
+---@field generation_seed integer int32_t at 0x800188 (candidate)
 
 ---cube::GameController (0x1001018 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_GameController", address).
 ---@class cube_GameController
 ---@field window_width integer int32_t at 0x11C (candidate)
 ---@field window_height integer int32_t at 0x120 (candidate)
----@field camera_position cube_LongVector3 cube::LongVector3 at 0x140 (candidate)
----@field quit_requested integer uint8_t at 0x1A0 (candidate)
+---@field camera_position cube_LongVector3 cube::LongVector3 at 0x140 (verified)
+---@field camera_focus cube_LongVector3 cube::LongVector3 at 0x158 (verified)
+---@field sound_volume integer int32_t at 0x184 (verified)
+---@field music_volume integer int32_t at 0x188 (verified)
+---@field quit_requested integer uint8_t at 0x1A0 (verified)
+---@field camera_rotation number[] float[3] at 0x1A4 (verified)
 ---@field render_origin ffi.cdata*[] int64_t[2] at 0x1D8 (candidate)
+---@field chunk_origin integer[] int32_t[2] at 0x2AC (candidate)
+---@field view_distance integer int32_t at 0x2DC (candidate)
+---@field chunks ffi.cdata* void* at 0x2E0 (candidate)
 ---@field world cube_World cube::World at 0x2E4 (verified)
 ---@field socket integer uint32_t at 0x8006CC (verified)
 ---@field player cube_Creature cube::Creature* at 0x8006D0 (verified)
+---@field map_open integer uint8_t at 0x8006E4 (verified)
+---@field build_mode integer uint8_t at 0x800704 (verified)
 ---@field engine plasma_D3D9Engine plasma::D3D9Engine* at 0x800710 (verified)
+---@field audio ffi.cdata* void* at 0x800714 (verified)
+---@field particles std_list std::list at 0x800740 (verified)
 ---@field text_fx plasma_Node plasma::Node* at 0x800750 (verified)
 ---@field minimap plasma_Node plasma::Node* at 0x800754 (verified)
----@field land_name plasma_Node plasma::Node* at 0x800758 (candidate)
+---@field land_name plasma_Node plasma::Node* at 0x800758 (verified)
+---@field life_bar plasma_Node plasma::Node* at 0x800768 (verified)
+---@field riding_bar plasma_Node plasma::Node* at 0x8007D4 (verified)
 ---@field ability_bar std_vector std::vector at 0x800814 (verified)
 ---@field ability_icons std_map std::map at 0x800820 (verified)
 ---@field skill_icons std_map std::map at 0x800828 (verified)
 ---@field skill_buttons std_vector std::vector at 0x800844 (verified)
 ---@field landscape plasma_Node plasma::Node* at 0x800858 (verified)
 ---@field info plasma_Node plasma::Node* at 0x800860 (verified)
----@field quest_tag plasma_Node plasma::Node* at 0x800868 (candidate)
----@field small_quest_tag plasma_Node plasma::Node* at 0x80086C (candidate)
----@field start_scene plasma_Node plasma::Node* at 0x800874 (candidate)
+---@field quest_tag plasma_Node plasma::Node* at 0x800868 (verified)
+---@field small_quest_tag plasma_Node plasma::Node* at 0x80086C (verified)
+---@field start_scene plasma_Node plasma::Node* at 0x800874 (verified)
 ---@field logo plasma_Node plasma::Node* at 0x800878 (verified)
 ---@field picroma plasma_Node plasma::Node* at 0x80087C (verified)
----@field templates plasma_Node plasma::Node* at 0x800884 (candidate)
----@field character_select plasma_Node plasma::Node* at 0x800888 (candidate)
----@field world_select plasma_Node plasma::Node* at 0x80088C (candidate)
----@field world_create plasma_Node plasma::Node* at 0x800890 (candidate)
+---@field templates plasma_Node plasma::Node* at 0x800884 (verified)
+---@field character_select plasma_Node plasma::Node* at 0x800888 (verified)
+---@field world_select plasma_Node plasma::Node* at 0x80088C (verified)
+---@field world_create plasma_Node plasma::Node* at 0x800890 (verified)
 ---@field wait plasma_Node plasma::Node* at 0x800898 (verified)
 ---@field crosshair plasma_Node plasma::Node* at 0x8008AC (verified)
 ---@field zoom_crosshair plasma_Node plasma::Node* at 0x8008B0 (candidate)
 ---@field locked_enemy plasma_Node plasma::Node* at 0x8008B4 (candidate)
 ---@field locked_friend plasma_Node plasma::Node* at 0x8008B8 (candidate)
----@field blackwidget_template plasma_Node plasma::Node* at 0x8008C8 (candidate)
+---@field blackwidget_template plasma_Node plasma::Node* at 0x8008C8 (verified)
 ---@field skills_open integer uint8_t at 0x8008F1 (verified)
 ---@field skill_widget ffi.cdata* void* at 0x80090C (candidate)
----@field start_menu_node plasma_Node plasma::Node* at 0x800918 (candidate)
+---@field start_menu_node plasma_Node plasma::Node* at 0x800918 (verified)
 ---@field start_menu cube_StartMenuWidget cube::StartMenuWidget* at 0x80091C (candidate)
----@field character_name plasma_Node plasma::Node* at 0x800974 (candidate)
----@field characters std_vector std::vector at 0x800984 (candidate)
----@field creation_back_button plasma_Node plasma::Node* at 0x80099C (candidate)
----@field server_name plasma_Node plasma::Node* at 0x8009AC (candidate)
----@field world_seed plasma_Node plasma::Node* at 0x8009B8 (candidate)
----@field world_name plasma_Node plasma::Node* at 0x8009BC (candidate)
----@field worlds std_vector std::vector at 0x8009DC (candidate)
+---@field character_name plasma_Node plasma::Node* at 0x800974 (verified)
+---@field characters std_vector std::vector at 0x800984 (verified)
+---@field creation_back_button plasma_Node plasma::Node* at 0x80099C (verified)
+---@field server_name plasma_Node plasma::Node* at 0x8009AC (verified)
+---@field world_seed plasma_Node plasma::Node* at 0x8009B8 (verified)
+---@field world_name plasma_Node plasma::Node* at 0x8009BC (verified)
+---@field world_rows std_vector std::vector at 0x8009C0 (verified)
+---@field worlds std_vector std::vector at 0x8009DC (verified)
 ---@field name_error plasma_Node plasma::Node* at 0x8009F4 (verified)
 ---@field connection_error plasma_Node plasma::Node* at 0x8009F8 (verified)
----@field options_panel plasma_Node plasma::Node* at 0x800A00 (candidate)
----@field selected_character integer int32_t at 0x800A0C (candidate)
----@field selected_world integer int32_t at 0x800A10 (candidate)
+---@field options_panel plasma_Node plasma::Node* at 0x800A00 (verified)
+---@field selected_character integer int32_t at 0x800A0C (verified)
+---@field selected_world integer int32_t at 0x800A10 (verified)
 
 ---cube::Hit (0x48 bytes, verified, from cuwo). Get one with cubeworld.cast("cube_Hit", address).
 ---@class cube_Hit
----@field entity_id ffi.cdata* uint64_t at 0x0 (candidate)
+---@field entity_id ffi.cdata* uint64_t at 0x0 (verified)
 ---@field target_id ffi.cdata* uint64_t at 0x8 (verified)
----@field damage number float at 0x10 (candidate)
+---@field damage number float at 0x10 (verified)
 ---@field critical integer uint8_t at 0x14 (candidate)
 ---@field stun_duration integer int32_t at 0x18 (verified)
 ---@field slow_duration integer int32_t at 0x1C (candidate)
@@ -347,12 +372,26 @@ function cubeworld.check() end
 
 ---cube::MissionData (0x68 bytes, candidate, from cuwo). Get one with cubeworld.cast("cube_MissionData", address).
 ---@class cube_MissionData
----@field origin_x ffi.cdata* uint64_t at 0x0 (candidate)
----@field origin_y ffi.cdata* uint64_t at 0x8 (candidate)
----@field size number float at 0x10 (candidate)
----@field place_category_id integer uint32_t at 0x18 (candidate)
----@field area_level integer uint32_t at 0x24 (candidate)
+---@field origin_x ffi.cdata* uint64_t at 0x0 (verified)
+---@field origin_y ffi.cdata* uint64_t at 0x8 (verified)
+---@field size number float at 0x10 (verified)
+---@field place_category_id integer uint32_t at 0x18 (verified)
+---@field style integer uint32_t at 0x1C (verified)
+---@field seed integer uint32_t at 0x20 (verified)
+---@field area_level integer uint32_t at 0x24 (verified)
 ---@field dword28 integer uint32_t at 0x28 (candidate)
+---@field mission_kind integer uint32_t at 0x34 (candidate)
+---@field mission_progress integer uint8_t at 0x41 (candidate)
+
+---cube::Particle (0xB8 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_Particle", address).
+---@class cube_Particle
+---@field type integer int32_t at 0x0 (verified)
+---@field age integer int32_t at 0x4 (verified)
+---@field position cube_LongVector3 cube::LongVector3 at 0x8 (verified)
+---@field velocity number[] float[3] at 0x54 (verified)
+---@field size number float at 0xAC (verified)
+---@field collides_with_blocks integer uint8_t at 0xB0 (verified)
+---@field lifetime integer int32_t at 0xB4 (verified)
 
 ---cube::ParticleData (0x48 bytes, verified, from cuwo). Get one with cubeworld.cast("cube_ParticleData", address).
 ---@class cube_ParticleData
@@ -364,6 +403,16 @@ function cubeworld.check() end
 ---@field particle_type integer uint32_t at 0x3C (candidate)
 ---@field spreading number float at 0x40 (candidate)
 ---@field reserved integer uint32_t at 0x44 (candidate)
+
+---cube::Plant (0x40 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_Plant", address).
+---@class cube_Plant
+---@field type integer int32_t at 0x0 (verified)
+---@field pos cube_LongVector3 cube::LongVector3 at 0x8 (verified)
+---@field scale number float at 0x20 (verified)
+---@field rotation number float at 0x24 (verified)
+---@field daylight number float at 0x28 (candidate)
+---@field color cube_FloatVector3 cube::FloatVector3 at 0x2C (verified)
+---@field flags integer uint32_t at 0x38 (verified)
 
 ---cube::Projectile (0x70 bytes, verified, from cuwo). Get one with cubeworld.cast("cube_Projectile", address).
 ---@class cube_Projectile
@@ -378,27 +427,46 @@ function cubeworld.check() end
 ---@field heals integer uint8_t at 0x64 (candidate)
 ---@field age integer int32_t at 0x68 (verified)
 
+---cube::RegionCell (0x10 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_RegionCell", address).
+---@class cube_RegionCell
+---@field kind integer uint8_t at 0x0 (verified)
+---@field style integer uint8_t at 0x1 (verified)
+---@field seed integer int32_t at 0x4 (verified)
+---@field level integer int32_t at 0x8 (verified)
+---@field rarity integer uint8_t at 0xC (verified)
+
 ---cube::Region (0x15A28 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_Region", address).
 ---@class cube_Region
+---@field cells cube_RegionCell[] cube::RegionCell[4096] at 0x18 (verified)
 ---@field zones cube_Zone[] cube::Zone*[4096] at 0x10018 (verified)
+---@field records cube_MissionData[] cube::MissionData[64] at 0x14018 (verified)
 
 ---cube::Server (0x54 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_Server", address).
 ---@class cube_Server
 ---@field world cube_World cube::World* at 0x4 (verified)
 
----cube::Spawn (0x10F0 bytes, candidate, from kyubu). Get one with cubeworld.cast("cube_Spawn", address).
+---cube::Spawn (0x10F0 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_Spawn", address).
 ---@class cube_Spawn
----@field hostile_type integer int32_t at 0x28 (candidate)
----@field entity_type integer uint32_t at 0x2C (candidate)
----@field level integer int32_t at 0x34 (candidate)
----@field power_base integer uint8_t at 0x58 (candidate)
----@field appearance cube_AppearanceData cube::AppearanceData at 0x74 (candidate)
+---@field spawn_radius number float at 0x8 (verified)
+---@field pos cube_LongVector3 cube::LongVector3 at 0x10 (verified)
+---@field hostile_type integer int32_t at 0x28 (verified)
+---@field entity_type integer uint32_t at 0x2C (verified)
+---@field level integer int32_t at 0x34 (verified)
+---@field creature_id ffi.cdata* int64_t at 0x48 (verified)
+---@field rotation number float at 0x54 (verified)
+---@field power_base integer uint8_t at 0x58 (verified)
+---@field appearance cube_AppearanceData cube::AppearanceData at 0x74 (verified)
 
----cube::StartMenuWidget (0x168 bytes, candidate, from kyubu). Get one with cubeworld.cast("cube_StartMenuWidget", address).
+---cube::SpeechContext (0x10 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_SpeechContext", address).
+---@class cube_SpeechContext
+---@field tags std_map std::map at 0x0 (verified)
+---@field variables std_map std::map at 0x8 (verified)
+
+---cube::StartMenuWidget (0x168 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_StartMenuWidget", address).
 ---@class cube_StartMenuWidget
----@field engine plasma_D3D9Engine plasma::D3D9Engine* at 0x4 (candidate)
----@field node plasma_Node plasma::Node* at 0x148 (candidate)
----@field hover integer int32_t at 0x160 (candidate)
+---@field engine plasma_D3D9Engine plasma::D3D9Engine* at 0x4 (verified)
+---@field node plasma_Node plasma::Node* at 0x148 (verified)
+---@field hover integer int32_t at 0x160 (verified)
 ---@field controller cube_GameController cube::GameController* at 0x164 (candidate)
 
 ---cube::StepOutput (verified, from kyubu). Get one with cubeworld.cast("cube_StepOutput", address).
@@ -408,13 +476,56 @@ function cubeworld.check() end
 ---@field particles std_list std::list at 0x10 (verified)
 ---@field shots std_list std::list at 0x20 (candidate)
 
+---std::string_storage (0x10 bytes, verified, from kyubu). Get one with cubeworld.cast("std_string_storage", address).
+---@class std_string_storage
+---@field buf ffi.cdata* char[16] at 0x0 (verified)
+---@field ptr ffi.cdata* char* at 0x0 (verified)
+
+---std::string (0x18 bytes, verified, from kyubu). Get one with cubeworld.cast("std_string", address).
+---@class std_string
+---@field bx std_string_storage std::string_storage at 0x0 (verified)
+---@field size integer uint32_t at 0x10 (verified)
+---@field capacity integer uint32_t at 0x14 (verified)
+
+---cube::WorldInfo (0x24 bytes, candidate, from kyubu). Get one with cubeworld.cast("cube_WorldInfo", address).
+---@class cube_WorldInfo
+---@field name std_string std::string at 0x8 (verified)
+
+---cube::WorldPreviewWidget (verified, from kyubu). Get one with cubeworld.cast("cube_WorldPreviewWidget", address).
+---@class cube_WorldPreviewWidget
+---@field world_info cube_WorldInfo cube::WorldInfo* at 0x160 (verified)
+
 ---cube::Zone (verified, from kyubu). Get one with cubeworld.cast("cube_Zone", address).
 ---@class cube_Zone
+---@field plants std_list std::list at 0x4 (verified)
+---@field objects std_vector std::vector at 0xC (verified)
+---@field spawns std_vector std::vector at 0x18 (verified)
+---@field items std_vector std::vector at 0x30 (verified)
+---@field zone_x integer int32_t at 0x60 (verified)
+---@field zone_y integer int32_t at 0x64 (verified)
 ---@field tile_kind integer uint8_t at 0x78 (candidate)
 ---@field tile_style integer uint8_t at 0x79 (candidate)
+---@field tile_seed integer int32_t at 0x7C (verified)
 ---@field level integer int32_t at 0x80 (candidate)
 ---@field power_base integer uint8_t at 0x84 (candidate)
+---@field base_spawn_count integer int32_t at 0xA0 (verified)
 ---@field fields cube_Field cube::Field* at 0xA8 (verified)
+
+---cube::ZoneItem (0x148 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_ZoneItem", address).
+---@class cube_ZoneItem
+---@field item cube_ItemData cube::ItemData at 0x0 (verified)
+---@field position ffi.cdata*[] int64_t[3] at 0x118 (verified)
+
+---cube::ZoneObject (0x188 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_ZoneObject", address).
+---@class cube_ZoneObject
+---@field type integer int32_t at 0x0 (verified)
+---@field pos cube_LongVector3 cube::LongVector3 at 0x8 (verified)
+---@field rotation integer int32_t at 0x20 (verified)
+---@field size cube_FloatVector3 cube::FloatVector3 at 0x24 (verified)
+---@field state integer uint8_t at 0x30 (verified)
+---@field transition_ms integer int32_t at 0x34 (candidate)
+---@field occupant_id ffi.cdata* int64_t at 0x40 (candidate)
+---@field linked_index integer int32_t at 0x178 (candidate)
 
 ---plasma::D3D9Drawing (verified, from kyubu). Get one with cubeworld.cast("plasma_D3D9Drawing", address).
 ---@class plasma_D3D9Drawing
@@ -425,6 +536,7 @@ function cubeworld.check() end
 
 ---plasma::D3D9Engine (0x2D0 bytes, verified, from kyubu). Get one with cubeworld.cast("plasma_D3D9Engine", address).
 ---@class plasma_D3D9Engine
+---@field fonts ffi.cdata* void* at 0x34 (verified)
 ---@field root plasma_Node plasma::Node* at 0xB4 (verified)
 ---@field cursor_x number float at 0xD4 (candidate)
 ---@field cursor_y number float at 0xD8 (candidate)
@@ -438,8 +550,8 @@ function cubeworld.check() end
 
 ---plasma::Display (verified, from kyubu). Get one with cubeworld.cast("plasma_Display", address).
 ---@class plasma_Display
----@field key integer int32_t at 0x68 (candidate)
----@field visible_values ffi.cdata* int32_t* at 0x94 (candidate)
+---@field key integer int32_t at 0x68 (verified)
+---@field visible_values ffi.cdata* int32_t* at 0x94 (verified)
 ---@field colour_index integer uint32_t at 0x118 (verified)
 ---@field colour_table ffi.cdata* float* at 0x144 (verified)
 ---@field flags integer uint32_t at 0x200 (candidate)
@@ -460,25 +572,52 @@ function cubeworld.check() end
 ---@field name std_wstring std::wstring at 0xC (verified)
 ---@field parent plasma_Node plasma::Node* at 0x28 (verified)
 ---@field children std_list std::list at 0x2C (verified)
----@field transformation ffi.cdata* void* at 0x38 (candidate)
+---@field shape ffi.cdata* void* at 0x34 (verified)
+---@field transformation ffi.cdata* void* at 0x38 (verified)
 ---@field display plasma_Display plasma::Display* at 0x3C (verified)
----@field widget ffi.cdata* plasma::Widget* at 0x40 (candidate)
+---@field widget plasma_Widget plasma::Widget* at 0x40 (verified)
+
+---plasma::ScalableFont (verified, from kyubu). Get one with cubeworld.cast("plasma_ScalableFont", address).
+---@class plasma_ScalableFont
+---@field base_size number float at 0xE0 (verified)
+
+---plasma::Shape (verified, from kyubu). Get one with cubeworld.cast("plasma_Shape", address).
+---@class plasma_Shape
+---@field type integer int32_t at 0x48 (verified)
+
+---plasma::SmoothMeshShape (verified, from kyubu). Get one with cubeworld.cast("plasma_SmoothMeshShape", address).
+---@class plasma_SmoothMeshShape
+---@field bounds_min number[] float[2] at 0x878 (verified)
+---@field bounds_max number[] float[2] at 0x880 (verified)
+
+---plasma::TextShape (verified, from kyubu). Get one with cubeworld.cast("plasma_TextShape", address).
+---@class plasma_TextShape
+---@field pixel_size number float at 0x1BC (verified)
+---@field stroke number float at 0x1C0 (verified)
+---@field flags integer int32_t at 0x1EC (verified)
+
+---plasma::Transformation (verified, from kyubu). Get one with cubeworld.cast("plasma_Transformation", address).
+---@class plasma_Transformation
+---@field translation_key integer int32_t at 0x68 (verified)
+---@field translation_values ffi.cdata* float* at 0x94 (verified)
+---@field deformation_key integer int32_t at 0xC0 (verified)
+---@field deformation_values ffi.cdata* float* at 0xEC (verified)
+---@field pivot_key integer int32_t at 0x170 (verified)
+---@field pivot_values ffi.cdata* float* at 0x19C (verified)
+
+---plasma::Widget (0x160 bytes, verified, from kyubu). Get one with cubeworld.cast("plasma_Widget", address).
+---@class plasma_Widget
+---@field node plasma_Node plasma::Node* at 0x148 (verified)
+---@field connections std_map std::map at 0x150 (verified)
+
+---plasma::Widget::Connection (verified, from kyubu). Get one with cubeworld.cast("plasma_Widget_Connection", address).
+---@class plasma_Widget_Connection
+---@field enabled_only integer uint8_t at 0x4 (verified)
 
 ---std::list_node (0x8 bytes, verified, from kyubu). Get one with cubeworld.cast("std_list_node", address).
 ---@class std_list_node
 ---@field next std_list_node std::list_node* at 0x0 (verified)
 ---@field prev std_list_node std::list_node* at 0x4 (verified)
-
----std::string_storage (0x10 bytes, verified, from kyubu). Get one with cubeworld.cast("std_string_storage", address).
----@class std_string_storage
----@field buf ffi.cdata* char[16] at 0x0 (verified)
----@field ptr ffi.cdata* char* at 0x0 (verified)
-
----std::string (0x18 bytes, verified, from kyubu). Get one with cubeworld.cast("std_string", address).
----@class std_string
----@field bx std_string_storage std::string_storage at 0x0 (verified)
----@field size integer uint32_t at 0x10 (verified)
----@field capacity integer uint32_t at 0x14 (verified)
 
 ---std::tree_node (0x10 bytes, verified, from kyubu). Get one with cubeworld.cast("std_tree_node", address).
 ---@class std_tree_node

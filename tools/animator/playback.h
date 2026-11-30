@@ -1,4 +1,4 @@
-// The Animator's play controls (openspec add-ability-animation, task 6.3): the scrub time, play, pause, loop and the speed. Pure and
+// The Animator's play controls: the scrub time, play, pause, loop and the speed. Pure and
 // header-only: the window calls advance() once per frame and reads time_ms; tests/unit/test_animator_view.cpp runs it without one.
 #pragma once
 #include <algorithm>

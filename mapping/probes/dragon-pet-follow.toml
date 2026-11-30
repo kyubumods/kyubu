@@ -1,0 +1,79 @@
+# Task 5.5 of add-dragon-pet (D7, D8): the Dragon pet follows its owner with the boss's mover at pet_scale and the pet's own speeds, wears the body of its owner's colour,
+# regenerates a tenth of its max hp a second, is put down beside its owner when left far behind, and gets its body back after a death. Native replay (fast_replay.sh) with
+# mods-dev/auto_enter; `ninja draconix emtweaks auto_enter` in toolchains/kyubu-mingw-c first. pet_build_proto:equip 101 1 0 1 writes a level 1 black Dragon pet item into
+# the pet slot (as a hatch would); :far tp <dx> <steps> <label> writes the player dx blocks east of its first tp place for that many World steps; :hurt <hp> sets the
+# companion's hp; :kill sets it to 0 (the game brings it back after 20 s). P is the player's cube::Creature, [[@0x76B1C8] + 0x8006D0].
+id = "dragon-pet-follow"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself; a level 1 black Dragon pet item (sub_type 101, material 1) is put in the pet slot",
+    "the game builds the companion (creature.pet_built): the mod roots it and starts walking it; the client puts the black body on it",
+    "the player is written 20 blocks east: the pet gallops to it and stands within the follow distance; 60 blocks east: it is put down beside the player",
+    "the companion's hp is set to 10: the mod gives the regeneration back; set to 0: the game's 20 s return brings it back and the client puts the body on again",
+    "shots while it stands, gallops, has arrived and after the return",
+]
+observations = [
+    "run 4 (2026-11-22) passed, about 70 s (evidence/dragon-pet-follow-2026-11-22/run4; runs 1 and 2 failed on the body after the return, run 3 passed with the player facing the other way so that its shots show no pet): a level 1 black Dragon pet item (material 1) built a companion (`dragon pet -1 built for 1 (item level 1 material 1)`), the mod walked it from its place and the client put the black body on it (`black body on dragon pet -1 (#1, hp 100.0)`)",
+    "with the player written 20 blocks east the pet galloped (`gait gallop: 20.0 blocks from its owner`, the clip speed read on the client 8.9 and 6.7 blocks a second in run 4, 15.7 in run 3; the order's gallop speed is 15), braked onto its goal and stood 3.4 blocks from the player (`gait walk: 3.4 blocks, speed 0.84`, then `gait stand: 3.4 blocks, speed 0.06`); before the fix it slid on to 0.5 blocks from the player (run 2: the order was dropped at 3.75 blocks), with it the stop is on the goal 3 blocks short",
+    "with the player written 60 blocks east the pet was put down beside the player at the next tick (`put down beside its owner (was 43.3 blocks off)`: the catch-up fires beyond 40; and again from 62.0 blocks when the player came back, the pet standing where it was put down); the black pet stands beside the player in shots 04 and 05 (montage.png)",
+    "its hp set to 10 the mod gave the regeneration back: `regenerates: hp 10.1 of 100.0 (max from the game)` (Creature::maxHp called through its symbol), then `regeneration done: hp 10.0 -> 100.0 in 9.0 s`: a tenth of the max hp a second, as CompanionBehavior does, which a rooted pet does not run",
+    "its hp set to 0: the loader burst the body (`creature body: burst 26 pieces`) and keeps a burst body hidden for good, so the client puts a new one on when the pet has hp again (`black body on dragon pet -1 (#2, hp 100.0)` 10 ms after the game's return 20 s later, `REVIVED`); the mod walked it again from the owner's place (`walks from`)",
+    "not probed: a walk over real obstacles (steps, water, a cliff: the unit tests use flat ground), the owner running at 12 blocks a second while the pet keeps up (unit test only), the look at the owner, the pet in the air or the owner gliding, a joined client, Server.exe, the speeds against a real player's walk (6 and 12 are the game's constants read from Infinite-Cubes)",
+]
+
+[[confirms]]
+entry = "cube::World::initCompanionEndSite"
+observed = "a Dragon pet the mod moves every tick (creature_teleport with the owner's ground, rooted) stands where it is written: the game's rooted cut does not undo it, and the companion keeps its id, hp and the 20 s return"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+input = [
+    "until dpf: A",
+    "console pet_build_proto:equip 101 1 0 1",
+    "until black body on dragon pet",
+    "console pet_build_proto:state st0",
+    "until pbp: st0 done",
+    "wheel down 12", "wait 3",
+    "shot 01-standing",
+    "console pet_build_proto:far tp 20 300 t20",
+    "until gait gallop",
+    "shot 02-gallop",
+    "until gait stand",
+    "shot 03-arrived",
+    "until pbp: far tp t20 done",
+    "console pet_build_proto:far tp 60 150 t60",
+    "until put down beside its owner",
+    "until pbp: far tp t60 done",
+    "shot 04-put-down",
+    "console pet_build_proto:far tp 0 60 back",
+    "until pbp: far tp back done",
+    "console pet_build_proto:hurt 10",
+    "until regeneration done",
+    "console pet_build_proto:kill",
+    "until (#2",
+    "shot 05-returned",
+    "console pet_build_proto:owner 77",
+    "until dpf: done"
+]
+log_expect = { latest = ["dragon pet", "built for", "rooted", "black body on dragon pet", "gait gallop", "gait stand", "put down beside its owner", "regenerates", "regeneration done", "(#2"] }
+log_reject = { latest = ["FAULTED", "cannot be made", "item_define"] }
+script = """
+log dpf: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 90
+log dpf: A
+wait 600 until value u8 == 101 [[@0x76B1C8] + 0x8006D0] + 0x1021
+expect - value u8 == 19 [[@0x76B1C8] + 0x8006D0] + 0x1020
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log dpf: done
+wait 2
+"""

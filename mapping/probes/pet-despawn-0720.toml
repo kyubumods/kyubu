@@ -1,0 +1,53 @@
+# Task 2.8 of add-dragon-pet (P10): the despawn distance of a still creature a mod spawns, and what happens to it when nobody fights it. Native replay with mods-dev/auto_enter and mods-dev/pet_build_proto (the far commands).
+id = "pet-despawn-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-22"
+steps = [
+    "Native replay: the server side spawns a still slime (entity 38, hostile) 6 blocks north of the player; nobody hits it",
+    "The player is written 218 blocks east (the slime is 218.1 away) for 300 World steps, the slime is checked; then 222 blocks east (222.1 away) for 300 steps and checked again; then back"
+]
+observations = [
+    "run passed (evidence/dragon-pet-mapping-2026-11-21/pet-despawn-0720, about 20 s). The server side spawned a still hostile slime (creature_spawn, entity 38, behavior still); no one hit it. The player was written 218 blocks east of the slime's place for 300 World steps (6 s): the slime was still in the World (it is 218.1 blocks away); written 222 blocks east for 300 steps (222.1 away): the slime was gone",
+    "this is the despawn rule: a creature that is neither a player (hostile 0) nor a pet (hostile 5), has hp above 0 and is not fighting a player within 512 blocks of its origin, is deleted when its distance to the nearest player is more than its despawn distance (Creature+0x1D2C, 200.0 from the constructor at 0x43BB5C, a mod's spawn does not change it) plus 20.0 (constant at 0x6FCD74), compared squared in blocks; read in the loop of cube::World::update from 0x60E014 to 0x60E3CB (the delete at creatureDespawnSite). The threat map test (0x60E0C2 to 0x60E15A) keeps a creature that has a player in its threat map with a positive value and is within 512 blocks (262144.0 squared, 0x703A1C) of its origin (+0x1C0), so an egg a player has hit stays while that player is within about 220 blocks or the egg is within 512 of its origin",
+    "world quit (static, Infinite-Cubes): zone saves write the items, block changes, spawn respawn times and objects; no creature is saved except the character's, so a mod's creature has no record and is gone at the next load; World::~World deletes the map",
+    "not probed: the same rule on Server.exe (task 8.1); a hit egg (threat map) out of range; whether the exempt test also sees a mod creature's origin (+0x1C0, set by the spawn)",
+]
+
+[[confirms]]
+entry = "cube::World::creatureDespawnSite"
+observed = "a mod-spawned still slime nobody fights was deleted here when the only player was 222 blocks away and kept at 218: the rule is the creature's despawn distance (200) plus 20 blocks"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pbpp: ready",
+    "console pet_build_proto:far spawn s0",
+    "until pbpf: s0 done",
+    "console pet_build_proto:far tp 218 300 t218",
+    "until pbp: far tp t218 done",
+    "console pet_build_proto:far check c218",
+    "until pbpf: c218 done",
+    "console pet_build_proto:far tp 222 300 t222",
+    "until pbp: far tp t222 done",
+    "console pet_build_proto:far check c222",
+    "until pbpf: c222 done",
+    "console pet_build_proto:far tp 0 60 back",
+    "until pbp: far tp back done",
+    "console pet_build_proto:owner 77",
+]
+log_expect = { latest = ["pbpf: c222 done"] }
+log_reject = { latest = ["FAILED"] }
+script = """
+log pbpp: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: done
+wait 2
+"""

@@ -1,4 +1,4 @@
--- anim_tracks_proto, client side (task 5.1 of add-ability-animation, probe anim-tracks). Six mod abilities (numbers 112 to 117 in id order):
+-- anim_tracks_proto, client side (probe anim-tracks). Six mod abilities (numbers 112 to 117 in id order):
 -- a_plain has no clip, b_rot30, c_arm and d_head have clips with tracks only, e_borrow's clip borrows pose 2 and f_both's borrows it and turns the head.
 -- The mod forces the local player's current_mode (the ability-force technique: write current_mode and mode_start_time) and pins the mode time at PIN ms
 -- on every draw, so each phase is one frozen moment. A mid hook at the join site of draw_creature (0x41F135) logs the vectors the draw reads there, and
@@ -8,13 +8,13 @@ local ffi = require("ffi")
 
 local JOIN = 0x41F135
 local GC_PLAYER, P_MODE, P_TIME, P_RECORD, P_CLASS = 0x8006C8, 0x68, 0x6C, 0x1498, 0x140
-local HAND_R_POS, HAND_R_ROT, HEAD_ROT, TAIL_ROT, TAIL_SLOT = 0x18, 0x30, 0x84, 0x90, 0xD4 -- the draw record's vectors (three floats each); hand_r is the game's hand B; TAIL_SLOT the tail's model pointer (task 5.2)
+local HAND_R_POS, HAND_R_ROT, HEAD_ROT, TAIL_ROT, TAIL_SLOT = 0x18, 0x30, 0x84, 0x90, 0xD4 -- the draw record's vectors (three floats each); hand_r is the game's hand B; TAIL_SLOT the tail's model pointer
 local WARMUP, PHASE_S, SHOT_AT, PIN = 80, 6, 3, 300
-local LOOP = true   -- after the last phase, start again: the five-minute run (task 5.3) keeps tracks drawn; the first cycle is unchanged
+local LOOP = true   -- after the last phase, start again: the five-minute run keeps tracks drawn; the first cycle is unchanged
 local NS = "anim_tracks_proto:"
 
 -- { label, forced mode (nil: none), class to write (nil: none) }; the mod numbers are checked against on_start's ctx.number, logged, and a
--- wrong guess shows in the log. The four t_ phases (task 5.2) run the tail clip for each class: 1 warrior, 2 mage, 3 ranger, 4 rogue.
+-- wrong guess shows in the log. The four t_ phases run the tail clip for each class: 1 warrior, 2 mage, 3 ranger, 4 rogue.
 local PHASES = {
   { "idle", nil },
   { "a_plain", 112 },

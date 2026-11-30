@@ -1,4 +1,4 @@
-# kyubu-animator: the Animator, a standalone program (openspec add-ability-animation, section 6). It is not a mod: it needs no game and
+# kyubu-animator: the Animator, a standalone program (section 6). It is not a mod: it needs no game and
 # no loader. It links the loader's own evaluator and validator source, as tools/kanim does, so the Animator, kanim and the game give
 # the same numbers for a clip. The pure code (model, rig, camera, cubmesh, posing, cliptext, timeline, keyinspector, checks, poselib, sheet, parity, particles, effects, sounds) is also built into kyubu_tests (tests/CMakeLists.txt).
 set(KYUBU_ANIMATOR_CORE ${CMAKE_CURRENT_SOURCE_DIR}/model.cpp ${CMAKE_CURRENT_SOURCE_DIR}/rig.cpp
@@ -12,7 +12,7 @@ set(KYUBU_ANIMATOR_CORE ${CMAKE_CURRENT_SOURCE_DIR}/model.cpp ${CMAKE_CURRENT_SO
 # library. The Animator, kanim and kyubu-voxedit link it, and the loader's creature bodies use the same code, so a creature body
 # in the game poses exactly as the Animator previews it. kyubu_tests still compiles the sources itself (kyubu_core has the evaluator).
 set(G ${CMAKE_SOURCE_DIR}/loader/src/game)
-add_library(kyubu_rig STATIC ${CMAKE_CURRENT_SOURCE_DIR}/rig.cpp ${G}/animation_eval.cpp ${G}/animation_load.cpp ${G}/animation_expr.cpp ${G}/kanim_core.cpp)
+add_library(kyubu_rig STATIC ${CMAKE_CURRENT_SOURCE_DIR}/rig.cpp ${G}/animation_eval.cpp ${G}/animation_load.cpp ${G}/animation_expr.cpp ${G}/animation_pack.cpp ${G}/kanim_core.cpp)
 target_include_directories(kyubu_rig PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${G} ${CMAKE_SOURCE_DIR}/loader/src/core ${CMAKE_SOURCE_DIR}/third_party/toml ${CMAKE_SOURCE_DIR}/third_party/json)
 
 add_executable(kyubu-animator WIN32 main.cpp app.cpp model.cpp camera.cpp cubmesh.cpp posing.cpp cliptext.cpp timeline.cpp keyinspector.cpp checks.cpp poselib.cpp sheet.cpp parity.cpp particles.cpp effects.cpp sounds.cpp audio.cpp video.cpp)

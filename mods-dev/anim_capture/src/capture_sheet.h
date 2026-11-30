@@ -1,6 +1,6 @@
-// What `anim capture` writes (openspec add-ability-animation, task 7.3; design D11): the sheet's pixels and layout, its PNG, and
+// What `anim capture` writes: the sheet's pixels and layout, its PNG, and
 // `pose.json`. Pure: no game, no Direct3D and no loader, so a unit test builds it (tests/unit/test_anim_capture.cpp). The layout
-// functions are the one source for the Animator's offline sheet (task 6.9), which must look the same.
+// functions are the one source for the Animator's offline sheet, which must look the same.
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -159,7 +159,7 @@ struct SheetCell {
     std::string label;
 };
 
-// `cells` is row-major, `cols` per row. A header names what the sheet is (a capture of the game, or the mimic's, task 6.9).
+// `cells` is row-major, `cols` per row. A header names what the sheet is (a capture of the game, or the mimic's).
 inline Image make_sheet(const std::string& header, const std::vector<SheetCell>& cells, int cols) {
     const int rows = cols > 0 ? int((cells.size() + cols - 1) / cols) : 0;
     const SheetSize sz = sheet_size(rows < 1 ? 1 : rows, cols < 1 ? 1 : cols);
@@ -193,14 +193,14 @@ inline std::vector<uint8_t> encode_png(const Image& im) {
     return out;
 }
 
-// ---- the game's numbers: the draw record (mapping tasks 2.3 and 7.2; creatures atlas, "Posing")
+// ---- the game's numbers: the draw record (creatures atlas, "Posing")
 constexpr size_t kDrawRecordSize = 0x890;
 constexpr size_t kRecModeTime = 0x04;        // u32, milliseconds
 constexpr size_t kRecPoseId = 0x08;          // u32, 0..73
 constexpr size_t kMatrixBase = 0xEC;         // 17 matrices of 16 floats, after the draw returns
 constexpr int kMatrixCount = 17;
 
-// The model slots of the draw record (task 2.3, read at run time by probe `rig-read`, 7.2): each holds a `Model*`, a float's worth of
+// The model slots of the draw record (read at run time by probe `rig-read`, 7.2): each holds a `Model*`, a float's worth of
 // bits, that is an entry of the model table (ModelLoader at GameController + 0x2F8: the vector's begin at +4, its end at +8, entries of
 // four bytes). The entry's index is the loader slot, the number the private `catalog.csv` of the pose library maps to a file name.
 struct NamedOffset {
@@ -398,7 +398,7 @@ inline std::string pose_json(const std::string& kind, const std::string& clip, c
     return o;
 }
 
-// ---- a bake (task 7.4): the draws of a pose, thinned to keys, replayed as a `set` clip, and compared
+// ---- a bake: the draws of a pose, thinned to keys, replayed as a `set` clip, and compared
 // Which frames become keys: the first, each later one at least `min_gap_ms` (less half a millisecond, so 60 draws a second give 30 keys a
 // second and not 25) after the last kept, and always the last. `f` is in time order.
 inline std::vector<size_t> thin_frames(const std::vector<FrameData>& f, double min_gap_ms) {

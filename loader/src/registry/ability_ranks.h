@@ -1,4 +1,4 @@
-// The ranks file (design D9): a character's rank in each ability, kept as Save\characters.kyubu-abilities.json next to
+// The ranks file: a character's rank in each ability, kept as Save\characters.kyubu-abilities.json next to
 // the game's own character save. This is the store only; it knows no registry and no game. ability_rank_bind binds it to the
 // played character and to the rank functions.
 #pragma once

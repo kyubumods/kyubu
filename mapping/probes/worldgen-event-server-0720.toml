@@ -1,0 +1,40 @@
+# Written 2026-11-15 for task 5.1 of add-structure-generation: the Server.exe twin of worldgen-event-0720. Server.exe runs the idle
+# worldgen.zone subscriber (mods-dev/worldgen_event_proto) and the hash mod; a client joins by auto_enter (fast_join) so that zones
+# are generated around it. Question: one event per generated zone on the server side, on the zone thread, a game call refused inside.
+id = "worldgen-event-server-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "Server.exe starts with mods-dev/worldgen_event_proto and mods-dev/worldgen_hash_proto; a client joins with the seed character",
+    "the server generates the zones around the joined player; the event mod checks the first 25",
+]
+observations = [
+    "run 1 (evidence/worldgen-event-2026-11-15/worldgen-event-server-run1) passed: Server.exe raised 25 events for 25 site passes on the server side, on its zone thread, payloads and seed (26879 gives 22278) ok, world_block refused inside 25 of 25, cube::World.lock owned by nobody at the site",
+    "the joined client raised worldgen.zone on its client side for its own zones: 26 events (its boot world's first zone, then 25), phase refused 26 of 26, on its zone thread",
+]
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-dev/worldgen_event_proto", "mods-dev/worldgen_hash_proto"]
+input = ["until worldgen-event: server traced"]
+log_expect = { latest = ["worldgen: installed at cube::World::zoneGeneratedSite", "worldgen_event: server: 25 site passes checked: 25 events, 0 mismatched", "0 bad, phase refused 25 / not 0, off the main thread yes"] }
+log_reject = { latest = ["ERROR", "worldgen_event: server: error", "worldgen_hash: server: error"] }
+script = """
+log worldgen-event: server script up
+trace add cube::Zone::Zone
+trace start
+wait 200 until calls cube::Zone::Zone >= 25
+trace stop
+trace report
+log worldgen-event: server traced
+expect cube::Zone::Zone calls cube::Zone::Zone >= 25
+"""
+
+[[confirms]]
+entry = "cube::Zone::Zone"
+observed = "called once for each new zone around the joined player (25 or more)"

@@ -1,0 +1,76 @@
+# Task 7.3 of add-dragon-pet, before the candidate entries are raised: the loader's KY_CREATURE_DISARMED hook body written in Lua on the
+# still-candidate sites (mods-dev/pet_build_proto, command `raw`), 07-20 build. The loader's own probe flag-disarmed follows the raise.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter. The player is put on the ride (mode 106, raw) so that an attack that starts shows as the mode changing.
+id = "rider-flags-raw-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay: Tester at level 60 with a Dragon pet; the riding mode is written, then the left button is held 0.6 s: the mode changes to the attack's (the known result of pet-ride-0720)",
+    "disarm on (the build-mode byte set at attackInputSite, put back at attackBlockEndSite): the same hold leaves the mode at 106, and the byte is 0 again after",
+]
+observations = [
+    "baseline: the left button leaves the ride (mode 106 to 57)",
+    "disarmed: left and right button holds keep mode 106; the build byte reads 0 afterwards",
+    "an earlier run of this record also tried the flight hook: gravityBranchSite is refused (displaced short je at +0x21AB8C)",
+]
+
+[[confirms]]
+entry = "cube::GameController::attackBlockEndSite"
+observed = "every path out of the attacks block arrives here: the build byte is put back to 0"
+
+[[confirms]]
+entry = "cube::GameController.build_mode"
+observed = "set to 1 at attackInputSite: left and right button start no attack on the ride"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 250
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pride: ready",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 19 50",
+    "console pet_build_proto:ride skill 1",
+    "console pet_build_proto:state s1",
+    "until pbp: s1 done",
+    "console pet_build_proto:raw log d0",
+    "until raw log d0:",
+    "console pet_build_proto:ride on base",
+    "until ride base: on",
+    "hold mouse1 0.6",
+    "console pet_build_proto:raw log d1",
+    "until raw log d1:",
+    "console pet_build_proto:raw disarm 1 x",
+    "until raw disarm: on",
+    "console pet_build_proto:ride on disarmed",
+    "until ride disarmed: on",
+    "hold mouse1 0.6",
+    "console pet_build_proto:ride log disarmed-after",
+    "until ride disarmed-after:",
+    "console pet_build_proto:raw log d2",
+    "until raw log d2:",
+    "hold mouse2 0.6",
+    "console pet_build_proto:ride log disarmed-rmb",
+    "until ride disarmed-rmb:",
+    "console pet_build_proto:raw disarm 0 x",
+    "until raw disarm: off",
+    "console pet_build_proto:owner 77",
+    "until pride: done",
+]
+script = """
+log pride: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: done
+wait 2
+"""
+log_expect = { latest = [
+    "pbp: raw hook cube::GameController::attackInputSite: installed",
+    "pbp: raw hook cube::GameController::attackBlockEndSite: installed",
+] }
+log_reject = { latest = ["FAILED", "ERROR"] }

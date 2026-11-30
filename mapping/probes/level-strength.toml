@@ -52,13 +52,13 @@ observed = "reached once (a kill) with the mod hooking it: no fault"
 host = "Cube.exe"
 setup = "new-world"
 seconds = 900
-mods = ["mods-dev/equip_gate_probe", "mods-gameplay/level_rework"]
+mods = ["mods-dev/equip_gate_probe", "mods-gameplay/ascent"]
 input = [
     "until ls: S ready",
     "console equip_gate_probe:strength",
 ]
 script = """
-log level strength of level_rework (task 4.2 of add-level-rework): the strength sites and creature_power
+log level strength of ascent (task 4.2 of add-level-rework): the strength sites and creature_power
 wait world
 wait 15
 inspect player [@0x7691C8]

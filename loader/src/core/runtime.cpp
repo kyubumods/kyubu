@@ -16,10 +16,12 @@
 #include "log.h"
 #include "luart.h"
 #include "modconfig.h"
+#include "worldopts.h"
 #include "models.h"
 #include "modmanager.h"
 #include "overlay.h"
 #include "registry.h"
+#include "structures.h"
 #include "symbols.h"
 #include "ui.h"
 
@@ -79,8 +81,11 @@ void runtime_boot() {
 
     // PreInit: native entry points, then Lua scripts.
     l.phase = KY_PHASE_PREINIT;
-    ModManager::get().load_native();
-    {   // the join gate: the gate mods that loaded on this host decide the protocol value (D4)
+    // each mod's structures as its package opens: its init and its script may register a generator for one of them
+    game::structures_scan_begin();
+    ModManager::get().load_native([](Mod* m) { game::structures_scan_mod(m); });
+    game::structures_scan_end();
+    {   // the join gate: the gate mods that loaded on this host decide the protocol value
         std::vector<game::GateMod> gate;
         for (Mod* m : ModManager::get().ordered())
             if (m->active() && m->manifest.gate) gate.push_back({m->id, m->manifest.version.str()});
@@ -136,6 +141,7 @@ void runtime_on_frame_begin() {
     g_last_frame = now;
     ModManager::get().frame_stats_roll();
     api_run_main_thread_tasks();
+    world_options_poll(GetTickCount64());   // a joined game asks the server for its world's options
     config_pump();
     Channels::get().pump(KY_SIDE_CLIENT);
     if (l.mode == KY_MODE_MENU_OR_SINGLEPLAYER) Channels::get().pump(KY_SIDE_SERVER);
@@ -160,7 +166,7 @@ void runtime_on_frame_end() {
 void runtime_on_server_tick(double dt_ms) {
     static uint32_t tick = 0;
     if (L().host.host == KY_HOST_SERVER) config_pump();   // Cube.exe pumps in frame.begin
-    if (L().host.host == KY_HOST_SERVER) Channels::get().pump(KY_SIDE_SERVER);   // joined clients' messages (D10)
+    if (L().host.host == KY_HOST_SERVER) Channels::get().pump(KY_SIDE_SERVER);   // joined clients' messages
     if (L().host.host == KY_HOST_SERVER && L().dev_mode) console_inbox_poll();
     KyubuFrameData f{++tick, dt_ms};
     Events::get().emit("sim.tick", KY_SIDE_SERVER, &f, sizeof f);

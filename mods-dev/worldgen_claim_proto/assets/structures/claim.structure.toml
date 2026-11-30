@@ -1,0 +1,46 @@
+# Development only (probe worldgen-claim-0720): the grower's test set (tests/fixtures/structgen
+# grow_set) claiming nearly every ordinary dungeon site (every biome, weight 100). The benches of its rooms become skeletons, so the replay can check that
+# they take the dungeon's level and +N.
+kinds = ["door2x3", "hatch"]
+pieces = ["set_a", "set_b"]
+start = "hall"
+
+[growth]
+budget = 24
+depth = 6
+branch = 0.5
+reach = 48
+height = [-16, 16]
+
+[growth.cap]
+door2x3 = "door_cap"
+hatch = "hatch_cap"
+
+[growth.follow]
+entrance = ["corridor"]
+corridor = ["room", "corridor"]
+
+[[growth.require]]
+tag = "room"
+count = 2
+min_depth = 2
+
+[placement]
+mode = "vanilla_dungeon"
+biomes = ["snow", "normal", "desert", "jungle", "lava", "ocean"]
+weight = 100
+
+[[marker]]
+color = [255, 255, 0]
+prop = "torch"
+
+[props.torch]
+becomes = "light"
+
+[props.chest]
+becomes = "object"
+params = { object = "chest" }
+
+[props.bench]
+becomes = "spawn"
+params = { entity = "17", radius = "600" }

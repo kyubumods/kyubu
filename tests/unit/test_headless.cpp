@@ -1,4 +1,4 @@
-// headless mode rules (add-native-replay 2.2): the flag, the dropped messages, the placement, the synthetic state.
+// headless mode rules: the flag, the dropped messages, the placement, the synthetic state.
 #include "doctest.h"
 
 #include <dinput.h>

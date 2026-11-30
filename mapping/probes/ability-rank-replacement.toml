@@ -35,10 +35,10 @@ observed = "EAX = the rank on every path: with the mod, floor(old(N))/2 + power_
 host = "Cube.exe"
 setup = "new-world"
 seconds = 1500
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = []
 script = """
-log ability rank replacement of level_rework (task 5.3 of add-level-rework, M4)
+log ability rank replacement of ascent (task 5.3 of add-level-rework, M4)
 wait world
 wait 15
 inspect player [@0x7691C8]

@@ -1,4 +1,4 @@
-// Unit tests of the Animator's editing model (openspec add-ability-animation task 6.1): clip names, the new clip text, the
+// Unit tests of the Animator's editing model: clip names, the new clip text, the
 // undo stack, the atomic save and the outside-edit check, on real files in a temp folder. No game.
 #include "doctest.h"
 

@@ -1,0 +1,10 @@
+id = "mod_item_proto"
+name = "Mod item prototype"
+version = "0.1.0"
+kyubu = "^1.1"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe mod-item): defines four items with item_define (type 1 sub_type 64 and 65, type 19 sub_type 101 with material 0 and 1) so the loader's name and model detours show a mod name and a mod model."
+
+[scripts]
+client = "scripts/client.lua"

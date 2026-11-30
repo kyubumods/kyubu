@@ -1,0 +1,22 @@
+# A test structure for the builder: set_c, built by a custom generator that stacks tower_floor on tower_base.
+kinds = ["hatch"]
+pieces = ["set_c"]
+start = "tower_base"
+
+[growth]
+layout_tries = 3
+
+[growth.cap]
+hatch = "tower_roof"
+
+[[growth.require]]
+tag = "floor"
+count = 5
+
+[[marker]]
+color = [255, 255, 0]
+prop = "torch"
+
+[props.torch]
+becomes = "light"
+params = { radius = "6" }

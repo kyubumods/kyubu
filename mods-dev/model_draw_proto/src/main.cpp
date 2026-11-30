@@ -1,4 +1,4 @@
-// model_draw_proto: probe model-part-draw (task 2.1 of add-dragon-boss). At draw_creature_end_site (the common exit of
+// model_draw_proto: probe model-part-draw. At draw_creature_end_site (the common exit of
 // draw_creature) it draws a model of the game's own, with the calls the game uses for a creature part:
 //   setColour(shader, colour), setMatrices(shader, world, view, projection), Model::draw(model).
 // The world matrix is the last part's matrix (draw record + 0x4EC) copied and moved with the game's translate maths.

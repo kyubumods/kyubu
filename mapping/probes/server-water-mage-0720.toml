@@ -18,6 +18,7 @@ observations = [
     "10.7 run 1 failed: creature_state was unavailable on both exes, because cube::AppearanceData is a candidate struct (its scale is verified); the loader now judges a field entry by the field's own status. Run 2 passed but one until step had the wrong text (the 'server:' of the log line), so its last steps were skipped",
     "fast_join run, 2026-11-08 (evidence/fast-join-2026-11-08/all-run1/server-water-mage-0720), passed in 20 s: the clients joined by auto_enter with the seed save's character, no menu clicks",
     "run 1 2026-11-08 (evidence/water-mage-mp-2026-11-08/server-water-mage-0720-run1): the server cast the pulse 1 (rank 3, snare 2.3 s) and snared creature 550301081601 at 3.0 blocks for 2.3 s, the ring ended 'done' after 48 steps and 1006 ms; the client cast its pulse too. The record's own expectation had the wrong specialization number (0, it is 1): fixed, not a game failure",
+    "bystander run, 2026-11-09 (evidence/su-bystander-2026-11-09/server-water-mage-0720-run1), passed with skills_unleashed 0.1.5: the watcher logged `watched pulse of player 2` at the caster's feet (the ring EMTweaks draws and the cast sound, quieter with distance), then the server's snare as before; no ERROR line",
 ]
 
 [[confirms]]
@@ -61,9 +62,11 @@ log_expect = { latest = [
     "snared by the server: chained",
     "skills_unleashed: snare: the server freed creature",
 ], watcher = [
+    "skills_unleashed: water_mage: watched pulse of player",
     "snared by the server: chained",
     "skills_unleashed: snare: the server freed creature",
 ] }
+log_reject = { latest = ["ERROR"], client = ["ERROR"], watcher = ["ERROR", "EMTweaks refused a watched pulse"] }
 # The server's script only waits for the dispatch site's first call (400 s is a limit); the inputs end on the server's snare line.
 script = """
 log server-water-mage-0720: task 8.2 of add-skills-unleashed-multiplayer

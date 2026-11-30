@@ -1,0 +1,29 @@
+# The Lua forms of the 1.6 drawing members (openspec/release/api-calls.md, section 7). Replay it with
+# kyubu-mapping/tmp/fast_replay.sh draw-calls-lua-0720 <out>.
+id = "draw-calls-lua-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "draw_calls_lua_proto reads and writes particle.push and render.lighting and calls the six creature visual functions",
+]
+observations = ["lua1, 2026-11-29 (evidence/draw-calls-2026-11-29), passed: 11 checks"]
+
+[[confirms]]
+entry = "step_output_push_particle"
+observed = "the effect a mod asked for was reported with its count, colour and position, and a cancelled one passed the event"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/draw_calls_lua_proto"]
+input = ["until dl: shot", "shot visuals", "until dl: done"]
+log_expect = { latest = ["dl: done: 11 passed, 0 failed"] }
+log_reject = { latest = ["FAIL", "Lua error"] }
+script = """
+log draw-calls-lua-0720: script up
+wait world
+expect - hooks == 0
+"""

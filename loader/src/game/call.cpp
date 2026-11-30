@@ -1,4 +1,4 @@
-// GameCall (design D5).
+// GameCall.
 #include "call.h"
 
 #include <mutex>

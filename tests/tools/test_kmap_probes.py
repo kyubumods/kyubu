@@ -1,5 +1,5 @@
 """kmap probe: the record format, `kmap probe new` and `list`, the check rules, and the replay runner
-(add-mapping-workspace tasks 5.5 and 5.6). The Missing-probe and Wrong-build scenarios are in test_kmap_db.py."""
+. The Missing-probe and Wrong-build scenarios are in test_kmap_db.py."""
 import datetime
 import hashlib
 import os
@@ -125,7 +125,7 @@ def test_record_rules(kmap_repo):
 
 
 def test_replay_mods_rules(kmap_repo):
-    # [replay] mods (add-entity-spawner 2.1): repository mod folders; kmap check fails on a missing one
+    # [replay] mods: repository mod folders; kmap check fails on a missing one
     mapped(kmap_repo)
     record = RECORD.format(pid='walk', replay=REPLAY)
     kmap_repo.write('mapping/probes/walk.toml', record + 'mods = ["mods-examples/hello_lua"]\n')
@@ -156,7 +156,7 @@ def test_replay_mods_rules(kmap_repo):
 
 
 def test_replay_mods_on_rules(kmap_repo):
-    # [replay] mods_on (add-entity-spawner 5.2): the games of the replay that get the mods, e.g. only the Cube.exe
+    # [replay] mods_on: the games of the replay that get the mods, e.g. only the Cube.exe
     # that joins a local server whose Server.exe runs without them
     mapped(kmap_repo)
     kmap_repo.write('mods-examples/hello_lua/mod.toml', 'id = "hello_lua"\n')
@@ -211,7 +211,7 @@ def test_log_verdicts():
 
 
 def test_wine_waits_for_game_ready(tmp_path, monkeypatch):
-    # Gamepilot's first click is lost when it comes before the start menu takes input (task 8.1, under Wine).
+    # Gamepilot's first click is lost when it comes before the start menu takes input (under Wine).
     from kmap import probes
     monkeypatch.setattr(probes.time, 'sleep', lambda s: None)
 
@@ -230,7 +230,7 @@ def test_wine_waits_for_game_ready(tmp_path, monkeypatch):
 
 
 def test_input_until_and_shot(tmp_path, monkeypatch):
-    # `until` lines gamepilot up with the script's `log` lines, and `shot` takes a screenshot there (task 8.2: the
+    # `until` lines gamepilot up with the script's `log` lines, and `shot` takes a screenshot there (the
     # health bar after the inspector halved hp).
     from kmap import probes
     monkeypatch.setattr(probes.time, 'sleep', lambda s: None)
@@ -487,7 +487,7 @@ def test_wine_installs_mods(tmp_path, monkeypatch):
 
 
 def test_replay_installs_mods(kmap_repo, tmp_path, monkeypatch):
-    # A record with mods stages them next to kyubu_probe, copied from the repository (add-entity-spawner 2.1): on
+    # A record with mods stages them next to kyubu_probe, copied from the repository: on
     # Windows into the game's copy, under Wine as run_wine's mods. A missing folder stops the replay before it runs.
     from kmap import probes
     mapped(kmap_repo)
@@ -556,7 +556,7 @@ def test_replay_installs_mods(kmap_repo, tmp_path, monkeypatch):
 
 
 def test_build_sandbox_copy_rules(tmp_path):
-    # The copy rules of scripts/wine_sandbox.sh in Python (task 4.1): own Save/, pinned options.cfg, the loader in with
+    # The copy rules of scripts/wine_sandbox.sh in Python: own Save/, pinned options.cfg, the loader in with
     # the vanilla zlib1.dll kept, this checkout's symbols and lua, the mods, and KEEP leaves the game copy alone.
     import types
     from kmap import probes
@@ -605,7 +605,6 @@ def tree_hash(root):
 
 @pytest.mark.skipif(os.name != 'nt', reason='the Windows runner')
 def test_replay_reports_and_changes_nothing(kmap_repo, tmp_path, monkeypatch):
-    # covers: live-probes/Replayable probes (a failed replay is reported and changes no status)
     from kmap import probes
     mapped(kmap_repo)
     kmap_repo.write('mapping/probes/thing-update.toml', RECORD.format(pid='thing-update', replay=REPLAY))
@@ -670,7 +669,7 @@ def test_replay_reports_and_changes_nothing(kmap_repo, tmp_path, monkeypatch):
     code, out, err = kmap_repo.run('probe', 'replay', 'thing-update', '--game', game, '--kyubu', release,
                                    '--probe', mod, '--out', out_dir)
     assert code != 0 and 'was recorded on cube-0x51D2CE9C, but the game is server-0x51D2CE9B' in out + err
-    # A second host (task 4.2): a sandbox of its own beside the first, no probe in it; its log and crash report are kept.
+    # A second host: a sandbox of its own beside the first, no probe in it; its log and crash report are kept.
     monkeypatch.setattr(probes, 'build_of', lambda ctx, sandbox, host: 'cube-0x51D2CE9C')
     kmap_repo.write('mapping/probes/thing-update.toml',
                     RECORD.format(pid='thing-update', replay=REPLAY.replace('seconds = 30', 'seconds = 30' + chr(10) + 'server = "local"')))
@@ -769,7 +768,6 @@ def test_stage_mods_takes_a_native_mods_dll_from_the_build(kmap_repo, tmp_path):
 
 
 def test_replay_all_queue_and_fps():
-    # covers: add-native-replay/replay-all (port records queue, the others run beside them)
     import threading
     import time
     from kmap import probes
@@ -802,7 +800,7 @@ def test_replay_all_queue_and_fps():
 
 
 def test_watcher_rules(kmap_repo):
-    # add-skills-unleashed-multiplayer 6.2: a second client, the watcher, joins the same server as the client
+    # A second client, the watcher, joins the same server as the client
     mapped(kmap_repo)
     server = RECORD.format(pid='walk', replay=REPLAY).replace('host = "Cube.exe"', 'host = "Server.exe"')
     kmap_repo.write('mapping/probes/walk.toml', server + 'watcher = true\n')
@@ -856,6 +854,30 @@ def test_log_expect_rows_in_the_report(tmp_path):
     assert '| [latest.log](latest.log) | `never written` | MISSING |' in text, text
 
 
+def test_log_reject_rows_in_the_report(tmp_path):
+    from kmap import probes
+    import tomllib
+    record = tomllib.loads(RECORD.format(pid='p', replay=REPLAY))
+    record['replay']['client'] = 'join'
+    record['replay']['log_reject'] = {'latest': ['ERROR'], 'client': ['gate is NOT in force']}
+    assert probes.log_expect_problems('p', record['replay'], 'log_reject') == []
+    good = LOG.replace('FAILED', 'held')
+    logs = {'client': 'x join gate: version 0x1 in force\n'}
+    assert probes.report(tmp_path, 'p', record, good, 'test', 'Replay', logs) == 0
+    text = (tmp_path / 'report.md').read_text(encoding='utf-8')
+    assert '| [client.log](client.log) | `gate is NOT in force` | absent |' in text, text
+    logs = {'client': 'x ERROR join gate: the bytes are not the version store: the gate is NOT in force\n'}
+    assert probes.report(tmp_path, 'p', record, good, 'test', 'Replay', logs) == 1     # a rejected text fails the replay
+    text = (tmp_path / 'report.md').read_text(encoding='utf-8')
+    assert '| [client.log](client.log) | `gate is NOT in force` | PRESENT |' in text, text
+    assert probes.report(tmp_path, 'p', record, good + 'x ERROR boom\n', 'test', 'Replay', {'client': ''}) == 1
+    # a log that was not kept gives no row; a session played by hand (no second logs) is not failed by it
+    assert probes.log_reject_results(record['replay'], {'latest': ''}) == [('latest', 'ERROR', True)]
+    assert probes.report(tmp_path, 'p', record, good, 'test', 'Session') == 0
+    record['replay']['log_reject'] = {'watcher': ['x']}
+    assert 'this replay keeps no watcher.log' in probes.log_expect_problems('p', record['replay'], 'log_reject')[0]
+
+
 def test_watcher_input_steps(tmp_path, monkeypatch):
     # `shot watcher`, `until watcher` and `console watcher` act on the watcher's sandbox; the rest on the client's
     import sys
@@ -882,3 +904,99 @@ def test_watcher_input_steps(tmp_path, monkeypatch):
     calls.clear()
     probes.drive_input(sb, tmp_path / 'client', {'input': ['shot watcher x', 'key 4']}, sb / 'l', 0, None, [])
     assert calls == []
+
+
+def test_watcher_keys_join_and_quit_rules():
+    # The watcher's own keys and mouse, a late join (watcher_join = "late") and a quit
+    from kmap import probes
+    base = {'host': 'Server.exe', 'setup': 'menu', 'client': 'join', 'watcher': True, 'fast_join': True}
+    for step in ('key watcher r', 'hold watcher w+mouse2 1.5', 'type watcher hi', 'click watcher 10 20',
+                 'move watcher 3 4', 'wheel watcher down 2', 'join watcher', 'quit watcher'):
+        assert probes.INPUT.match(step) and probes.WATCHER_STEP.match(step), step
+    assert not probes.WATCHER_STEP.match('key w')
+    assert probes.watcher_steps_problems('p', dict(base, input=['quit watcher', 'join watcher', 'key watcher r'])) == []
+    late = dict(base, watcher_join='late')
+    assert probes.watcher_steps_problems('p', dict(late, input=['join watcher', 'hold watcher w 1', 'quit watcher'])) == []
+    out = probes.watcher_steps_problems('p', dict(late, input=['key watcher r', 'join watcher', 'join watcher']))
+    assert out == ['probe p: [replay] input "key watcher r" acts on the watcher before it has joined (a `join watcher` first)',
+                   'probe p: [replay] input "join watcher": the watcher is already in the game there'], out
+    out = probes.watcher_steps_problems('p', dict(base, fast_join=False, input=['quit watcher']))
+    assert out == ['probe p: [replay] input "quit watcher" needs fast_join = true (the watcher joins by auto_enter)'], out
+
+
+def test_watcher_late_rule_in_check(kmap_repo):
+    mapped(kmap_repo)
+    server = RECORD.format(pid='walk', replay=REPLAY).replace('host = "Cube.exe"', 'host = "Server.exe"')
+    kmap_repo.write('mapping/probes/walk.toml', server + 'client = "join"\nwatcher = true\nwatcher_join = "late"\n')
+    code, out, err = kmap_repo.check()
+    assert 'probe walk: [replay] watcher_join = "late" needs watcher = true and fast_join = true' in out, out
+    kmap_repo.write('mapping/probes/walk.toml', server + 'client = "join"\nwatcher = true\nwatcher_join = "later"\n')
+    code, out, err = kmap_repo.check()
+    assert 'probe walk: [replay] watcher_join must be one of start, late' in out, out
+    kmap_repo.write('mapping/probes/walk.toml', server + 'client = "join"\nfast_join = true\nwatcher = true\n'
+                    'watcher_join = "late"\ninput = ["join watcher", "key watcher r", "quit watcher"]\n')
+    code, out, err = kmap_repo.check()
+    assert 'probe walk:' not in out, out
+
+
+def test_watcher_keys_and_seat(tmp_path, monkeypatch):
+    # the watcher's keys go to the watcher's sandbox; join and quit go to the WatcherSeat
+    import sys
+    import types
+    from kmap import probes
+    calls = []
+    pilot = types.SimpleNamespace(SANDBOX='client-sb')
+    pilot.key = lambda k: calls.append(('key', pilot.SANDBOX, k))
+    pilot.hold_keys = lambda k, s: calls.append(('hold', pilot.SANDBOX, k, s))
+    pilot.click = lambda xy: calls.append(('click', pilot.SANDBOX, xy))
+    monkeypatch.setitem(sys.modules, 'gamepilot', pilot)
+    seat = types.SimpleNamespace(joins=0, quits=0)
+    seat.join = lambda: (setattr(seat, 'joins', seat.joins + 1), seat.joins < 2)[1]
+    seat.quit = lambda: setattr(seat, 'quits', seat.quits + 1)
+    sb, watcher = tmp_path / 'game', tmp_path / 'watcher'
+    replay = {'input': ['join watcher', 'key watcher r', 'hold watcher w 1.5', 'click watcher 5 6', 'key 4',
+                        'quit watcher', 'join watcher', 'key x']}
+    probes.drive_input(sb, tmp_path / 'client', replay, sb / 'l', 0, None, [], watcher, seat)
+    assert calls == [('key', str(watcher), 'r'), ('hold', str(watcher), 'w', 1.5), ('click', str(watcher), (5, 6)),
+                     ('key', 'client-sb', '4')], calls          # the second join failed, so `key x` never ran
+    assert (seat.joins, seat.quits) == (2, 1) and pilot.SANDBOX == 'client-sb'
+
+
+def test_watcher_sessions_in_log(tmp_path):
+    from kmap import probes
+    logs = tmp_path / 'watcher' / 'kyubu' / 'logs'
+    logs.mkdir(parents=True)
+    (logs / 'session-2.log').write_text('second game\n', encoding='utf-8')
+    (logs / 'session-1.log').write_text('first game\n', encoding='utf-8')
+    (logs / 'latest.log').write_text('last game\n', encoding='utf-8')
+    text = probes.client_log(tmp_path / 'game', 'watcher')
+    assert text.index('first game') < text.index('second game') < text.index('last game'), text
+    assert probes.client_log(tmp_path / 'game', 'nobody') is None
+
+
+def test_until_client_reads_the_client_log(tmp_path, monkeypatch):
+    import sys
+    import types
+    from kmap import probes
+    pilot = types.SimpleNamespace(SANDBOX='client-sb', key=lambda k: None)
+    monkeypatch.setitem(sys.modules, 'gamepilot', pilot)
+    waited = []
+    monkeypatch.setattr(probes, 'wait_log', lambda log, text, *a: waited.append((Path(log).parts[-4], text)) or True)
+    sb, client = tmp_path / 'game', tmp_path / 'client'
+    probes.drive_input(sb, client, {'input': ['until client body on dragon', 'until spawn red']}, sb / 'kyubu' / 'logs' / 'latest.log',
+                       0, None, [])
+    assert waited == [('client', 'body on dragon'), ('game', 'spawn red')], waited
+    assert probes.replay_problems('p', {'replay': {'script': 'expect - hooks == 0', 'input': ['until client x']}}) == [
+        'probe p: [replay] input "until client x" reads the joined client\'s log, but the record has no client = "join"']
+
+
+def test_replay_options_are_written_and_checked(tmp_path):
+    from kmap import probes
+    probes.write_options(tmp_path, {'draconix': {'dev_commands': True, 'name': 'a', 'n': 2}})
+    text = (tmp_path / 'kyubu' / 'config' / 'draconix.toml').read_text(encoding='utf-8')
+    assert text == 'dev_commands = true\nname = "a"\nn = 2\n'
+    ok = {'mods': ['mods-gameplay/draconix'], 'options': {'draconix': {'dev_commands': True}}}
+    assert probes.options_problems('p', ok) == []
+    assert probes.options_problems('p', {'options': {'draconix': {'dev_commands': True}}}) == [
+        "probe p: [replay] options: draconix is not one of the record's mods"]
+    assert 'must be a table' in probes.options_problems('p', {'options': {'draconix': True}})[0]

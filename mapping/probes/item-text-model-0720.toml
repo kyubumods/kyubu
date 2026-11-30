@@ -1,0 +1,62 @@
+# Task 2.3 of add-dragon-pet (P3 and P4): can a mod name and model an item with no game key? Native replay (fast_replay.sh) with
+# mods-dev/auto_enter, mods-dev/give_item and the Lua mod mods-dev/item_text_model_proto, which hooks item_name (the game's text is
+# overwritten for four marked items) and ModelLoader::itemModel (a marked item gets one of the mod's two egg models).
+id = "item-text-model-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world; give_item put type 1 sub_type 64 and 65 and type 19 sub_type 101 (material 0 and 1) into the bags",
+]
+observations = [
+    "the third run passed (evidence/dragon-pet-mapping-2026-11-21/item-text-model-0720): give_item put type 1 sub_type 64 and 65 into the consumable bag (slots 1 and 2) and type 19 sub_type 101 with material 0 and 1 into bag 3 (the pet tab, slots 0 and 1); the Lua mod item_text_model_proto hooked item_name and ModelLoader::itemModel",
+    "name: the hook calls the game's item_name, then overwrites its out wstring with wstring_assign_cstr when the item is marked. The bag tooltips read RED EGG +1 and BLACK EGG +1 (the +1 is the caller's power suffix, not part of item_name), and PET: BLACK DRAGON with the game's LVL 1 and XP 0/50 lines for the pet item; the quick-item box after the drop read RED EGG +1 too",
+    "model: a hook that returns ModelLoader::get(slot) for a marked item drew the mod's red and black egg in the bag cells, the tooltips, the pet tab, the cursor, the quick-item box and, after a click outside the bags, the dropped egg at the player's feet (04, 05, 07, 08). The first try showed the missing-model checkerboard: the slot numbers read at lifecycle.game_ready (red 2570, black 2569) were renumbered by the world's id map (the log: black 2569->2570, red 2570->2571); reading them again on registry.remapped fixed it",
+    "itemModel was asked about a marked item from the bags, from the cursor and from an address outside both (the ground item): the ground draw is the function at 0x42F910, which calls itemModel on the zone item at this+0x16C (return address 0x42F975) and falls back to the model at index 0x95C when the result is null",
+    "item_name has eight call sites (static: 0x430D0A blueprint preview, 0x481333 item_received_message, 0x48B564 and 0x497CD3 GameController, 0x4A2A63 item_tooltip, 0x4C42A2 and 0x4C4792, 0x598ADB its own recursion for formulas); the tooltip, bag and quick-item box were seen in the probe, the received line was read from the call site only",
+    "item_name's type 0x13 branch builds the name from the sub_type (call 0x59AA60 with the sub_type, then the 0x71D554 text and the join 0x58D730), not from the material: the game's own text for a pet item of an unknown sub_type was not probed",
+    "not probed: the received line, a shop, the ring menu, the other 2.2 lead (a key in the map at World+0x800134)",
+]
+
+[[confirms]]
+entry = "item_name"
+observed = "a detour that runs the game's function and then overwrites the out string for a marked item changed the name in the bag tooltips and the quick-item box; the pet branch's text was replaced the same way"
+
+[[confirms]]
+entry = "ModelLoader::itemModel"
+observed = "a detour returning ModelLoader::get(mod slot) for a marked item drew a mod model for a consumable and a pet item in the bags, tooltips, on the cursor and on the ground (the zone item draw at 0x42F910)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/give_item", "mods-dev/item_text_model_proto"]
+input = [
+    "until itm: ready",
+    "console give_item:give 1 64 1",
+    "console give_item:give 1 65 1",
+    "console give_item:give 19 101 1 0 0",
+    "console give_item:give 19 101 1 0 1",
+    "until itm: given",
+    "key i", "wait 8", "click 375 77", "wait 8", "shot 01-bags-consumables",
+    "move 387 160", "wait 4", "shot 02-tip-red-egg",
+    "move 430 160", "wait 4", "shot 03-tip-black-egg",
+    "click 445 77", "wait 8", "shot 04-bags-pets",
+    "move 345 160", "wait 4", "shot 05-tip-pet-red",
+    "move 387 160", "wait 4", "shot 06-tip-pet-black",
+    "click 375 77", "wait 6", "click 387 160", "wait 4", "shot 07-egg-on-cursor",
+    "click 850 560", "wait 4", "key i", "wait 8", "shot 08-egg-dropped",
+    "until itm: done"
+]
+script = """
+log itm: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log itm: ready
+wait 60 until value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+log itm: given
+wait 40
+log itm: done
+wait 2
+"""

@@ -1,0 +1,79 @@
+# Tasks 5.2 and 5.3 of add-ascent-rebalance: a consumable above the character's level is not used, one at or below it is. Run it
+# with FROM=seed-ascent-normal (a marked level-1 character with life potions, and the world testworld) through
+# kyubu-mapping/tmp/fast_replay.sh. mods-dev/consume_probe writes the potion's level word 2017 (level 17); 135 + 326 XP take the
+# character to 10, 1287 more to 20.
+id = "ascent-consumable-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-26"
+steps = [
+    "Built ascent and auto_enter; native replay: a level-17 potion used from the bags and with key Q at level 10 and at level 20",
+]
+observations = [
+    "passed (evidence/ascent-consumable-2026-11-26): at level 10 the level-17 potion stayed after a use as from the bags (logged as refused) and after key Q (5 of 5)",
+    "at level 20 key Q used it (5 to 4): it was in the list of usable consumables, which compares the raw word 2017 unless ascent answers",
+    "not probed: the click in the bags itself, the ring menu and the tooltip",
+]
+
+[[confirms]]
+entry = "cube::GameController::useItem"
+observed = "ascent's hook on it refuses a level-17 potion at level 10"
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "10, then 20, after the XP"
+
+[[confirms]]
+entry = "collect_usable_consumables"
+observed = "with ascent's hook at its level compare, key Q offered a potion whose level word is 2017 to a level-20 character"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent", "mods-dev/consume_probe"]
+log_expect = { latest = [
+    "consume_probe: word written: level 10, count 5, word 2017",
+    "a consumable of level 17 was not used at level 10",
+    "consume_probe: used from the bags: level 10, count 5, word 2017",
+    "consume_probe: after-q-10: level 10, count 5, word 2017",
+    "a consumable of level 17 is used at level 20",
+    "consume_probe: after-q-20: level 20, count 4, word 2017",
+] }
+log_reject = { latest = ["FAULTED and disabled"] }
+input = [
+    "until ascent consume: world entered",
+    "console config ascent dev_commands true",
+    "console ascent:levels xp 135",
+    "console ascent:levels xp 326",
+    "until ascent consume: level 10 read",
+    "console consume_probe:word 2017",
+    "console consume_probe:use",
+    "hold q 0.3",
+    "until ascent consume: pressed at 10",
+    "console consume_probe:state after-q-10",
+    "console ascent:levels xp 1287",
+    "until ascent consume: level 20 read",
+    "hold q 0.3",
+    "until ascent consume: potion taken",
+    "console consume_probe:state after-q-20",
+]
+script = """
+log ascent consume: script up
+wait world
+wait 3
+log ascent consume: world entered
+wait 60 until value i32 == 10 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect cube::CreatureData.level value i32 == 10 [[@0x76B1C8] + 0x8006D0] + 0x190
+log ascent consume: level 10 read
+wait 8
+expect cube::GameController::useItem value i32 == 5 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log ascent consume: pressed at 10
+wait 60 until value i32 == 20 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 2
+log ascent consume: level 20 read
+wait 30 until value i32 == 4 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+expect cube::GameController::useItem value i32 == 4 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log ascent consume: potion taken
+wait 3
+"""

@@ -341,7 +341,7 @@ void ability_slots_resolve(bool placeholder) {
                 ph.id = e.id;
                 ph.number = e.number;
                 ph.placeholder = true;
-                AbilityData pd;   // design D8: no payload, so the values are here
+                AbilityData pd;   // No payload, so the values are here
                 pd.duration_ms = kPlaceholderDurationMs;
                 pd.max_rank = 1;
                 pd.cooldown_ms = {kPlaceholderCooldownMs, kPlaceholderCooldownMs};

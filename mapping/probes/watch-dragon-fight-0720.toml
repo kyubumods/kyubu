@@ -1,0 +1,106 @@
+# W2 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 6.2 of add-dragon-boss): a fight on Server.exe with two players.
+# (a) The client asks for a level 1 dragon and stays 30 blocks off; the watcher joins and alone walks in: it wakes for the watcher
+# and bites it. (b) The client comes too; the leap's slam and the flame hit both players, and both clients play the same clips.
+# (c) The watcher leaves: the dragon keeps fighting the client (its first bite on the client comes after the quit). (d) The client
+# goes past the leash too: the game despawns the dragon, more than 220 blocks from every player (the walk home after the last
+# player is gone is S3's). Each `until` waits for a line that first appears at that step (an `until`
+# matches anywhere in the log).
+id = "watch-dragon-fight-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a late watcher, all with emtweaks and draconix",
+    "the client asks for the dragon; the watcher walks in, then the client; `only bite`, `only leap`, `only flame`; the watcher quits; the client leaves",
+]
+observations = [
+    "native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/watch-dragon-fight-0720-run1), passed: it woke when the watcher walked in (target 2, the client 30 blocks off) and bit the watcher only; with both near, the slam (2 players within 11 blocks) and the flame hit both, and both clients played leap_jump and flame and took the knock and stun",
+    "run 1: after `quit watcher` the hits on player 2 stopped and the dragon's first bite on the client came 3 s later; when the client went 450 blocks off the game despawned the dragon (`dragon gone`); no ERROR, nobody died",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "2 calls: the client and the watcher"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+watcher_join = "late"
+seconds = 480
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until watch-dragon-fight-0720: client in",
+    "until client draconix: player in the world",
+    "console draconix:dragon spawn red 1",
+    "until client body on dragon",
+    "join watcher",
+    "until watcher body on dragon",
+    "until watcher draconix: player in the world",
+    "console watcher draconix:dragon only bite",
+    "console watcher draconix:dragon tp 0 40",
+    "until -> engaged",
+    "until watcher struck by a dragon's bite",
+    "shot watcher 01-watcher-bitten",
+    "console draconix:dragon tp 0 40",
+    "until client draconix: player moved by",
+    "console draconix:dragon only leap",
+    "until client plays leap_jump",
+    "until watcher plays leap_jump",
+    "until slam of",
+    "until client struck by a dragon's slam",
+    "until watcher struck by a dragon's slam",
+    "shot watcher 02-slam",
+    "console draconix:dragon only flame",
+    "until client plays flame",
+    "until watcher plays flame",
+    "until hit flame on",
+    "shot 03-flame",
+    "quit watcher",
+    "console draconix:dragon only bite",
+    "until client struck by a dragon's bite",
+    "shot 04-after-quit",
+    "console draconix:dragon tp 0 450",
+    "until dragon gone (killed, or its zone left)",
+]
+log_expect = { latest = [
+    "draconix: spawn red level 1",
+    "-> engaged",
+    "hit bite on",
+    "hit slam on",
+    "hit flame on",
+    "dragon gone (killed, or its zone left)",
+], client = [
+    "draconix: red body on dragon",
+    "plays leap_jump",
+    "plays flame",
+    "struck by a dragon's slam",
+    "struck by a dragon's bite",
+    "player hp",
+    "boss music started",
+], watcher = [
+    "draconix: red body on dragon",
+    "plays bite",
+    "plays leap_jump",
+    "plays flame",
+    "struck by a dragon's bite",
+    "struck by a dragon's slam",
+    "player hp",
+    "boss music started",
+] }
+log_reject = { latest = ["ERROR", "did not spawn the dragon", ") -> -"], client = ["ERROR", "-> 0.0, stun"], watcher = ["ERROR", "-> 0.0, stun"] }
+script = """
+log watch-dragon-fight-0720: W2 of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+log watch-dragon-fight-0720: client in
+wait 400 until calls @0x4257BC >= 2
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 2
+log watch-dragon-fight-0720: watcher in
+"""

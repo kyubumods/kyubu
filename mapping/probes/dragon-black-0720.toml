@@ -1,0 +1,55 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh dragon-black-0720 <out>).
+# Written 2026-11-16 for task 8.2 of add-dragon-boss. Question: does `dragon spawn black` give the black-purple body, the name "Black
+# Dragon" on its plate, 4 times the red one's hp, and, with the wake count lowered to 1, wake for one player and fight?
+id = "dragon-black-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-16"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "draconix:dragon spawn black 20 wake 1 puts a sleeping black dragon 30 blocks ahead, needing one player to wake (3 without `wake`)",
+    "the server side logs `spawn black level 20 (wake 1)`, `named Black Dragon` (cube::CreatureData.name at Creature + 0x1168) and its hp x60; the client `black body on dragon`",
+    "the player walks toward it (w held) into the wake radius of 24 blocks: `sleeping -> waking`, `waking -> engaged`",
+    "screenshots asleep, waking and fighting: black-purple pieces, the name plate's own-name line",
+]
+observations = [
+    "written before its first run: the observations of the runs replace this line",
+]
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "used on the server side for the dragon's ground"
+
+[[confirms]]
+entry = "cube::CreatureData.name"
+observed = "the black dragon's name written by the mod is shown on its name plate"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dbb: A", "console draconix:dragon spawn black 20 wake 1",
+    "until black body on dragon", "shot 01-asleep",
+    "hold w 1",
+    "until sleeping -> waking", "shot 02-waking",
+    "until waking -> engaged", "shot 03-engaged",
+    "until 1 of", "shot 04-fighting",
+    "until hit flame on", "shot 05-purple-flame", "shot 06-purple-flame",
+]
+log_expect = { latest = ["spawn black level 20 (wake 1)", "named Black Dragon", "(x60,", "black body on dragon", "sleeping -> waking", "waking -> engaged"] }
+# The script has no check on a log line, so its last wait is a time limit: the wake-up and the first attacks take about 40 s.
+script = """
+log dbb: draconix black
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dbb: A
+wait 90
+log dbb: B
+expect cube::World::getBlock hooks == 0
+"""

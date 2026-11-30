@@ -1,4 +1,4 @@
-"""kmap export, reference docs in docs/game/ (add-mapping-workspace task 4.5), checked with tools/check_docs.py."""
+"""kmap export, reference docs in docs/game/, checked with tools/check_docs.py."""
 import importlib.util
 import os
 
@@ -132,7 +132,6 @@ def test_reference_pages(kmap_repo):
 
 
 def test_linked_from_the_atlas(kmap_repo):
-    # covers: mapping-exports/Linked from the atlas
     write_fixture(kmap_repo)
     export(kmap_repo)
     target = '../../docs/game/types/cube_Creature.md'

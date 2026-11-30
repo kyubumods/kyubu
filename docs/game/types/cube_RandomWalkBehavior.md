@@ -11,7 +11,7 @@
 
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by |
 |---|---|---|---|---|---|---|---|
-| `cube::RandomWalkBehavior::RandomWalkBehavior` | `cube::RandomWalkBehavior* __thiscall cube::RandomWalkBehavior::RandomWalkBehavior(cube::RandomWalkBehavior* this)` | 0x4DADB0 | 0x41C530 | 0x4DBF10 | 0x41CB90 | Cube.exe verified, Server.exe candidate, Cube.exe verified, Server.exe candidate | [spawn-behavior](../probes.md#spawn-behavior) |
+| `cube::RandomWalkBehavior::RandomWalkBehavior` | `cube::RandomWalkBehavior* __thiscall cube::RandomWalkBehavior::RandomWalkBehavior(cube::RandomWalkBehavior* this)` | 0x4DADB0 | 0x41C530 | 0x4DBF10 | 0x41CB90 | Cube.exe verified, Server.exe candidate, Cube.exe verified, Server.exe verified | [server-creature-build-0720](../probes.md#server-creature-build-0720), [spawn-behavior](../probes.md#spawn-behavior) |
 | `cube::RandomWalkBehavior::update` | — | 0x4DADC0 | 0x41C550 | 0x4DBF20 | 0x41CBB0 | candidate |  |
 
 ## RTTI

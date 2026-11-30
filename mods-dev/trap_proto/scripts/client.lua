@@ -1,4 +1,4 @@
--- trap_proto, client side (task 9.2a of add-skills-unleashed, probe trap-body). The question: can the Scout's trap be a creature of
+-- trap_proto, client side (probe trap-body). The question: can the Scout's trap be a creature of
 -- the game's own (a "carrier") that gives the flight, the landing and a bounce for free, while the mod draws the trap itself?
 --   flight    the carrier gets a position and a velocity (blocks and blocks a second) and is logged every World step: does the game
 --             move a creature that stands still, does it fall, land (physics_flags bit 0) and slow down on the ground?

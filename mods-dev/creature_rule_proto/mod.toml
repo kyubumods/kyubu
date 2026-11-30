@@ -1,0 +1,9 @@
+id = "creature_rule_proto"
+name = "max hp rule probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client", "server"]
+description = "Development only (probe creature-calls-client-0720): a creature_max_hp_rule that triples the creatures whose health factor is 7."
+
+[native]
+common = "bin/creature_rule_proto.dll"

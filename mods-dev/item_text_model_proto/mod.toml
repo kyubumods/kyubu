@@ -1,0 +1,10 @@
+id = "item_text_model_proto"
+name = "Item text and model prototype"
+version = "0.1.0"
+kyubu = "^1.1"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe item-text-model-0720): hooks item_name and ModelLoader::itemModel so four marked items (type 1 sub_type 64 and 65, a type 19 pet item of sub_type 101 with material 0 and 1) show a mod name and a mod model."
+
+[scripts]
+client = "scripts/client.lua"

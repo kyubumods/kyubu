@@ -1,4 +1,4 @@
-// The Animator's editing model (openspec add-ability-animation, tasks 6.1 and 6.7): one clip file as text, its undo stack and what
+// The Animator's editing model: one clip file as text, its undo stack and what
 // the file looked like when it was last read or written. No ImGui and no API calls: tests/unit/test_animator_model.cpp
 // runs it without the game.
 #pragma once
@@ -9,9 +9,9 @@
 
 namespace kanimator {
 
-constexpr size_t kUndoDepth = 100;   // design D7, item 7: the undo stack keeps 100 steps
+constexpr size_t kUndoDepth = 100;   //: the undo stack keeps 100 steps
 constexpr size_t kMaxNameLen = 64;   // animation_define_from_text: the name is 1 to 64 characters
-constexpr int64_t kAutosaveMs = 30000;   // design D7, item 7: an autosave this long after the first unsaved edit, then at most this often
+constexpr int64_t kAutosaveMs = 30000;   //: an autosave this long after the first unsaved edit, then at most this often
 
 // The rule of animation_define_from_text: 1 to 64 of a-z, 0-9, '_', '-' and '.'.
 bool valid_clip_name(const std::string& name);

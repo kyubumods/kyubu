@@ -1,0 +1,46 @@
+# Fix after 5.4 of add-dragon-pet: read_players tested the owner's Creature+0x11C8 with `> 0`, but a runtime creature's id is negative (a companion is -1), so
+# the boss's attacks never saw a pet as a target. It tests `!= 0` now. Native replay (fast_replay.sh); `ninja draconix emtweaks auto_enter` first.
+id = "dragon-pet-seen"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself; pet_build_proto:equip 7 5 0 0 writes a level 5 pet (sub_type 7, id -1) into the pet slot",
+    "draconix:dragon spawn red 20 makes a dragon, so the server side reads the players and their pets each tick and logs how many pets it can target",
+]
+observations = [
+    "run 1 (2026-11-22) passed, about 40 s (evidence/dragon-pet-seen-2026-11-22/run1): with a level 5 pet (sub_type 7, id -1) equipped and a dragon spawned, the server side logged `1 pet(s) the dragons can target`: the owner's Creature+0x11C8 now names the runtime companion. Not compared with the build before the fix (its test `> 0` cannot pass for id -1), and not probed: a dragon actually attacking the pet",
+]
+
+[[confirms]]
+entry = "cube::World::initCompanionEndSite"
+observed = "a companion the game builds at run time has the negative id -1, and its owner's pet-id field names it, so a reader of that field must accept negative ids"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dps: A",
+    "console pet_build_proto:equip 7 5 0 0",
+    "console pet_build_proto:state st0",
+    "until pbp: st0 done",
+    "console draconix:dragon spawn red 20",
+    "until dps: done",
+]
+log_expect = { latest = ["1 pet(s) the dragons can target"] }
+log_reject = { latest = ["FAULTED"] }
+script = """
+log dps: script up
+wait world
+wait 15
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+log dps: A
+expect - value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 20
+log dps: done
+"""

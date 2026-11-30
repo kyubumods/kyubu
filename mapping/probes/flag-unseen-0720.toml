@@ -1,0 +1,68 @@
+# Task 7.3 of add-dragon-pet: the loader's KY_CREATURE_UNSEEN, set from the server side with creature_set_flags, 07-20 build (Cube.exe).
+# Native replay (fast_replay.sh) with mods-dev/auto_enter, mods-examples/entity_spawner (five GREEN_SLIMEs), mods-dev/pet_build_proto (command `flag`) and
+# mods-dev/stealth_proto, whose windows only count the hits here (erase 0, cut 0): the flag is the only thing that changes them.
+id = "flag-unseen-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay: Tester enters testworld, max hp x10000 and hp 20000, five GREEN_SLIMEs put in front of the player",
+    "windows of game time, each counting the hits on the player: control, the flag set, the flag cleared",
+]
+observations = [
+    "control, 8 s: 84 hits on the player from five slimes",
+    "the flag set from the server side, 12 s: 0 hits",
+    "the flag cleared, 8 s: 107 hits, so the monsters take the player again",
+    "limits: Cube.exe only; GREEN_SLIME monsters, no ranged or boss monsters",
+]
+
+[[confirms]]
+entry = "cube::CombatBehavior::targetScanSite"
+observed = "the loader's hook keeps a flagged player out of the scan: 0 hits in 12 s, 84 in the 8 s control"
+
+[[confirms]]
+entry = "creature_map_erase"
+observed = "the loader's step hook erased the flagged player's threat entries with no fault"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-examples/entity_spawner", "mods-dev/stealth_proto", "mods-dev/pet_build_proto"]
+input = [
+    "until unseen: ready",
+    "console entity_spawner:spawner GREEN_SLIME 5 monster",
+    "console stealth_proto:window w-control 0 0 8000",
+    "until window w-control done",
+    "console pet_build_proto:flag unseen 1 uon",
+    "until unseen uon: true -> true",
+    "console stealth_proto:window w-flag 0 0 12000",
+    "until window w-flag done",
+    "shot 01-flag",
+    "console pet_build_proto:flag unseen 0 uoff",
+    "until unseen uoff: false -> true",
+    "console stealth_proto:window w-release 0 0 8000",
+    "until window w-release done",
+    "console stealth_proto:finish",
+    "until unseen: done",
+]
+script = """
+log unseen: script up
+wait world
+wait 30
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log unseen: ready
+wait 180 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log unseen: done
+wait 2
+"""
+log_expect = { latest = [
+    "pbpr: unseen uon: true -> true; flags now unseen",
+    "pbpr: unseen uoff: false -> true; flags now none",
+    "stealth_proto: window w-flag done",
+] }
+log_reject = { latest = ["FAILED", "ERROR"] }

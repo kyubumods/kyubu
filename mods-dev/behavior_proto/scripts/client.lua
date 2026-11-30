@@ -28,7 +28,7 @@ kyubu.command("behavior_proto:monster", "behavior_proto:monster [blocks]: one ho
     print(ok and "asked for a monster" or ("not sent: " .. why))
   end)
 
--- Task 8.2: `behavior_proto:cases` (every behaviour class on a friendly slime, one each), `behavior_proto:combat` (a
+--: `behavior_proto:cases` (every behaviour class on a friendly slime, one each), `behavior_proto:combat` (a
 -- hostile slime with a lone CombatBehavior, killed by the mod after 35 s) and `behavior_proto:kill` (hp 0 for all).
 local function request_cases(kind)
   local p, why = kyubu.game.creature_player()
@@ -42,7 +42,7 @@ local function request_cases(kind)
 end
 
 for name, kind in pairs({ cases = "all", combat = "combat", kill = "kill" }) do
-  kyubu.command("behavior_proto:" .. name, "behavior_proto:" .. name .. ": task 8.2, see the script", function(_, print)
+  kyubu.command("behavior_proto:" .. name, "behavior_proto:" .. name .. ": see the script", function(_, print)
     local ok, why = request_cases(kind)
     print(ok and ("asked: " .. kind) or ("not sent: " .. why))
   end)

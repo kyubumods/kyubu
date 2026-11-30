@@ -1,0 +1,59 @@
+# A test structure for structgen: the pieces of set_a, every section of the format used once.
+kinds = ["door2x3", "hatch"]
+pieces = ["set_a"]
+start = "hall"
+grid = 8
+
+[growth]
+budget = 10
+depth = 5
+branch = 0.35
+reach = 40
+height = [-16, 12]
+
+[growth.cap]
+door2x3 = "door_cap"
+hatch = "hatch_cap"
+
+[growth.follow]
+entrance = ["corridor"]
+corridor = ["room", "corridor"]
+
+[growth.weights]
+room_a = 3
+
+[[growth.require]]
+tag = "room"
+min_depth = 2
+
+[terrain]
+rule = "buried"
+depth = 12
+
+[placement]
+spacing = 3
+chance = 0.5
+height = [20, 140]
+slope = 6
+
+[[marker]]
+color = [255, 255, 0]
+prop = "torch"
+
+[props.torch]
+becomes = "light"
+
+[props.chest]
+becomes = "object"
+params = { object = "chest" }
+
+[[props.chest.choice]]
+weight = 3
+params = { loot = "coins" }
+
+[[props.chest.choice]]
+weight = 1
+params = { loot = "potion" }
+
+[props.bench]
+becomes = "none"

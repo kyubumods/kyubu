@@ -21,7 +21,7 @@ target_include_directories(kyubu_core PUBLIC
 target_link_libraries(kyubu_core PUBLIC kyubu_headers minhook miniz luajit imgui ${KYUBU_SYSTEM_LIBS})
 target_compile_definitions(kyubu_core PRIVATE KYUBU_VERSION_STRING="${PROJECT_VERSION}")
 
-# The rig solver of the Animator (tools/animator/rig.cpp): creature bodies pose with it (openspec add-dragon-boss task 3.3).
+# The rig solver of the Animator (tools/animator/rig.cpp): creature bodies pose with it.
 target_sources(kyubu_core PRIVATE ${CMAKE_SOURCE_DIR}/tools/animator/rig.cpp)
 target_include_directories(kyubu_core PUBLIC ${CMAKE_SOURCE_DIR}/tools/animator)
 

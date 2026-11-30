@@ -1,0 +1,11 @@
+id = "worldgen_blocks_proto"
+name = "worldgen block calls probe (dev)"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe worldgen-blocks-*): stamps a 4x4x4 cube in each generated zone, writes outside it, reads back."
+
+[scripts]
+client = "scripts/main.lua"
+server = "scripts/main.lua"

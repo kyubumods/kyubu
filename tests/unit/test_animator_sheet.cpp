@@ -1,4 +1,4 @@
-// Unit tests of the Animator's offline sheet (openspec add-ability-animation task 6.9): the rasteriser, the header, the layout and the
+// Unit tests of the Animator's offline sheet: the rasteriser, the header, the layout and the
 // labels of the sheet (one source with `anim capture`), and the `--sheet` command. No game, no window.
 #include "doctest.h"
 

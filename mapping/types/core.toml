@@ -58,6 +58,15 @@ source = "kyubu"
 notes = "the loaded regions by region x and y (0 to 1023, index x*1024 + y), null where none. A region is 64 by 64 zones. The zone thread fills and empties it; its slot is cleared while the thread holds cube::World.lock, so a read under the lock sees a live region or null"
 
 [[type.field]]
+offset = 0x4000BC
+name = "climate_records"
+type = "void*[1048576]"
+status = "verified"
+evidence = ["xref:cube::World::blendedTemperature", "manual:both exes index +0x4000BC + 4*(x*1024+y)"]
+source = "kyubu"
+notes = "a region's climate record (0x1C bytes, humidity +0xC, temperature +0x10) by region x and y, null until made; kept for the World's life"
+
+[[type.field]]
 offset = 0x8000C0
 name = "lock"
 type = "win32::CriticalSection"
@@ -65,6 +74,33 @@ status = "verified"
 evidence = ["manual:0x4D3D50 (Server), 0x59ACD0 (Cube) enter it; the constructors set it up", "xref:cube::GameController::update", "probe:world-lock-server", "probe:world-lock-client", "probe:world-lock"]
 source = "kyubu"
 notes = "the World's lock. The game thread holds it around cube::World::update (Server.exe's main; all of Cube.exe's GameController::update). The zone thread, Cube.exe's 0x469B80 and each client's receive and send threads take it too, single-player included. Another critical section follows at +0x8000D8"
+
+[[type.field]]
+offset = 0x80015C
+name = "time"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:lighting reads it as an int over 86400000 (2026-11-26)", "xref:cube::World::lighting", "probe:ambient-calls-client-0720", "probe:ambient-calls-server-0720"]
+source = "kyubu"
+notes = "the time of day in milliseconds, 0 to 86400000 (midnight to midnight). GameController::render takes the daylight, the stars and the sun's place from it"
+
+[[type.field]]
+offset = 0x800164
+name = "seed"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:openSave stores its seed argument here (Cube 0x5A5324, Server 0x4D83E4)", "probe:worldgen-event-base-0720"]
+source = "kyubu"
+notes = "the world's seed, as the world list and the new-world panel give it (worldgen.zone passes it to mods)"
+
+[[type.field]]
+offset = 0x800188
+name = "generation_seed"
+type = "int32_t"
+status = "candidate"
+evidence = ["manual:openSave: the first rand() % 100000 after srand(seed) (Cube 0x5A5349)", "manual:generateZone seeds rand() from it (Cube 0x5E499C, Server 0x51877C)"]
+source = "kyubu"
+notes = "derived from seed by openSave; the first of the noise offsets that follow (rivers, heights, vegetation)"
 
 [[type]]
 name = "cube::Creature"
@@ -97,8 +133,8 @@ notes = "cuwo's EntityData block (0x1168 bytes) embedded as is: the network form
 offset = 0x1190
 name = "stealth"
 type = "float"
-status = "candidate"
-evidence = ["xref:cube::World::update", "manual:the step adds or drains it, clamps 0..1, camouflage sets 1.0", "xref:cube::CombatBehavior::update", "xref:cube::GameController::render"]
+status = "verified"
+evidence = ["xref:cube::World::update", "manual:the step adds or drains it, clamps 0..1, camouflage sets 1.0", "xref:cube::CombatBehavior::update", "xref:cube::GameController::render", "probe:creature-calls-client-0720"]
 source = "kyubu"
 notes = "0 to 1, not network data. The World step (0x618490 to 0x618553) raises it with sneak or drains it, holds 1.0 under camouflage (buff 3). It shrinks the first-target scan's range (to 0.1 of it at most), draws the creature in render's later pass and shows the HUD bar (atlas creatures.md, Stealth)"
 
@@ -110,6 +146,15 @@ status = "verified"
 evidence = ["xref:cube::World::update", "manual:the HUD's staminabar shows it while below 1 (0x492FF8)", "probe:ability-costs"]
 source = "kyubu"
 notes = "0 to 1, not sent over the network (outside data). The World step drains it while swimming and climbing and refills it otherwise (0.0001 per ms); a dodge roll (0x4A71FA) takes 0.25 and sets data.roll_time to 600"
+
+[[type.field]]
+offset = 0x1198
+name = "riding_stamina"
+type = "float"
+status = "verified"
+evidence = ["xref:cube::World::rideStepSite", "xref:cube::GameController::ridingBarFillSite", "probe:pet-ride-0720"]
+source = "kyubu"
+notes = "0 to 1, starts at 1, saved with the character. Drains 0.002 a second while riding and accelerating; at 0 the ride ends. A pet standing in water refills it by 0.05 a second (0x61D34F)."
 
 [[type.field]]
 offset = 0x139C
@@ -133,8 +178,8 @@ notes = "std::map<uint64_t, float>: attacker id (node+0x10) to its threat (node+
 offset = 0x13AC
 name = "hit_counts"
 type = "std::map"
-status = "candidate"
-evidence = ["xref:cube::World::applyHit", "xref:cube::CombatBehavior::update", "manual:read from the code, not run"]
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "xref:cube::CombatBehavior::update", "probe:pet-built"]
 source = "kyubu"
 notes = "std::map<uint64_t, float>: victim id (node+0x10) to the number of hits this creature made on it (applyHit adds 1.0). A pet's combat AI (hostile_type 5) picks the entry with the most hits as its target"
 
@@ -142,10 +187,19 @@ notes = "std::map<uint64_t, float>: victim id (node+0x10) to the number of hits 
 offset = 0x1184
 name = "hit_flash"
 type = "float"
-status = "candidate"
-evidence = ["xref:draw_creature", "manual:hitCreature sets it, the step eases it to 0, render draws with it", "manual:read from the code, not run"]
+status = "verified"
+evidence = ["xref:draw_creature", "manual:hitCreature sets it, the step eases it to 0, render draws with it", "manual:read from the code, not run", "probe:creature-calls-client-0720"]
 source = "kyubu"
 notes = "0 to 1: the render passes it to the vertex shader before drawing the creature (0x4B5B29, 0x4BA838). hitCreature sets 1.0 on a hit (0.3 in mode 0x1C); the World step eases it to 0"
+
+[[type.field]]
+offset = 0x1D28
+name = "character_style"
+type = "void*"
+status = "verified"
+evidence = ["xref:level_up_teach_formulas", "xref:character_deserialize", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "a character's style object, null for other creatures: 20 bytes of look, then at +0x14 the std::list of known formulas (head pointer; a node's cube::ItemData at +8) and at +0x1C the per-world position map"
 
 [[type.field]]
 offset = 0x13B4
@@ -155,6 +209,15 @@ status = "candidate"
 evidence = ["xref:cube::World::abilityCostSite", "xref:cube::World::chargedMpSpendSite", "probe:ability-costs"]
 source = "kyubu"
 notes = "the mp the current attack spent: its ability_cost, or the charged mp (halved for 5 and 11); modes 17, 20 and 5 spend all mp, and 21, 54, 87, 88 set 1. Probably the attack's strength"
+
+[[type.field]]
+offset = 0x13BC
+name = "fall_start_height"
+type = "float"
+status = "verified"
+evidence = ["xref:cube::World::gravityBranchSite", "xref:cube::World::fallDamageSite", "probe:pet-ride-0720"]
+source = "kyubu"
+notes = "the height a fall began at. Kept current while rising, climbing, gliding or with a flying appearance; the landing damage is measured from it."
 
 [[type.field]]
 offset = 0x13C4
@@ -173,6 +236,33 @@ status = "verified"
 evidence = ["xref:cube::World::update", "manual:the zone default is stored here, 0x60ECE8", "manual:the constructor zeroes it (Server.exe too)", "probe:spawn-behavior"]
 source = "kyubu"
 notes = "the creature's behaviour (a cube::SequentialBehavior for the zone default), or null. ~Creature and cube::Creature::reset free it with operator_delete only (no virtual destructor), so its children stay allocated. The bomb path sets none"
+
+[[type.field]]
+offset = 0x1D2C
+name = "despawn_distance"
+type = "float"
+status = "verified"
+evidence = ["probe:pet-despawn-0720", "probe:dragon-leap-despawn-0720", "manual:200.0 in the ctor 0x43BB5C; read at 0x60E284 (Server 0x534044)"]
+source = "kyubu"
+notes = "blocks. A creature that is neither a player nor a pet, with no player in its threat map, is deleted when every player is farther than this plus 20 (a straight line, height included). A creature made from a spawn record takes the record's value"
+
+[[type.field]]
+offset = 0x1D38
+name = "dungeon_mission_target"
+type = "uint8_t"
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "manual:0 in the constructor (0x43BB66); copied from its spawn's byte (0x610185)", "correlated:server-0x51EA94D5:cube::World::applyHit", "probe:dragon-den-quest-0720"]
+source = "kyubu"
+notes = "non-zero: its death by a player's hit completes the area's dungeon quest (kind 5) of start_chunk's zone (applyHit 0x596455). Set for a vanilla dungeon's guards. The same offset on Server.exe (0x4068D6, 0x535F45, 0x4CF475)"
+
+[[type.field]]
+offset = 0x11C8
+name = "pet_id"
+type = "uint64_t"
+status = "verified"
+evidence = ["xref:cube::World::update", "xref:cube::World::initCompanion", "probe:pet-build-0720", "probe:creature-calls-client-0720"]
+source = "kyubu"
+notes = "the id of the creature's pet (the companion the game built from the pet item), 0 for none: written by initCompanion and the World step, cleared with an empty pet slot"
 
 [[type.field]]
 offset = 0x11DC
@@ -242,19 +332,55 @@ notes = "the window's client height in pixels; the start menu's top is window_he
 offset = 0x140
 name = "camera_position"
 type = "cube::LongVector3"
-status = "candidate"
-evidence = ["probe:shockwave-ring", "xref:cube::GameController::render"]
+status = "verified"
+evidence = ["probe:shockwave-ring", "xref:cube::GameController::render", "probe:ambient-calls-client-0720"]
 source = "kyubu"
 notes = "the camera's position in world units, whole blocks; render adds render_origin and divides by 65,536 to make the shader's cameraPosition"
+
+[[type.field]]
+offset = 0x158
+name = "camera_focus"
+type = "cube::LongVector3"
+status = "verified"
+evidence = ["xref:play_sound", "manual:update places camera_position behind it along camera_rotation", "probe:ambient-calls-client-0720"]
+source = "kyubu"
+notes = "the point the camera looks at, world units: it follows the player"
+
+[[type.field]]
+offset = 0x184
+name = "sound_volume"
+type = "int32_t"
+status = "verified"
+evidence = ["xref:play_sound", "manual:disassembly: times 0.01 into the volume of every sound", "probe:ambient-calls-client-0720"]
+source = "kyubu"
+notes = "the sound volume option, 0 to 100"
+
+[[type.field]]
+offset = 0x188
+name = "music_volume"
+type = "int32_t"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:times 0.01 into XAudio2Engine slot 5", "probe:ambient-calls-client-0720"]
+source = "kyubu"
+notes = "the music volume option, 0 to 100"
 
 [[type.field]]
 offset = 0x1A0
 name = "quit_requested"
 type = "uint8_t"
-status = "candidate"
-evidence = ["xref:cube::GameController::onMouseDown", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["xref:cube::GameController::onMouseDown", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "set to 1 by a left click on the start menu's Exit row (cube::StartMenuWidget.hover 2); the game then closes"
+
+[[type.field]]
+offset = 0x1A4
+name = "camera_rotation"
+type = "float[3]"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:the constructor writes 120 into x", "probe:ambient-calls-client-0720"]
+source = "kyubu"
+notes = "degrees: x pitch (90 level, more looks down), y roll, z yaw. camera_position = camera_focus - distance * (0, 0, 1) turned by x then y then z"
 
 [[type.field]]
 offset = 0x1D8
@@ -263,7 +389,34 @@ type = "int64_t[2]"
 status = "candidate"
 evidence = ["probe:shockwave-ring", "xref:cube::GameController::render", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
 source = "kyubu"
-notes = "x and y, world units, minus the world's middle (-8396928 blocks each): the game's render space is the world moved to put its middle at 0, z unmoved"
+notes = "x and y, world units, minus the camera's focus, so it changes as the player moves (-8396928 blocks only at the world's middle): world position + this = the render space, z unmoved"
+
+[[type.field]]
+offset = 0x2AC
+name = "chunk_origin"
+type = "int32_t[2]"
+status = "candidate"
+evidence = ["xref:cube::GameController::render", "manual:render walks the chunk grid from it, view_distance chunks each way"]
+source = "kyubu"
+notes = "x and y of the chunk grid's first chunk, in chunks (32 blocks); the grid follows the camera, its middle is chunk_origin + view_distance / 2"
+
+[[type.field]]
+offset = 0x2DC
+name = "view_distance"
+type = "int32_t"
+status = "candidate"
+evidence = ["xref:cube::GameController::render", "manual:render loops over view_distance squared chunks"]
+source = "kyubu"
+notes = "the chunk grid's width in chunks; chunk (x, y) is in slot (y % view_distance) * view_distance + x % view_distance of chunks"
+
+[[type.field]]
+offset = 0x2E0
+name = "chunks"
+type = "void*"
+status = "candidate"
+evidence = ["xref:cube::GameController::render", "xref:cube::Chunk::reset"]
+source = "kyubu"
+notes = "the chunk grid, view_distance squared cube::Chunk of 0x268 bytes each: mesh list +0x8 (size +0xC), new meshes +0x10 (size +0x14, swapped in by render), grid position int x, y +0x18 (-1, -1 when empty), lock +0x250"
 
 [[type.field]]
 offset = 0x2E4
@@ -293,6 +446,24 @@ source = "kyubu"
 notes = "the local player's creature, the one the constructor inserts into world.creatures under id 1. The client never applies network updates to it"
 
 [[type.field]]
+offset = 0x8006E4
+name = "map_open"
+type = "uint8_t"
+status = "verified"
+evidence = ["xref:cube::GameController::render", "probe:draw-calls-0720"]
+source = "kyubu"
+notes = "nonzero while the map screen is open. The plant pass did not run then (probe draw-calls-0720)."
+
+[[type.field]]
+offset = 0x800704
+name = "build_mode"
+type = "uint8_t"
+status = "verified"
+evidence = ["xref:cube::GameController::attackInputSite", "manual:read by the attacks block, which a nonzero byte skips", "probe:rider-flags-raw-0720"]
+source = "kyubu"
+notes = "nonzero while the player is in build mode: the attacks and skills block is skipped. KY_CREATURE_DISARMED sets it for the length of that block."
+
+[[type.field]]
 offset = 0x800710
 name = "engine"
 type = "plasma::D3D9Engine*"
@@ -302,11 +473,29 @@ source = "kyubu"
 notes = "the one plasma::D3D9Engine, passed to the constructor; the same object as plasma::d3d9_engine. Everything the UI draws goes through it"
 
 [[type.field]]
+offset = 0x800714
+name = "audio"
+type = "void*"
+status = "verified"
+evidence = ["xref:play_sound", "manual:the engine WinMain made, from the constructor", "probe:ambient-calls-client-0720"]
+source = "kyubu"
+notes = "the cube::XAudio2Engine: slot 7 loads a sound by name, slot 6 plays it"
+
+[[type.field]]
+offset = 0x800740
+name = "particles"
+type = "std::list"
+status = "verified"
+evidence = ["xref:cube::GameController::update", "manual:disassembly: the step output's records become nodes here", "probe:ambient-calls-client-0720"]
+source = "kyubu"
+notes = "the live cube::Particle (at most 5000; a node is next, prev, then the particle 8 bytes in). Pushed at the front, aged and removed by update"
+
+[[type.field]]
 offset = 0x800750
 name = "text_fx"
 type = "plasma::Node*"
 status = "verified"
-evidence = ["probe:title-scene", "manual:node named textFX at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+evidence = ["probe:title-scene", "manual:node named textFX at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "a top-level node named textFX; it has no children on the title screen"
 
@@ -315,7 +504,7 @@ offset = 0x800754
 name = "minimap"
 type = "plasma::Node*"
 status = "verified"
-evidence = ["probe:title-scene", "manual:node named minimap at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+evidence = ["probe:title-scene", "manual:node named minimap at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named minimap, in the HUD group; a leaf"
 
@@ -323,10 +512,19 @@ notes = "the node named minimap, in the HUD group; a leaf"
 offset = 0x800758
 name = "land_name"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["manual:landname node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["manual:landname node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named landname, in the HUD group (8 children)"
+
+[[type.field]]
+offset = 0x8007D4
+name = "riding_bar"
+type = "plasma::Node*"
+status = "verified"
+evidence = ["manual:the node named ridingbar, found at 0x460FF0", "xref:cube::GameController::ridingBarFillSite", "probe:pet-ride-0720", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the node named ridingbar: five children, one per fifth of the riding stamina."
 
 [[type.field]]
 offset = 0x800814
@@ -369,7 +567,7 @@ offset = 0x800858
 name = "landscape"
 type = "plasma::Node*"
 status = "verified"
-evidence = ["probe:title-scene", "manual:node named landscape at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+evidence = ["probe:title-scene", "manual:node named landscape at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named landscape, in the HUD group (6 children)"
 
@@ -378,7 +576,7 @@ offset = 0x800860
 name = "info"
 type = "plasma::Node*"
 status = "verified"
-evidence = ["probe:title-scene", "manual:node named info at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+evidence = ["probe:title-scene", "manual:node named info at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named info, in the HUD group (1 child)"
 
@@ -386,8 +584,8 @@ notes = "the node named info, in the HUD group (1 child)"
 offset = 0x800868
 name = "quest_tag"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["manual:questtag node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["manual:questtag node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named questtag, in the HUD group (4 children)"
 
@@ -395,8 +593,8 @@ notes = "the node named questtag, in the HUD group (4 children)"
 offset = 0x80086C
 name = "small_quest_tag"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["manual:smallquesttag node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["manual:smallquesttag node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named smallquesttag, in the HUD group (7 children)"
 
@@ -404,8 +602,8 @@ notes = "the node named smallquesttag, in the HUD group (7 children)"
 offset = 0x800874
 name = "start_scene"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["xref:cube::GameController::onMouseDown", "xref:cube::GameController::update", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["xref:cube::GameController::onMouseDown", "xref:cube::GameController::update", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the start scene's group (logo, picroma, the start menu node). Its display's visible value is 1 on the title screen and 0 once Start Game is clicked; update moves the options panel under it while it is shown"
 
@@ -414,7 +612,7 @@ offset = 0x800878
 name = "logo"
 type = "plasma::Node*"
 status = "verified"
-evidence = ["probe:title-scene", "manual:node named cubeworld at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+evidence = ["probe:title-scene", "manual:node named cubeworld at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the title logo: the node named cubeworld of start.plx, in the start scene next to picroma; 7 children (see the ui atlas page, The title screen)"
 
@@ -423,7 +621,7 @@ offset = 0x80087C
 name = "picroma"
 type = "plasma::Node*"
 status = "verified"
-evidence = ["probe:title-scene", "manual:node named picroma at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+evidence = ["probe:title-scene", "manual:node named picroma at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named picroma, in the start scene: a mesh and the two texts Picroma and 2013"
 
@@ -432,7 +630,7 @@ offset = 0x800898
 name = "wait"
 type = "plasma::Node*"
 status = "verified"
-evidence = ["probe:title-scene", "manual:node named wait at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+evidence = ["probe:title-scene", "manual:node named wait at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "a top-level node named wait (1 child)"
 
@@ -441,7 +639,7 @@ offset = 0x8008AC
 name = "crosshair"
 type = "plasma::Node*"
 status = "verified"
-evidence = ["probe:title-scene", "manual:node named crosshair at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+evidence = ["probe:title-scene", "manual:node named crosshair at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named crosshair, in the HUD group (5 children)"
 
@@ -485,8 +683,8 @@ notes = "1 while the skill panel is open; the key X and HUD button 3 flip it (cu
 offset = 0x800888
 name = "character_select"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["xref:cube::GameController::onMouseDown", "xref:cube::GameController::GameController", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["xref:cube::GameController::onMouseDown", "xref:cube::GameController::GameController", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the character-selection panel (Select, Delete Character, the character list): Start Game hides start_scene and shows this"
 
@@ -503,8 +701,8 @@ notes = "the cube::SkillWidget of the skill tree (404 bytes): 11 working ranks a
 offset = 0x800884
 name = "templates"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["xref:cube::GameController::GameController", "xref:cube::GameController::update", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["xref:cube::GameController::GameController", "xref:cube::GameController::update", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node of interface templates (button, blackwidget, leftbutton and about 55 more) the constructor finds by name. Most are detached after the lookup and kept only in locals, so after start-up they are gone from here; blackwidget is kept in blackwidget_template"
 
@@ -512,8 +710,8 @@ notes = "the node of interface templates (button, blackwidget, leftbutton and ab
 offset = 0x8008C8
 name = "blackwidget_template"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["xref:cube::GameController::GameController", "manual:found by name blackwidget in templates, then detached", "probe:mods-page", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["xref:cube::GameController::GameController", "manual:found by name blackwidget in templates, then detached", "probe:mods-page", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the blackwidget template (the dark see-through panel with the white stepped edge), detached from the tree and never shown itself; plasma::Node::clone under a parent gives a new panel"
 
@@ -521,8 +719,8 @@ notes = "the blackwidget template (the dark see-through panel with the white ste
 offset = 0x800984
 name = "characters"
 type = "std::vector"
-status = "candidate"
-evidence = ["xref:character_select_click", "xref:character_list_selected", "xref:delete_character"]
+status = "verified"
+evidence = ["xref:character_select_click", "xref:character_list_selected", "xref:delete_character", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "the saved characters of the character list, as cube::Creature* (begin +0x800984, end +0x800988), indexed by selected_character"
 
@@ -530,8 +728,8 @@ notes = "the saved characters of the character list, as cube::Creature* (begin +
 offset = 0x80099C
 name = "creation_back_button"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["xref:cube::GameController::GameController", "xref:cube::GameController::onResize", "probe:mods-page", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["xref:cube::GameController::GameController", "xref:cube::GameController::onResize", "probe:mods-page", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the Back button of character creation: a clone of the button template, 200 x 40, connected to the back handler 0x4814F0, at (20, 20). A clone of it gets no connection, so a mod can clone it for a game button"
 
@@ -539,8 +737,8 @@ notes = "the Back button of character creation: a clone of the button template, 
 offset = 0x800918
 name = "start_menu_node"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["xref:cube::GameController::GameController", "xref:cube::GameController::onResize", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["xref:cube::GameController::GameController", "xref:cube::GameController::onResize", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "an unnamed node made with plasma::create_node under start_scene that carries start_menu. update sets its visible value to 1 exactly while options_panel is hidden"
 
@@ -557,8 +755,8 @@ notes = "the title screen's Start Game / Options / Exit menu, 200 x 100, drawn a
 offset = 0x800974
 name = "character_name"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["manual:charactername node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["manual:charactername node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named charactername, in the character panel (2 children: a text and an edit)"
 
@@ -566,8 +764,8 @@ notes = "the node named charactername, in the character panel (2 children: a tex
 offset = 0x8009AC
 name = "server_name"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["manual:serverName node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["manual:serverName node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named serverName, in the connect panel (2 children: a text and an edit)"
 
@@ -575,8 +773,8 @@ notes = "the node named serverName, in the connect panel (2 children: a text and
 offset = 0x8009B8
 name = "world_seed"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["manual:worldSeed node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["manual:worldSeed node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named worldSeed, in the new-world panel (2 children: a text and an edit)"
 
@@ -584,8 +782,8 @@ notes = "the node named worldSeed, in the new-world panel (2 children: a text an
 offset = 0x8009BC
 name = "world_name"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["manual:worldName node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["manual:worldName node at run time", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the node named worldName, in the new-world panel (2 children: a text and an edit)"
 
@@ -611,8 +809,8 @@ notes = "the node named connectionError, in the connect panel (1 child)"
 offset = 0x800A00
 name = "options_panel"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["xref:cube::GameController::onMouseDown", "xref:cube::GameController::update", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
+status = "verified"
+evidence = ["xref:cube::GameController::onMouseDown", "xref:cube::GameController::update", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the options panel: the start menu's Options row shows it. While start_scene is shown, update moves it under start_scene and hides the logo and start_menu_node while it is visible"
 
@@ -620,8 +818,8 @@ notes = "the options panel: the start menu's Options row shows it. While start_s
 offset = 0x80088C
 name = "world_select"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["xref:character_select_click", "xref:world_select_click", "manual:Select and Delete World are cloned into it (0x4658F3)"]
+status = "verified"
+evidence = ["xref:character_select_click", "xref:world_select_click", "manual:Select and Delete World are cloned into it (0x4658F3)", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the world list panel: character_select_click shows it after loading a character, world_select_click hides it; onBack goes from it back to character_select"
 
@@ -629,17 +827,26 @@ notes = "the world list panel: character_select_click shows it after loading a c
 offset = 0x800890
 name = "world_create"
 type = "plasma::Node*"
-status = "candidate"
-evidence = ["xref:world_select_click", "manual:shown when the selected world index is past the end of the list"]
+status = "verified"
+evidence = ["xref:world_select_click", "manual:shown when the selected world index is past the end of the list", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the world creation panel (name and seed edits, Create World)"
+
+[[type.field]]
+offset = 0x8009C0
+name = "world_rows"
+type = "std::vector"
+status = "verified"
+evidence = ["xref:cube::GameController::updateWorldList", "probe:world-card-plasma-0720", "probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the world list's cards (plasma::Node*, the blackwidget clones) in row order, the New world card last; rebuilt by updateWorldList"
 
 [[type.field]]
 offset = 0x8009DC
 name = "worlds"
 type = "std::vector"
-status = "candidate"
-evidence = ["xref:world_select_click", "manual:begin +0x8009DC, end +0x8009E0, indexed by selected_world"]
+status = "verified"
+evidence = ["probe:ascent-world-menu-0720", "xref:world_select_click", "manual:begin +0x8009DC, end +0x8009E0, indexed by selected_world"]
 source = "kyubu"
 notes = "the saved worlds of the list on screen, as WorldInfo pointers: name std::string at +0x8, seed int32 at +0x20 (what world_select_click passes to change_world)"
 
@@ -647,8 +854,8 @@ notes = "the saved worlds of the list on screen, as WorldInfo pointers: name std
 offset = 0x800A0C
 name = "selected_character"
 type = "int32_t"
-status = "candidate"
-evidence = ["xref:character_select_click", "xref:character_list_selected", "xref:delete_character"]
+status = "verified"
+evidence = ["xref:character_select_click", "xref:character_list_selected", "xref:delete_character", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "index into the character list (vector of cube::Creature* at +0x800984, end +0x800988); out of range (or -1) means the Create Character slot"
 
@@ -656,10 +863,38 @@ notes = "index into the character list (vector of cube::Creature* at +0x800984, 
 offset = 0x800A10
 name = "selected_world"
 type = "int32_t"
+status = "verified"
+evidence = ["probe:ascent-world-menu-0720", "xref:world_select_click"]
+source = "kyubu"
+notes = "index into worlds; past the end means the Create World slot"
+
+[[type.field]]
+offset = 0x800768
+name = "life_bar"
+type = "plasma::Node*"
+status = "verified"
+evidence = ["probe:ui-calls-0720"]
+source = "kyubu"
+notes = "the player's life bar node, the one cube::GameController::update fills (several nodes are named lifebar)"
+
+[[type]]
+name = "cube::WorldInfo"
+kind = "class"
+size = 0x24
+builds = ["cube-0x51EA955E"]
 status = "candidate"
 evidence = ["xref:world_select_click"]
 source = "kyubu"
-notes = "index into worlds; past the end means the Create World slot"
+notes = "one saved world of the list; size is a lower bound: only the members read so far"
+
+[[type.field]]
+offset = 0x8
+name = "name"
+type = "std::string"
+status = "verified"
+evidence = ["probe:ascent-world-menu-0720"]
+source = "kyubu"
+notes = "the world's name, as in Save/world_<name>.db"
 
 [[type]]
 name = "cube::Server"

@@ -19,8 +19,6 @@ void KYUBU_CALL on_client(uint32_t, const uint8_t* d, uint32_t n, void*) { g_cli
 }  // namespace
 
 TEST_CASE("sides-and-messaging: loopback channels") {
-    // covers: sides-and-messaging/Round trip
-    // covers: sides-and-messaging/No synchronous delivery
     Loader& l = L();
     l.host.host = KY_HOST_CLIENT;
     l.mode = KY_MODE_MENU_OR_SINGLEPLAYER;
@@ -45,7 +43,6 @@ TEST_CASE("sides-and-messaging: loopback channels") {
 
     std::vector<uint8_t> big(KY_CHANNEL_MAX_PAYLOAD + 1);
     CHECK(ch.send(&demo, KY_SIDE_CLIENT, "demo:echo", KY_CONN_SERVER, big.data(), (uint32_t)big.size()) == KY_E_TOO_LARGE);
-    // covers: sides-and-messaging/Client code tries an authoritative change (channel direction rules)
     CHECK(ch.send(&demo, KY_SIDE_CLIENT, "demo:echo", KY_CONN_ALL_CLIENTS, "x", 1) == KY_E_SIDE);
     CHECK(ch.send(&demo, KY_SIDE_SERVER, "demo:echo", KY_CONN_SERVER, "x", 1) == KY_E_SIDE);
 

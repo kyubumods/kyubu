@@ -30,26 +30,40 @@ typedef struct cube_Light cube_Light;
 typedef struct cube_LongVector3 cube_LongVector3;
 typedef struct cube_LookAtPlayerBehavior cube_LookAtPlayerBehavior;
 typedef struct cube_MissionData cube_MissionData;
+typedef struct cube_Particle cube_Particle;
 typedef struct cube_ParticleData cube_ParticleData;
+typedef struct cube_Plant cube_Plant;
 typedef struct cube_Projectile cube_Projectile;
 typedef struct cube_RandomInteractionBehavior cube_RandomInteractionBehavior;
 typedef struct cube_RandomWalkBehavior cube_RandomWalkBehavior;
 typedef struct cube_Region cube_Region;
+typedef struct cube_RegionCell cube_RegionCell;
 typedef struct cube_SequentialBehavior cube_SequentialBehavior;
 typedef struct cube_Server cube_Server;
 typedef struct cube_Spawn cube_Spawn;
 typedef struct cube_SpawnLocationBehavior cube_SpawnLocationBehavior;
+typedef struct cube_SpeechContext cube_SpeechContext;
 typedef struct cube_StartMenuWidget cube_StartMenuWidget;
 typedef struct cube_StepOutput cube_StepOutput;
 typedef struct cube_WalkPathBehavior cube_WalkPathBehavior;
 typedef struct cube_World cube_World;
+typedef struct cube_WorldInfo cube_WorldInfo;
 typedef struct cube_WorldMap cube_WorldMap;
+typedef struct cube_WorldPreviewWidget cube_WorldPreviewWidget;
 typedef struct cube_Zone cube_Zone;
+typedef struct cube_ZoneItem cube_ZoneItem;
+typedef struct cube_ZoneObject cube_ZoneObject;
 typedef struct plasma_D3D9Drawing plasma_D3D9Drawing;
 typedef struct plasma_D3D9Engine plasma_D3D9Engine;
 typedef struct plasma_Display plasma_Display;
 typedef struct plasma_Node plasma_Node;
+typedef struct plasma_ScalableFont plasma_ScalableFont;
+typedef struct plasma_Shape plasma_Shape;
+typedef struct plasma_SmoothMeshShape plasma_SmoothMeshShape;
+typedef struct plasma_TextShape plasma_TextShape;
+typedef struct plasma_Transformation plasma_Transformation;
 typedef struct plasma_Widget plasma_Widget;
+typedef struct plasma_Widget_Connection plasma_Widget_Connection;
 typedef struct std_list std_list;
 typedef struct std_list_node std_list_node;
 typedef struct std_map std_map;
@@ -84,7 +98,7 @@ struct cube_AppearanceData {
     uint8_t hair_green;                      /* 0x3 CUBEWORLD_CANDIDATE */
     uint8_t hair_blue;                       /* 0x4 CUBEWORLD_CANDIDATE */
     uint8_t _unk_5[0x1];
-    uint16_t flags;                          /* 0x6 CUBEWORLD_CANDIDATE */
+    uint16_t flags;                          /* 0x6 */
     cube_FloatVector3 scale;                 /* 0x8 */
     int16_t head_model;                      /* 0x14 CUBEWORLD_CANDIDATE */
     int16_t hair_model;                      /* 0x16 CUBEWORLD_CANDIDATE */
@@ -176,14 +190,14 @@ struct cube_LongVector3 {
 /* cube::CreatureData (from cuwo) */
 struct cube_CreatureData {
     cube_LongVector3 pos;                    /* 0x0 */
-    float body_roll;                         /* 0x18 CUBEWORLD_CANDIDATE */
-    float body_pitch;                        /* 0x1C CUBEWORLD_CANDIDATE */
+    float body_pitch;                        /* 0x18 */
+    float body_roll;                         /* 0x1C */
     float body_yaw;                          /* 0x20 */
     cube_FloatVector3 velocity;              /* 0x24 */
     cube_FloatVector3 accel;                 /* 0x30 */
     cube_FloatVector3 extra_vel;             /* 0x3C */
     float look_pitch;                        /* 0x48 CUBEWORLD_CANDIDATE */
-    uint32_t physics_flags;                  /* 0x4C CUBEWORLD_CANDIDATE */
+    uint32_t physics_flags;                  /* 0x4C */
     uint8_t hostile_type;                    /* 0x50 */
     uint8_t _unk_51[0x3];
     uint32_t entity_type;                    /* 0x54 */
@@ -225,13 +239,13 @@ struct cube_CreatureData {
     uint8_t _unk_17e[0x2];
     int32_t level;                           /* 0x180 */
     int32_t current_xp;                      /* 0x184 */
-    uint64_t parent_owner;                   /* 0x188 CUBEWORLD_CANDIDATE */
+    uint64_t parent_owner;                   /* 0x188 */
     uint32_t unknown_or_not_used1;           /* 0x190 CUBEWORLD_CANDIDATE */
     uint32_t unknown_or_not_used2;           /* 0x194 CUBEWORLD_CANDIDATE */
     uint8_t power_base;                      /* 0x198 CUBEWORLD_CANDIDATE */
     uint8_t _unk_199[0x3];
     int32_t unknown_or_not_used4;            /* 0x19C CUBEWORLD_CANDIDATE */
-    cube_IntVector3 start_chunk;             /* 0x1A0 CUBEWORLD_CANDIDATE */
+    cube_IntVector3 start_chunk;             /* 0x1A0 */
     uint32_t super_weird;                    /* 0x1AC CUBEWORLD_CANDIDATE */
     cube_LongVector3 spawn_pos;              /* 0x1B0 CUBEWORLD_CANDIDATE */
     uint8_t not_used19;                      /* 0x1C8 CUBEWORLD_CANDIDATE */
@@ -271,29 +285,39 @@ struct cube_Creature {
     uint64_t id;                             /* 0x8 */
     cube_CreatureData data;                  /* 0x10 */
     uint8_t _unk_1178[0xC];
-    float hit_flash;                         /* 0x1184 CUBEWORLD_CANDIDATE */
+    float hit_flash;                         /* 0x1184 */
     uint8_t _unk_1188[0x8];
-    float stealth;                           /* 0x1190 CUBEWORLD_CANDIDATE */
+    float stealth;                           /* 0x1190 */
     float stamina;                           /* 0x1194 */
-    uint8_t _unk_1198[0x44];
+    float riding_stamina;                    /* 0x1198 */
+    uint8_t _unk_119c[0x2C];
+    uint64_t pet_id;                         /* 0x11C8 */
+    uint8_t _unk_11d0[0xC];
     cube_Inventory inventory;                /* 0x11DC */
     uint8_t _unk_130c[0x90];
     std_map ability_cooldowns;               /* 0x139C */
     std_map threat;                          /* 0x13A4 */
-    std_map hit_counts;                      /* 0x13AC CUBEWORLD_CANDIDATE */
+    std_map hit_counts;                      /* 0x13AC */
     float spent_mp;                          /* 0x13B4 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_13b8[0xC];
+    uint8_t _unk_13b8[0x4];
+    float fall_start_height;                 /* 0x13BC */
+    uint8_t _unk_13c0[0x4];
     int32_t behavior_time;                   /* 0x13C4 */
     uint8_t _unk_13c8[0x1C];
     cube_Behavior* behavior;                 /* 0x13E4 */
-    uint8_t _unk_13e8[0xA78];
+    uint8_t _unk_13e8[0x940];
+    void* character_style;                   /* 0x1D28 */
+    float despawn_distance;                  /* 0x1D2C */
+    uint8_t _unk_1d30[0x8];
+    uint8_t dungeon_mission_target;          /* 0x1D38 */
+    uint8_t _unk_1d39[0x127];
 };
 
 /* cube::Field (from kyubu) */
 struct cube_Field {
     uint8_t _unk_0[0x10];
     int32_t base_z;                          /* 0x10 */
-    uint8_t _unk_14[0x4];
+    int32_t ground_z;                        /* 0x14 CUBEWORLD_CANDIDATE */
     cube_Block* blocks;                      /* 0x18 */
     int32_t size;                            /* 0x1C */
 };
@@ -320,9 +344,16 @@ struct cube_World {
     uint8_t _unk_b5[0x3];
     cube_Creature* local_player;             /* 0xB8 */
     cube_Region* regions[1048576];           /* 0xBC */
-    uint8_t _unk_4000bc[0x400004];
+    void* climate_records[1048576];          /* 0x4000BC */
+    uint8_t _unk_8000bc[0x4];
     win32_CriticalSection lock;              /* 0x8000C0 */
-    uint8_t _unk_8000d8[0x1C4];
+    uint8_t _unk_8000d8[0x84];
+    int32_t time;                            /* 0x80015C */
+    uint8_t _unk_800160[0x4];
+    int32_t seed;                            /* 0x800164 */
+    uint8_t _unk_800168[0x20];
+    int32_t generation_seed;                 /* 0x800188 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_80018c[0x110];
 };
 
 /* cube::GameController (from kyubu) */
@@ -331,23 +362,44 @@ struct cube_GameController {
     int32_t window_width;                    /* 0x11C CUBEWORLD_CANDIDATE */
     int32_t window_height;                   /* 0x120 CUBEWORLD_CANDIDATE */
     uint8_t _unk_124[0x1C];
-    cube_LongVector3 camera_position;        /* 0x140 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_158[0x48];
-    uint8_t quit_requested;                  /* 0x1A0 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_1a1[0x37];
+    cube_LongVector3 camera_position;        /* 0x140 */
+    cube_LongVector3 camera_focus;           /* 0x158 */
+    uint8_t _unk_170[0x14];
+    int32_t sound_volume;                    /* 0x184 */
+    int32_t music_volume;                    /* 0x188 */
+    uint8_t _unk_18c[0x14];
+    uint8_t quit_requested;                  /* 0x1A0 */
+    uint8_t _unk_1a1[0x3];
+    float camera_rotation[3];                /* 0x1A4 */
+    uint8_t _unk_1b0[0x28];
     int64_t render_origin[2];                /* 0x1D8 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_1e8[0xFC];
+    uint8_t _unk_1e8[0xC4];
+    int32_t chunk_origin[2];                 /* 0x2AC CUBEWORLD_CANDIDATE */
+    uint8_t _unk_2b4[0x28];
+    int32_t view_distance;                   /* 0x2DC CUBEWORLD_CANDIDATE */
+    void* chunks;                            /* 0x2E0 CUBEWORLD_CANDIDATE */
     cube_World world;                        /* 0x2E4 */
     uint8_t _unk_800580[0x14C];
     uint32_t socket;                         /* 0x8006CC */
     cube_Creature* player;                   /* 0x8006D0 */
-    uint8_t _unk_8006d4[0x3C];
+    uint8_t _unk_8006d4[0x10];
+    uint8_t map_open;                        /* 0x8006E4 */
+    uint8_t _unk_8006e5[0x1F];
+    uint8_t build_mode;                      /* 0x800704 */
+    uint8_t _unk_800705[0xB];
     plasma_D3D9Engine* engine;               /* 0x800710 */
-    uint8_t _unk_800714[0x3C];
+    void* audio;                             /* 0x800714 */
+    uint8_t _unk_800718[0x28];
+    std_list particles;                      /* 0x800740 */
+    uint8_t _unk_800748[0x8];
     plasma_Node* text_fx;                    /* 0x800750 */
     plasma_Node* minimap;                    /* 0x800754 */
-    plasma_Node* land_name;                  /* 0x800758 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_80075c[0xB8];
+    plasma_Node* land_name;                  /* 0x800758 */
+    uint8_t _unk_80075c[0xC];
+    plasma_Node* life_bar;                   /* 0x800768 */
+    uint8_t _unk_80076c[0x68];
+    plasma_Node* riding_bar;                 /* 0x8007D4 */
+    uint8_t _unk_8007d8[0x3C];
     std_vector ability_bar;                  /* 0x800814 */
     std_map ability_icons;                   /* 0x800820 */
     std_map skill_icons;                     /* 0x800828 */
@@ -358,17 +410,17 @@ struct cube_GameController {
     uint8_t _unk_80085c[0x4];
     plasma_Node* info;                       /* 0x800860 */
     uint8_t _unk_800864[0x4];
-    plasma_Node* quest_tag;                  /* 0x800868 CUBEWORLD_CANDIDATE */
-    plasma_Node* small_quest_tag;            /* 0x80086C CUBEWORLD_CANDIDATE */
+    plasma_Node* quest_tag;                  /* 0x800868 */
+    plasma_Node* small_quest_tag;            /* 0x80086C */
     uint8_t _unk_800870[0x4];
-    plasma_Node* start_scene;                /* 0x800874 CUBEWORLD_CANDIDATE */
+    plasma_Node* start_scene;                /* 0x800874 */
     plasma_Node* logo;                       /* 0x800878 */
     plasma_Node* picroma;                    /* 0x80087C */
     uint8_t _unk_800880[0x4];
-    plasma_Node* templates;                  /* 0x800884 CUBEWORLD_CANDIDATE */
-    plasma_Node* character_select;           /* 0x800888 CUBEWORLD_CANDIDATE */
-    plasma_Node* world_select;               /* 0x80088C CUBEWORLD_CANDIDATE */
-    plasma_Node* world_create;               /* 0x800890 CUBEWORLD_CANDIDATE */
+    plasma_Node* templates;                  /* 0x800884 */
+    plasma_Node* character_select;           /* 0x800888 */
+    plasma_Node* world_select;               /* 0x80088C */
+    plasma_Node* world_create;               /* 0x800890 */
     uint8_t _unk_800894[0x4];
     plasma_Node* wait;                       /* 0x800898 */
     uint8_t _unk_80089c[0x10];
@@ -377,43 +429,44 @@ struct cube_GameController {
     plasma_Node* locked_enemy;               /* 0x8008B4 CUBEWORLD_CANDIDATE */
     plasma_Node* locked_friend;              /* 0x8008B8 CUBEWORLD_CANDIDATE */
     uint8_t _unk_8008bc[0xC];
-    plasma_Node* blackwidget_template;       /* 0x8008C8 CUBEWORLD_CANDIDATE */
+    plasma_Node* blackwidget_template;       /* 0x8008C8 */
     uint8_t _unk_8008cc[0x25];
     uint8_t skills_open;                     /* 0x8008F1 */
     uint8_t _unk_8008f2[0x1A];
     void* skill_widget;                      /* 0x80090C CUBEWORLD_CANDIDATE */
     uint8_t _unk_800910[0x8];
-    plasma_Node* start_menu_node;            /* 0x800918 CUBEWORLD_CANDIDATE */
+    plasma_Node* start_menu_node;            /* 0x800918 */
     cube_StartMenuWidget* start_menu;        /* 0x80091C CUBEWORLD_CANDIDATE */
     uint8_t _unk_800920[0x54];
-    plasma_Node* character_name;             /* 0x800974 CUBEWORLD_CANDIDATE */
+    plasma_Node* character_name;             /* 0x800974 */
     uint8_t _unk_800978[0xC];
-    std_vector characters;                   /* 0x800984 CUBEWORLD_CANDIDATE */
+    std_vector characters;                   /* 0x800984 */
     uint8_t _unk_800990[0xC];
-    plasma_Node* creation_back_button;       /* 0x80099C CUBEWORLD_CANDIDATE */
+    plasma_Node* creation_back_button;       /* 0x80099C */
     uint8_t _unk_8009a0[0xC];
-    plasma_Node* server_name;                /* 0x8009AC CUBEWORLD_CANDIDATE */
+    plasma_Node* server_name;                /* 0x8009AC */
     uint8_t _unk_8009b0[0x8];
-    plasma_Node* world_seed;                 /* 0x8009B8 CUBEWORLD_CANDIDATE */
-    plasma_Node* world_name;                 /* 0x8009BC CUBEWORLD_CANDIDATE */
-    uint8_t _unk_8009c0[0x1C];
-    std_vector worlds;                       /* 0x8009DC CUBEWORLD_CANDIDATE */
+    plasma_Node* world_seed;                 /* 0x8009B8 */
+    plasma_Node* world_name;                 /* 0x8009BC */
+    std_vector world_rows;                   /* 0x8009C0 */
+    uint8_t _unk_8009cc[0x10];
+    std_vector worlds;                       /* 0x8009DC */
     uint8_t _unk_8009e8[0xC];
     plasma_Node* name_error;                 /* 0x8009F4 */
     plasma_Node* connection_error;           /* 0x8009F8 */
     uint8_t _unk_8009fc[0x4];
-    plasma_Node* options_panel;              /* 0x800A00 CUBEWORLD_CANDIDATE */
+    plasma_Node* options_panel;              /* 0x800A00 */
     uint8_t _unk_800a04[0x8];
-    int32_t selected_character;              /* 0x800A0C CUBEWORLD_CANDIDATE */
-    int32_t selected_world;                  /* 0x800A10 CUBEWORLD_CANDIDATE */
+    int32_t selected_character;              /* 0x800A0C */
+    int32_t selected_world;                  /* 0x800A10 */
     uint8_t _unk_800a14[0x800604];
 };
 
 /* cube::Hit (from cuwo) */
 struct cube_Hit {
-    uint64_t entity_id;                      /* 0x0 CUBEWORLD_CANDIDATE */
+    uint64_t entity_id;                      /* 0x0 */
     uint64_t target_id;                      /* 0x8 */
-    float damage;                            /* 0x10 CUBEWORLD_CANDIDATE */
+    float damage;                            /* 0x10 */
     uint8_t critical;                        /* 0x14 CUBEWORLD_CANDIDATE */
     uint8_t _unk_15[0x3];
     int32_t stun_duration;                   /* 0x18 */
@@ -437,15 +490,34 @@ struct cube_Light {
 
 /* cube::MissionData CUBEWORLD_CANDIDATE (from cuwo) */
 struct cube_MissionData {
-    uint64_t origin_x;                       /* 0x0 CUBEWORLD_CANDIDATE */
-    uint64_t origin_y;                       /* 0x8 CUBEWORLD_CANDIDATE */
-    float size;                              /* 0x10 CUBEWORLD_CANDIDATE */
+    uint64_t origin_x;                       /* 0x0 */
+    uint64_t origin_y;                       /* 0x8 */
+    float size;                              /* 0x10 */
     uint8_t _unk_14[0x4];
-    uint32_t place_category_id;              /* 0x18 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_1c[0x8];
-    uint32_t area_level;                     /* 0x24 CUBEWORLD_CANDIDATE */
+    uint32_t place_category_id;              /* 0x18 */
+    uint32_t style;                          /* 0x1C */
+    uint32_t seed;                           /* 0x20 */
+    uint32_t area_level;                     /* 0x24 */
     uint32_t dword28;                        /* 0x28 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_2c[0x3C];
+    uint8_t _unk_2c[0x8];
+    uint32_t mission_kind;                   /* 0x34 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_38[0x9];
+    uint8_t mission_progress;                /* 0x41 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_42[0x26];
+};
+
+/* cube::Particle (from kyubu) */
+struct cube_Particle {
+    int32_t type;                            /* 0x0 */
+    int32_t age;                             /* 0x4 */
+    cube_LongVector3 position;               /* 0x8 */
+    uint8_t _unk_20[0x34];
+    float velocity[3];                       /* 0x54 */
+    uint8_t _unk_60[0x4C];
+    float size;                              /* 0xAC */
+    uint8_t collides_with_blocks;            /* 0xB0 */
+    uint8_t _unk_b1[0x3];
+    int32_t lifetime;                        /* 0xB4 */
 };
 
 /* cube::ParticleData (from cuwo) */
@@ -458,6 +530,19 @@ struct cube_ParticleData {
     uint32_t particle_type;                  /* 0x3C CUBEWORLD_CANDIDATE */
     float spreading;                         /* 0x40 CUBEWORLD_CANDIDATE */
     uint32_t reserved;                       /* 0x44 CUBEWORLD_CANDIDATE */
+};
+
+/* cube::Plant (from kyubu) */
+struct cube_Plant {
+    int32_t type;                            /* 0x0 */
+    uint8_t _unk_4[0x4];
+    cube_LongVector3 pos;                    /* 0x8 */
+    float scale;                             /* 0x20 */
+    float rotation;                          /* 0x24 */
+    float daylight;                          /* 0x28 CUBEWORLD_CANDIDATE */
+    cube_FloatVector3 color;                 /* 0x2C */
+    uint32_t flags;                          /* 0x38 */
+    uint8_t _unk_3c[0x4];
 };
 
 /* cube::Projectile (from cuwo) */
@@ -481,11 +566,24 @@ struct cube_Projectile {
     uint8_t _unk_6c[0x4];
 };
 
+/* cube::RegionCell (from kyubu) */
+struct cube_RegionCell {
+    uint8_t kind;                            /* 0x0 */
+    uint8_t style;                           /* 0x1 */
+    uint8_t _unk_2[0x2];
+    int32_t seed;                            /* 0x4 */
+    int32_t level;                           /* 0x8 */
+    uint8_t rarity;                          /* 0xC */
+    uint8_t _unk_d[0x3];
+};
+
 /* cube::Region (from kyubu) */
 struct cube_Region {
-    uint8_t _unk_0[0x10018];
+    uint8_t _unk_0[0x18];
+    cube_RegionCell cells[4096];             /* 0x18 */
     cube_Zone* zones[4096];                  /* 0x10018 */
-    uint8_t _unk_14018[0x1A10];
+    cube_MissionData records[64];            /* 0x14018 */
+    uint8_t _unk_15a18[0x10];
 };
 
 /* cube::Server (from kyubu) */
@@ -495,28 +593,40 @@ struct cube_Server {
     uint8_t _unk_8[0x4C];
 };
 
-/* cube::Spawn CUBEWORLD_CANDIDATE (from kyubu) */
+/* cube::Spawn (from kyubu) */
 struct cube_Spawn {
-    uint8_t _unk_0[0x28];
-    int32_t hostile_type;                    /* 0x28 CUBEWORLD_CANDIDATE */
-    uint32_t entity_type;                    /* 0x2C CUBEWORLD_CANDIDATE */
+    uint8_t _unk_0[0x8];
+    float spawn_radius;                      /* 0x8 */
+    uint8_t _unk_c[0x4];
+    cube_LongVector3 pos;                    /* 0x10 */
+    int32_t hostile_type;                    /* 0x28 */
+    uint32_t entity_type;                    /* 0x2C */
     uint8_t _unk_30[0x4];
-    int32_t level;                           /* 0x34 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_38[0x20];
-    uint8_t power_base;                      /* 0x58 CUBEWORLD_CANDIDATE */
+    int32_t level;                           /* 0x34 */
+    uint8_t _unk_38[0x10];
+    int64_t creature_id;                     /* 0x48 */
+    uint8_t _unk_50[0x4];
+    float rotation;                          /* 0x54 */
+    uint8_t power_base;                      /* 0x58 */
     uint8_t _unk_59[0x1B];
-    cube_AppearanceData appearance;          /* 0x74 CUBEWORLD_CANDIDATE */
+    cube_AppearanceData appearance;          /* 0x74 */
     uint8_t _unk_120[0xFD0];
 };
 
-/* cube::StartMenuWidget CUBEWORLD_CANDIDATE (from kyubu) */
+/* cube::SpeechContext (from kyubu) */
+struct cube_SpeechContext {
+    std_map tags;                            /* 0x0 */
+    std_map variables;                       /* 0x8 */
+};
+
+/* cube::StartMenuWidget (from kyubu) */
 struct cube_StartMenuWidget {
     uint8_t _unk_0[0x4];
-    plasma_D3D9Engine* engine;               /* 0x4 CUBEWORLD_CANDIDATE */
+    plasma_D3D9Engine* engine;               /* 0x4 */
     uint8_t _unk_8[0x140];
-    plasma_Node* node;                       /* 0x148 CUBEWORLD_CANDIDATE */
+    plasma_Node* node;                       /* 0x148 */
     uint8_t _unk_14c[0x14];
-    int32_t hover;                           /* 0x160 CUBEWORLD_CANDIDATE */
+    int32_t hover;                           /* 0x160 */
     cube_GameController* controller;         /* 0x164 CUBEWORLD_CANDIDATE */
 };
 
@@ -529,16 +639,79 @@ struct cube_StepOutput {
     std_list shots;                          /* 0x20 CUBEWORLD_CANDIDATE */
 };
 
+/* std::string_storage (from kyubu) */
+union std_string_storage {
+    char buf[16];                            /* 0x0 */
+    char* ptr;                               /* 0x0 */
+    uint8_t _unk_0[0x10];
+};
+
+/* std::string (from kyubu) */
+struct std_string {
+    std_string_storage bx;                   /* 0x0 */
+    uint32_t size;                           /* 0x10 */
+    uint32_t capacity;                       /* 0x14 */
+};
+
+/* cube::WorldInfo CUBEWORLD_CANDIDATE (from kyubu) */
+struct cube_WorldInfo {
+    uint8_t _unk_0[0x8];
+    std_string name;                         /* 0x8 */
+    uint8_t _unk_20[0x4];
+};
+
+/* cube::WorldPreviewWidget (from kyubu) */
+struct cube_WorldPreviewWidget {
+    uint8_t _unk_0[0x160];
+    cube_WorldInfo* world_info;              /* 0x160 */
+};
+
 /* cube::Zone (from kyubu) */
 struct cube_Zone {
-    uint8_t _unk_0[0x78];
+    uint8_t _unk_0[0x4];
+    std_list plants;                         /* 0x4 */
+    std_vector objects;                      /* 0xC */
+    std_vector spawns;                       /* 0x18 */
+    uint8_t _unk_24[0xC];
+    std_vector items;                        /* 0x30 */
+    uint8_t _unk_3c[0x24];
+    int32_t zone_x;                          /* 0x60 */
+    int32_t zone_y;                          /* 0x64 */
+    uint8_t _unk_68[0x10];
     uint8_t tile_kind;                       /* 0x78 CUBEWORLD_CANDIDATE */
     uint8_t tile_style;                      /* 0x79 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_7a[0x6];
+    uint8_t _unk_7a[0x2];
+    int32_t tile_seed;                       /* 0x7C */
     int32_t level;                           /* 0x80 CUBEWORLD_CANDIDATE */
     uint8_t power_base;                      /* 0x84 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_85[0x23];
+    uint8_t _unk_85[0x1B];
+    int32_t base_spawn_count;                /* 0xA0 */
+    uint8_t _unk_a4[0x4];
     cube_Field* fields;                      /* 0xA8 */
+};
+
+/* cube::ZoneItem (from kyubu) */
+struct cube_ZoneItem {
+    cube_ItemData item;                      /* 0x0 */
+    int64_t position[3];                     /* 0x118 */
+    uint8_t _unk_130[0x18];
+};
+
+/* cube::ZoneObject (from kyubu) */
+struct cube_ZoneObject {
+    int32_t type;                            /* 0x0 */
+    uint8_t _unk_4[0x4];
+    cube_LongVector3 pos;                    /* 0x8 */
+    int32_t rotation;                        /* 0x20 */
+    cube_FloatVector3 size;                  /* 0x24 */
+    uint8_t state;                           /* 0x30 */
+    uint8_t _unk_31[0x3];
+    int32_t transition_ms;                   /* 0x34 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_38[0x8];
+    int64_t occupant_id;                     /* 0x40 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_48[0x130];
+    int32_t linked_index;                    /* 0x178 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_17c[0xC];
 };
 
 /* plasma::D3D9Drawing (from kyubu) */
@@ -553,7 +726,9 @@ struct plasma_D3D9Drawing {
 
 /* plasma::D3D9Engine (from kyubu) */
 struct plasma_D3D9Engine {
-    uint8_t _unk_0[0xB4];
+    uint8_t _unk_0[0x34];
+    void* fonts;                             /* 0x34 */
+    uint8_t _unk_38[0x7C];
     plasma_Node* root;                       /* 0xB4 */
     uint8_t _unk_b8[0x1C];
     float cursor_x;                          /* 0xD4 CUBEWORLD_CANDIDATE */
@@ -576,9 +751,9 @@ struct plasma_D3D9Engine {
 /* plasma::Display (from kyubu) */
 struct plasma_Display {
     uint8_t _unk_0[0x68];
-    int32_t key;                             /* 0x68 CUBEWORLD_CANDIDATE */
+    int32_t key;                             /* 0x68 */
     uint8_t _unk_6c[0x28];
-    int32_t* visible_values;                 /* 0x94 CUBEWORLD_CANDIDATE */
+    int32_t* visible_values;                 /* 0x94 */
     uint8_t _unk_98[0x80];
     uint32_t colour_index;                   /* 0x118 */
     uint8_t _unk_11c[0x28];
@@ -608,30 +783,75 @@ struct plasma_Node {
     uint8_t _unk_24[0x4];
     plasma_Node* parent;                     /* 0x28 */
     std_list children;                       /* 0x2C */
-    uint8_t _unk_34[0x4];
-    void* transformation;                    /* 0x38 CUBEWORLD_CANDIDATE */
+    void* shape;                             /* 0x34 */
+    void* transformation;                    /* 0x38 */
     plasma_Display* display;                 /* 0x3C */
-    plasma_Widget* widget;                   /* 0x40 CUBEWORLD_CANDIDATE */
+    plasma_Widget* widget;                   /* 0x40 */
+};
+
+/* plasma::ScalableFont (from kyubu) */
+struct plasma_ScalableFont {
+    uint8_t _unk_0[0xE0];
+    float base_size;                         /* 0xE0 */
+};
+
+/* plasma::Shape (from kyubu) */
+struct plasma_Shape {
+    uint8_t _unk_0[0x48];
+    int32_t type;                            /* 0x48 */
+};
+
+/* plasma::SmoothMeshShape (from kyubu) */
+struct plasma_SmoothMeshShape {
+    uint8_t _unk_0[0x878];
+    float bounds_min[2];                     /* 0x878 */
+    float bounds_max[2];                     /* 0x880 */
+};
+
+/* plasma::TextShape (from kyubu) */
+struct plasma_TextShape {
+    uint8_t _unk_0[0x1BC];
+    float pixel_size;                        /* 0x1BC */
+    float stroke;                            /* 0x1C0 */
+    uint8_t _unk_1c4[0x28];
+    int32_t flags;                           /* 0x1EC */
+};
+
+/* plasma::Transformation (from kyubu) */
+struct plasma_Transformation {
+    uint8_t _unk_0[0x68];
+    int32_t translation_key;                 /* 0x68 */
+    uint8_t _unk_6c[0x28];
+    float* translation_values;               /* 0x94 */
+    uint8_t _unk_98[0x28];
+    int32_t deformation_key;                 /* 0xC0 */
+    uint8_t _unk_c4[0x28];
+    float* deformation_values;               /* 0xEC */
+    uint8_t _unk_f0[0x80];
+    int32_t pivot_key;                       /* 0x170 */
+    uint8_t _unk_174[0x28];
+    float* pivot_values;                     /* 0x19C */
+};
+
+/* plasma::Widget (from kyubu) */
+struct plasma_Widget {
+    uint8_t _unk_0[0x148];
+    plasma_Node* node;                       /* 0x148 */
+    uint8_t _unk_14c[0x4];
+    std_map connections;                     /* 0x150 */
+    uint8_t _unk_158[0x8];
+};
+
+/* plasma::Widget::Connection (from kyubu) */
+struct plasma_Widget_Connection {
+    uint8_t _unk_0[0x4];
+    uint8_t enabled_only;                    /* 0x4 */
 };
 
 /* std::list_node (from kyubu) */
 struct std_list_node {
     std_list_node* next;                     /* 0x0 */
     std_list_node* prev;                     /* 0x4 */
-};
-
-/* std::string_storage (from kyubu) */
-union std_string_storage {
-    char buf[16];                            /* 0x0 */
-    char* ptr;                               /* 0x0 */
-    uint8_t _unk_0[0x10];
-};
-
-/* std::string (from kyubu) */
-struct std_string {
-    std_string_storage bx;                   /* 0x0 */
-    uint32_t size;                           /* 0x10 */
-    uint32_t capacity;                       /* 0x14 */
 };
 
 /* std::tree_node (from kyubu) */
@@ -655,6 +875,10 @@ typedef cube_RandomWalkBehavior* (__fastcall *cw_cube_RandomWalkBehavior_ctor_fn
 typedef cube_SequentialBehavior* (__fastcall *cw_cube_SequentialBehavior_ctor_fn)(cube_SequentialBehavior* self, void* edx);
 typedef cube_SpawnLocationBehavior* (__fastcall *cw_cube_SpawnLocationBehavior_ctor_fn)(cube_SpawnLocationBehavior* self, void* edx);
 typedef cube_WalkPathBehavior* (__fastcall *cw_cube_WalkPathBehavior_ctor_fn)(cube_WalkPathBehavior* self, void* edx, float value);
+typedef void (__fastcall *cw_cube_World_initCompanion_fn)(cube_World* self, void* edx, int64_t owner_id, cube_Creature* companion);
+typedef int32_t (__fastcall *cw_cube_XAudio2Engine_loadSound_fn)(void* self, void* edx, const std_string* name);
+typedef void (__fastcall *cw_cube_XAudio2Engine_play_fn)(void* self, void* edx, int32_t handle, float volume, float pan, float pitch, int32_t flag);
+typedef void (__fastcall *cw_play_sound_fn)(cube_GameController* self, void* edx, int32_t id, const cube_LongVector3* position, float volume, float pitch);
 typedef int32_t (__fastcall *cw_ability_cooldown_fn)(cube_Creature* self, void* edx, int32_t ability_id, int32_t rank);
 typedef float (__fastcall *cw_ability_cost_fn)(cube_Creature* self, void* edx, int32_t ability_id, int32_t rank);
 typedef float (__fastcall *cw_ability_power_fn)(cube_Creature* self, void* edx, int32_t ability_id, int32_t rank);
@@ -671,9 +895,11 @@ typedef float (__fastcall *cw_creature_regeneration_fn)(cube_Creature* creature)
 typedef float (__fastcall *cw_creature_tempo_fn)(cube_Creature* creature);
 typedef int32_t (__fastcall *cw_creature_xp_to_next_fn)(cube_Creature* creature);
 typedef bool (__stdcall *cw_creatures_are_enemies_fn)(cube_Creature* a, cube_Creature* b);
+typedef float (__fastcall *cw_cube_Creature_armor_fn)(cube_Creature* self, void* edx);
 typedef bool (__fastcall *cw_cube_Creature_canUseAbility_fn)(cube_Creature* self, void* edx, int32_t ability_id);
 typedef int32_t (__fastcall *cw_cube_Creature_modeDuration_fn)(cube_Creature* self, void* edx);
 typedef bool (__fastcall *cw_cube_Creature_modeInterruptible_fn)(cube_Creature* self, void* edx);
+typedef float (__fastcall *cw_cube_Creature_resistance_fn)(cube_Creature* self, void* edx);
 typedef void (__fastcall *cw_cube_World_alertAllies_fn)(cube_World* self, void* edx, cube_Creature* attacker, cube_Creature* victim, void* step_output);
 typedef void (__fastcall *cw_cube_World_applyHit_fn)(cube_World* self, void* edx, const cube_Hit* hit, void* step_out, void* changed_zones);
 typedef bool (__fastcall *cw_cube_World_hitCreature_fn)(cube_World* self, void* edx, cube_Creature* target, cube_Creature* attacker, float damage, int32_t critical, int32_t powered, float stun_chance, const cube_LongVector3* position, const cube_FloatVector3* direction, void* step_out, void* changed_zones, int32_t magic, int32_t ability, void* projectile, int32_t allow_block);
@@ -702,15 +928,22 @@ typedef void* (__fastcall *cw_creature_map_erase_fn)(std_map* self, void* edx, v
 typedef cube_Creature** (__fastcall *cw_creature_map_slot_fn)(std_map* self, void* edx, const uint64_t* id);
 typedef bool (__fastcall *cw_creature_two_hand_stance_fn)(cube_Creature* self, void* edx);
 typedef cube_Creature* (__fastcall *cw_cube_Creature_ctor_fn)(cube_Creature* self, void* edx, const uint64_t* id);
+typedef bool (__fastcall *cw_cube_Creature_isGliding_fn)(cube_Creature* self, void* edx);
 typedef float (__fastcall *cw_cube_Creature_maxHp_fn)(cube_Creature* self, void* edx);
 typedef void (__fastcall *cw_cube_Creature_reset_fn)(cube_Creature* self, void* edx);
 typedef void (__fastcall *cw_cube_Creature_dtor_fn)(cube_Creature* self, void* edx);
 typedef void (__fastcall *cw_cube_CreatureData_setFlag_fn)(cube_CreatureData* self, void* edx, uint32_t mask, bool on);
+typedef cube_Spawn* (__fastcall *cw_cube_Spawn_ctor_fn)(cube_Spawn* self, void* edx);
 typedef void (__fastcall *cw_draw_creature_fn)(void* self, void* edx, void* arg1, void* arg2, void* arg3, void* models, uint32_t frame_ms, void* arg6, void* arg7, void* arg8, uint32_t hide_mask, void* arg10);
+typedef bool (__cdecl *cw_is_pet_race_fn)(int32_t race);
+typedef cube_FloatVector3* (__cdecl *cw_rider_offset_fn)(cube_FloatVector3* out, int32_t race);
+typedef float (__cdecl *cw_riding_speed_fn)(int32_t points);
 typedef void* (__fastcall *cw_ModelLoader_itemModel_fn)(void* self, void* edx, const cube_ItemData* item);
 typedef int32_t (__fastcall *cw_adaption_price_fn)(void* self, void* edx);
 typedef bool (__fastcall *cw_can_equip_item_fn)(cube_Creature* self, void* edx, cube_ItemData* item);
 typedef cube_ItemData* (__fastcall *cw_cube_GameController_equipmentSlotUnderCursor_fn)(cube_GameController* self, void* edx);
+typedef void (__fastcall *cw_cube_GameController_useItem_fn)(cube_GameController* self, void* edx, void* item_stack);
+typedef void (__fastcall *cw_cube_World_dropLoot_fn)(cube_World* self, void* edx, cube_Creature* victim, void* changed_zones);
 typedef void (__fastcall *cw_inventory_add_fn)(cube_Inventory* self, void* edx, cube_ItemData* item, int32_t tab);
 typedef float (__fastcall *cw_item_armor_fn)(cube_ItemData* item);
 typedef float (__fastcall *cw_item_crit_fn)(cube_ItemData* item);
@@ -722,6 +955,7 @@ typedef cube_ItemData* (__fastcall *cw_item_generate_level_one_fn)(void* self, v
 typedef float (__fastcall *cw_item_heal_fn)(cube_ItemData* item);
 typedef float (__fastcall *cw_item_hp_fn)(cube_ItemData* item);
 typedef void (__fastcall *cw_item_level_reroll_fn)(cube_ItemData* self, void* edx, float window, bool upper);
+typedef std_wstring* (__fastcall *cw_item_name_fn)(cube_World* self, void* edx, std_wstring* out, const cube_ItemData* item);
 typedef int32_t (__fastcall *cw_item_power_fn)(cube_ItemData* item);
 typedef float (__fastcall *cw_item_regeneration_fn)(cube_ItemData* item);
 typedef float (__fastcall *cw_item_resistance_fn)(cube_ItemData* item);
@@ -739,7 +973,9 @@ typedef void (__fastcall *cw_IntVector_clear_fn)(void* v, void* edx);
 typedef void (__fastcall *cw_IntVector_push_back_fn)(void* v, void* edx, const void* value);
 typedef void** (__fastcall *cw_ModelVector_at_fn)(void* v, void* edx, uint32_t i);
 typedef void (__fastcall *cw_ModelVector_resize_fn)(void* v, void* edx, uint32_t n);
+typedef void (__fastcall *cw_PlantList_push_back_fn)(std_list* l, void* edx, const cube_Plant* value);
 typedef void (__fastcall *cw_WaypointVector_push_back_fn)(void* v, void* edx, const cube_LongVector3* value);
+typedef void (__fastcall *cw_ZoneObjectVector_push_back_fn)(std_vector* v, void* edx, const cube_ZoneObject* value);
 typedef int32_t (__cdecl *cw_sqlite3_close_fn)(void* db);
 typedef void (__fastcall *cw_std_list_push_back_fn)(void* list, void* edx, void** value);
 typedef int32_t (__cdecl *cw_creature_update_read_fn)(void* buffer, cube_CreatureData* data);
@@ -754,12 +990,14 @@ typedef void (__fastcall *cw_ModelLoader_loadAll_fn)(void* self, void* edx, cons
 typedef void (__fastcall *cw_cube_CubeShader_setColour_fn)(cube_CubeShader* self, void* edx, const float* colour);
 typedef void (__fastcall *cw_cube_CubeShader_setMatrices_fn)(cube_CubeShader* self, void* edx, const float* world, const float* view, const float* projection);
 typedef void (__fastcall *cw_cube_CubeShader_setOpacity_fn)(cube_CubeShader* self, void* edx, float opacity);
+typedef void (__fastcall *cw_cube_GameController_renderPlant_fn)(cube_GameController* self, void* edx, const cube_Plant* plant, float distance_squared, float fade_end, float fade_start, int32_t index, const float* view, const float* projection, const float* tint);
 typedef void (__fastcall *cw_light_vector_push_fn)(void* vector, void* edx, const cube_Light* light);
 typedef void (__fastcall *cw_change_world_fn)(cube_GameController* self, void* edx, int32_t seed, void* name);
 typedef cube_Creature* (__fastcall *cw_character_list_selected_fn)(cube_GameController* self, void* edx);
 typedef void (__fastcall *cw_character_select_click_fn)(cube_GameController* self, void* edx);
 typedef void (__fastcall *cw_character_serialize_fn)(void* writer, void* edx, cube_Creature* creature);
 typedef void* (__fastcall *cw_character_world_map_index_fn)(void* self, void* edx, void* key);
+typedef void (__fastcall *cw_create_character_fn)(cube_GameController* self);
 typedef void (__fastcall *cw_cube_World_openSave_fn)(cube_World* self, void* edx, uint32_t seed, std_string* name);
 typedef void (__fastcall *cw_cube_WorldMap_openSave_fn)(cube_WorldMap* self, void* edx);
 typedef void (__fastcall *cw_load_character_fn)(cube_GameController* self, void* edx, int32_t slot, cube_Creature* creature);
@@ -767,29 +1005,64 @@ typedef void (__fastcall *cw_save_character_fn)(cube_GameController* self, void*
 typedef void (__fastcall *cw_world_select_click_fn)(cube_GameController* self, void* edx);
 typedef void (__fastcall *cw_zone_serialize_fn)(void* writer, void* edx, void* zone);
 typedef void* (__fastcall *cw_cube_GameController_loadIcon_fn)(cube_GameController* self, void* edx, const std_string* key, cube_Database* db);
+typedef void (__fastcall *cw_cube_GameController_updateWorldList_fn)(cube_GameController* self, void* edx);
 typedef int32_t (__fastcall *cw_cube_SkillWidget_respecCost_fn)(void* self, void* edx);
+typedef std_wstring* (__fastcall *cw_cube_Speech_cellName_fn)(void* self, void* edx, std_wstring* out, cube_World* world, cube_RegionCell* cell, int32_t x, int32_t y);
+typedef std_wstring* (__fastcall *cw_cube_Speech_regionName_fn)(void* self, void* edx, std_wstring* out, cube_World* world, cube_MissionData* record);
 typedef void (__fastcall *cw_cube_StartMenuWidget_draw_fn)(cube_StartMenuWidget* self, void* edx);
+typedef void (__fastcall *cw_cube_WorldPreviewWidget_draw_fn)(void* self, void* edx);
 typedef void (__fastcall *cw_plasma_D3D9Drawing_draw_fn)(plasma_D3D9Drawing* self, void* edx, plasma_Node* node, float* colour);
 typedef void (__fastcall *cw_plasma_D3D9Drawing_updateBuffers_fn)(plasma_D3D9Drawing* self, void* edx);
 typedef plasma_D3D9Drawing* (__fastcall *cw_plasma_D3D9Drawing_dtor_fn)(plasma_D3D9Drawing* self, void* edx, uint8_t flags);
+typedef void (__fastcall *cw_plasma_Engine_drawWindow_fn)(void* self, void* edx);
 typedef void* (__fastcall *cw_plasma_FontEngine_getFont_fn)(void* self, void* edx, const std_wstring* name);
+typedef void (__fastcall *cw_plasma_FontEngine_renderText_fn)(void* self, void* edx, const std_wstring* font, const std_wstring* text, float spacing, float leading, float x, float y, float size, float stroke, const float* fill, const float* outline, const float* extrusion, int32_t flags, float width, bool hinted);
 typedef void* (__fastcall *cw_plasma_Node_clone_fn)(void* self, void* edx, void* parent);
 typedef void* (__fastcall *cw_plasma_Node_findChild_fn)(void* self, void* edx, const void* name);
+typedef void (__fastcall *cw_plasma_Node_setChildText_fn)(void* self, void* edx, const void* name, const void* text, int32_t deep);
 typedef void (__fastcall *cw_plasma_Node_setParent_fn)(void* self, void* edx, void* parent);
+typedef void (__fastcall *cw_plasma_Node_setShape_fn)(void* self, void* edx, void* shape);
 typedef void (__fastcall *cw_plasma_Node_setText_fn)(void* self, void* edx, const void* text);
 typedef void (__fastcall *cw_plasma_ScalableFont_drawText_fn)(void* self, void* edx, const std_wstring* text, float x, float y, float size, float outline, float spacing, float line_gap, float wrap_width, const float* fill, const float* outline_colour, const float* vector_colour, int32_t flags, bool snap);
 typedef void (__fastcall *cw_plasma_ScalableFont_measureText_fn)(void* self, void* edx, const std_wstring* text, float* out_min, float* out_max, uint32_t align_flags, int32_t start, bool whole_line);
+typedef void* (__fastcall *cw_plasma_Widget_ctor_fn)(void* self, void* edx, void* engine, void* node, const void* name);
 typedef void (__fastcall *cw_plasma_Widget_getCursor_fn)(void* self, void* edx, float* out_xy);
+typedef void (__fastcall *cw_plasma_Widget_getPosition_fn)(void* self, void* edx, float* out_xy);
+typedef void (__fastcall *cw_plasma_Widget_getSize_fn)(void* self, void* edx, float* out_wh);
 typedef float (__fastcall *cw_plasma_Widget_getSizeHeight_fn)(void* self, void* edx);
 typedef float (__fastcall *cw_plasma_Widget_getSizeWidth_fn)(void* self, void* edx);
 typedef float (__fastcall *cw_plasma_Widget_getWidth_fn)(void* self, void* edx);
+typedef void (__fastcall *cw_plasma_Widget_setPosition_fn)(void* self, void* edx, float x, float y, int32_t update);
+typedef void (__fastcall *cw_plasma_Widget_setSize_fn)(void* self, void* edx, float width, float height, int32_t update);
+typedef void* (__fastcall *cw_plasma_create_node_fn)(void* engine, void* edx, void* transformation, void* shape, void* display, void* parent, const void* name);
+typedef std_wstring* (__fastcall *cw_wstring_assign_cstr_fn)(std_wstring* self, void* edx, const wchar_t* text);
+typedef void (__fastcall *cw_cube_Chunk_reset_fn)(void* self, void* edx);
+typedef void (__fastcall *cw_cube_Field_setBlock_fn)(cube_Field* self, void* edx, int32_t index, const cube_Block* block);
+typedef void (__fastcall *cw_cube_Serializer_loadZone_fn)(void* self, void* edx, cube_World* world, cube_Zone* zone);
+typedef void (__fastcall *cw_cube_World_addScenery_fn)(cube_World* self, void* edx, const std_wstring* name, cube_MissionData* record, cube_SpeechContext* context);
+typedef float (__fastcall *cw_cube_World_blendedFirelands_fn)(cube_World* self, void* edx, int32_t x, int32_t y);
+typedef float (__fastcall *cw_cube_World_blendedTemperature_fn)(cube_World* self, void* edx, int32_t x, int32_t y);
+typedef void (__fastcall *cw_cube_World_computeLight_fn)(cube_World* self, void* edx, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t margin, cube_Zone* zone);
+typedef cube_Creature* (__fastcall *cw_cube_World_creatureByID_fn)(cube_World* self, void* edx, const int64_t* id);
+typedef void (__fastcall *cw_cube_World_dropItem_fn)(cube_World* self, void* edx, void* item, int64_t* position, float rotation, float scale, void* changed_zones);
+typedef void (__fastcall *cw_cube_World_generateDungeon_fn)(cube_World* self, void* edx, cube_Zone* zone, cube_Region* region, int32_t x, int32_t y, int32_t variant, bool large);
+typedef bool (__fastcall *cw_cube_World_generateHouse_fn)(cube_World* self, void* edx, cube_Zone* zone, void* record);
+typedef void* (__fastcall *cw_cube_World_generateRegionRecord_fn)(cube_World* self, void* edx, int32_t region_x, int32_t region_y);
 typedef void (__fastcall *cw_cube_World_generateZone_fn)(cube_World* self, void* edx, int32_t zone_x, int32_t zone_y);
 typedef const uint8_t* (__fastcall *cw_cube_World_getBlock_fn)(cube_World* self, void* edx, int64_t x, int64_t y, int64_t z, int32_t flag);
 typedef cube_Field* (__fastcall *cw_cube_World_getField_fn)(cube_World* self, void* edx, int32_t x, int32_t y, cube_Zone* zone);
 typedef cube_Region* (__fastcall *cw_cube_World_getRegion_fn)(cube_World* self, void* edx, int32_t region_x, int32_t region_y);
 typedef cube_Zone* (__fastcall *cw_cube_World_getZone_fn)(cube_World* self, void* edx, int32_t zone_x, int32_t zone_y);
+typedef void (__fastcall *cw_cube_World_lighting_fn)(cube_World* self, void* edx, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* fog_color);
+typedef void* (__fastcall *cw_cube_World_nearestRegionRecord_fn)(cube_World* self, void* edx, int32_t x, int32_t y);
+typedef void (__fastcall *cw_cube_World_placeSprite_fn)(cube_World* self, void* edx, void* sprite, const cube_IntVector3* position, int32_t rotation, int32_t block_type, int32_t style, cube_Zone* zone, bool foundation, const int32_t* margins, void* updates);
 typedef cube_FloatVector3* (__fastcall *cw_cube_World_positionNoiseForce_fn)(cube_World* self, void* edx, cube_FloatVector3* out, const cube_LongVector3* position, const cube_FloatVector3* velocity);
+typedef std_wstring* (__fastcall *cw_cube_World_randomName_fn)(cube_World* self, void* edx, std_wstring* out, uint32_t seed, int32_t race);
+typedef void (__fastcall *cw_cube_World_refreshZonePopulation_fn)(cube_World* self, void* edx, cube_Zone* zone);
+typedef void (__fastcall *cw_cube_World_setBlock_fn)(cube_World* self, void* edx, int32_t x, int32_t y, int32_t z, const cube_Block* block, cube_Zone* zone);
+typedef float (__fastcall *cw_cube_World_terrainHeight_fn)(cube_World* self, void* edx, int32_t x, int32_t y, cube_Zone* zone);
 typedef void (__fastcall *cw_cube_World_update_fn)(cube_World* self, void* edx, int32_t dt_ms, void* step_out, void* step_in);
+typedef cube_ZoneObject* (__fastcall *cw_cube_ZoneObject_ctor_fn)(cube_ZoneObject* self, void* edx);
 typedef float (__cdecl *cw_level_from_power_fraction_fn)(float fraction);
 typedef cube_MissionData* (__fastcall *cw_mission_at_fn)(cube_World* self, void* edx, int32_t x, int32_t y);
 typedef cube_Region* (__fastcall *cw_region_at_fn)(cube_World* self, void* edx, int32_t region_x, int32_t region_y);
@@ -802,10 +1075,15 @@ typedef cw_cube_Database_open_fn cw_Database_open_fn;
 typedef cw_cube_Database_dtor_fn cw_Database_dtor_fn;
 typedef cw_cube_GameController_render_fn cw_GameController_render_fn;
 typedef cw_cube_GameController_update_fn cw_GameController_update_fn;
+typedef cw_cube_World_generateDungeon_fn cw_dungeon_generate_fn;
+typedef cw_cube_World_generateHouse_fn cw_site_generate_fn;
 typedef cw_cube_World_generateZone_fn cw_ModelResolverC_fn;
 typedef cw_cube_World_generateZone_fn cw_model_resolver_c_fn;
 typedef cw_cube_World_openSave_fn cw_World_openSave_fn;
 typedef cw_cube_WorldMap_openSave_fn cw_Map_openSave_fn;
+typedef cw_is_pet_race_fn cw_isPet_fn;
+typedef cw_rider_offset_fn cw_riderOffset_fn;
+typedef cw_riding_speed_fn cw_ridingSpeed_fn;
 ]]
 
 local M = {}
@@ -818,7 +1096,7 @@ M.types = {
         {name = "hair_red", offset = 0x2, type = "uint8_t", status = "candidate"},
         {name = "hair_green", offset = 0x3, type = "uint8_t", status = "candidate"},
         {name = "hair_blue", offset = 0x4, type = "uint8_t", status = "candidate"},
-        {name = "flags", offset = 0x6, type = "uint16_t", status = "candidate"},
+        {name = "flags", offset = 0x6, type = "uint16_t", status = "verified"},
         {name = "scale", offset = 0x8, type = "cube::FloatVector3", status = "verified"},
         {name = "head_model", offset = 0x14, type = "int16_t", status = "candidate"},
         {name = "hair_model", offset = 0x16, type = "int16_t", status = "candidate"},
@@ -862,27 +1140,33 @@ M.types = {
     ["cube::Creature"] = {cname = "cube_Creature", size = 0x1E60, status = "verified", fields = {
         {name = "id", offset = 0x8, type = "uint64_t", status = "verified"},
         {name = "data", offset = 0x10, type = "cube::CreatureData", status = "verified"},
-        {name = "hit_flash", offset = 0x1184, type = "float", status = "candidate"},
-        {name = "stealth", offset = 0x1190, type = "float", status = "candidate"},
+        {name = "hit_flash", offset = 0x1184, type = "float", status = "verified"},
+        {name = "stealth", offset = 0x1190, type = "float", status = "verified"},
         {name = "stamina", offset = 0x1194, type = "float", status = "verified"},
+        {name = "riding_stamina", offset = 0x1198, type = "float", status = "verified"},
+        {name = "pet_id", offset = 0x11C8, type = "uint64_t", status = "verified"},
         {name = "inventory", offset = 0x11DC, type = "cube::Inventory", status = "verified"},
         {name = "ability_cooldowns", offset = 0x139C, type = "std::map", status = "verified"},
         {name = "threat", offset = 0x13A4, type = "std::map", status = "verified"},
-        {name = "hit_counts", offset = 0x13AC, type = "std::map", status = "candidate"},
+        {name = "hit_counts", offset = 0x13AC, type = "std::map", status = "verified"},
         {name = "spent_mp", offset = 0x13B4, type = "float", status = "candidate"},
+        {name = "fall_start_height", offset = 0x13BC, type = "float", status = "verified"},
         {name = "behavior_time", offset = 0x13C4, type = "int32_t", status = "verified"},
         {name = "behavior", offset = 0x13E4, type = "cube::Behavior*", status = "verified"},
+        {name = "character_style", offset = 0x1D28, type = "void*", status = "verified"},
+        {name = "despawn_distance", offset = 0x1D2C, type = "float", status = "verified"},
+        {name = "dungeon_mission_target", offset = 0x1D38, type = "uint8_t", status = "verified"},
     }},
     ["cube::CreatureData"] = {cname = "cube_CreatureData", size = 0x1168, status = "verified", fields = {
         {name = "pos", offset = 0x0, type = "cube::LongVector3", status = "verified"},
-        {name = "body_roll", offset = 0x18, type = "float", status = "candidate"},
-        {name = "body_pitch", offset = 0x1C, type = "float", status = "candidate"},
+        {name = "body_pitch", offset = 0x18, type = "float", status = "verified"},
+        {name = "body_roll", offset = 0x1C, type = "float", status = "verified"},
         {name = "body_yaw", offset = 0x20, type = "float", status = "verified"},
         {name = "velocity", offset = 0x24, type = "cube::FloatVector3", status = "verified"},
         {name = "accel", offset = 0x30, type = "cube::FloatVector3", status = "verified"},
         {name = "extra_vel", offset = 0x3C, type = "cube::FloatVector3", status = "verified"},
         {name = "look_pitch", offset = 0x48, type = "float", status = "candidate"},
-        {name = "physics_flags", offset = 0x4C, type = "uint32_t", status = "candidate"},
+        {name = "physics_flags", offset = 0x4C, type = "uint32_t", status = "verified"},
         {name = "hostile_type", offset = 0x50, type = "uint8_t", status = "verified"},
         {name = "entity_type", offset = 0x54, type = "uint32_t", status = "verified"},
         {name = "current_mode", offset = 0x58, type = "uint8_t", status = "verified"},
@@ -919,12 +1203,12 @@ M.types = {
         {name = "not_used8", offset = 0x17D, type = "uint8_t", status = "candidate"},
         {name = "level", offset = 0x180, type = "int32_t", status = "verified"},
         {name = "current_xp", offset = 0x184, type = "int32_t", status = "verified"},
-        {name = "parent_owner", offset = 0x188, type = "uint64_t", status = "candidate"},
+        {name = "parent_owner", offset = 0x188, type = "uint64_t", status = "verified"},
         {name = "unknown_or_not_used1", offset = 0x190, type = "uint32_t", status = "candidate"},
         {name = "unknown_or_not_used2", offset = 0x194, type = "uint32_t", status = "candidate"},
         {name = "power_base", offset = 0x198, type = "uint8_t", status = "candidate"},
         {name = "unknown_or_not_used4", offset = 0x19C, type = "int32_t", status = "candidate"},
-        {name = "start_chunk", offset = 0x1A0, type = "cube::IntVector3", status = "candidate"},
+        {name = "start_chunk", offset = 0x1A0, type = "cube::IntVector3", status = "verified"},
         {name = "super_weird", offset = 0x1AC, type = "uint32_t", status = "candidate"},
         {name = "spawn_pos", offset = 0x1B0, type = "cube::LongVector3", status = "candidate"},
         {name = "not_used19", offset = 0x1C8, type = "uint8_t", status = "candidate"},
@@ -937,6 +1221,7 @@ M.types = {
     }},
     ["cube::Field"] = {cname = "cube_Field", size = 0x20, status = "verified", fields = {
         {name = "base_z", offset = 0x10, type = "int32_t", status = "verified"},
+        {name = "ground_z", offset = 0x14, type = "int32_t", status = "candidate"},
         {name = "blocks", offset = 0x18, type = "cube::Block*", status = "verified"},
         {name = "size", offset = 0x1C, type = "int32_t", status = "verified"},
     }},
@@ -948,58 +1233,72 @@ M.types = {
     ["cube::GameController"] = {cname = "cube_GameController", size = 0x1001018, status = "verified", fields = {
         {name = "window_width", offset = 0x11C, type = "int32_t", status = "candidate"},
         {name = "window_height", offset = 0x120, type = "int32_t", status = "candidate"},
-        {name = "camera_position", offset = 0x140, type = "cube::LongVector3", status = "candidate"},
-        {name = "quit_requested", offset = 0x1A0, type = "uint8_t", status = "candidate"},
+        {name = "camera_position", offset = 0x140, type = "cube::LongVector3", status = "verified"},
+        {name = "camera_focus", offset = 0x158, type = "cube::LongVector3", status = "verified"},
+        {name = "sound_volume", offset = 0x184, type = "int32_t", status = "verified"},
+        {name = "music_volume", offset = 0x188, type = "int32_t", status = "verified"},
+        {name = "quit_requested", offset = 0x1A0, type = "uint8_t", status = "verified"},
+        {name = "camera_rotation", offset = 0x1A4, type = "float[3]", status = "verified"},
         {name = "render_origin", offset = 0x1D8, type = "int64_t[2]", status = "candidate"},
+        {name = "chunk_origin", offset = 0x2AC, type = "int32_t[2]", status = "candidate"},
+        {name = "view_distance", offset = 0x2DC, type = "int32_t", status = "candidate"},
+        {name = "chunks", offset = 0x2E0, type = "void*", status = "candidate"},
         {name = "world", offset = 0x2E4, type = "cube::World", status = "verified"},
         {name = "socket", offset = 0x8006CC, type = "uint32_t", status = "verified"},
         {name = "player", offset = 0x8006D0, type = "cube::Creature*", status = "verified"},
+        {name = "map_open", offset = 0x8006E4, type = "uint8_t", status = "verified"},
+        {name = "build_mode", offset = 0x800704, type = "uint8_t", status = "verified"},
         {name = "engine", offset = 0x800710, type = "plasma::D3D9Engine*", status = "verified"},
+        {name = "audio", offset = 0x800714, type = "void*", status = "verified"},
+        {name = "particles", offset = 0x800740, type = "std::list", status = "verified"},
         {name = "text_fx", offset = 0x800750, type = "plasma::Node*", status = "verified"},
         {name = "minimap", offset = 0x800754, type = "plasma::Node*", status = "verified"},
-        {name = "land_name", offset = 0x800758, type = "plasma::Node*", status = "candidate"},
+        {name = "land_name", offset = 0x800758, type = "plasma::Node*", status = "verified"},
+        {name = "life_bar", offset = 0x800768, type = "plasma::Node*", status = "verified"},
+        {name = "riding_bar", offset = 0x8007D4, type = "plasma::Node*", status = "verified"},
         {name = "ability_bar", offset = 0x800814, type = "std::vector", status = "verified"},
         {name = "ability_icons", offset = 0x800820, type = "std::map", status = "verified"},
         {name = "skill_icons", offset = 0x800828, type = "std::map", status = "verified"},
         {name = "skill_buttons", offset = 0x800844, type = "std::vector", status = "verified"},
         {name = "landscape", offset = 0x800858, type = "plasma::Node*", status = "verified"},
         {name = "info", offset = 0x800860, type = "plasma::Node*", status = "verified"},
-        {name = "quest_tag", offset = 0x800868, type = "plasma::Node*", status = "candidate"},
-        {name = "small_quest_tag", offset = 0x80086C, type = "plasma::Node*", status = "candidate"},
-        {name = "start_scene", offset = 0x800874, type = "plasma::Node*", status = "candidate"},
+        {name = "quest_tag", offset = 0x800868, type = "plasma::Node*", status = "verified"},
+        {name = "small_quest_tag", offset = 0x80086C, type = "plasma::Node*", status = "verified"},
+        {name = "start_scene", offset = 0x800874, type = "plasma::Node*", status = "verified"},
         {name = "logo", offset = 0x800878, type = "plasma::Node*", status = "verified"},
         {name = "picroma", offset = 0x80087C, type = "plasma::Node*", status = "verified"},
-        {name = "templates", offset = 0x800884, type = "plasma::Node*", status = "candidate"},
-        {name = "character_select", offset = 0x800888, type = "plasma::Node*", status = "candidate"},
-        {name = "world_select", offset = 0x80088C, type = "plasma::Node*", status = "candidate"},
-        {name = "world_create", offset = 0x800890, type = "plasma::Node*", status = "candidate"},
+        {name = "templates", offset = 0x800884, type = "plasma::Node*", status = "verified"},
+        {name = "character_select", offset = 0x800888, type = "plasma::Node*", status = "verified"},
+        {name = "world_select", offset = 0x80088C, type = "plasma::Node*", status = "verified"},
+        {name = "world_create", offset = 0x800890, type = "plasma::Node*", status = "verified"},
         {name = "wait", offset = 0x800898, type = "plasma::Node*", status = "verified"},
         {name = "crosshair", offset = 0x8008AC, type = "plasma::Node*", status = "verified"},
         {name = "zoom_crosshair", offset = 0x8008B0, type = "plasma::Node*", status = "candidate"},
         {name = "locked_enemy", offset = 0x8008B4, type = "plasma::Node*", status = "candidate"},
         {name = "locked_friend", offset = 0x8008B8, type = "plasma::Node*", status = "candidate"},
-        {name = "blackwidget_template", offset = 0x8008C8, type = "plasma::Node*", status = "candidate"},
+        {name = "blackwidget_template", offset = 0x8008C8, type = "plasma::Node*", status = "verified"},
         {name = "skills_open", offset = 0x8008F1, type = "uint8_t", status = "verified"},
         {name = "skill_widget", offset = 0x80090C, type = "void*", status = "candidate"},
-        {name = "start_menu_node", offset = 0x800918, type = "plasma::Node*", status = "candidate"},
+        {name = "start_menu_node", offset = 0x800918, type = "plasma::Node*", status = "verified"},
         {name = "start_menu", offset = 0x80091C, type = "cube::StartMenuWidget*", status = "candidate"},
-        {name = "character_name", offset = 0x800974, type = "plasma::Node*", status = "candidate"},
-        {name = "characters", offset = 0x800984, type = "std::vector", status = "candidate"},
-        {name = "creation_back_button", offset = 0x80099C, type = "plasma::Node*", status = "candidate"},
-        {name = "server_name", offset = 0x8009AC, type = "plasma::Node*", status = "candidate"},
-        {name = "world_seed", offset = 0x8009B8, type = "plasma::Node*", status = "candidate"},
-        {name = "world_name", offset = 0x8009BC, type = "plasma::Node*", status = "candidate"},
-        {name = "worlds", offset = 0x8009DC, type = "std::vector", status = "candidate"},
+        {name = "character_name", offset = 0x800974, type = "plasma::Node*", status = "verified"},
+        {name = "characters", offset = 0x800984, type = "std::vector", status = "verified"},
+        {name = "creation_back_button", offset = 0x80099C, type = "plasma::Node*", status = "verified"},
+        {name = "server_name", offset = 0x8009AC, type = "plasma::Node*", status = "verified"},
+        {name = "world_seed", offset = 0x8009B8, type = "plasma::Node*", status = "verified"},
+        {name = "world_name", offset = 0x8009BC, type = "plasma::Node*", status = "verified"},
+        {name = "world_rows", offset = 0x8009C0, type = "std::vector", status = "verified"},
+        {name = "worlds", offset = 0x8009DC, type = "std::vector", status = "verified"},
         {name = "name_error", offset = 0x8009F4, type = "plasma::Node*", status = "verified"},
         {name = "connection_error", offset = 0x8009F8, type = "plasma::Node*", status = "verified"},
-        {name = "options_panel", offset = 0x800A00, type = "plasma::Node*", status = "candidate"},
-        {name = "selected_character", offset = 0x800A0C, type = "int32_t", status = "candidate"},
-        {name = "selected_world", offset = 0x800A10, type = "int32_t", status = "candidate"},
+        {name = "options_panel", offset = 0x800A00, type = "plasma::Node*", status = "verified"},
+        {name = "selected_character", offset = 0x800A0C, type = "int32_t", status = "verified"},
+        {name = "selected_world", offset = 0x800A10, type = "int32_t", status = "verified"},
     }},
     ["cube::Hit"] = {cname = "cube_Hit", size = 0x48, status = "verified", fields = {
-        {name = "entity_id", offset = 0x0, type = "uint64_t", status = "candidate"},
+        {name = "entity_id", offset = 0x0, type = "uint64_t", status = "verified"},
         {name = "target_id", offset = 0x8, type = "uint64_t", status = "verified"},
-        {name = "damage", offset = 0x10, type = "float", status = "candidate"},
+        {name = "damage", offset = 0x10, type = "float", status = "verified"},
         {name = "critical", offset = 0x14, type = "uint8_t", status = "candidate"},
         {name = "stun_duration", offset = 0x18, type = "int32_t", status = "verified"},
         {name = "slow_duration", offset = 0x1C, type = "int32_t", status = "candidate"},
@@ -1049,12 +1348,25 @@ M.types = {
         {name = "z", offset = 0x10, type = "int64_t", status = "verified"},
     }},
     ["cube::MissionData"] = {cname = "cube_MissionData", size = 0x68, status = "candidate", fields = {
-        {name = "origin_x", offset = 0x0, type = "uint64_t", status = "candidate"},
-        {name = "origin_y", offset = 0x8, type = "uint64_t", status = "candidate"},
-        {name = "size", offset = 0x10, type = "float", status = "candidate"},
-        {name = "place_category_id", offset = 0x18, type = "uint32_t", status = "candidate"},
-        {name = "area_level", offset = 0x24, type = "uint32_t", status = "candidate"},
+        {name = "origin_x", offset = 0x0, type = "uint64_t", status = "verified"},
+        {name = "origin_y", offset = 0x8, type = "uint64_t", status = "verified"},
+        {name = "size", offset = 0x10, type = "float", status = "verified"},
+        {name = "place_category_id", offset = 0x18, type = "uint32_t", status = "verified"},
+        {name = "style", offset = 0x1C, type = "uint32_t", status = "verified"},
+        {name = "seed", offset = 0x20, type = "uint32_t", status = "verified"},
+        {name = "area_level", offset = 0x24, type = "uint32_t", status = "verified"},
         {name = "dword28", offset = 0x28, type = "uint32_t", status = "candidate"},
+        {name = "mission_kind", offset = 0x34, type = "uint32_t", status = "candidate"},
+        {name = "mission_progress", offset = 0x41, type = "uint8_t", status = "candidate"},
+    }},
+    ["cube::Particle"] = {cname = "cube_Particle", size = 0xB8, status = "verified", fields = {
+        {name = "type", offset = 0x0, type = "int32_t", status = "verified"},
+        {name = "age", offset = 0x4, type = "int32_t", status = "verified"},
+        {name = "position", offset = 0x8, type = "cube::LongVector3", status = "verified"},
+        {name = "velocity", offset = 0x54, type = "float[3]", status = "verified"},
+        {name = "size", offset = 0xAC, type = "float", status = "verified"},
+        {name = "collides_with_blocks", offset = 0xB0, type = "uint8_t", status = "verified"},
+        {name = "lifetime", offset = 0xB4, type = "int32_t", status = "verified"},
     }},
     ["cube::ParticleData"] = {cname = "cube_ParticleData", size = 0x48, status = "verified", fields = {
         {name = "pos", offset = 0x0, type = "cube::LongVector3", status = "candidate"},
@@ -1065,6 +1377,15 @@ M.types = {
         {name = "particle_type", offset = 0x3C, type = "uint32_t", status = "candidate"},
         {name = "spreading", offset = 0x40, type = "float", status = "candidate"},
         {name = "reserved", offset = 0x44, type = "uint32_t", status = "candidate"},
+    }},
+    ["cube::Plant"] = {cname = "cube_Plant", size = 0x40, status = "verified", fields = {
+        {name = "type", offset = 0x0, type = "int32_t", status = "verified"},
+        {name = "pos", offset = 0x8, type = "cube::LongVector3", status = "verified"},
+        {name = "scale", offset = 0x20, type = "float", status = "verified"},
+        {name = "rotation", offset = 0x24, type = "float", status = "verified"},
+        {name = "daylight", offset = 0x28, type = "float", status = "candidate"},
+        {name = "color", offset = 0x2C, type = "cube::FloatVector3", status = "verified"},
+        {name = "flags", offset = 0x38, type = "uint32_t", status = "verified"},
     }},
     ["cube::Projectile"] = {cname = "cube_Projectile", size = 0x70, status = "verified", fields = {
         {name = "entity_id", offset = 0x0, type = "uint64_t", status = "verified"},
@@ -1079,22 +1400,39 @@ M.types = {
         {name = "age", offset = 0x68, type = "int32_t", status = "verified"},
     }},
     ["cube::Region"] = {cname = "cube_Region", size = 0x15A28, status = "verified", fields = {
+        {name = "cells", offset = 0x18, type = "cube::RegionCell[4096]", status = "verified"},
         {name = "zones", offset = 0x10018, type = "cube::Zone*[4096]", status = "verified"},
+        {name = "records", offset = 0x14018, type = "cube::MissionData[64]", status = "verified"},
+    }},
+    ["cube::RegionCell"] = {cname = "cube_RegionCell", size = 0x10, status = "verified", fields = {
+        {name = "kind", offset = 0x0, type = "uint8_t", status = "verified"},
+        {name = "style", offset = 0x1, type = "uint8_t", status = "verified"},
+        {name = "seed", offset = 0x4, type = "int32_t", status = "verified"},
+        {name = "level", offset = 0x8, type = "int32_t", status = "verified"},
+        {name = "rarity", offset = 0xC, type = "uint8_t", status = "verified"},
     }},
     ["cube::Server"] = {cname = "cube_Server", size = 0x54, status = "verified", fields = {
         {name = "world", offset = 0x4, type = "cube::World*", status = "verified"},
     }},
-    ["cube::Spawn"] = {cname = "cube_Spawn", size = 0x10F0, status = "candidate", fields = {
-        {name = "hostile_type", offset = 0x28, type = "int32_t", status = "candidate"},
-        {name = "entity_type", offset = 0x2C, type = "uint32_t", status = "candidate"},
-        {name = "level", offset = 0x34, type = "int32_t", status = "candidate"},
-        {name = "power_base", offset = 0x58, type = "uint8_t", status = "candidate"},
-        {name = "appearance", offset = 0x74, type = "cube::AppearanceData", status = "candidate"},
+    ["cube::Spawn"] = {cname = "cube_Spawn", size = 0x10F0, status = "verified", fields = {
+        {name = "spawn_radius", offset = 0x8, type = "float", status = "verified"},
+        {name = "pos", offset = 0x10, type = "cube::LongVector3", status = "verified"},
+        {name = "hostile_type", offset = 0x28, type = "int32_t", status = "verified"},
+        {name = "entity_type", offset = 0x2C, type = "uint32_t", status = "verified"},
+        {name = "level", offset = 0x34, type = "int32_t", status = "verified"},
+        {name = "creature_id", offset = 0x48, type = "int64_t", status = "verified"},
+        {name = "rotation", offset = 0x54, type = "float", status = "verified"},
+        {name = "power_base", offset = 0x58, type = "uint8_t", status = "verified"},
+        {name = "appearance", offset = 0x74, type = "cube::AppearanceData", status = "verified"},
     }},
-    ["cube::StartMenuWidget"] = {cname = "cube_StartMenuWidget", size = 0x168, status = "candidate", fields = {
-        {name = "engine", offset = 0x4, type = "plasma::D3D9Engine*", status = "candidate"},
-        {name = "node", offset = 0x148, type = "plasma::Node*", status = "candidate"},
-        {name = "hover", offset = 0x160, type = "int32_t", status = "candidate"},
+    ["cube::SpeechContext"] = {cname = "cube_SpeechContext", size = 0x10, status = "verified", fields = {
+        {name = "tags", offset = 0x0, type = "std::map", status = "verified"},
+        {name = "variables", offset = 0x8, type = "std::map", status = "verified"},
+    }},
+    ["cube::StartMenuWidget"] = {cname = "cube_StartMenuWidget", size = 0x168, status = "verified", fields = {
+        {name = "engine", offset = 0x4, type = "plasma::D3D9Engine*", status = "verified"},
+        {name = "node", offset = 0x148, type = "plasma::Node*", status = "verified"},
+        {name = "hover", offset = 0x160, type = "int32_t", status = "verified"},
         {name = "controller", offset = 0x164, type = "cube::GameController*", status = "candidate"},
     }},
     ["cube::StepOutput"] = {cname = "cube_StepOutput", status = "verified", fields = {
@@ -1109,14 +1447,46 @@ M.types = {
         {name = "joined", offset = 0xB4, type = "bool", status = "verified"},
         {name = "local_player", offset = 0xB8, type = "cube::Creature*", status = "verified"},
         {name = "regions", offset = 0xBC, type = "cube::Region*[1048576]", status = "verified"},
+        {name = "climate_records", offset = 0x4000BC, type = "void*[1048576]", status = "verified"},
         {name = "lock", offset = 0x8000C0, type = "win32::CriticalSection", status = "verified"},
+        {name = "time", offset = 0x80015C, type = "int32_t", status = "verified"},
+        {name = "seed", offset = 0x800164, type = "int32_t", status = "verified"},
+        {name = "generation_seed", offset = 0x800188, type = "int32_t", status = "candidate"},
+    }},
+    ["cube::WorldInfo"] = {cname = "cube_WorldInfo", size = 0x24, status = "candidate", fields = {
+        {name = "name", offset = 0x8, type = "std::string", status = "verified"},
+    }},
+    ["cube::WorldPreviewWidget"] = {cname = "cube_WorldPreviewWidget", status = "verified", fields = {
+        {name = "world_info", offset = 0x160, type = "cube::WorldInfo*", status = "verified"},
     }},
     ["cube::Zone"] = {cname = "cube_Zone", status = "verified", fields = {
+        {name = "plants", offset = 0x4, type = "std::list", status = "verified"},
+        {name = "objects", offset = 0xC, type = "std::vector", status = "verified"},
+        {name = "spawns", offset = 0x18, type = "std::vector", status = "verified"},
+        {name = "items", offset = 0x30, type = "std::vector", status = "verified"},
+        {name = "zone_x", offset = 0x60, type = "int32_t", status = "verified"},
+        {name = "zone_y", offset = 0x64, type = "int32_t", status = "verified"},
         {name = "tile_kind", offset = 0x78, type = "uint8_t", status = "candidate"},
         {name = "tile_style", offset = 0x79, type = "uint8_t", status = "candidate"},
+        {name = "tile_seed", offset = 0x7C, type = "int32_t", status = "verified"},
         {name = "level", offset = 0x80, type = "int32_t", status = "candidate"},
         {name = "power_base", offset = 0x84, type = "uint8_t", status = "candidate"},
+        {name = "base_spawn_count", offset = 0xA0, type = "int32_t", status = "verified"},
         {name = "fields", offset = 0xA8, type = "cube::Field*", status = "verified"},
+    }},
+    ["cube::ZoneItem"] = {cname = "cube_ZoneItem", size = 0x148, status = "verified", fields = {
+        {name = "item", offset = 0x0, type = "cube::ItemData", status = "verified"},
+        {name = "position", offset = 0x118, type = "int64_t[3]", status = "verified"},
+    }},
+    ["cube::ZoneObject"] = {cname = "cube_ZoneObject", size = 0x188, status = "verified", fields = {
+        {name = "type", offset = 0x0, type = "int32_t", status = "verified"},
+        {name = "pos", offset = 0x8, type = "cube::LongVector3", status = "verified"},
+        {name = "rotation", offset = 0x20, type = "int32_t", status = "verified"},
+        {name = "size", offset = 0x24, type = "cube::FloatVector3", status = "verified"},
+        {name = "state", offset = 0x30, type = "uint8_t", status = "verified"},
+        {name = "transition_ms", offset = 0x34, type = "int32_t", status = "candidate"},
+        {name = "occupant_id", offset = 0x40, type = "int64_t", status = "candidate"},
+        {name = "linked_index", offset = 0x178, type = "int32_t", status = "candidate"},
     }},
     ["plasma::D3D9Drawing"] = {cname = "plasma_D3D9Drawing", status = "verified", fields = {
         {name = "bounds", offset = 0x110, type = "float[4]", status = "verified"},
@@ -1125,6 +1495,7 @@ M.types = {
         {name = "index_buffer", offset = 0x12C, type = "void*", status = "candidate"},
     }},
     ["plasma::D3D9Engine"] = {cname = "plasma_D3D9Engine", size = 0x2D0, status = "verified", fields = {
+        {name = "fonts", offset = 0x34, type = "void*", status = "verified"},
         {name = "root", offset = 0xB4, type = "plasma::Node*", status = "verified"},
         {name = "cursor_x", offset = 0xD4, type = "float", status = "candidate"},
         {name = "cursor_y", offset = 0xD8, type = "float", status = "candidate"},
@@ -1137,8 +1508,8 @@ M.types = {
         {name = "device", offset = 0x2C0, type = "void*", status = "verified"},
     }},
     ["plasma::Display"] = {cname = "plasma_Display", status = "verified", fields = {
-        {name = "key", offset = 0x68, type = "int32_t", status = "candidate"},
-        {name = "visible_values", offset = 0x94, type = "int32_t*", status = "candidate"},
+        {name = "key", offset = 0x68, type = "int32_t", status = "verified"},
+        {name = "visible_values", offset = 0x94, type = "int32_t*", status = "verified"},
         {name = "colour_index", offset = 0x118, type = "uint32_t", status = "verified"},
         {name = "colour_table", offset = 0x144, type = "float*", status = "verified"},
         {name = "flags", offset = 0x200, type = "uint32_t", status = "candidate"},
@@ -1147,9 +1518,40 @@ M.types = {
         {name = "name", offset = 0xC, type = "std::wstring", status = "verified"},
         {name = "parent", offset = 0x28, type = "plasma::Node*", status = "verified"},
         {name = "children", offset = 0x2C, type = "std::list", status = "verified"},
-        {name = "transformation", offset = 0x38, type = "void*", status = "candidate"},
+        {name = "shape", offset = 0x34, type = "void*", status = "verified"},
+        {name = "transformation", offset = 0x38, type = "void*", status = "verified"},
         {name = "display", offset = 0x3C, type = "plasma::Display*", status = "verified"},
-        {name = "widget", offset = 0x40, type = "plasma::Widget*", status = "candidate"},
+        {name = "widget", offset = 0x40, type = "plasma::Widget*", status = "verified"},
+    }},
+    ["plasma::ScalableFont"] = {cname = "plasma_ScalableFont", status = "verified", fields = {
+        {name = "base_size", offset = 0xE0, type = "float", status = "verified"},
+    }},
+    ["plasma::Shape"] = {cname = "plasma_Shape", status = "verified", fields = {
+        {name = "type", offset = 0x48, type = "int32_t", status = "verified"},
+    }},
+    ["plasma::SmoothMeshShape"] = {cname = "plasma_SmoothMeshShape", status = "verified", fields = {
+        {name = "bounds_min", offset = 0x878, type = "float[2]", status = "verified"},
+        {name = "bounds_max", offset = 0x880, type = "float[2]", status = "verified"},
+    }},
+    ["plasma::TextShape"] = {cname = "plasma_TextShape", status = "verified", fields = {
+        {name = "pixel_size", offset = 0x1BC, type = "float", status = "verified"},
+        {name = "stroke", offset = 0x1C0, type = "float", status = "verified"},
+        {name = "flags", offset = 0x1EC, type = "int32_t", status = "verified"},
+    }},
+    ["plasma::Transformation"] = {cname = "plasma_Transformation", status = "verified", fields = {
+        {name = "translation_key", offset = 0x68, type = "int32_t", status = "verified"},
+        {name = "translation_values", offset = 0x94, type = "float*", status = "verified"},
+        {name = "deformation_key", offset = 0xC0, type = "int32_t", status = "verified"},
+        {name = "deformation_values", offset = 0xEC, type = "float*", status = "verified"},
+        {name = "pivot_key", offset = 0x170, type = "int32_t", status = "verified"},
+        {name = "pivot_values", offset = 0x19C, type = "float*", status = "verified"},
+    }},
+    ["plasma::Widget"] = {cname = "plasma_Widget", size = 0x160, status = "verified", fields = {
+        {name = "node", offset = 0x148, type = "plasma::Node*", status = "verified"},
+        {name = "connections", offset = 0x150, type = "std::map", status = "verified"},
+    }},
+    ["plasma::Widget::Connection"] = {cname = "plasma_Widget_Connection", status = "verified", fields = {
+        {name = "enabled_only", offset = 0x4, type = "uint8_t", status = "verified"},
     }},
     ["std::list"] = {cname = "std_list", size = 0x8, status = "verified", fields = {
         {name = "head", offset = 0x0, type = "std::list_node*", status = "verified"},
@@ -1218,6 +1620,10 @@ M.functions = {
     ["cube::SequentialBehavior::SequentialBehavior"] = "cw_cube_SequentialBehavior_ctor_fn",
     ["cube::SpawnLocationBehavior::SpawnLocationBehavior"] = "cw_cube_SpawnLocationBehavior_ctor_fn",
     ["cube::WalkPathBehavior::WalkPathBehavior"] = "cw_cube_WalkPathBehavior_ctor_fn",
+    ["cube::World::initCompanion"] = "cw_cube_World_initCompanion_fn",
+    ["cube::XAudio2Engine::loadSound"] = "cw_cube_XAudio2Engine_loadSound_fn",
+    ["cube::XAudio2Engine::play"] = "cw_cube_XAudio2Engine_play_fn",
+    ["play_sound"] = "cw_play_sound_fn",
     ["ability_cooldown"] = "cw_ability_cooldown_fn",
     ["ability_cost"] = "cw_ability_cost_fn",
     ["ability_power"] = "cw_ability_power_fn",
@@ -1234,9 +1640,11 @@ M.functions = {
     ["creature_tempo"] = "cw_creature_tempo_fn",
     ["creature_xp_to_next"] = "cw_creature_xp_to_next_fn",
     ["creatures_are_enemies"] = "cw_creatures_are_enemies_fn",
+    ["cube::Creature::armor"] = "cw_cube_Creature_armor_fn",
     ["cube::Creature::canUseAbility"] = "cw_cube_Creature_canUseAbility_fn",
     ["cube::Creature::modeDuration"] = "cw_cube_Creature_modeDuration_fn",
     ["cube::Creature::modeInterruptible"] = "cw_cube_Creature_modeInterruptible_fn",
+    ["cube::Creature::resistance"] = "cw_cube_Creature_resistance_fn",
     ["cube::World::alertAllies"] = "cw_cube_World_alertAllies_fn",
     ["cube::World::applyHit"] = "cw_cube_World_applyHit_fn",
     ["cube::World::hitCreature"] = "cw_cube_World_hitCreature_fn",
@@ -1265,15 +1673,22 @@ M.functions = {
     ["creature_map_slot"] = "cw_creature_map_slot_fn",
     ["creature_two_hand_stance"] = "cw_creature_two_hand_stance_fn",
     ["cube::Creature::Creature"] = "cw_cube_Creature_ctor_fn",
+    ["cube::Creature::isGliding"] = "cw_cube_Creature_isGliding_fn",
     ["cube::Creature::maxHp"] = "cw_cube_Creature_maxHp_fn",
     ["cube::Creature::reset"] = "cw_cube_Creature_reset_fn",
     ["cube::Creature::~Creature"] = "cw_cube_Creature_dtor_fn",
     ["cube::CreatureData::setFlag"] = "cw_cube_CreatureData_setFlag_fn",
+    ["cube::Spawn::Spawn"] = "cw_cube_Spawn_ctor_fn",
     ["draw_creature"] = "cw_draw_creature_fn",
+    ["is_pet_race"] = "cw_is_pet_race_fn",
+    ["rider_offset"] = "cw_rider_offset_fn",
+    ["riding_speed"] = "cw_riding_speed_fn",
     ["ModelLoader::itemModel"] = "cw_ModelLoader_itemModel_fn",
     ["adaption_price"] = "cw_adaption_price_fn",
     ["can_equip_item"] = "cw_can_equip_item_fn",
     ["cube::GameController::equipmentSlotUnderCursor"] = "cw_cube_GameController_equipmentSlotUnderCursor_fn",
+    ["cube::GameController::useItem"] = "cw_cube_GameController_useItem_fn",
+    ["cube::World::dropLoot"] = "cw_cube_World_dropLoot_fn",
     ["inventory_add"] = "cw_inventory_add_fn",
     ["item_armor"] = "cw_item_armor_fn",
     ["item_crit"] = "cw_item_crit_fn",
@@ -1285,6 +1700,7 @@ M.functions = {
     ["item_heal"] = "cw_item_heal_fn",
     ["item_hp"] = "cw_item_hp_fn",
     ["item_level_reroll"] = "cw_item_level_reroll_fn",
+    ["item_name"] = "cw_item_name_fn",
     ["item_power"] = "cw_item_power_fn",
     ["item_regeneration"] = "cw_item_regeneration_fn",
     ["item_resistance"] = "cw_item_resistance_fn",
@@ -1302,7 +1718,9 @@ M.functions = {
     ["IntVector::push_back"] = "cw_IntVector_push_back_fn",
     ["ModelVector::at"] = "cw_ModelVector_at_fn",
     ["ModelVector::resize"] = "cw_ModelVector_resize_fn",
+    ["PlantList::push_back"] = "cw_PlantList_push_back_fn",
     ["WaypointVector::push_back"] = "cw_WaypointVector_push_back_fn",
+    ["ZoneObjectVector::push_back"] = "cw_ZoneObjectVector_push_back_fn",
     ["sqlite3_close"] = "cw_sqlite3_close_fn",
     ["std::list::push_back"] = "cw_std_list_push_back_fn",
     ["creature_update_read"] = "cw_creature_update_read_fn",
@@ -1317,12 +1735,14 @@ M.functions = {
     ["cube::CubeShader::setColour"] = "cw_cube_CubeShader_setColour_fn",
     ["cube::CubeShader::setMatrices"] = "cw_cube_CubeShader_setMatrices_fn",
     ["cube::CubeShader::setOpacity"] = "cw_cube_CubeShader_setOpacity_fn",
+    ["cube::GameController::renderPlant"] = "cw_cube_GameController_renderPlant_fn",
     ["light_vector_push"] = "cw_light_vector_push_fn",
     ["change_world"] = "cw_change_world_fn",
     ["character_list_selected"] = "cw_character_list_selected_fn",
     ["character_select_click"] = "cw_character_select_click_fn",
     ["character_serialize"] = "cw_character_serialize_fn",
     ["character_world_map_index"] = "cw_character_world_map_index_fn",
+    ["create_character"] = "cw_create_character_fn",
     ["cube::World::openSave"] = "cw_cube_World_openSave_fn",
     ["cube::WorldMap::openSave"] = "cw_cube_WorldMap_openSave_fn",
     ["load_character"] = "cw_load_character_fn",
@@ -1330,29 +1750,64 @@ M.functions = {
     ["world_select_click"] = "cw_world_select_click_fn",
     ["zone_serialize"] = "cw_zone_serialize_fn",
     ["cube::GameController::loadIcon"] = "cw_cube_GameController_loadIcon_fn",
+    ["cube::GameController::updateWorldList"] = "cw_cube_GameController_updateWorldList_fn",
     ["cube::SkillWidget::respecCost"] = "cw_cube_SkillWidget_respecCost_fn",
+    ["cube::Speech::cellName"] = "cw_cube_Speech_cellName_fn",
+    ["cube::Speech::regionName"] = "cw_cube_Speech_regionName_fn",
     ["cube::StartMenuWidget::draw"] = "cw_cube_StartMenuWidget_draw_fn",
+    ["cube::WorldPreviewWidget::draw"] = "cw_cube_WorldPreviewWidget_draw_fn",
     ["plasma::D3D9Drawing::draw"] = "cw_plasma_D3D9Drawing_draw_fn",
     ["plasma::D3D9Drawing::updateBuffers"] = "cw_plasma_D3D9Drawing_updateBuffers_fn",
     ["plasma::D3D9Drawing::~D3D9Drawing"] = "cw_plasma_D3D9Drawing_dtor_fn",
+    ["plasma::Engine::drawWindow"] = "cw_plasma_Engine_drawWindow_fn",
     ["plasma::FontEngine::getFont"] = "cw_plasma_FontEngine_getFont_fn",
+    ["plasma::FontEngine::renderText"] = "cw_plasma_FontEngine_renderText_fn",
     ["plasma::Node::clone"] = "cw_plasma_Node_clone_fn",
     ["plasma::Node::findChild"] = "cw_plasma_Node_findChild_fn",
+    ["plasma::Node::setChildText"] = "cw_plasma_Node_setChildText_fn",
     ["plasma::Node::setParent"] = "cw_plasma_Node_setParent_fn",
+    ["plasma::Node::setShape"] = "cw_plasma_Node_setShape_fn",
     ["plasma::Node::setText"] = "cw_plasma_Node_setText_fn",
     ["plasma::ScalableFont::drawText"] = "cw_plasma_ScalableFont_drawText_fn",
     ["plasma::ScalableFont::measureText"] = "cw_plasma_ScalableFont_measureText_fn",
+    ["plasma::Widget::Widget"] = "cw_plasma_Widget_ctor_fn",
     ["plasma::Widget::getCursor"] = "cw_plasma_Widget_getCursor_fn",
+    ["plasma::Widget::getPosition"] = "cw_plasma_Widget_getPosition_fn",
+    ["plasma::Widget::getSize"] = "cw_plasma_Widget_getSize_fn",
     ["plasma::Widget::getSizeHeight"] = "cw_plasma_Widget_getSizeHeight_fn",
     ["plasma::Widget::getSizeWidth"] = "cw_plasma_Widget_getSizeWidth_fn",
     ["plasma::Widget::getWidth"] = "cw_plasma_Widget_getWidth_fn",
+    ["plasma::Widget::setPosition"] = "cw_plasma_Widget_setPosition_fn",
+    ["plasma::Widget::setSize"] = "cw_plasma_Widget_setSize_fn",
+    ["plasma::create_node"] = "cw_plasma_create_node_fn",
+    ["wstring_assign_cstr"] = "cw_wstring_assign_cstr_fn",
+    ["cube::Chunk::reset"] = "cw_cube_Chunk_reset_fn",
+    ["cube::Field::setBlock"] = "cw_cube_Field_setBlock_fn",
+    ["cube::Serializer::loadZone"] = "cw_cube_Serializer_loadZone_fn",
+    ["cube::World::addScenery"] = "cw_cube_World_addScenery_fn",
+    ["cube::World::blendedFirelands"] = "cw_cube_World_blendedFirelands_fn",
+    ["cube::World::blendedTemperature"] = "cw_cube_World_blendedTemperature_fn",
+    ["cube::World::computeLight"] = "cw_cube_World_computeLight_fn",
+    ["cube::World::creatureByID"] = "cw_cube_World_creatureByID_fn",
+    ["cube::World::dropItem"] = "cw_cube_World_dropItem_fn",
+    ["cube::World::generateDungeon"] = "cw_cube_World_generateDungeon_fn",
+    ["cube::World::generateHouse"] = "cw_cube_World_generateHouse_fn",
+    ["cube::World::generateRegionRecord"] = "cw_cube_World_generateRegionRecord_fn",
     ["cube::World::generateZone"] = "cw_cube_World_generateZone_fn",
     ["cube::World::getBlock"] = "cw_cube_World_getBlock_fn",
     ["cube::World::getField"] = "cw_cube_World_getField_fn",
     ["cube::World::getRegion"] = "cw_cube_World_getRegion_fn",
     ["cube::World::getZone"] = "cw_cube_World_getZone_fn",
+    ["cube::World::lighting"] = "cw_cube_World_lighting_fn",
+    ["cube::World::nearestRegionRecord"] = "cw_cube_World_nearestRegionRecord_fn",
+    ["cube::World::placeSprite"] = "cw_cube_World_placeSprite_fn",
     ["cube::World::positionNoiseForce"] = "cw_cube_World_positionNoiseForce_fn",
+    ["cube::World::randomName"] = "cw_cube_World_randomName_fn",
+    ["cube::World::refreshZonePopulation"] = "cw_cube_World_refreshZonePopulation_fn",
+    ["cube::World::setBlock"] = "cw_cube_World_setBlock_fn",
+    ["cube::World::terrainHeight"] = "cw_cube_World_terrainHeight_fn",
     ["cube::World::update"] = "cw_cube_World_update_fn",
+    ["cube::ZoneObject::ZoneObject"] = "cw_cube_ZoneObject_ctor_fn",
     ["level_from_power_fraction"] = "cw_level_from_power_fraction_fn",
     ["mission_at"] = "cw_mission_at_fn",
     ["region_at"] = "cw_region_at_fn",
@@ -1365,10 +1820,15 @@ M.functions = {
     ["Database::~Database"] = "cw_cube_Database_dtor_fn",  -- old name of cube::Database::~Database
     ["GameController::render"] = "cw_cube_GameController_render_fn",  -- old name of cube::GameController::render
     ["GameController::update"] = "cw_cube_GameController_update_fn",  -- old name of cube::GameController::update
+    ["dungeon_generate"] = "cw_cube_World_generateDungeon_fn",  -- old name of cube::World::generateDungeon
+    ["site_generate"] = "cw_cube_World_generateHouse_fn",  -- old name of cube::World::generateHouse
     ["ModelResolverC"] = "cw_cube_World_generateZone_fn",  -- old name of cube::World::generateZone
     ["model_resolver_c"] = "cw_cube_World_generateZone_fn",  -- old name of cube::World::generateZone
     ["World::openSave"] = "cw_cube_World_openSave_fn",  -- old name of cube::World::openSave
     ["Map::openSave"] = "cw_cube_WorldMap_openSave_fn",  -- old name of cube::WorldMap::openSave
+    ["isPet"] = "cw_is_pet_race_fn",  -- old name of is_pet_race
+    ["riderOffset"] = "cw_rider_offset_fn",  -- old name of rider_offset
+    ["ridingSpeed"] = "cw_riding_speed_fn",  -- old name of riding_speed
 }
 
 -- old name of a renamed type or enum (deprecated) -> its mapped name

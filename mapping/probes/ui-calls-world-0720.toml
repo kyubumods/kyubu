@@ -1,0 +1,69 @@
+# Section 6 of openspec/release/api-calls.md in a world: ui.world_list_built while auto_enter goes through the menus, then a
+# copy of the life bar changed with the ui write calls. Replay it with kyubu-mapping/tmp/fast_replay.sh.
+id = "ui-calls-world-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "native replay with auto_enter: ui_world_proto reads the world list's cards at ui.world_list_built, makes a widget on one, and in the world copies the life bar, moves it, lengthens it, changes a text, halves its fill and draws a line under it",
+]
+observations = [
+    "world-run3, 2026-11-29 (evidence/ui-calls-2026-11-29), passed: 21 checks; copy.png shows the longer half-filled copy, its class text and the line",
+    "updateWorldList called twice more: the game freed the old cards with the mod's widget and clicked button on them, the widget's handle ended, no fault",
+    "the first world list is built by the controller's constructor, before cube::game_controller is stored: the loader hands the controller to the calls for the event",
+    "the life bar has no child named \"name\": setting it changes nothing",
+]
+
+[[confirms]]
+entry = "cube::GameController::updateWorldListEndSite"
+observed = "ui.world_list_built with two cards"
+
+[[confirms]]
+entry = "cube::GameController.world_rows"
+observed = "two card nodes named blackwidget"
+
+[[confirms]]
+entry = "cube::WorldPreviewWidget::draw"
+observed = "told each card's preview widget apart"
+
+[[confirms]]
+entry = "cube::WorldPreviewWidget"
+observed = "the card's preview"
+
+[[confirms]]
+entry = "cube::WorldPreviewWidget.world_info"
+observed = "testworld on its card, null on New world"
+
+[[confirms]]
+entry = "cube::WorldInfo.name"
+observed = "testworld"
+
+[[confirms]]
+entry = "plasma::Node::setChildText"
+observed = "the copy's class text read \"Probe class\""
+
+[[confirms]]
+entry = "plasma::Transformation.deformation_key"
+observed = "the fill's scale"
+
+[[confirms]]
+entry = "plasma::Transformation.deformation_values"
+observed = "the fill halved, the source bar unchanged"
+
+[[confirms]]
+entry = "cube::GameController.life_bar"
+observed = "the player's bar, copied"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/ui_world_proto"]
+input = ["until uiw: shot now", "shot copy", "key F6", "until uiw: hidden", "wait 1", "shot hidden"]
+log_expect = { latest = ["uiw: world_list ok", "uiw: hidden"] }
+log_reject = { latest = ["FAIL", "Lua error"] }
+script = """
+log ui-calls-world-0720: script up
+wait world
+expect - hooks == 0
+"""

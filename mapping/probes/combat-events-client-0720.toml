@@ -1,0 +1,56 @@
+# The combat events and KY_HIT_IGNORE_DEFENSE in single-player. Replay it with
+# kyubu-mapping/tmp/fast_replay.sh combat-events-client-0720 <out> (KEEP=1, the save of character Tester and world testworld).
+# The dev mod mods-dev/combat_event_proto spawns a still slime, hits it with kyubu.game.hit in seven cases that read and change
+# the events, then lets a slime attack the player and counts the events of its hits.
+id = "combat-events-client-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "combat_event_proto, server side: a still level 1 slime with 20,000 hp, hit with damage 200 in seven cases",
+    "then an attacking slime at the player: the hit_defense, hit and hit_applied events of its hits are counted",
+]
+observations = [
+    "native run 4, 2026-11-29 (evidence/combat-events-2026-11-29/client-run4), passed: all seven cases and the monster's hits",
+    "damage 200 on a level 1 slime: 2 taken off, 198 listed and lost; written to 0, 200 listed and lost; KY_HIT_IGNORE_DEFENSE raised no hit_defense and lost 200",
+    "combat.hit written to damage 5 and stun 700: the slime lost 5 and its stun timer read 700; a write in hit_applied changed nothing",
+    "magic: the flag in hit_defense and hit; no attacker: no hit_defense, attacker_id 0, the full 200 lost",
+    "creature_hit from inside combat.hit was refused; the client side's subscriptions got nothing in single-player",
+    "a monster's three hits on the player: three of each event, the listed and applied damage equal",
+    "not covered: a block, a mana shield, an immune target, the damage number on screen",
+]
+
+[[confirms]]
+entry = "cube::World::hitDefenseSite"
+observed = "XMM1 held 2 for a level 1 slime; written to 0 the whole 200 reached the hp, unwritten 198 did"
+
+[[confirms]]
+entry = "cube::Hit.entity_id"
+observed = "the attacker's creature id for the player's and the monster's hits, 0 with no attacker"
+
+[[confirms]]
+entry = "cube::Hit.damage"
+observed = "read as the amount the hp fell; written to 5 at the list site, the hp fell by 5"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/combat_event_proto"]
+input = [
+    "until cep: cases done",
+    "until cep: monster hits on the player",
+]
+log_expect = { latest = [
+    "combat events: combat.hit_defense installed",
+    "cep: cases done: 7 passed, 0 failed",
+    "applied",
+    "cep: monster hits on the player:",
+] }
+log_reject = { latest = ["FAIL", "ERROR", "cep client:"] }
+script = """
+log combat-events-client-0720: script up
+wait world
+expect - hooks == 0
+"""

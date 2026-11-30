@@ -1,4 +1,4 @@
-// Unit tests of the Animator's key inspector and curve view (openspec add-ability-animation task 6.6): Mirror L/R, the edits of a
+// Unit tests of the Animator's key inspector and curve view: Mirror L/R, the edits of a
 // key's value and ease, Reset, and the samples of the curve. No window, no game.
 #include "doctest.h"
 
@@ -432,7 +432,6 @@ TEST_CASE("curve: the samples are the evaluator's, and the range holds the keys"
 }
 
 TEST_CASE("curve: a generator track is sampled with the clip's duration, and its range is read from the samples") {
-    // covers: animation-editor/Procedural tracks: An oscillation
     anim::ClipLoad cl = anim::parse_clip(R"(duration = 1000
 [[track]]
 part = "hand_r"

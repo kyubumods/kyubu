@@ -1,0 +1,49 @@
+# Task 6.3 of add-ascent-rebalance, now LovelyOptions: a craft takes its time divided by craft_speed. Run with FROM=seed-ascent-pace
+# (nothing stored: vanilla) and FROM=seed-ascent-paceoncraft (an older record with faster_crafting_enabled = on) through
+# kyubu-mapping/tmp/fast_replay.sh.
+id = "ascent-pace-craft-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = ["Built ascent and auto_enter; the crafting window opened with C, the game's craft progress started with recipe_probe:time"]
+observations = [
+    "passed (evidence/ascent-pace-craft-2026-11-26/off): nothing stored: 1003, 1003, 1010 ms (0.0010 progress per ms), one potion each",
+    "passed (on): faster_crafting_enabled on: 507, 501, 510 ms (0.0020), one potion each",
+    "passed (on-efficient): the same with efficient_crafting installed: 502, 509, 509 ms, and all its hooks installed",
+    "passed (on-speed10): after the default craft_speed became 10 (user): 101, 100, 100 ms, one potion each",
+    "split-ascent: passed off and on (evidence/split-ascent-2026-11-26/craft-off, craft-on)",
+]
+
+[[confirms]]
+entry = "craft_item"
+observed = "called by the game when the progress reached 1: one more of the product in the bags"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent", "mods-gameplay/lovely_options", "mods-dev/recipe_probe"]
+input = [
+    "until ascent craft: world entered",
+    "key c",
+    "wait 2",
+    "shot window",
+    "console recipe_probe:dump",
+    "console recipe_probe:time 1",
+    "wait 4",
+    "console recipe_probe:time 1",
+    "wait 4",
+    "console recipe_probe:time 1",
+    "until ascent craft: end",
+]
+script = """
+log ascent craft: script up
+wait world
+wait 3
+expect craft_item value u8 == 0 [[@0x76B1C8] + 0x8006D0] + 0x68
+log ascent craft: world entered
+wait 25
+log ascent craft: end
+"""
+log_expect = { latest = ["lovely_options: crafting installed", "recipe_probe: craft of type"] }
+log_reject = { latest = ["ERROR", "could not", "NOT done"] }

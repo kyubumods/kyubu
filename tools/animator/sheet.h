@@ -1,4 +1,4 @@
-// The Animator's offline sheet (openspec add-ability-animation, task 6.9; design D7 item 9 and D11): a labelled picture of the mimic,
+// The Animator's offline sheet: a labelled picture of the mimic,
 // the clip drawn on the rig at some times, in the two fixed views of a capture. It needs no game and no window: the figure is drawn
 // by a small software rasteriser, so `kyubu-animator --sheet <clip> --t <times> --out <png>` runs where there is no display (CI, a
 // session). The layout, the font and the PNG are mods-dev/anim_capture/src/capture_sheet.h, the one source of both sheets; the

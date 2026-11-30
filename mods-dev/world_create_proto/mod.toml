@@ -1,0 +1,9 @@
+id = "world_create_proto"
+name = "World creation prototype"
+version = "0.2.1"
+kyubu = "^1.2"
+sides = ["client"]
+description = "Developer mod: the Ascent difficulty button on the world-creation screen, a clone of the game's own button under the Name field. Each click picks the next tier (Normal, Hard, Treacherous) and reloads the menu world behind the screen with that tier's climate at the spawn: the game's mild land, desert, or the fire lands. While the new backdrop loads, a still of the old one stays on screen under the menu and fades into it once the ground under the character is ready, after 2.5 s at most. Worlds you create are generated as in the base game, and nothing is saved."
+
+[native]
+common = "bin/world_create_proto.dll"

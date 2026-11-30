@@ -1,5 +1,5 @@
-// The words of `anim capture <clip> [times_ms] [views]` (openspec add-ability-animation, task 7.3; design D11), of `anim rig` and of
-// `anim bake <pose id> [duration_ms]` (task 7.4; design D12). Pure: no game and no loader, so a unit test builds it
+// The words of `anim capture <clip> [times_ms] [views]`, of `anim rig` and of
+// `anim bake <pose id> [duration_ms]`. Pure: no game and no loader, so a unit test builds it
 // (tests/unit/test_anim_capture_sheet.cpp).
 #pragma once
 #include <cmath>
@@ -9,7 +9,7 @@
 
 namespace kyubu::anim_capture {
 
-// The two fixed views of D11. The camera looks along +y whatever the player's yaw (mapping atlas, creatures), so body_yaw 180 shows the
+// The two fixed views. The camera looks along +y whatever the player's yaw (mapping atlas, creatures), so body_yaw 180 shows the
 // face and 90 the left profile. The Animator's Front and Left views are the same two.
 struct CaptureView {
     const char* name;
@@ -117,7 +117,7 @@ inline CaptureArgs parse_capture_args(const std::string& args) {
     return p;
 }
 
-// ---- anim rig, anim bake (task 7.4)
+// ---- anim rig, anim bake
 constexpr const char* kRigUsage = "usage: anim rig   (no arguments: the local player stands still)";
 
 // `anim rig` takes nothing. Returns "" when `args` is blank, else the usage line.

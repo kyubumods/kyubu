@@ -1,0 +1,72 @@
+# add-armorer 1.11: a joined player's attack on a creature, with the server world's "Enemy res altered" on; then a monster's hit
+# on that player, which the server computes.
+# Run once with KEEP=1 --keep: the server's world is new and the option is off (the control; the run fails). Then set
+# enemy_res_altered = true in tmp/replay-armorer-enemy-res-joined-hit-0720/game/Save/world_server_26879.kyubu-options/armorer.toml
+# and run it again with KEEP=1.
+id = "armorer-enemy-res-joined-hit-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe and a joining Cube.exe; the player attacks a level 20 slime with the left mouse button, then a level 5 slime attacks the player",
+]
+observations = [
+    "run 2026-11-27, option off (control): the joined player's five attacks lowered the server slime's hp; Armorer altered none on the creature",
+    "run 2026-11-27, option on, passed: five attacks logged by the client, each amount left equal to what the server's slime lost; the server logged its own hits on the player",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "the modded client was accepted"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-gameplay/armorer", "mods-dev/armorer_hit_proto"]
+input = [
+    "until armorer-joined-hit: joined",
+    "until client ahp: player ready",
+    "console armorer_hit_proto:north",
+    "until client ahp: landed",
+    "click 512 384",
+    "wait 2",
+    "console armorer_hit_proto:target",
+    "until client ahp: target seen",
+    "shot 01-target",
+    "click 512 384",
+    "wait 1",
+    "click 512 384",
+    "wait 1",
+    "click 512 384",
+    "wait 1",
+    "click 512 384",
+    "wait 1",
+    "click 512 384",
+    "wait 2",
+    "shot 02-after-attack",
+    "console armorer_hit_proto:attacker",
+    "until ahps: player hp",
+    "wait 3",
+    "shot 03-after-monster",
+]
+script = """
+log armorer-joined-hit: script up
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log armorer-joined-hit: joined
+"""
+log_expect = { latest = [
+    "world options of server_26879: enemy_res_altered = true",
+    "ahps: target hp",
+    "on a player with",
+], client = [
+    "world options, from the server: enemy_res_altered = true",
+    "on a creature with",
+] }
+log_reject = { latest = ["ERROR"], client = ["ERROR", "did not answer", "no join gate is in force"] }

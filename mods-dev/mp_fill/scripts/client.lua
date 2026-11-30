@@ -1,6 +1,6 @@
--- mp_fill (task 7.1 of add-ability-api, probe ability-joined): the joined client has no kyubu_probe to write mp, and a level-1 warrior's
+-- mp_fill (probe ability-joined): the joined client has no kyubu_probe to write mp, and a level-1 warrior's
 -- mp (rage) is 0 until a hit earns it, so the key 4 press would be refused. Every frame the local player's mp is set to 1.
--- Option `hp` (task 8.7 of add-skills-unleashed-multiplayer, replay server-guardian-0720): above 0, the local player's hp is set to it
+-- Option `hp` (replay server-guardian-0720): above 0, the local player's hp is set to it
 -- every frame, so a monster cannot kill the player, and each hit is logged with its damage (the game clamps the hp to maxHP every frame).
 local ffi = require("ffi")
 local GC_PLAYER, P_HP, P_MP = 0x8006D0, 0x16C, 0x170   -- 07-20: GameController.player (0x8006C8 on 07-02); data.hp 0x15C, mp 0x160, + 0x10

@@ -1,0 +1,10 @@
+id = "drop_item_proto"
+name = "Drop item prototype"
+version = "0.1.0"
+kyubu = "^1.1"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe world-drop-item-0720): the console command drop_item_proto:drop <type> <sub_type> [blocks east] copies such an item from the bags and calls the game's World::dropItem at the next World step, with the step's own changed-zone set."
+
+[scripts]
+client = "scripts/client.lua"

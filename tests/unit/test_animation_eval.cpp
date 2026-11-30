@@ -1,4 +1,4 @@
-// Unit tests of the pure animation evaluator (openspec add-ability-animation task 3.1). No game.
+// Unit tests of the pure animation evaluator. No game.
 #include "doctest.h"
 
 #include <limits>

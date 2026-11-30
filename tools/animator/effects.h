@@ -33,6 +33,7 @@ struct EffectPlan {
     float length_ms = 0;
     std::vector<std::vector<EffectStart>> rings;     // per Rig::shockwaves
     std::vector<std::vector<EffectStart>> pillars;   // per Rig::pillars
+    std::vector<std::vector<EffectStart>> flakes;    // per Rig::flake_sets
 };
 
 // The starts of the rig's effects over a clip of `length_ms`: each marker of an effect's `at`, the clip there over `base_at(time)`
@@ -71,6 +72,29 @@ struct LiveEffects {
 // The rings and pillars alive at `time_ms`. `wrap`: the clip loops, so the starts of the lap before are alive at its start too.
 LiveEffects live_effects(const Rig& rig, const EffectPlan& plan, float time_ms, bool wrap);
 
+// One pillar of a start of a set, as it stands all out (`out` 1), and when it rises: `start_ms` after the start, held `hold_ms`
+// before it sinks. For a mod that draws the pillars in the game: the same spots, sizes, leans and times as the preview.
+struct PillarStart {
+    LivePillar pillar;
+    float start_ms = 0;
+    float hold_ms = 0;
+};
+// The pillars of start `st` of the rig's pillar set `effect` (those whose spot fell in the cleared box are left out).
+std::vector<PillarStart> pillar_starts(const Rig& rig, size_t effect, const EffectStart& st);
+
+// A pillar's voxels: n[0] by n[1] (up its axis) by n[2] cells of `cell` blocks, index (y * n[2] + z) * n[0] + x, 0 for empty, else
+// 0xFFRRGGBB. The grid is centred on the pillar's foot across; all out, its lowest row starts `low` blocks along the axis from the
+// foot, and it slides `rise` blocks up as `out` goes from 0 to 1 (what is under the ground does not show).
+struct PillarGrid {
+    int n[3] = {0, 0, 0};
+    std::vector<uint32_t> c;
+    float cell = 0.25f;
+    float low = 0;
+    float rise = 0;
+};
+// The voxels pillar_mesh draws for a pillar: its stack of stones (on its leaned axes) and its rubble (on its flat axes).
+void pillar_grids(const Rig& rig, const LivePillar& pillar, PillarGrid& stack, PillarGrid& rubble);
+
 // How much of a pillar is out `age_ms` after it starts to rise: up over `rise_ms` (fast, about 5 % past, settling), all out for
 // `hold_ms`, then in over `sink_ms` (slow, faster, slow). 0 before and after.
 float pillar_out(float rise_ms, float hold_ms, float sink_ms, float age_ms);
@@ -84,5 +108,9 @@ Mesh pillar_mesh(const Rig& rig, const std::vector<LivePillar>& pillars);
 // The rings as EMTweaks draws them, in the figure's frame: square cells (or a smooth ring), the alpha in each vertex colour. Draw
 // them after everything opaque, blended, tested against the depth and not written to it.
 Mesh ring_mesh(const Rig& rig, const std::vector<LiveRing>& rings);
+
+// The rig's `[[flakes]]` alive at `time_ms`, by EMTweaks' own code (mods-gameplay/emtweaks/src/flakes.hpp), opaque, in the figure's
+// frame. Each start stays where its marker placed it; only the place of its frame is used, as a mod gives a world position.
+Mesh flake_mesh(const Rig& rig, const EffectPlan& plan, float time_ms, bool wrap);
 
 }  // namespace kanimator

@@ -1,4 +1,4 @@
-// The commands of `kanim`, the clip checker (openspec add-ability-animation, design D11).
+// The commands of `kanim`, the clip checker.
 // Text in, text out: no file access, no game, no windows.h. main.cpp reads the file and prints; the unit tests call these
 // functions and compare with golden files. Every command parses with `parse_clip` and evaluates with `apply_clip`, the loader's
 // own source, so `kanim` and the game cannot disagree.

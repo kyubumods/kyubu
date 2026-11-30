@@ -199,6 +199,131 @@ public:
         if (!has_member(offsetof(KyubuApi, creature_body_point))) return KY_E_UNAVAILABLE;
         return api_->creature_body_point(self_, c, piece, p, clip, t_ms, out);
     }
+    // item_define (a name and a model for an item kind of this mod; see KyubuItemDef). `name` and `model` may be NULL.
+    KyubuResult item_define(int type, int sub_type, int material, const char* name, const char* model) const {
+        if (!has_member(offsetof(KyubuApi, item_define))) return KY_E_UNAVAILABLE;
+        KyubuItemDef d{};
+        d.size = sizeof d;
+        d.type = type;
+        d.sub_type = sub_type;
+        d.material = material;
+        d.name = name;
+        d.model = model;
+        return api_->item_define(self_, &d);
+    }
+    // item_on_use (the callback of an item kind this mod defined; `fn` NULL removes it; see KyubuItemUseFn).
+    KyubuResult item_on_use(int type, int sub_type, int material, KyubuItemUseFn fn, void* user) const {
+        if (!has_member(offsetof(KyubuApi, item_on_use))) return KY_E_UNAVAILABLE;
+        return api_->item_on_use(self_, type, sub_type, material, fn, user);
+    }
+    // world_drop_item (a ground drop at pos, three int64 of 65,536 to the block; only inside a World step, server side).
+    KyubuResult world_drop_item(const KyubuItem& item, const int64_t pos[3]) const {
+        if (!has_member(offsetof(KyubuApi, world_drop_item))) return KY_E_UNAVAILABLE;
+        return api_->world_drop_item(self_, &item, pos);
+    }
+    // creature_pet_item_get (the creature's pet item, equipment slot 12; type 0 when empty). Sets item.size itself.
+    KyubuResult creature_pet_item_get(KyubuCreature c, KyubuItem* item) const {
+        if (!has_member(offsetof(KyubuApi, creature_pet_item_get))) return KY_E_UNAVAILABLE;
+        if (!item) return KY_E_INVALID_ARG;
+        *item = {};
+        item->size = sizeof *item;
+        return api_->creature_pet_item_get(self_, c, item);
+    }
+    // creature_pet_item_equip (the local player's pet slot gets `item` (type 19); the item that was there goes whole to the bags; client side).
+    KyubuResult creature_pet_item_equip(KyubuCreature c, KyubuItem item) const {
+        if (!has_member(offsetof(KyubuApi, creature_pet_item_equip))) return KY_E_UNAVAILABLE;
+        item.size = sizeof item;
+        return api_->creature_pet_item_equip(self_, c, &item);
+    }
+    // creature_combat_target (the id the game's combat AI targets for c, 0 for none; server side).
+    KyubuResult creature_combat_target(KyubuCreature c, int64_t* id) const {
+        if (!has_member(offsetof(KyubuApi, creature_combat_target))) return KY_E_UNAVAILABLE;
+        return api_->creature_combat_target(self_, c, id);
+    }
+    // pet_ride_rule (this mod's rule for pets of an entity type: nonzero from fn lets the local player ride; fn NULL removes it; client side).
+    KyubuResult pet_ride_rule(int32_t entity_type, KyubuRideRuleFn fn, void* user) const {
+        if (!has_member(offsetof(KyubuApi, pet_ride_rule))) return KY_E_UNAVAILABLE;
+        return api_->pet_ride_rule(self_, entity_type, fn, user);
+    }
+    // creature_stamina_get / _set (the player's stamina bar, 0 to 1, the one climbing and gliding spend; client side).
+    KyubuResult creature_stamina_get(KyubuCreature c, float* out) const {
+        if (!has_member(offsetof(KyubuApi, creature_stamina_get))) return KY_E_UNAVAILABLE;
+        return api_->creature_stamina_get(self_, c, out);
+    }
+    KyubuResult creature_stamina_set(KyubuCreature c, float value) const {
+        if (!has_member(offsetof(KyubuApi, creature_stamina_set))) return KY_E_UNAVAILABLE;
+        return api_->creature_stamina_set(self_, c, value);
+    }
+    // creature_list ... creature_equipment_get (1.6): see kyubu_api.h.
+    KyubuResult creature_list(const KyubuCreatureQuery* query, KyubuCreature* out, uint32_t cap, uint32_t* count) const {
+        if (!has_member(offsetof(KyubuApi, creature_list))) return KY_E_UNAVAILABLE;
+        return api_->creature_list(self_, query, out, cap, count);
+    }
+    KyubuResult creature_threat_list(KyubuCreature c, KyubuThreat* out, uint32_t cap, uint32_t* count) const {
+        if (!has_member(offsetof(KyubuApi, creature_threat_list))) return KY_E_UNAVAILABLE;
+        return api_->creature_threat_list(self_, c, out, cap, count);
+    }
+    KyubuResult creature_threats_on(KyubuCreature target, float radius, KyubuThreat* out, uint32_t cap, uint32_t* count) const {
+        if (!has_member(offsetof(KyubuApi, creature_threats_on))) return KY_E_UNAVAILABLE;
+        return api_->creature_threats_on(self_, target, radius, out, cap, count);
+    }
+    KyubuResult creature_threat_set(KyubuCreature c, int64_t id, float value) const {
+        if (!has_member(offsetof(KyubuApi, creature_threat_set))) return KY_E_UNAVAILABLE;
+        return api_->creature_threat_set(self_, c, id, value);
+    }
+    KyubuResult creature_threat_erase(KyubuCreature c, int64_t id) const {
+        if (!has_member(offsetof(KyubuApi, creature_threat_erase))) return KY_E_UNAVAILABLE;
+        return api_->creature_threat_erase(self_, c, id);
+    }
+    KyubuResult creature_hp_multiplier_set(KyubuCreature c, float multiplier) const {
+        if (!has_member(offsetof(KyubuApi, creature_hp_multiplier_set))) return KY_E_UNAVAILABLE;
+        return api_->creature_hp_multiplier_set(self_, c, multiplier);
+    }
+    KyubuResult creature_name_get(KyubuCreature c, char* out, uint32_t cap) const {
+        if (!has_member(offsetof(KyubuApi, creature_name_get))) return KY_E_UNAVAILABLE;
+        return api_->creature_name_get(self_, c, out, cap);
+    }
+    KyubuResult creature_name_set(KyubuCreature c, const char* name) const {
+        if (!has_member(offsetof(KyubuApi, creature_name_set))) return KY_E_UNAVAILABLE;
+        return api_->creature_name_set(self_, c, name);
+    }
+    KyubuResult creature_equipment_get(KyubuCreature c, uint32_t slot, KyubuItem* out) const {
+        if (!has_member(offsetof(KyubuApi, creature_equipment_get))) return KY_E_UNAVAILABLE;
+        return api_->creature_equipment_get(self_, c, slot, out);
+    }
+    KyubuResult creature_stats_get(KyubuCreature c, KyubuCreatureStats* out) const {
+        if (!has_member(offsetof(KyubuApi, creature_stats_get))) return KY_E_UNAVAILABLE;
+        return api_->creature_stats_get(self_, c, out);
+    }
+    KyubuResult creature_is_enemy(KyubuCreature a, KyubuCreature b, int32_t* out) const {
+        if (!has_member(offsetof(KyubuApi, creature_is_enemy))) return KY_E_UNAVAILABLE;
+        return api_->creature_is_enemy(self_, a, b, out);
+    }
+    KyubuResult creature_xp_add(KyubuCreature c, int32_t amount) const {
+        if (!has_member(offsetof(KyubuApi, creature_xp_add))) return KY_E_UNAVAILABLE;
+        return api_->creature_xp_add(self_, c, amount);
+    }
+    KyubuResult creature_max_hp_rule(KyubuMaxHpRuleFn fn, void* user) const {
+        if (!has_member(offsetof(KyubuApi, creature_max_hp_rule))) return KY_E_UNAVAILABLE;
+        return api_->creature_max_hp_rule(self_, fn, user);
+    }
+    KyubuResult creature_name_tag_rule(KyubuNameTagFn fn, void* user) const {
+        if (!has_member(offsetof(KyubuApi, creature_name_tag_rule))) return KY_E_UNAVAILABLE;
+        return api_->creature_name_tag_rule(self_, fn, user);
+    }
+    // creature_box_set (the hit box in blocks, box[3] = x, y, z; each 0.05 to 64).
+    KyubuResult creature_box_set(KyubuCreature c, const float* box) const {
+        if (!has_member(offsetof(KyubuApi, creature_box_set))) return KY_E_UNAVAILABLE;
+        return api_->creature_box_set(self_, c, box);
+    }
+    KyubuResult creature_body_fill(KyubuCreature c, float fill) const {
+        if (!has_member(offsetof(KyubuApi, creature_body_fill))) return KY_E_UNAVAILABLE;
+        return api_->creature_body_fill(self_, c, fill);
+    }
+    KyubuResult creature_body_rate(KyubuCreature c, float rate) const {
+        if (!has_member(offsetof(KyubuApi, creature_body_rate))) return KY_E_UNAVAILABLE;
+        return api_->creature_body_rate(self_, c, rate);
+    }
     KyubuResult creature_set_yaw(KyubuCreature c, float yaw) const {
         if (!has_member(offsetof(KyubuApi, creature_set_yaw))) return KY_E_UNAVAILABLE;
         return api_->creature_set_yaw(self_, c, yaw);
@@ -214,6 +339,118 @@ public:
         if (!has_member(offsetof(KyubuApi, particle_spawn))) return KY_E_UNAVAILABLE;
         p.size = sizeof p;
         return api_->particle_spawn(self_, &p);
+    }
+    // A file of the sound archive by name, and one of the game's sounds by id (client side; docs/game-api.md, sound_play). The
+    // plain forms play it at the camera; the others take a KyubuSound and set its size.
+    KyubuResult sound_play(const char* name) const {
+        if (!has_member(offsetof(KyubuApi, sound_play))) return KY_E_UNAVAILABLE;
+        return api_->sound_play(self_, name, nullptr);
+    }
+    KyubuResult sound_play(const char* name, KyubuSound s) const {
+        if (!has_member(offsetof(KyubuApi, sound_play))) return KY_E_UNAVAILABLE;
+        s.size = sizeof s;
+        return api_->sound_play(self_, name, &s);
+    }
+    KyubuResult sound_play_game(uint32_t id) const {
+        if (!has_member(offsetof(KyubuApi, sound_play_game))) return KY_E_UNAVAILABLE;
+        return api_->sound_play_game(self_, id, nullptr);
+    }
+    KyubuResult sound_play_game(uint32_t id, KyubuSound s) const {
+        if (!has_member(offsetof(KyubuApi, sound_play_game))) return KY_E_UNAVAILABLE;
+        s.size = sizeof s;
+        return api_->sound_play_game(self_, id, &s);
+    }
+    KyubuResult game_option_get(uint32_t option, int32_t& value) const {
+        if (!has_member(offsetof(KyubuApi, game_option_get))) return KY_E_UNAVAILABLE;
+        return api_->game_option_get(self_, option, &value);
+    }
+    // The time of day, milliseconds from midnight.
+    KyubuResult world_time_get(int32_t& ms_of_day) const {
+        if (!has_member(offsetof(KyubuApi, world_time_get))) return KY_E_UNAVAILABLE;
+        return api_->world_time_get(self_, &ms_of_day);
+    }
+    KyubuResult world_time_set(int32_t ms_of_day) const {
+        if (!has_member(offsetof(KyubuApi, world_time_set))) return KY_E_UNAVAILABLE;
+        return api_->world_time_set(self_, ms_of_day);
+    }
+    // Where the camera is and looks (client side); sets out.size.
+    KyubuResult camera_get(KyubuCamera& out) const {
+        if (!has_member(offsetof(KyubuApi, camera_get))) return KY_E_UNAVAILABLE;
+        out.size = sizeof out;
+        return api_->camera_get(self_, &out);
+    }
+    // 1.6: the game's own interface (kyubu_api.h, ui_node_game and after). Set the `size` of the structs you pass.
+    KyubuResult ui_node_game(const char* key, KyubuUiNode* out) const {
+        if (!has_member(offsetof(KyubuApi, ui_node_game))) return KY_E_UNAVAILABLE;
+        return api_->ui_node_game(self_, key, out);
+    }
+    KyubuResult ui_node_clone(uintptr_t node, uintptr_t parent, uintptr_t* out) const {
+        if (!has_member(offsetof(KyubuApi, ui_node_clone))) return KY_E_UNAVAILABLE;
+        return api_->ui_node_clone(self_, node, parent, out);
+    }
+    KyubuResult ui_node_set_parent(uintptr_t node, uintptr_t parent) const {
+        if (!has_member(offsetof(KyubuApi, ui_node_set_parent))) return KY_E_UNAVAILABLE;
+        return api_->ui_node_set_parent(self_, node, parent);
+    }
+    KyubuResult ui_node_set_visible(uintptr_t node, bool visible) const {
+        if (!has_member(offsetof(KyubuApi, ui_node_set_visible))) return KY_E_UNAVAILABLE;
+        return api_->ui_node_set_visible(self_, node, visible ? 1 : 0);
+    }
+    KyubuResult ui_node_set_text(uintptr_t node, const char* child, const char* utf8) const {
+        if (!has_member(offsetof(KyubuApi, ui_node_set_text))) return KY_E_UNAVAILABLE;
+        return api_->ui_node_set_text(self_, node, child, utf8);
+    }
+    KyubuResult ui_node_transform_get(uintptr_t node, KyubuUiTransform* out) const {
+        if (!has_member(offsetof(KyubuApi, ui_node_transform_get))) return KY_E_UNAVAILABLE;
+        return api_->ui_node_transform_get(self_, node, out);
+    }
+    KyubuResult ui_node_transform_set(uintptr_t node, const KyubuUiTransform& in) const {
+        if (!has_member(offsetof(KyubuApi, ui_node_transform_set))) return KY_E_UNAVAILABLE;
+        return api_->ui_node_transform_set(self_, node, &in);
+    }
+    KyubuResult ui_node_stretch(uintptr_t node, float add_width, float add_height) const {
+        if (!has_member(offsetof(KyubuApi, ui_node_stretch))) return KY_E_UNAVAILABLE;
+        return api_->ui_node_stretch(self_, node, add_width, add_height);
+    }
+    KyubuResult ui_text_style_get(uintptr_t node, KyubuUiTextStyle* out) const {
+        if (!has_member(offsetof(KyubuApi, ui_text_style_get))) return KY_E_UNAVAILABLE;
+        return api_->ui_text_style_get(self_, node, out);
+    }
+    KyubuResult ui_text_style_set(uintptr_t node, const KyubuUiTextStyle& in) const {
+        if (!has_member(offsetof(KyubuApi, ui_text_style_set))) return KY_E_UNAVAILABLE;
+        return api_->ui_text_style_set(self_, node, &in);
+    }
+    KyubuResult ui_node_cursor(uintptr_t node, float* x, float* y) const {
+        if (!has_member(offsetof(KyubuApi, ui_node_cursor))) return KY_E_UNAVAILABLE;
+        return api_->ui_node_cursor(self_, node, x, y);
+    }
+    KyubuResult ui_node_on_click(uintptr_t node, KyubuUiClickFn fn, void* user, KyubuId* out) const {
+        if (!has_member(offsetof(KyubuApi, ui_node_on_click))) return KY_E_UNAVAILABLE;
+        return api_->ui_node_on_click(self_, node, fn, user, out);
+    }
+    KyubuResult ui_widget_create(uintptr_t parent, KyubuUiDrawFn fn, void* user, uintptr_t* node, KyubuId* out) const {
+        if (!has_member(offsetof(KyubuApi, ui_widget_create))) return KY_E_UNAVAILABLE;
+        return api_->ui_widget_create(self_, parent, fn, user, node, out);
+    }
+    KyubuResult ui_text_draw(const KyubuUiText& text) const {
+        if (!has_member(offsetof(KyubuApi, ui_text_draw))) return KY_E_UNAVAILABLE;
+        return api_->ui_text_draw(self_, &text);
+    }
+    KyubuResult ui_text_width(const char* utf8, float text_size, float* width) const {
+        if (!has_member(offsetof(KyubuApi, ui_text_width))) return KY_E_UNAVAILABLE;
+        return api_->ui_text_width(self_, utf8, text_size, width);
+    }
+    KyubuResult title_item_add(const KyubuTitleItem& item, KyubuId* out) const {
+        if (!has_member(offsetof(KyubuApi, title_item_add))) return KY_E_UNAVAILABLE;
+        return api_->title_item_add(self_, &item, out);
+    }
+    KyubuResult title_items_hide(bool hidden) const {
+        if (!has_member(offsetof(KyubuApi, title_items_hide))) return KY_E_UNAVAILABLE;
+        return api_->title_items_hide(self_, hidden ? 1 : 0);
+    }
+    KyubuResult ui_remove(KyubuId id) const {
+        if (!has_member(offsetof(KyubuApi, ui_remove))) return KY_E_UNAVAILABLE;
+        return api_->ui_remove(self_, id);
     }
     // A point light of the mod (client side; docs/game-api.md, light_spawn); sets l.size.
     KyubuResult light_spawn(KyubuLight l, uint32_t* id) const {
@@ -322,6 +559,158 @@ public:
     KyubuResult projectile_push(const uint8_t* data, uint32_t len) const {
         if (!has_member(offsetof(KyubuApi, projectile_push))) return KY_E_UNAVAILABLE;
         return api_->projectile_push(self_, data, len);
+    }
+    // The block calls of worldgen.zone (only inside its handler): the zone being generated; writes outside it are not made.
+    KyubuResult worldgen_block_get(int32_t x, int32_t y, int32_t z, KyubuBlock* out) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_block_get))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_block_get(self_, x, y, z, out);
+    }
+    KyubuResult worldgen_block_set(int32_t x, int32_t y, int32_t z, const KyubuBlock& block) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_block_set))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_block_set(self_, x, y, z, &block);
+    }
+    // The same for many blocks in one call (KY_E_UNAVAILABLE from a loader without them).
+    KyubuResult worldgen_blocks_get(KyubuWorldgenCell* cells, uint32_t count) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_blocks_get))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_blocks_get(self_, cells, count);
+    }
+    KyubuResult worldgen_blocks_set(const KyubuWorldgenCell* cells, uint32_t count, uint32_t* written = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_blocks_set))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_blocks_set(self_, cells, count, written);
+    }
+    KyubuResult worldgen_fill(int32_t x0, int32_t y0, int32_t z0, int32_t x1, int32_t y1, int32_t z1, const KyubuBlock& block,
+                              uint32_t* written = nullptr, uint32_t* clipped = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_fill))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_fill(self_, x0, y0, z0, x1, y1, z1, &block, written, clipped);
+    }
+    KyubuResult worldgen_stamp(const KyubuVoxelModel& model, int32_t x, int32_t y, int32_t z, int32_t rotation = 0, uint32_t flags = 0,
+                               uint32_t* written = nullptr, uint32_t* clipped = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_stamp))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_stamp(self_, &model, x, y, z, rotation, flags, written, clipped);
+    }
+    // Objects, lights and spawns of the zone being generated (only inside worldgen.zone; spawns only where creatures are owned).
+    KyubuResult worldgen_object_add(const KyubuWorldgenObject& object, uint32_t* index = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_object_add))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_object_add(self_, &object, index);
+    }
+    KyubuResult worldgen_light_add(const KyubuWorldgenLight& light) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_light_add))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_light_add(self_, &light);
+    }
+    KyubuResult worldgen_spawn_add(const KyubuWorldgenSpawn& spawn, int64_t* creature_id = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_spawn_add))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_spawn_add(self_, &spawn, creature_id);
+    }
+    // The ground of a column and the zone's site (only inside worldgen.zone).
+    // Removes the plants (grass, flowers) of the zone being generated in the block box min..max, ends included (docs/game-api.md,
+    // worldgen_plants_remove); removed may be null.
+    KyubuResult worldgen_plants_remove(const int32_t min[3], const int32_t max[3], uint32_t* removed = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_plants_remove))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_plants_remove(self_, min, max, removed);
+    }
+    // The render-loop draw hook (client side; docs/game-api.md, render_draw_register). `fn(frame, user)` runs once a frame at the end of
+    // the plant pass; draw with render_model_draw inside it.
+    KyubuResult render_draw_register(KyubuDrawFn fn, void* user, KyubuId* id) const {
+        if (!has_member(offsetof(KyubuApi, render_draw_register))) return KY_E_UNAVAILABLE;
+        return api_->render_draw_register(self_, fn, user, id);
+    }
+    // 1.6: render_draw_register at a moment of the frame, KY_DRAW_*.
+    KyubuResult render_draw_register_at(uint32_t stage, KyubuDrawFn fn, void* user, KyubuId* id) const {
+        if (!has_member(offsetof(KyubuApi, render_draw_register_at))) return KY_E_UNAVAILABLE;
+        return api_->render_draw_register_at(self_, stage, fn, user, id);
+    }
+    // 1.6: creature visuals (client side; docs/game-api.md, creature_set_tint and after).
+    KyubuResult creature_set_tint(KyubuCreature c, const float* rgb) const {
+        if (!has_member(offsetof(KyubuApi, creature_set_tint))) return KY_E_UNAVAILABLE;
+        return api_->creature_set_tint(self_, c, rgb);
+    }
+    KyubuResult creature_marker_set(KyubuCreature c, int32_t model_slot, float max_scale = 0.0f) const {
+        if (!has_member(offsetof(KyubuApi, creature_marker_set))) return KY_E_UNAVAILABLE;
+        return api_->creature_marker_set(self_, c, model_slot, max_scale);
+    }
+    KyubuResult creature_pose_freeze(KyubuCreature c, bool frozen) const {
+        if (!has_member(offsetof(KyubuApi, creature_pose_freeze))) return KY_E_UNAVAILABLE;
+        return api_->creature_pose_freeze(self_, c, frozen ? 1 : 0);
+    }
+    // *id 0 makes a copy; sets copy.size.
+    KyubuResult creature_copy_set(KyubuCreature c, KyubuCreatureCopy copy, KyubuId* id) const {
+        if (!has_member(offsetof(KyubuApi, creature_copy_set))) return KY_E_UNAVAILABLE;
+        copy.size = sizeof copy;
+        return api_->creature_copy_set(self_, c, &copy, id);
+    }
+    KyubuResult creature_copy_remove(KyubuId id) const {
+        if (!has_member(offsetof(KyubuApi, creature_copy_remove))) return KY_E_UNAVAILABLE;
+        return api_->creature_copy_remove(self_, id);
+    }
+    // Sets out.size.
+    KyubuResult area_plus_levels_set(const int32_t* levels) const {
+        if (!has_member(offsetof(KyubuApi, area_plus_levels_set))) return KY_E_UNAVAILABLE;
+        return api_->area_plus_levels_set(self_, levels);
+    }
+    KyubuResult item_use_rule(KyubuItemRuleFn rule, void* user = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, item_use_rule))) return KY_E_UNAVAILABLE;
+        return api_->item_use_rule(self_, rule, user);
+    }
+    KyubuResult item_equip_rule(KyubuItemRuleFn rule, void* user = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, item_equip_rule))) return KY_E_UNAVAILABLE;
+        return api_->item_equip_rule(self_, rule, user);
+    }
+    KyubuResult creature_recipe_count(KyubuCreature c, uint32_t& out) const {
+        if (!has_member(offsetof(KyubuApi, creature_recipe_count))) return KY_E_UNAVAILABLE;
+        return api_->creature_recipe_count(self_, c, &out);
+    }
+    KyubuResult creature_recipe_get(KyubuCreature c, uint32_t index, KyubuItem& out) const {
+        if (!has_member(offsetof(KyubuApi, creature_recipe_get))) return KY_E_UNAVAILABLE;
+        out.size = sizeof out;
+        return api_->creature_recipe_get(self_, c, index, &out);
+    }
+    KyubuResult creature_recipe_set(KyubuCreature c, uint32_t index, const KyubuItem& item) const {
+        if (!has_member(offsetof(KyubuApi, creature_recipe_set))) return KY_E_UNAVAILABLE;
+        return api_->creature_recipe_set(self_, c, index, &item);
+    }
+    KyubuResult net_disconnect(uintptr_t connection) const {
+        if (!has_member(offsetof(KyubuApi, net_disconnect))) return KY_E_UNAVAILABLE;
+        return api_->net_disconnect(self_, connection);
+    }
+    KyubuResult creature_part_transform(KyubuCreature c, uint32_t part, KyubuCreaturePart& out) const {
+        if (!has_member(offsetof(KyubuApi, creature_part_transform))) return KY_E_UNAVAILABLE;
+        out.size = sizeof out;
+        return api_->creature_part_transform(self_, c, part, &out);
+    }
+    KyubuResult render_draw_unregister(KyubuId id) const {
+        if (!has_member(offsetof(KyubuApi, render_draw_unregister))) return KY_E_UNAVAILABLE;
+        return api_->render_draw_unregister(self_, id);
+    }
+    KyubuResult render_model_draw(const KyubuDrawFrame* frame, int32_t model_slot, const float world[16], float opacity = 1.0f) const {
+        if (!has_member(offsetof(KyubuApi, render_model_draw))) return KY_E_UNAVAILABLE;
+        return api_->render_model_draw(self_, frame, model_slot, world, opacity);
+    }
+    // render_model_draw with the terrain's block light, chunk lights and optional metal shimmer (docs/game-api.md, render_model_draw_look).
+    KyubuResult render_model_draw_look(const KyubuDrawFrame* frame, int32_t model_slot, const float world[16], const KyubuModelLook& look) const {
+        if (!has_member(offsetof(KyubuApi, render_model_draw_look))) return KY_E_UNAVAILABLE;
+        return api_->render_model_draw_look(self_, frame, model_slot, world, &look);
+    }
+    KyubuResult worldgen_ground_height(int32_t x, int32_t y, int32_t* z, uint32_t flags = 0) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_ground_height))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_ground_height(self_, x, y, flags, z);
+    }
+    KyubuResult worldgen_site(KyubuWorldgenSite* out) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_site))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_site(self_, out);
+    }
+    KyubuResult structure_register(const char* id, KyubuStructureGenerator generator, void* user = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, structure_register))) return KY_E_UNAVAILABLE;
+        return api_->structure_register(self_, id, generator, user);
+    }
+    KyubuResult structure_find(const char* id, int32_t x, int32_t y, int32_t radius, KyubuStructureInstance* out, uint32_t max,
+                               uint32_t* count) const {
+        if (!has_member(offsetof(KyubuApi, structure_find))) return KY_E_UNAVAILABLE;
+        return api_->structure_find(self_, id, x, y, radius, out, max, count);
+    }
+    KyubuResult structure_layout(const char* id, int32_t x, int32_t y, KyubuStructureLayout* out, KyubuStructurePiece* pieces = nullptr,
+                                 uint32_t max = 0, uint32_t* count = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, structure_layout))) return KY_E_UNAVAILABLE;
+        return api_->structure_layout(self_, id, x, y, out, pieces, max, count);
     }
     // Starts / ends a **mod** ability on a creature this side owns.
     KyubuResult ability_start(KyubuCreature c, uint32_t number) const {

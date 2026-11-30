@@ -1,4 +1,4 @@
-// The Animator's parity check (openspec add-ability-animation, task 7.5). See parity.h.
+// The Animator's parity check. See parity.h.
 #include "parity.h"
 
 #include <algorithm>

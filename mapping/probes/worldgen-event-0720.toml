@@ -1,0 +1,43 @@
+# Written 2026-11-15 for task 5.1 of add-structure-generation. Question: does the loader raise worldgen.zone once per generated zone,
+# on the zone thread, with the zone's coordinates and the world's seed, refusing game calls inside it; and is a zone generated
+# with an idle subscriber the same as without one? This record runs with an idle worldgen.zone subscriber (worldgen_event_proto).
+# mods-dev/worldgen_hash_proto logs a hash of each zone's blocks and lists at the site, after the loader's handler. Compare its
+# lines with the other record's run (same save, same zones). Replay: kyubu-mapping/tmp/fast_replay.sh worldgen-event-0720 <out>.
+id = "worldgen-event-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself",
+    "the zones around the player are generated; the hash mod logs the first 25",
+]
+observations = [
+    "run 1 (evidence/worldgen-event-2026-11-15/worldgen-event-run1) passed, after the raise of cube::Zone.zone_x, zone_y and cube::World.seed: 25 site passes, 25 events, 0 mismatched; every payload equal to the zone's own fields; generation seed matches (testworld seed 1234 gives 4068)",
+    "every event on the zone thread (29076, main 37440); world_block inside refused with KY_E_PHASE (25 of 25), on the frame thread it passed the guard; cube::World.lock owned by nobody at the site (owner 0, 25 of 25)",
+    "the 24 testworld zones hash the same as in worldgen-event-base-0720 runs 5 and 6 (blocks, plants, objects, spawns): an idle subscriber changes nothing",
+]
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_hash_proto", "mods-dev/worldgen_event_proto"]
+input = ["until worldgen_hash: server: 25 zones hashed"]
+log_expect = { latest = ["worldgen: installed at cube::World::zoneGeneratedSite", "worldgen_hash: server: 25 zones hashed", "worldgen_event: server: 25 site passes checked: 25 events, 0 mismatched", "0 bad, phase refused 25 / not 0, off the main thread yes"] }
+log_reject = { latest = ["ERROR", "worldgen_event: server: error", "worldgen_hash: server: error"] }
+script = """
+log worldgen-event: script up
+trace add cube::Zone::Zone
+trace start
+wait world
+log worldgen-event: world entered
+wait 200 until calls cube::Zone::Zone >= 25
+trace stop
+trace report
+expect cube::Zone::Zone calls cube::Zone::Zone >= 25
+log worldgen-event: done
+"""
+
+[[confirms]]
+entry = "cube::Zone::Zone"
+observed = "called once for each new zone while the player enters the world (25 or more)"

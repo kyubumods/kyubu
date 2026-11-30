@@ -1,0 +1,43 @@
+# Written 2026-11-15 for task 5.2 of add-structure-generation. Question: do the worldgen block calls write the zone being generated
+# through cube::World::setBlock, so that a stamped 4 x 4 x 4 cube reads back after generation, while a write one column outside the
+# zone is refused and leaves the neighbouring zone unchanged; and is the block write refused outside the event? mods-dev/
+# worldgen_blocks_proto stamps a cube in every generated zone, reads it back inside the event and, after generation, with
+# world_block on the game thread. Replay: kyubu-mapping/tmp/fast_replay.sh worldgen-blocks-0720 <out>.
+id = "worldgen-blocks-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself",
+    "the zones around the player are generated; the proto stamps one cube in each and checks 20 of them after generation",
+]
+observations = [
+    "run 1 (evidence/worldgen-blocks-2026-11-15/run1) passed: 21 events (the boot world's first zone, then testworld), each stamp wrote 64 and clipped 0, and its 64 blocks read back inside the event; after generation 20 of 20 cubes read back with world_block (64 of 64, type 0x41 and the colour)",
+    "the block one column outside each zone refused (nil, outside) 21 of 21, the fill across the west border wrote 2 and clipped 2 in 21 of 21; the loader logged 3 writes not made per zone; in the western zones that were loaded the 3 cells were not the proto's block (21 clean, 0 written, 39 in zones not loaded)",
+    "worldgen_block_set from sim.tick was refused with KY_E_PHASE, reason 'only inside worldgen.zone'; 1859 setBlock calls in all (the game's and the loader's)",
+]
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_blocks_proto"]
+input = ["until worldgen_blocks: server: 20 zones checked"]
+log_expect = { latest = ["worldgen: installed at cube::World::zoneGeneratedSite", "worldgen_blocks: server: 20 zones checked: 20 ok, 0 bad", "bad in the event 0", "written 0", "worldgen_block_set outside the event: nil only inside worldgen.zone"] }
+log_reject = { latest = ["ERROR", "worldgen_blocks: server: error", "worldgen_blocks: client: error"] }
+script = """
+log worldgen-blocks: script up
+wait world
+log worldgen-blocks: world entered
+trace add cube::World::setBlock
+trace start
+wait 200 until calls cube::World::setBlock >= 1280
+trace stop
+trace report
+expect cube::World::setBlock calls cube::World::setBlock >= 1280
+log worldgen-blocks: done
+"""
+
+[[confirms]]
+entry = "cube::World::setBlock"
+observed = "called by the loader for every block a worldgen call writes (64 of a stamp, 2 of a fill per zone), besides the game's own"

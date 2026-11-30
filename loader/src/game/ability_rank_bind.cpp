@@ -1,4 +1,4 @@
-// The ranks file bound to the played character (design D9). One AbilityRanks for the process: the file is read at the
+// The ranks file bound to the played character. One AbilityRanks for the process: the file is read at the
 // first use, a rank change writes it at once, and the selection follows load_character and save_character.
 #include "ability_rank_bind.h"
 
@@ -146,7 +146,7 @@ uint32_t ability_rank_stored(uint32_t number) {
 KyubuResult ability_rank_read(uint32_t number, uint32_t* out, std::string* why) {
     std::string w;
     uint32_t tree = 0;
-    if (skilltree_rank_get(number, &tree)) {   // the player's slot-4 holder: its rank is skills[9] (design D13)
+    if (skilltree_rank_get(number, &tree)) {   // the player's slot-4 holder: its rank is skills[9]
         if (out) *out = tree;
         return KY_OK;
     }

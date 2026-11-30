@@ -1,5 +1,5 @@
 """kmap export, Lua: the LuaJIT FFI module loader/lua/cubeworld.lua and the LuaLS stubs sdk/lua/cubeworld.lua
-(add-mapping-workspace task 4.4).
+.
 
 The LuaJIT tests need a 32-bit LuaJIT (KYUBU_LUAJIT, or luajit on PATH), built from third_party/luajit for Windows so
 that struct layout follows the game's ABI. The editor tests need lua-language-server (KYUBU_LUALS, or on PATH).
@@ -143,7 +143,6 @@ def run_offsets(root, module_dir):
 
 @needs_luajit
 def test_offsets_agree(kmap_repo):
-    # covers: mapping-exports/Offsets agree (fixture types: base, padding, a nested struct, a packed struct)
     write_fixture(kmap_repo)
     kmap_repo.write(MODULE, generate(kmap_repo)[MODULE])
     checked, bad = run_offsets(kmap_repo.root, kmap_repo.root / 'loader' / 'lua')
@@ -156,7 +155,6 @@ def test_offsets_agree(kmap_repo):
 
 @needs_luajit
 def test_offsets_agree_committed_module():
-    # covers: mapping-exports/Offsets agree (the real mapping and the committed module)
     checked, bad = run_offsets(Path(ROOT), Path(ROOT) / 'loader' / 'lua')
     assert bad == [] and checked > 100
 
@@ -256,7 +254,6 @@ class Lsp:
 
 @needs_luals
 def test_editor_completion(tmp_path):
-    # covers: mapping-exports/Editor completion
     work = luals_workspace(tmp_path, SAMPLE)
     assert 'no problems found' in luals_check(tmp_path, work)
     typo = luals_workspace(tmp_path / 'typo', SAMPLE.replace('creature.hp', 'creature.hpp'))

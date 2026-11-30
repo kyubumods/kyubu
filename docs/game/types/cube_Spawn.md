@@ -4,11 +4,12 @@
 [Game reference](../README.md) › [creatures](../creatures.md) › `cube::Spawn`
 
 - **Kind:** class, 0x10F0 bytes
-- **Status:** candidate (source: kyubu)
-- **Builds:** Server.exe, Server.exe only
+- **Status:** verified (source: kyubu)
+- **Builds:** Cube.exe, Server.exe, Server.exe only
 - **C:** `cube_Spawn` in `cubeworld/types.h`
 - **Lua:** `cubeworld.cast("cube_Spawn", address)`
-- **Evidence:** `rtti:cube::Spawn`, `manual:operator new(0x10F0) before cube::Spawn::Spawn in the generators`
+- **Evidence:** `rtti:cube::Spawn`, `manual:operator new(0x10F0) before cube::Spawn::Spawn in the generators`, `probe:worldgen-lists-0720`
+- **Confirmed by:** [worldgen-lists-0720](../probes.md#worldgen-lists-0720)
 
 the record world generation builds a creature from. Only the level-related fields are mapped; the offsets match cuwo's Spawn in cuwo/tgen_wrap.pxd
 
@@ -16,17 +17,21 @@ the record world generation builds a creature from. Only the level-related field
 
 | Offset | Name | Type | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|
-| 0x28 | `hostile_type` | `int32_t` | candidate |  | a cube::HostileType written as 4 bytes: 1 for monsters, 6 for chests, 5 in site_generate |
-| 0x2C | `entity_type` | `uint32_t` | candidate |  | a cube::EntityType; creature_level_range takes it |
-| 0x34 | `level` | `int32_t` | candidate |  | creature_level_range rolls for wild monsters, a mission's area_level (spawn_level_from_mission), the zone level for dungeons (dungeon_generate), or a copy for pack members |
-| 0x58 | `power_base` | `uint8_t` | candidate |  | the "+N" shown after the creature's name; from the dungeon (Zone.power_base) or the covering mission (dword28) |
-| 0x74 | `appearance` | [`cube::AppearanceData`](cube_AppearanceData.md) | candidate |  | appearance flags seen: 0x200 (elite, x10 kill XP), 0x1000 (dungeon monster, no elite roll), 0x800 (no kill XP) |
+| 0x8 | `spawn_radius` | `float` | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | how near (blocks) a player must be for the creature to be made |
+| 0x10 | `pos` | [`cube::LongVector3`](cube_LongVector3.md) | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | where the creature appears, in world units (65536 to a block) |
+| 0x28 | `hostile_type` | `int32_t` | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | a cube::HostileType written as 4 bytes: 1 for monsters, 6 for chests, 5 in site_generate |
+| 0x2C | `entity_type` | `uint32_t` | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | a cube::EntityType; creature_level_range takes it |
+| 0x34 | `level` | `int32_t` | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | creature_level_range rolls for wild monsters, a mission's area_level (spawn_level_from_mission), the zone level for dungeons (dungeon_generate), or a copy for pack members |
+| 0x48 | `creature_id` | `int64_t` | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | the id of the creature made from the spawn; 0 until generateZone's last spawn loop, which also dresses and equips the spawn |
+| 0x54 | `rotation` | `float` | verified | [worldgen-lists-0720](../probes.md#worldgen-lists-0720) | the creature's turn about z, degrees |
+| 0x58 | `power_base` | `uint8_t` | verified |  | the "+N" shown after the creature's name; from the dungeon (Zone.power_base) or the covering mission (dword28) |
+| 0x74 | `appearance` | [`cube::AppearanceData`](cube_AppearanceData.md) | verified |  | appearance flags seen: 0x200 (elite, x10 kill XP), 0x1000 (dungeon monster, no elite roll), 0x800 (no kill XP) |
 
 ## Methods
 
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `cube::Spawn::Spawn` | — | 0x5AC440 | 0x4E0B80 | 0x5ADB20 | 0x4E0F40 | candidate |  | Cube.exe: sizeof 4336 (operator new); called by cube::World::generateZone and the region generators it calls (0x5ADD20, 0x5CAF60, 0x5D7EB0, 0x5DB130, 0x5EF6F0), which also build a CombatBehavior<br>Server.exe: sizeof 4336 (operator new); one caller is 0x5183D0, the size match of cube::World::generateZone<br>Cube.exe: sizeof 4336 (operator new); called by cube::World::generateZone and the region generators it calls (0x5AF170, 0x5CC510, 0x5D9460, 0x5DC6E0, 0x5F0CE0), which also build a CombatBehavior<br>Server.exe: sizeof 4336 (operator new); one caller is 0x518630, the size match of cube::World::generateZone |
+| `cube::Spawn::Spawn` | `cube::Spawn* __thiscall cube::Spawn::Spawn(cube::Spawn* this)` | 0x5AC440 | 0x4E0B80 | 0x5ADB20 | 0x4E0F40 | Cube.exe candidate, Server.exe candidate, Cube.exe verified, Server.exe verified | [worldgen-lists-add-0720](../probes.md#worldgen-lists-add-0720) | Cube.exe: sizeof 4336 (operator new); called by cube::World::generateZone and the region generators it calls (0x5ADD20, 0x5CAF60, 0x5D7EB0, 0x5DB130, 0x5EF6F0), which also build a CombatBehavior<br>Server.exe: sizeof 4336 (operator new); one caller is 0x5183D0, the size match of cube::World::generateZone<br>Cube.exe: sizeof 4336 (operator new); called by cube::World::generateZone and the region generators it calls (0x5AF170, 0x5CC510, 0x5D9460, 0x5DC6E0, 0x5F0CE0), which also build a CombatBehavior<br>Server.exe: sizeof 4336 (operator new); one caller is 0x518630, the size match of cube::World::generateZone |
 | `cube::Spawn::~Spawn` | — | 0x5AC5C0 | 0x4E0D00 | 0x5ADCA0 | 0x4E10C0 | candidate |  |  |
 
 ## RTTI

@@ -1,0 +1,72 @@
+# W10b of openspec/changes/add-dragon-pet/mp-test-plan.md (task 8.2 of add-dragon-pet): a watcher joins Server.exe after the client's Dragon
+# pet has grown to level 50. The late watcher puts the black body on the pet at the size of level 50 at once (tier 5, the same scale as the
+# client's), never a level-1 body first, and then sees it gallop after its owner. W10a (watch-dragon-late-0720) is the boss's half.
+id = "watch-dragon-late-pet-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a late watcher, all with emtweaks, draconix and pet_build_proto",
+    "the client 60 blocks north equips a level 50 black Dragon pet; the watcher joins and comes 60 blocks north too; the client moves 40 blocks (`far tp`)",
+]
+observations = [
+    "run 1 (2026-11-27) passed (evidence/dragon-mp-2026-11-25/watch-dragon-late-pet-0720-run1): the watcher joined after the client's pet was level 50; its first and only body on the pet was the level 50 one (#1, tier 5, scale 0.0421, hp 875.7, as on the client), and it saw the pet gallop after its owner (pet_gallop at 12.3 to 12.6 blocks a second)",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "2 calls: the client and the watcher"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+watcher_join = "late"
+seconds = 420
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until watch-dragon-late-pet-0720: client in",
+    "until client draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 101 50 0 1",
+    "until client level 50, tier 5, scale",
+    "until level 50: tier 5",
+    "join watcher",
+    "until watcher draconix: player in the world",
+    "console watcher draconix:dragon tp 0 60",
+    "until watcher player moved by 0.0 60.0",
+    "until watcher black pet body on dragon pet -1 (#1,",
+    "shot watcher 01-joined",
+    "console pet_build_proto:far tp 40 300 t40",
+    "until watcher dragon pet -1 clip",
+    "until client pbp: far tp t40 done",
+    "shot watcher 02-gallop",
+]
+log_expect = { latest = [
+    "built for",
+    "level 50: tier 5",
+], client = [
+    "level 50, tier 5, scale 0.0421",
+], watcher = [
+    "black pet body on dragon pet -1 (#1, hp",
+    "level 50, tier 5, scale 0.0421",
+    "dragon pet -1 clip",
+] }
+log_reject = { latest = ["ERROR", "pet_combat is unavailable", "cannot be made"], client = ["ERROR", "cannot be made"], watcher = ["ERROR", "cannot be made", "tier 0, scale", "dragon pet -1 (#2"] }
+script = """
+log watch-dragon-late-pet-0720: W10b of the dragon multiplayer test plan
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+log watch-dragon-late-pet-0720: client in
+wait 400 until calls @0x4257BC >= 2
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 2
+log watch-dragon-late-pet-0720: watcher in
+"""

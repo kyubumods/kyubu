@@ -1,5 +1,5 @@
-// Binds the ranks file (registry/ability_ranks.h, design D9) to the played character and to the rank API (openspec
-// add-ability-api). The character is known from two game functions: load_character (the list's SELECT loads a slot
+// Binds the ranks file (registry/ability_ranks.h) to the played character and to the rank API.
+// The character is known from two game functions: load_character (the list's SELECT loads a slot
 // into the player) and save_character (the autosave, every 60 s, confirms the slot). Both are mapped on Cube.exe only, so the
 // ranks are the local player's and a client's.
 #pragma once

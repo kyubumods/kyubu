@@ -1,0 +1,61 @@
+# The harness's player-comes-and-goes steps (2026-11-25, for openspec/changes/add-dragon-pet/mp-test-plan.md): with
+# watcher_join = "late" the watcher stays out while the client plays; `join watcher` brings it in (a late join), `hold watcher` and
+# `key watcher` are its own keys, `quit watcher` closes it (a player who leaves) and a second `join watcher` brings it back. The
+# server's join branch runs once per join: the client's and the watcher's two. No gameplay mod: emtweaks only, so the gate holds.
+id = "watch-join-quit-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.5"
+date = "2026-11-25"
+steps = [
+    "native replay: Server.exe, a fast-joined client and a late watcher (watcher_join = \"late\"), all with emtweaks",
+    "the watcher joined, walked (hold w), quit, and joined again; the server's join branch was traced",
+]
+observations = [
+    "native run 1, 2026-11-25 (evidence/dragon-mp-2026-11-25/watch-join-quit-0720), passed: 3 joins on the server; the watcher got its W and space presses (headless input vk 0x57, 0x20 in its log); watcher.log holds session-1.log and the second game; no ERROR on any game",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "3 calls: the client's join, the watcher's late join and its join after the quit"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+watcher_join = "late"
+seconds = 300
+mods = ["mods-gameplay/emtweaks"]
+input = [
+    "until watch-join-quit-0720: client in",
+    "shot 01-client-alone",
+    "join watcher",
+    "shot watcher 02-joined-late",
+    "hold watcher w 1.5",
+    "key watcher space",
+    "shot watcher 03-walked",
+    "quit watcher",
+    "shot 04-client-after-quit",
+    "join watcher",
+    "shot watcher 05-joined-again",
+    "until watch-join-quit-0720: three joins",
+]
+log_expect = { watcher = [
+    "--- session-1.log",
+    "--- latest.log",
+    "] connected to ",
+] }
+log_reject = { latest = ["ERROR"], client = ["ERROR"], watcher = ["ERROR"] }
+script = """
+log watch-join-quit-0720: the harness's late join, watcher keys and quit
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+log watch-join-quit-0720: client in
+wait 280 until calls @0x4257BC >= 3
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC == 3
+log watch-join-quit-0720: three joins
+"""

@@ -3,21 +3,37 @@
 
 [Game reference](../README.md) › [ui](../ui.md) › `plasma::Widget`
 
-- **Kind:** class (RTTI)
-- **Status:** verified (source: RTTI)
+- **Kind:** class, 0x160 bytes
+- **Status:** verified (source: kyubu)
+- **Builds:** Cube.exe only
+- **C:** `plasma_Widget` in `cubeworld/types.h`
+- **Lua:** `cubeworld.cast("plasma_Widget", address)`
+- **Evidence:** `xref:plasma::Widget::Widget`, `xref:plasma::Widget::~Widget`, `probe:ui-calls-0720`
+- **Confirmed by:** [ui-calls-0720](../probes.md#ui-calls-0720)
+
+a node's widget: vtable slot 0 is the deleting destructor, slot 1 draw(); the destructor operator deletes every connection of its map
+
+## Fields
+
+| Offset | Name | Type | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|
+| 0x148 | `node` | [`plasma::Node*`](plasma_Node.md) | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | the widget's node (the node's widget field points back) |
+| 0x150 | `connections` | [`std::map`](std_map.md) | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | std::map<int, plasma::Widget::Connection*> by event; 3 is the pointer's release on the widget (a click). A clone's map is empty |
 
 ## Methods
 
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|---|---|---|
-| `plasma::Widget::Widget` | — | 0x625B60 | — | 0x627260 | — | candidate |  | Cube.exe: stores 0x71D674, and 0x71D724 at +0x24; the base constructor. 0x625D50 stores the same vtables and is called by the clone (slot 40) and by the plasma buttons, lists and edits: the copy constructor<br>Cube.exe: stores 0x71E724, and 0x71E7D4 at +0x24; the base constructor. 0x627450 stores the same vtables and is called by the clone (slot 40) and by the plasma buttons, lists and edits: the copy constructor |
+| `plasma::Widget::Widget` | `void* __thiscall plasma::Widget::Widget(void* this, void* engine, void* node, const void* name)` | 0x625B60 | — | 0x627260 | — | Cube.exe candidate, Cube.exe verified | [ui-calls-0720](../probes.md#ui-calls-0720), [world-card-plasma-0720](../probes.md#world-card-plasma-0720) | Cube.exe: stores 0x71D674, and 0x71D724 at +0x24; the base constructor. 0x625D50 stores the same vtables and is called by the clone (slot 40) and by the plasma buttons, lists and edits: the copy constructor<br>Cube.exe: stores 0x71E724, and 0x71E7D4 at +0x24; the base constructor. 0x627450 stores the same vtables and is called by the clone (slot 40) and by the plasma buttons, lists and edits: the copy constructor |
 | `plasma::Widget::clone` | — | 0x6266C0 | — | 0x627DC0 | — | candidate |  |  |
-| `plasma::Widget::getCursor` | `void __thiscall plasma::Widget::getCursor(void* this, float* out_xy)` | 0x627DD0 | — | 0x6294D0 | — | candidate | [start-menu-row](../probes.md#start-menu-row), [start-menu-symbols](../probes.md#start-menu-symbols) | Cube.exe: writes the cursor in the widget's frame to out_xy[0..1]: the engine's cursor (this+4 is the engine; plasma::D3D9Engine.cursor_x, cursor_y) minus the widget's world position (matrix from 0x62C0F0; own position at +0x68, +0x6C). StartMenuWidget::draw tests it against the rows<br>Cube.exe: writes the cursor in the widget's frame to out_xy[0..1]: the engine's cursor (this+4 is the engine; plasma::D3D9Engine.cursor_x, cursor_y) minus the widget's world position (matrix from 0x62D7F0; own position at +0x68, +0x6C). StartMenuWidget::draw tests it against the rows |
+| `plasma::Widget::getCursor` | `void __thiscall plasma::Widget::getCursor(void* this, float* out_xy)` | 0x627DD0 | — | 0x6294D0 | — | Cube.exe candidate, Cube.exe verified | [start-menu-row](../probes.md#start-menu-row), [start-menu-symbols](../probes.md#start-menu-symbols), [ui-calls-0720](../probes.md#ui-calls-0720), [world-card-draw-0720](../probes.md#world-card-draw-0720) | Cube.exe: writes the cursor in the widget's frame to out_xy[0..1]: the engine's cursor (this+4 is the engine; plasma::D3D9Engine.cursor_x, cursor_y) minus the widget's world position (matrix from 0x62C0F0; own position at +0x68, +0x6C). StartMenuWidget::draw tests it against the rows<br>Cube.exe: writes the cursor in the widget's frame to out_xy[0..1]: the engine's cursor (this+4 is the engine; plasma::D3D9Engine.cursor_x, cursor_y) minus the widget's world position (matrix from 0x62D7F0; own position at +0x68, +0x6C). StartMenuWidget::draw tests it against the rows |
+| `plasma::Widget::getPosition` | `void __thiscall plasma::Widget::getPosition(void* this, float* out_xy)` | — | — | 0x62B510 | — | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | writes the widget's top-left corner in the frame of the nearest parent that carries a widget: what setPosition takes (setPosition compares with it first) |
+| `plasma::Widget::getSize` | `void __thiscall plasma::Widget::getSize(void* this, float* out_wh)` | — | — | 0x62DE60 | — | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | writes the widget's width and height in the same frame; getSizeWidth and getSizeHeight return one each |
 | `plasma::Widget::getSizeHeight` | `float __thiscall plasma::Widget::getSizeHeight(void* this)` | 0x627AD0 | — | 0x6291D0 | — | candidate | [mods-page](../probes.md#mods-page) | the height set by plasma::Widget::setSize; onResize subtracts it from the window height to bottom-align widgets |
 | `plasma::Widget::getSizeWidth` | `float __thiscall plasma::Widget::getSizeWidth(void* this)` | 0x62DF00 | — | 0x62F600 | — | candidate | [mods-page](../probes.md#mods-page) | the width set by plasma::Widget::setSize; onResize subtracts it from the window width to right-align widgets |
 | `plasma::Widget::getWidth` | `float __thiscall plasma::Widget::getWidth(void* this)` | 0x626650 | — | 0x627D50 | — | candidate | [start-menu-row](../probes.md#start-menu-row), [start-menu-symbols](../probes.md#start-menu-symbols) | the widget's width in pixels (200 for the start menu), returned in ST0, from three float pairs of the layout at +0x50, +0x60, +0x70, clamped at 0. StartMenuWidget::draw uses it as the right end of the hit test and halves it for the rows' x |
-| `plasma::Widget::setPosition` | `void __thiscall plasma::Widget::setPosition(void* this, float x, float y, int update)` | 0x628F50 | — | 0x62A650 | — | candidate | [mods-page](../probes.md#mods-page) | puts the widget's top-left corner at (x, y) in its parent's frame; onResize places the start menu at ((W - width) / 2, H / 2 + 50) and the Back button at (20, 20) with it; the last argument is 1 at every call |
-| `plasma::Widget::setSize` | `void __thiscall plasma::Widget::setSize(void* this, float width, float height, int update)` | 0x62AE70 | — | 0x62C570 | — | candidate | [mods-page](../probes.md#mods-page) | sizes the widget (and its plate); the constructor sizes the start menu 200 x 100 and the cloned buttons 200 or 300 x 40 with it; the last argument is 1 at every call |
+| `plasma::Widget::setPosition` | `Cube.exe: void __thiscall plasma::Widget::setPosition(void* this, float x, float y, int update)`<br>`Cube.exe: void __thiscall plasma::Widget::setPosition(void* this, float x, float y, int32_t update)` | 0x628F50 | — | 0x62A650 | — | Cube.exe candidate, Cube.exe verified | [mods-page](../probes.md#mods-page), [ui-calls-0720](../probes.md#ui-calls-0720) | puts the widget's top-left corner at (x, y) in its parent's frame; onResize places the start menu at ((W - width) / 2, H / 2 + 50) and the Back button at (20, 20) with it; the last argument is 1 at every call |
+| `plasma::Widget::setSize` | `Cube.exe: void __thiscall plasma::Widget::setSize(void* this, float width, float height, int update)`<br>`Cube.exe: void __thiscall plasma::Widget::setSize(void* this, float width, float height, int32_t update)` | 0x62AE70 | — | 0x62C570 | — | Cube.exe candidate, Cube.exe verified | [mods-page](../probes.md#mods-page), [ui-calls-0720](../probes.md#ui-calls-0720) | sizes the widget (and its plate); the constructor sizes the start menu 200 x 100 and the cloned buttons 200 or 300 x 40 with it; the last argument is 1 at every call |
 | `plasma::Widget::~Widget` | — | 0x625FA0 | — | 0x6276A0 | — | candidate |  | Cube.exe: restores the vtables; slot 0 is 0x425400 for most widgets<br>Cube.exe: restores the vtables; slot 0 is 0x428A30 for most widgets |
 
 ## RTTI

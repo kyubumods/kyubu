@@ -1,0 +1,70 @@
+# The combat events on Server.exe with a joined Cube.exe. combat_event_proto runs its seven cases on the server, then a slime
+# attacks the joined player and the player attacks it back with the left mouse button: the client changes its own hit (nothing
+# taken off, damage doubled) and logs the monster's hits it receives. The waits between the clicks are the attack's own pace:
+# there is no signal to wait on between two swings.
+id = "combat-events-server-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "native replay: Server.exe and a joined Cube.exe, both with combat_event_proto",
+    "the server runs the seven cases of combat-events-client-0720 on its own slime",
+    "a level 1 slime attacks the joined player; the player attacks it with the left mouse button",
+]
+observations = [
+    "native run 2, 2026-11-29 (evidence/combat-events-2026-11-29/server-run2), passed: the seven cases on Server.exe, as in single-player",
+    "a monster's hits on the joined player: three of each event on the server, their damage equal to the three the client received",
+    "the joined player's attack: the client's combat.hit_defense (2 taken, written 0) and combat.hit (20.919, written 41.838); the server applied 41.838",
+    "not covered: the damage number on screen, a block",
+]
+
+[[confirms]]
+entry = "cube::World::hitDefenseSite"
+observed = "on Server.exe, 2 taken off a level 1 slime; written to 0 the whole 200 reached the hp"
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "one call for the joined client"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-dev/combat_event_proto"]
+input = [
+    "until cep: cases done",
+    "until client cep client: received hit 3",
+    "click 512 384",
+    "wait 1",
+    "click 512 384",
+    "wait 1",
+    "click 512 384",
+    "wait 1",
+    "click 512 384",
+    "until client cep client: my hit on",
+    "until cep: a hit of the player on",
+    "shot 01-hit",
+]
+log_expect = { latest = [
+    "combat events: combat.hit_defense installed",
+    "cep: cases done: 7 passed, 0 failed",
+    "cep: monster hits on the player:",
+    "cep: a hit of the player on",
+], client = [
+    "combat events: received hits installed",
+    "cep client: defense of my attack",
+    "cep client: my hit on",
+    "cep client: received hit 3",
+] }
+log_reject = { latest = ["FAIL", "ERROR"], client = ["ERROR"] }
+script = """
+log combat-events-server: script up
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log combat-events-server: joined
+"""

@@ -1,0 +1,9 @@
+id = "progression_char_proto"
+name = "character events probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+description = "Development only (probe progression-chars-0720): logs the character events and cancels the first character.select."
+
+[scripts]
+client = "scripts/client.lua"

@@ -8,6 +8,9 @@
 #include <dinput.h>
 
 #include "channels.h"
+#include "cubeworld/types.h"
+#include "gametypes.h"
+#include "guard.h"
 #include "headless.h"
 #include "events.h"
 #include "hooks.h"
@@ -21,7 +24,9 @@
 #include "runtime.h"
 #include "symbols.h"
 #include "ui.h"
+#include "ui_scene.h"
 #include "world.h"
+#include "worldopts.h"
 
 namespace kyubu {
 
@@ -48,7 +53,7 @@ std::string idmap_path(const std::string& world) {
     return join_path(join_path(L().game_dir, "Save"), "world_" + world + ".kyubu-idmap.json");
 }
 
-void on_world_enter(const std::string& world) {
+void on_world_enter(const std::string& world, bool new_world) {
     g_world = world;
     KINFO("world entered: %s", world.c_str());
     std::string path = idmap_path(world);
@@ -66,6 +71,7 @@ void on_world_enter(const std::string& world) {
         if (!moved.empty()) Events::get().emit_active("registry.remapped");
     }
     write_text(path, Registries::get().idmap_json());
+    world_options_enter(world, new_world);   // before the event: its handlers read this world's values
     KINFO("session manifest: %s", session_manifest_json().c_str());
     game::on_world_enter();
     KyubuWorldData d{g_world.c_str()};
@@ -78,6 +84,7 @@ void on_world_exit() {
     KyubuWorldData d{g_world.c_str()};
     Events::get().emit_active("lifecycle.world_exit", &d, sizeof d);
     game::on_world_exit();
+    world_options_exit();
     KINFO("world left: %s", g_world.c_str());
     g_world.clear();
     g_world_handle = nullptr;
@@ -135,7 +142,7 @@ CreateDeviceFn g_create_device_next = nullptr;
 D3DCreateFn g_d3dcreate_next = nullptr;
 HWND g_hwnd = nullptr;
 
-// The proxy's `compress` forwards to the vanilla zlib (design D6). Null falls back to stored blocks.
+// The proxy's `compress` forwards to the vanilla zlib. Null falls back to stored blocks.
 bool zlib_compress(const unsigned char* in, size_t n, std::vector<unsigned char>& out) {
     using CompressFn = int(__cdecl*)(unsigned char*, unsigned long*, const unsigned char*, unsigned long);
     static CompressFn fn = nullptr;
@@ -170,7 +177,7 @@ bool with_pixels(IDirect3DDevice9* dev, IDirect3DSurface9* src, F fn) {
     return ok;
 }
 
-// Headless (D6): pending .shot files become PNGs; every 4th frame the 64x48 hash goes to kyubu/headless/frame.
+// Headless: pending .shot files become PNGs; every 4th frame the 64x48 hash goes to kyubu/headless/frame.
 void headless_present(IDirect3DDevice9* dev) {
     static unsigned s_present = 0;
     ++s_present;
@@ -272,7 +279,7 @@ using CreateWindowFn = HWND(WINAPI*)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, i
 CreateWindowFn g_createwindow_next = nullptr;
 
 LRESULT CALLBACK wndproc_hook(HWND h, UINT m, WPARAM w, LPARAM l) {
-    if (headless::enabled() && !g_synthetic && headless::drops_message(m, w)) {   // D5: real input and focus loss never reach the game
+    if (headless::enabled() && !g_synthetic && headless::drops_message(m, w)) {   // Real input and focus loss never reach the game
         static unsigned dropped = 0;
         if (++dropped == 1 || dropped % 100 == 0) KDEBUG("headless: dropped %u window messages (last 0x%04X)", dropped, (unsigned)m);
         return 0;
@@ -298,6 +305,16 @@ LRESULT CALLBACK wndproc_hook(HWND h, UINT m, WPARAM w, LPARAM l) {
             cancelled = Events::get().emit("input.mouse_button", KY_SIDE_CLIENT, &d, sizeof d, true);
             if (down) g_block_mouse = cancelled;
             else if (g_block_mouse) { g_block_mouse = false; cancelled = true; }
+            if (btn == 0 && down && !cancelled) game::ui_title_click();   // the title menu's added rows
+            break;
+        }
+        case WM_ACTIVATEAPP: {   // the game's window came to the front, or lost it
+            static int active = -1;
+            if (active != (w != FALSE ? 1 : 0)) {
+                active = w != FALSE ? 1 : 0;
+                KyubuWindowFocusData d{active};
+                Events::get().emit("window.focus", KY_SIDE_CLIENT, &d, sizeof d);
+            }
             break;
         }
         case WM_MOUSEMOVE: {
@@ -327,7 +344,7 @@ void headless_send(UINT m, WPARAM w, LPARAM l) {
     g_synthetic = false;
 }
 
-// Headless (D4): read the inbox, apply this frame's events to the synthetic state, then send the window messages.
+// Headless: read the inbox, apply this frame's events to the synthetic state, then send the window messages.
 void headless_input_frame() {
     std::vector<std::string> errs;
     headless::read_inbox(join_path(L().kyubu_dir, "inbox"), g_input_queue, &errs);
@@ -394,7 +411,7 @@ HWND WINAPI createwindow_hook(DWORD ex, LPCWSTR cls, LPCWSTR name, DWORD style, 
     return r;
 }
 
-// Headless mode (D3, D5): placement before the first show, and the focus and cursor imports faked.
+// Headless mode: placement before the first show, and the focus and cursor imports faked.
 using ShowWindowFn = BOOL(WINAPI*)(HWND, int);
 using GetFocusFn = HWND(WINAPI*)();
 using SetFocusFn = HWND(WINAPI*)(HWND);
@@ -465,7 +482,7 @@ AcquireFn g_acquire_next = nullptr;
 
 // The keyboard and the mouse share this vtable slot; the buffer size tells them apart (256 bytes for the keyboard).
 HRESULT WINAPI getstate_hook(IDirectInputDevice8W* dev, DWORD cb, LPVOID data) {
-    if (headless::enabled() && data) {   // D5: the synthetic state, always filled, whatever the real device says
+    if (headless::enabled() && data) {   // The synthetic state, always filled, whatever the real device says
         if (cb == 256) { headless::keyboard_state((unsigned char*)data); return DI_OK; }
         if (cb == sizeof(DIMOUSESTATE) || cb == sizeof(DIMOUSESTATE2)) { headless::fill_mouse(data, cb); return DI_OK; }
     }
@@ -562,6 +579,7 @@ int WSAAPI connect_hook(SOCKET s, const sockaddr* a, int len) {
         KyubuNetConnData d{(uintptr_t)s, at.c_str(), port};
         Events::get().emit("net.connect", KY_SIDE_CLIENT, &d, sizeof d, false, GetCurrentThreadId() != g_main_thread);
         g_world = "remote:" + at;
+        world_options_join();
         game::on_world_enter();
         KyubuWorldData wd{g_world.c_str()};
         Events::get().emit("lifecycle.world_enter", KY_SIDE_CLIENT, &wd, sizeof wd);
@@ -588,8 +606,11 @@ int WSAAPI send_hook(SOCKET s, const char* buf, int len, int flags) {
     return g_send_next(s, buf, len, flags);
 }
 
+thread_local uintptr_t t_recv_socket = 0;
+
 int WSAAPI recv_hook(SOCKET s, char* buf, int len, int flags) {
     int r = g_recv_next(s, buf, len, flags);
+    if (r > 0 && L().host.host == KY_HOST_SERVER && is_game_socket(s)) t_recv_socket = (uintptr_t)s;
     if (r > 0 && is_game_socket(s) && Events::get().has_subscribers("net.recv_raw", host_side())) {
         KyubuNetData d{(uintptr_t)s, (const uint8_t*)buf, (uint32_t)r, nullptr, nullptr};
         Events::get().emit("net.recv_raw", host_side(), &d, sizeof d, false, GetCurrentThreadId() != g_main_thread);
@@ -605,6 +626,7 @@ int WSAAPI close_hook(SOCKET s) {
             KyubuWorldData wd{g_world.c_str()};
             Events::get().emit("lifecycle.world_exit", KY_SIDE_CLIENT, &wd, sizeof wd);
             game::on_world_exit();
+            world_options_exit();
             g_world.clear();
         }
         g_game_socket = INVALID_SOCKET;
@@ -646,6 +668,51 @@ SOCKET WSAAPI accept_hook(SOCKET s, sockaddr* a, int* len) {
     return c;
 }
 
+}  // namespace
+
+uintptr_t net_recv_socket() { return t_recv_socket; }
+
+bool net_disconnect_client(uintptr_t socket) {
+    if (L().host.host != KY_HOST_SERVER || std::find(g_clients.begin(), g_clients.end(), (SOCKET)socket) == g_clients.end()) return false;
+    // shut down, not closed: the game closes the socket itself when its receive ends
+    HMODULE ws2 = GetModuleHandleW(L"ws2_32.dll");
+    using ShutdownFn = int(WSAAPI*)(SOCKET, int);
+    auto fn = ws2 ? reinterpret_cast<ShutdownFn>(reinterpret_cast<void*>(GetProcAddress(ws2, "shutdown"))) : nullptr;
+    return fn && fn((SOCKET)socket, 2) == 0;
+}
+
+namespace {
+
+// ------------------------------------------------------------------ world creation
+// The site in create_world: the new world is in the controller's list at selected_world (edi is the controller), and it
+// has not been loaded yet, so world options stored by a handler are in force at its first load.
+void on_world_created(KyubuCpuContext* ctx) {
+    const uintptr_t gc = ctx->edi;
+    VcPtrVector worlds{};
+    int32_t index = -1;
+    uintptr_t info = 0;
+    VcString name{};
+    if (!safe_read(gc + offsetof(cube_GameController, worlds), &worlds, sizeof worlds) ||
+        !safe_read(gc + offsetof(cube_GameController, selected_world), &index, sizeof index) || !worlds.begin || index < 0 ||
+        index >= (int32_t)worlds.size() || !safe_read((uintptr_t)(worlds.begin + index), &info, sizeof info) || !info ||
+        !safe_read(info + offsetof(cube_WorldInfo, name), &name, sizeof name) || name.size > 260) {
+        KWARN("lifecycle.world_created: the new world was not found, so the event is not sent");
+        return;
+    }
+    std::string world(name.size, '\0');
+    if (name.size && !safe_read(name.cap >= 16 ? (uintptr_t)name.ptr : info + offsetof(cube_WorldInfo, name), world.data(), name.size)) return;
+    KINFO("world created: %s", world.c_str());
+    KyubuWorldData d{world.c_str()};
+    Events::get().emit("lifecycle.world_created", KY_SIDE_CLIENT, &d, sizeof d);
+}
+
+void install_world_created() {
+    std::string why, err;
+    const uintptr_t site = verified_symbol("cube::GameController::worldCreatedSite", &why);
+    if (site && Hooks::get().hook_mid("kyubu", site, KY_SIDE_CLIENT, on_world_created, nullptr, &err) == KY_OK) return;
+    Events::get().set_unavailable("lifecycle.world_created", site ? "its site is not hooked: " + err : why);
+}
+
 // ------------------------------------------------------------------ exit
 using ExitProcessFn = void(WINAPI*)(UINT);
 ExitProcessFn g_exit_next = nullptr;
@@ -661,7 +728,7 @@ void WINAPI exit_hook(UINT code) {
 }  // namespace
 
 // ------------------------------------------------------------------ called by the asset overlay's DB hooks
-void on_database_opened(void* obj, const std::string& path, bool ok) {
+void on_database_opened(void* obj, const std::string& path, bool ok, bool existed) {
     KyubuDbOpenData d{path.c_str()};
     Events::get().emit("asset.db_open", host_side(), &d, sizeof d);
     std::string p = lower(path);
@@ -674,7 +741,7 @@ void on_database_opened(void* obj, const std::string& path, bool ok) {
         if (world != g_world) {
             if (!g_world.empty()) on_world_exit();
             g_world_handle = handle;
-            on_world_enter(world);
+            on_world_enter(world, !existed);
         } else {
             g_world_handle = handle;
         }
@@ -689,6 +756,7 @@ const std::string& current_world() { return g_world; }
 bool world_loaded() { return !g_world.empty(); }
 HWND game_window() { return g_hwnd; }
 bool on_main_thread() { return g_main_thread != 0 && GetCurrentThreadId() == g_main_thread; }
+void claim_main_thread_for_test(bool claim) { g_main_thread = claim ? GetCurrentThreadId() : 0; }
 
 void install_common_hooks() {
     g_main_thread = GetCurrentThreadId();
@@ -717,6 +785,8 @@ void install_client_hooks() {
         hook_iat("USER32.dll", "GetCursorPos", &getcursorpos_hook, &g_getcursorpos_next);
     }
     hook_iat("WS2_32.dll", "connect", &connect_hook, &g_connect_next);
+    install_world_created();
+    game::install_ui_events();
 }
 
 void install_server_hooks() {

@@ -1,4 +1,4 @@
-"""A Windows Job Object through ctypes (add-native-replay design D8).
+"""A Windows Job Object through ctypes.
 
 Every host of a native replay is put in one job with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, so a process that a host starts
 itself (game_restart) belongs to the job too, and closing the job ends them all. No dependency beyond the standard library.

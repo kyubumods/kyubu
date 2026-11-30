@@ -30,7 +30,7 @@ observed = "the controller's selected index (+0x800A04) is 0 after SELECT on the
 host = "Cube.exe"
 setup = "menu"
 seconds = 300
-mods = ["mods-gameplay/level_rework"]
+mods = ["mods-gameplay/ascent"]
 input = [
     "click 511 457", "wait 10", "shot 01-list", "move 512 119", "wait 3", "click 691 205", "wait 6", "shot 02-refused", "wait 20",
     "move 512 400", "wait 3", "click 691 435", "wait 8", "shot 03-marked", "move 512 230", "wait 3", "click 691 322", "wait 20", "shot 04-world",

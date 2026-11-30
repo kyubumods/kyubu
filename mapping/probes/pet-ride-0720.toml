@@ -1,0 +1,180 @@
+# Task 7.1 of add-dragon-pet (P12 to P16): the game's own pet riding on a vanilla pet (a collie, race 19), 07-20 build, and what a Dragon pet (race 101) does without a ride rule.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter and mods-dev/pet_build_proto (command `ride`: raw writes of the riding mode, skill and stamina, a log of each mode change).
+id = "pet-ride-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld at level 60 with a level 50 collie in the pet slot and 1 point of Pet Riding",
+    "the riding mode (106) is written, since aiming the crosshair at the pet is not reliable headless; then one input at a time is tried on the ride",
+]
+observations = [
+    "run 1 passed (evidence/dragon-pet-ride-2026-11-23/pet-ride-run1). Holding W for 2 s kept mode 106 and took the riding stamina from 1 to 0.9960 (0.002 a second)",
+    "R while riding: still mode 106, the game has no R to get off. Space (a jump): still riding",
+    "the ride ended on: left button (mode 57), right button (59 then 60), Q (80, a potion), dodge (0), the climb key (0), riding stamina 0 (0), 0 Pet Riding points (0), and the stun of a landing (0)",
+    "a 35 block drop while riding took 471.1 of 1233.7 hp (the formula gives 462.6 for exactly 35 blocks) and a stun, which ended the ride",
+    "the companion set to hp 0 did NOT end the ride: the rider stayed in mode 106 through the 20 s until it came back",
+    "a Dragon pet (race 101): mode 106 was cleared at the next step, and equipping it ended the running ride",
+    "the riding bar showed 5, 3 and 1 drops at stamina 1, 0.5 and 0.1 (shots riding-collie, bar-half, bar-low), also when not riding; the [R] Ride prompt showed with the crosshair on the collie and not while riding",
+    "not probed: pressing R on the prompt (the mode was written), the seat on a Dragon, gravity under a held position, the glider key, a real killing hit on the pet, a joined client",
+]
+
+[[confirms]]
+entry = "is_pet_race"
+observed = "a collie (19) is ridden; a Dragon pet (101) has mode 106 cleared at the next step"
+
+[[confirms]]
+entry = "riding_speed"
+observed = "0 Pet Riding points end the ride at the next step, 1 point keeps it"
+
+[[confirms]]
+entry = "cube::World::rideStepSite"
+observed = "the ride ends at riding stamina 0, at 0 points, on the climb key and for a Dragon pet, and goes on with the companion at hp 0"
+
+[[confirms]]
+entry = "cube::World::rideIsPetCallSite"
+observed = "a race the test refuses (101) ends the ride at the next step"
+
+[[confirms]]
+entry = "cube::World::fallDamageSite"
+observed = "a 35 block drop while riding costs 471.1 of 1233.7 hp and a stun, and the stun ends the ride"
+
+[[confirms]]
+entry = "cube::Creature.riding_stamina"
+observed = "1 to 0.9960 in 2 s of walking while riding; written 0, the ride ends"
+
+[[confirms]]
+entry = "cube::Creature.fall_start_height"
+observed = "follows the height on the ground and through a jump; the landing damage after a 35 block drop is measured from it"
+
+[[confirms]]
+entry = "cube::Creature::primaryAttack"
+observed = "the left button replaces mode 106 with attack mode 57"
+
+[[confirms]]
+entry = "cube::GameController::ridePromptSite"
+observed = "[R] Ride shows with the crosshair on the owner's collie and not while riding (shots)"
+
+[[confirms]]
+entry = "cube::GameController::attackInputSite"
+observed = "the left and right buttons start their modes over a running ride"
+
+[[confirms]]
+entry = "cube::GameController::ridingBarFillSite"
+observed = "5, 3 and 1 drops at riding stamina 1, 0.5 and 0.1 (shots)"
+
+[[confirms]]
+entry = "cube::GameController.riding_bar"
+observed = "the row of drops under the companion's bars, shown with a companion, riding or not (shots)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pride: ready",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 19 50",
+    "console pet_build_proto:ride skill 1",
+    "console pet_build_proto:state s1",
+    "until pbp: s1 done",
+    "console pet_build_proto:ride on walk",
+    "until ride walk: on",
+    "hold w 2",
+    "console pet_build_proto:ride log walk-after",
+    "until ride walk-after:",
+    "console pet_build_proto:ride on rkey",
+    "until ride rkey: on",
+    "hold r 0.4",
+    "console pet_build_proto:ride log rkey-after",
+    "until ride rkey-after:",
+    "console pet_build_proto:ride on jump",
+    "until ride jump: on",
+    "hold space 0.4",
+    "console pet_build_proto:ride log jump-after",
+    "until ride jump-after:",
+    "console pet_build_proto:ride on lmb",
+    "until ride lmb: on",
+    "hold mouse1 0.6",
+    "console pet_build_proto:ride log lmb-after",
+    "until ride lmb-after:",
+    "console pet_build_proto:ride on rmb",
+    "until ride rmb: on",
+    "hold mouse2 0.6",
+    "console pet_build_proto:ride log rmb-after",
+    "until ride rmb-after:",
+    "console pet_build_proto:ride on quick",
+    "until ride quick: on",
+    "hold q 0.3",
+    "console pet_build_proto:ride log quick-after",
+    "until ride quick-after:",
+    "console pet_build_proto:ride on dodge",
+    "until ride dodge: on",
+    "hold w+mouse3 0.5",
+    "console pet_build_proto:ride log dodge-after",
+    "until ride dodge-after:",
+    "console pet_build_proto:ride on climb",
+    "until ride climb: on",
+    "hold ctrl 0.4",
+    "console pet_build_proto:ride log climb-after",
+    "until ride climb-after:",
+    "console pet_build_proto:ride on stam",
+    "until ride stam: on",
+    "console pet_build_proto:ride stamina 0",
+    "console pet_build_proto:ride log stam-after",
+    "until ride stam-after:",
+    "console pet_build_proto:ride stamina 1",
+    "console pet_build_proto:ride on noskill",
+    "until ride noskill: on",
+    "console pet_build_proto:ride skill 0",
+    "console pet_build_proto:ride log noskill-after",
+    "until ride noskill-after:",
+    "console pet_build_proto:ride skill 1",
+    "console pet_build_proto:ride stamina 0.5",
+    "console pet_build_proto:ride log bar-half",
+    "until ride bar-half:",
+    "shot bar-half",
+    "console pet_build_proto:ride stamina 0.1",
+    "console pet_build_proto:ride log bar-low",
+    "until ride bar-low:",
+    "shot bar-low",
+    "console pet_build_proto:ride stamina 1",
+    "console pet_build_proto:ride heal fall",
+    "console pet_build_proto:ride on fall",
+    "until ride fall: on",
+    "shot riding-collie",
+    "console pet_build_proto:ride drop 35",
+    "until ride drop landed",
+    "console pet_build_proto:ride log fall-after",
+    "until ride fall-after:",
+    "console pet_build_proto:ride heal petdead",
+    "console pet_build_proto:ride on petdead",
+    "until ride petdead: on",
+    "console pet_build_proto:kill",
+    "console pet_build_proto:ride log petdead-after",
+    "until ride petdead-after:",
+    "until alive REVIVED",
+    "console pet_build_proto:ride log petback",
+    "until ride petback:",
+    "console pet_build_proto:equip 101 50",
+    "console pet_build_proto:state s2",
+    "until pbp: s2 done",
+    "console pet_build_proto:ride on dragon",
+    "until ride dragon: on",
+    "console pet_build_proto:ride log dragon-after",
+    "until ride dragon-after:",
+    "console pet_build_proto:owner 77",
+    "until pride: done",
+]
+script = """
+log pride: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: done
+wait 2
+"""
+log_reject = { latest = ["FAILED"] }

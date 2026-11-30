@@ -1,11 +1,11 @@
-// The channel transport of a joined game (openspec add-skills-unleashed-multiplayer 10.4, design D10). A channel message to the
+// The channel transport of a joined game. A channel message to the
 // other end travels as one Kyubu packet on the game's own connection:
 //   u32 packet id (kKyubuPacketId), u32 length of the rest, u16 channel name length, channel name (UTF-8), payload.
 // A mid hook at the end of each receive loop's packet switch (Net::clientReceiveNextSite, Net::connectionReceiveNextSite) reads
 // the packet with recv on that thread and hands it to Channels, which delivers it at the next frame or tick. Sends are queued and
 // written by the connection's own send thread, between two of the game's packets (Net::clientSendPassSite,
 // connection_send_pass_site), so they never interleave with a game packet. No Lua and no mod code run on a network thread.
-// The join gate (D4) is the handshake: the transport sends only while a gate value is in force.
+// The join gate is the handshake: the transport sends only while a gate value is in force.
 #pragma once
 #include "common.h"
 

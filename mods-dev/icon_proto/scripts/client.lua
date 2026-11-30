@@ -1,4 +1,4 @@
--- icon_proto, client side (task 4.5 of add-ability-api, probe ability-icon-slot). One ability with an icon on the warrior's
+-- icon_proto, client side (probe ability-icon-slot). One ability with an icon on the warrior's
 -- slot 4 and one without on the ranger's, to see the slot show smash's icon and stay empty.
 kyubu.on("lifecycle.register", function()
   if not kyubu.ability then kyubu.info("icon_proto: this loader has no kyubu.ability"); return end

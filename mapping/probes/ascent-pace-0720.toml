@@ -1,0 +1,41 @@
+# Task 6.1 of add-ascent-rebalance, now LovelyOptions (split-ascent 2.1): a new world is all off; `config` stores values for the
+# world and the loaded world keeps its own. Ascent, WorldSet and LovelyOptions together. Run with FROM=seed-ascent-pace (testworld
+# and testworl2, a character made with ascent, no records).
+id = "ascent-pace-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-26"
+steps = ["Built ascent and auto_enter; a world with nothing stored is all off; ascent:pace stores values and the loaded world keeps its own."]
+observations = ["passed (evidence/ascent-pace-2026-11-26/set)", "split-ascent (lovely_options 0.1.0, ascent 0.5.0, worldset 0.1.0 loaded): passed (evidence/split-ascent-2026-11-26/options)"]
+
+[[confirms]]
+entry = "cube::CreatureData.level"
+observed = "1, the level of the seed character: the world was entered"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/ascent", "mods-gameplay/lovely_options", "mods-gameplay/worldset"]
+input = [
+    "until lovely_options: world testworld:",
+    "console config lovely_options faster_sleep_enabled true",
+    "console config lovely_options sleep_speed 4",
+    "console config ascent difficulty hard",
+    "console config lovely_options",
+    "until config: difficulty",
+]
+script = """
+log lovely options: script up
+wait world
+expect cube::CreatureData.level value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 8
+"""
+log_expect = { latest = [
+    "worldset: loaded",
+    "lovely_options: world testworld: idle_regen_enabled off, idle_regen_delay 20, idle_regen_percent 1, faster_sleep_enabled off, sleep_speed 10, sleep_regen 2, faster_crafting_enabled off, craft_speed 10",
+    "config: faster_sleep_enabled = true",
+    "config: sleep_speed = 4",
+    "config: difficulty = ",
+] }
+log_reject = { latest = ["ERROR", "FAULTED and disabled", "could not hook"] }

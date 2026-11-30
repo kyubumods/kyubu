@@ -1,0 +1,66 @@
+# Task 6.1 of add-dragon-pet (D13): the Dragon pet grows with its level, a tier (10 levels) at a time: 3 blocks at levels 1 to 9, 4 at 10, 8 at 50, 13 at 100. The server side
+# sets the box, the steering and the reaches on its tier (`level N: tier T`), the client puts the body on again at the tier's scale with a puff of flakes (`level N, tier T, scale`).
+# Native replay (fast_replay.sh) with mods-dev/auto_enter; `ninja draconix emtweaks auto_enter` in toolchains/kyubu-mingw-c first. pet_build_proto:equip 101 <level> 0 1 writes a
+# black Dragon pet item into the pet slot; a changed level rebuilds the same companion (its id stays). The owner is level 100 so that the game's cap does not lower the pet.
+id = "dragon-pet-grow"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself; the owner is set to level 100; a level 1 black Dragon pet item is put in the pet slot",
+    "the item's level is set to 10, 50 and 100 in turn: each crossing of a tier sets the pet up for its size and puts its body on again at the tier's scale with a puff",
+    "shots of each size, the camera behind the owner",
+]
+observations = [
+    "run 1 (2026-11-23) passed, about 45 s (evidence/dragon-pet-grow-2026-11-23/run1): owner level 100, a black Dragon pet item written at levels 1, 9, 10, 50 and 100 in turn; the companion kept its id (-1) through each rebuild and the server side set it up each time (`level 10: tier 1 (was -1), 4.0 blocks long, scale 0.0211, box 1.60 x 1.50, bite reach 1.27 +2.00 at rate 1.90, flame 1.51 to 4.56`): 3.0 blocks at levels 1 and 9 (tier 0: no change), 4.0 at 10, 8.0 at 50 (scale 0.0421, box 3.20 x 3.01, rate 1.50), 13.0 at 100 (scale 0.0685, box 5.20 x 4.89, bite reach 4.14, rate 1.00)",
+    "the client put the body on again at each new tier with the tier's scale (`body on dragon pet -1 (#2, hp 145.8, level 10, tier 1, scale 0.0211)`, #3 at 50, #4 at 100; none at level 9) and a puff of 18 flakes each time (`egg flakes 18 pieces`, not at the first attach); shots 01 to 04 show the pet growing (03 at level 50, 04 at level 100 fills the view); the owner's level 100 kept the game's cap off the pet",
+    "not probed: the puff's look (the shots were taken after it), a tier change in a fight or in flight, a pet that levels up by xp, a joined client, Server.exe",
+]
+
+[[confirms]]
+entry = "cube::World::initCompanion"
+observed = "a changed pet item level rebuilt the same companion: its id stayed -1 at levels 1, 9, 10, 50 and 100"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+input = [
+    "until dpg: A",
+    "console pet_build_proto:owner 100",
+    "console pet_build_proto:equip 101 1 0 1",
+    "until level 1, tier 0, scale",
+    "wheel down 12",
+    "shot 01-level-1",
+    "console pet_build_proto:equip 101 9 0 1",
+    "console pet_build_proto:state l9",
+    "until pbp: l9 done",
+    "console pet_build_proto:equip 101 10 0 1",
+    "until level 10, tier 1, scale",
+    "shot 02-level-10",
+    "console pet_build_proto:equip 101 50 0 1",
+    "until level 50, tier 5, scale",
+    "shot 03-level-50",
+    "console pet_build_proto:equip 101 100 0 1",
+    "until level 100, tier 10, scale",
+    "shot 04-level-100",
+    "console pet_build_proto:owner 77",
+    "until dpg: done"
+]
+log_expect = { latest = ["level 1: tier 0", "level 10: tier 1", "level 50: tier 5", "level 100: tier 10", "egg flakes 18 pieces"] }
+log_reject = { latest = ["FAULTED", "cannot be made", "item_define"] }
+script = """
+log dpg: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dpg: A
+wait 600 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log dpg: done
+wait 2
+"""

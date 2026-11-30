@@ -1,4 +1,4 @@
--- world_step_proto, server side (probes world-step-hit-client and world-step-hit-server; add-skills-unleashed-multiplayer 10.2).
+-- world_step_proto, server side (probes world-step-hit-client and world-step-hit-server).
 -- Single-player Cube.exe and Server.exe run this side. It counts sim.world_step, checks that kyubu.game.hit is refused outside a
 -- step, then, from the 500th step, three times 150 steps apart once a player and a monster are there: puts one living monster 3 blocks in front of a player, hits it with
 -- kyubu.game.hit (damage 1, a stun of 300, 400 and 500 ms, a knock up of 4) and logs the stun timer read right after. Offsets are

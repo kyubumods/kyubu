@@ -291,9 +291,10 @@ source = "cuwo"
 offset = 0x6
 name = "flags"
 type = "uint16_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/entity.pyx"]
+status = "verified"
+evidence = ["cuwo:cuwo/entity.pyx", "manual:spawn loop reads +0x7A for 0x200; 0x1000 dungeon"]
 source = "cuwo"
+notes = "0x200 elite, 0x1000 a dungeon monster (no elite roll); generateZone's spawn loop reads it, worldgen_spawn_add ORs into it (raised 2026-11-15)"
 
 [[type.field]]
 offset = 0x8
@@ -565,20 +566,21 @@ notes = "65,536 units per block, 2^24 per zone (256 blocks): pos >> 24 is the zo
 
 [[type.field]]
 offset = 0x18
-name = "body_roll"
+name = "body_pitch"
 type = "float"
-status = "candidate"
-evidence = ["cuwo:cuwo/entity.pyx"]
-source = "cuwo"
+status = "verified"
+evidence = ["xref:cube::World::waterTiltSite", "probe:creature-calls-client-0720"]
+source = "kyubu"
+notes = "forward lean, degrees: World::update blends it to -60 in water and back to 0 out of it. cuwo calls this one roll"
 
 [[type.field]]
 offset = 0x1C
-name = "body_pitch"
+name = "body_roll"
 type = "float"
-status = "candidate"
-evidence = ["cuwo:cuwo/entity.pyx"]
-source = "cuwo"
-notes = "probe:creature-fields saw only noise-sized changes (about 1e-38) while walking, so its meaning is unconfirmed"
+status = "verified"
+evidence = ["xref:cube::World::update", "manual:turn lean blend at 0x6191DC works on Creature+0x2C"]
+source = "kyubu"
+notes = "side lean, degrees: World::update blends it toward half the angle between velocity and push, at most 45. cuwo calls this one pitch"
 
 [[type.field]]
 offset = 0x20
@@ -625,9 +627,10 @@ source = "cuwo"
 offset = 0x4C
 name = "physics_flags"
 type = "uint32_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/entity.pyx"]
+status = "verified"
+evidence = ["cuwo:cuwo/entity.pyx", "manual:the World movement step writes it", "probe:creature-calls-client-0720"]
 source = "cuwo"
+notes = "set by the movement step: bit 0 on the ground, 1 in water, 2 against a wall, 4 partly above water, 5 stuck, 6 ran into a zone object"
 
 [[type.field]]
 offset = 0x50
@@ -934,8 +937,8 @@ source = "cuwo"
 offset = 0x188
 name = "parent_owner"
 type = "uint64_t"
-status = "candidate"
-evidence = ["cuwo:cuwo/entity.pyx"]
+status = "verified"
+evidence = ["cuwo:cuwo/entity.pyx", "probe:pet-build-0720", "probe:pet-built"]
 source = "cuwo"
 
 [[type.field]]
@@ -974,9 +977,10 @@ source = "cuwo"
 offset = 0x1A0
 name = "start_chunk"
 type = "cube::IntVector3"
-status = "candidate"
-evidence = ["cuwo:cuwo/entity.pyx"]
+status = "verified"
+evidence = ["cuwo:cuwo/entity.pyx", "xref:cube::World::applyHit", "manual:the zone x, y and spawn index set when a zone spawn becomes a creature", "probe:dragon-den-quest-0720"]
 source = "cuwo"
+notes = "the zone (x, y) and spawn index the creature came from; -1, -1, 0 for none. On a kill applyHit reads its zone / 8 for the area whose quest it counts toward (0x59640A) and the zone's gate (0x596193)"
 
 [[type.field]]
 offset = 0x1AC

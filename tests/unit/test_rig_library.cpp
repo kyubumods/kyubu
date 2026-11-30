@@ -1,7 +1,7 @@
-// Parity test of the shared rig library (openspec add-dragon-boss task 3.1): the dragon's `bite` clip at 0.5 s of its length (850 ms
-// of 1700) on the dragon rig gives the node matrices below, to 1e-4. The Animator, kanim and (task 3.3) the loader link the same
+// Parity test of the shared rig library: the dragon's `bite` clip at 0.5 s of its length (850 ms
+// of 1700) on the dragon rig gives the node matrices below, to 1e-4. The Animator, kanim and the loader link the same
 // library (kyubu_rig), so these are the numbers the game must show. The fixtures are copies of the files in
-// evidence/dragon-black-purple-2026-11-05; the matrices were taken from the Animator's solver on 2026-11-06.
+// the matrices were taken from the Animator's solver.
 #include "doctest.h"
 
 #include <cmath>

@@ -1,0 +1,46 @@
+# A test structure for the grower: the pieces of set_a and the crossing of set_b, two rooms required.
+kinds = ["door2x3", "hatch"]
+pieces = ["set_a", "set_b"]
+start = "hall"
+
+[growth]
+budget = 24
+depth = 6
+branch = 0.5
+reach = 48
+height = [-16, 16]
+
+[growth.cap]
+door2x3 = "door_cap"
+hatch = "hatch_cap"
+
+[growth.follow]
+entrance = ["corridor"]
+corridor = ["room", "corridor"]
+
+[[growth.require]]
+tag = "room"
+count = 2
+min_depth = 2
+
+[[marker]]
+color = [255, 255, 0]
+prop = "torch"
+
+[props.torch]
+becomes = "light"
+
+[props.chest]
+becomes = "object"
+params = { object = "chest", loot = "table" }
+
+[[props.chest.choice]]
+weight = 3
+params = { loot = "coins" }
+
+[[props.chest.choice]]
+weight = 1
+params = { loot = "potion", count = "2" }
+
+[props.bench]
+becomes = "none"

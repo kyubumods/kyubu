@@ -1,0 +1,57 @@
+# Written 2026-11-15 for task 5.1 of add-structure-generation. Question: does the loader raise worldgen.zone once per generated zone,
+# on the zone thread, with the zone's coordinates and the world's seed, refusing game calls inside it; and is a zone generated
+# with an idle subscriber the same as without one? This record runs without any worldgen.zone subscriber (the base of worldgen-event-0720).
+# mods-dev/worldgen_hash_proto logs a hash of each zone's blocks and lists at the site, after the loader's handler. Compare its
+# lines with the other record's run (same save, same zones). Replay: kyubu-mapping/tmp/fast_replay.sh worldgen-event-base-0720 <out>.
+id = "worldgen-event-base-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself",
+    "the zones around the player are generated; the hash mod logs the first 25",
+]
+observations = [
+    "run 1 (evidence/worldgen-event-2026-11-15/worldgen-event-base-run1) failed on its own count: a standing player gets 27 zones, the record asked 40; lowered to 25. The loader logged worldgen off: cube::Zone.zone_x is a candidate",
+    "the first site pass is the boot world (a time-seeded world the game makes before auto_enter loads testworld): another World.seed each run and other hashes; zone 32800 32800 then comes again for testworld",
+    "World.seed (+0x800164) and generation_seed (+0x800188) at the first site pass: srand(seed) then rand() % 100000 equals the generation seed in runs 1 to 6 (35212488 gives 6295, 35500881 gives 30562)",
+    "runs 3 and 4: blocks and spawns equal for every testworld zone, plants and objects not: the unmapped word at +4 of a plant and of an object is uninitialised. The hash now takes only the mapped fields",
+    "runs 5 and 6 passed: all 24 testworld zones equal (blocks, plants, objects, spawns); hashing 3 to 23 ms a zone. The baseline for worldgen-event-0720",
+]
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_hash_proto"]
+input = ["until worldgen_hash: server: 25 zones hashed"]
+log_expect = { latest = ["worldgen_hash: server: 25 zones hashed"] }
+log_reject = { latest = ["ERROR", "worldgen_event: server: error", "worldgen_hash: server: error"] }
+script = """
+log worldgen-event: script up
+trace add cube::Zone::Zone
+trace start
+wait world
+log worldgen-event: world entered
+wait 200 until calls cube::Zone::Zone >= 25
+trace stop
+trace report
+expect cube::Zone::Zone calls cube::Zone::Zone >= 25
+log worldgen-event: done
+"""
+
+[[confirms]]
+entry = "cube::Zone::Zone"
+observed = "called once for each new zone while the player enters the world (25 or more)"
+
+[[confirms]]
+entry = "cube::Zone.zone_x"
+observed = "runs 1 to 6: the 25 zones around the player, x 32798 to 32802, the same zones in every run"
+
+[[confirms]]
+entry = "cube::Zone.zone_y"
+observed = "runs 1 to 6: y 32798 to 32802 around the player, the same zones in every run"
+
+[[confirms]]
+entry = "cube::World.seed"
+observed = "runs 1 to 6: srand(seed) then rand() % 100000 equals World.generation_seed (35212488 gives 6295)"

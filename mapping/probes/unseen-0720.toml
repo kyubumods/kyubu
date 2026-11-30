@@ -1,0 +1,76 @@
+# Task 7.2 of add-dragon-pet (P17): the `unseen` recipe on real threat maps, 07-20 build (Cube.exe). Native replay (fast_replay.sh) with mods-dev/auto_enter,
+# mods-examples/entity_spawner (five GREEN_SLIMEs with the zone's combat behaviour) and mods-dev/stealth_proto (command `window`).
+# A monster that holds the player is made to forget it by erasing its entry (creature_map_erase, nothing written) every World step, and the player is cut out
+# of the first-target scan at cube::CombatBehavior::targetScanSite. Each window logs the hits on the player, the entries the erase found, the scan passes and skips.
+id = "unseen-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld, max hp x10000 and hp 20000, five GREEN_SLIMEs put in front of the player",
+    "windows of game time, each logged by the mod: control (nothing), erase + cut, erase only, release, erase + cut while the player swings (hold mouse1)",
+]
+observations = [
+    "run 1, 2026-11-23 (evidence/dragon-pet-unseen-2026-11-23/unseen-run1), passed: all five hooks installed by name, creature_map_erase and creature_map_slot resolved; five slimes stood 1.7 to 3.7 blocks from the player in every window",
+    "control (nothing written), 12.0 s: 130 hits on the player; the player was a scan candidate 2107 times",
+    "erase + cut, 12.0 s: 2 hits, both in the window's first step (an attack already under way: the log shows `its threat for the player none, its top id 0` for them); the erase found 5 entries in that first step and 0 in the other steps; the cut skipped 3607 of 3607 passes with the player as candidate; every slime read top id 0, top value 0.00 and no entry for the player in each second's report, and stood 1.7 to 3.7 blocks away without a hit for 12 s",
+    "erase only, 8.0 s (no cut): 77 hits, and the erase found 888 entries: the first-target scan put the entry back about every step and the slime hit at once, so the erase alone does not hide the player",
+    "release, 10.0 s: 105 hits, entries back (none found by the erase, which was off): the monsters pick the player up again within a second, from the scan, so the game's own targeting works after the flag goes",
+    "erase + cut while the player swung a sword (hold mouse1 5 s), 8.0 s: 11 hits by the player on the slimes, 1 hit on the player (in the first step, a stale one: its top id read 0 and its entry none), the erase found 32 entries: applyHit puts the attacker into the victim's map, and the next World step's erase removes it; no slime kept or acted on it in between. With the recipe off again (`w-after`, 8.0 s) there were 93 hits",
+    "nothing was written to any map, so the 0.01 the ninja probe saw come back was never created. Read in Infinite-Cubes, not seen in the exe: the World's step lowers each entry of a monster's map by the elapsed time and sets a living target's entry to at least 0.01, which is why a written -1 comes back and an erased entry does not",
+    "limits: Cube.exe only (the server's twins of both sites exist and the Ninja's server probe saw the scan skip there, nothing was erased on Server.exe); GREEN_SLIME monsters, no ranged or boss creature; the player swung a sword and no shot was in the air; the shots show the player but no slime (look is not judged)",
+]
+
+[[confirms]]
+entry = "cube::CombatBehavior::targetScanSite"
+observed = "EBX was the player in 3607 passes of the erase + cut window, all skipped; no slime put the player in its map again in 12 s, and without the cut (erase only) the scan put it back 888 times in 8 s"
+
+[[confirms]]
+entry = "creature_map_erase"
+observed = "called on the nodes of five slimes' threat maps (+0x13A4) from the World step, 925 entries over three windows (5, 888, 32) with no fault: the entry was gone at the next read (top id 0, no entry) and the map stayed valid (the slimes took the player again when it stopped)"
+
+[[confirms]]
+entry = "cube::Creature::topThreat"
+observed = "a map without the player's entry gives no target: top id 0, top value 0.00 for each slime, and they hit nothing for 12 s; with the entry back (release) the player was the top id again within a second"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-examples/entity_spawner", "mods-dev/stealth_proto"]
+input = [
+    "until unseen: ready",
+    "console entity_spawner:spawner GREEN_SLIME 5 monster",
+    "console stealth_proto:window w-control 0 0 12000",
+    "until window w-control done",
+    "console stealth_proto:window w-erase-cut 1 1 12000",
+    "until window w-erase-cut done",
+    "shot 01-erase-cut",
+    "console stealth_proto:window w-erase-only 1 0 8000",
+    "until window w-erase-only done",
+    "console stealth_proto:window w-release 0 0 10000",
+    "until window w-release done",
+    "console stealth_proto:window w-attack 1 1 8000",
+    "hold mouse1 5",
+    "until window w-attack done",
+    "shot 02-after-attack",
+    "console stealth_proto:window w-after 0 0 8000",
+    "until window w-after done",
+    "console stealth_proto:finish",
+    "until unseen: done",
+]
+script = """
+log unseen: script up
+wait world
+wait 30
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log unseen: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log unseen: done
+wait 2
+"""
+log_reject = { latest = ["FAILED"] }

@@ -1,0 +1,83 @@
+# Task 7.3 of add-dragon-pet: pet_ride_rule (the loader's detour of is_pet_race), 07-20 build.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter and mods-dev/pet_build_proto (commands `rule` and `ride`: the rule is a Lua function of the dev mod).
+# The "[R] Ride" prompt needs the crosshair on the pet, which a headless replay cannot aim, so the riding step's call is the one probed; the prompt's twin is the
+# same detour (unit test of pet_ride_rule).
+id = "pet-ride-rule-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld at level 60 with a level 50 Dragon pet (race 101) in the pet slot and 1 point of Pet Riding",
+    "no rule: the riding mode (106) is written and the game's test ends it at the next step (the known result of pet-ride-0720)",
+    "rule yes: the mode is written again and holds; the rule is asked with race 101 and the companion's id and handle",
+    "rule no: the mode is written again and the game's own answer ends it; rule off: it ends again; the rule is asked no more",
+]
+observations = [
+    "no rule: mode 106 on a Dragon (101) is cleared at the next step",
+    "rule yes: the ride holds about 500 steps; the rule is asked with race 101, a pet handle and the companion's id (-1)",
+    "rule no: the ride is cleared at once; rule off: cleared too, and the ask count stays at 1417",
+    "the crosshair prompt was not aimed headless: it calls the same detoured function",
+]
+
+[[confirms]]
+entry = "is_pet_race"
+observed = "detoured: a yes from a mod's rule keeps a Dragon (101) on the ride, a no ends it"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pride: ready",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 101 50",
+    "console pet_build_proto:ride skill 1",
+    "console pet_build_proto:state s1",
+    "until pbp: s1 done",
+    "console pet_build_proto:ride on norule",
+    "until ride norule: mode 106 -> 0",
+    "console pet_build_proto:rule yes r1",
+    "until rule r1: set yes: true",
+    "console pet_build_proto:ride on yes",
+    "until ride yes: on",
+    "console pet_build_proto:rule log r2",
+    "until rule r2: asked",
+    "console pet_build_proto:ride log yes-held",
+    "until ride yes-held: mode 106 riding",
+    "console pet_build_proto:rule log r3",
+    "until rule r3: asked",
+    "console pet_build_proto:rule no r4",
+    "until rule r4: set no: true",
+    "console pet_build_proto:ride on no",
+    "until ride no: mode 106 -> 0",
+    "console pet_build_proto:rule off r5",
+    "until rule r5: removed: true",
+    "console pet_build_proto:rule log r5b",
+    "until rule r5b: asked",
+    "console pet_build_proto:ride on off",
+    "until ride off: mode 106 -> 0",
+    "console pet_build_proto:rule log r6",
+    "until rule r6: asked",
+    "console pet_build_proto:owner 77",
+    "until pride: done",
+]
+script = """
+log pride: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: done
+wait 2
+"""
+log_expect = { latest = [
+    "pbp: rule r1: set yes: true",
+    "pbp: ride yes-held: mode 106 riding",
+    "pbp: rule r4: set no: true",
+    "pbp: rule r5: removed: true",
+    "pbp: ride no: mode 106 -> 0",
+    "pbp: ride off: mode 106 -> 0",
+] }
+log_reject = { latest = ["FAILED", "ERROR"] }

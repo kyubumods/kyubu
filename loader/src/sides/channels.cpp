@@ -8,6 +8,7 @@
 #include "modmanager.h"
 #include "net_transport.h"
 #include "registry.h"
+#include "worldopts.h"
 
 namespace kyubu {
 
@@ -36,7 +37,7 @@ KyubuResult Channels::send(Mod* mod, KyubuSide from, const std::string& name, ui
     if (len > KY_CHANNEL_MAX_PAYLOAD) return KY_E_TOO_LARGE;
     if (len && !data) return KY_E_INVALID_ARG;
     if (name.find(':') == std::string::npos) return KY_E_INVALID_ARG;
-    (void)mod;
+    if (mod && name.rfind("kyubu:", 0) == 0) return KY_E_NAMESPACE;   // the loader's own (world options)
     KyubuSide to = from == KY_SIDE_CLIENT ? KY_SIDE_SERVER : KY_SIDE_CLIENT;
     Loader& l = L();
     // Loopback exists only when this process hosts both sides (single-player / menu).
@@ -44,7 +45,7 @@ KyubuResult Channels::send(Mod* mod, KyubuSide from, const std::string& name, ui
     // Direction rules are side checks: only the server may address clients, only clients the server.
     if (from == KY_SIDE_CLIENT && conn != KY_CONN_SERVER) return KY_E_SIDE;
     if (from == KY_SIDE_SERVER && conn == KY_CONN_SERVER) return KY_E_SIDE;
-    if (!loopback) return NetTransport::get().send(from, name, conn, data, len);   // a joined game (D10)
+    if (!loopback) return NetTransport::get().send(from, name, conn, data, len);   // a joined game
     if (from == KY_SIDE_SERVER && conn != KY_CONN_LOCAL_CLIENT && conn != KY_CONN_ALL_CLIENTS) return KY_E_NOT_FOUND;
     std::lock_guard<std::recursive_mutex> g(mu_);
     Msg m;
@@ -73,6 +74,10 @@ void Channels::pump(KyubuSide side) {
         batch.swap(queue_[side]);   // messages sent while delivering wait for the next update
     }
     for (auto& m : batch) {
+        if (m.name == kWorldOptionsChannel) {   // the loader's, no mod behind it
+            world_options_message(side, m.from_conn, m.data);
+            continue;
+        }
         Handler h;
         {
             std::lock_guard<std::recursive_mutex> g(mu_);

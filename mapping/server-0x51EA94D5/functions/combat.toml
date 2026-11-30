@@ -146,15 +146,84 @@ evidence = ["xref:cube::World::update", "manual:the same 143 bytes of code as Cu
 source = "kyubu"
 
 [[function]]
+name = "cube::World::hitDefenseSite"
+address = 0x4D0555
+convention = "cdecl"
+kind = "site"
+subsystem = "combat"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:cube::World::hitDefenseSite", "manual:same instructions and frame offsets as Cube.exe 0x597535", "probe:combat-events-server-0720"]
+source = "kyubu"
+notes = "Cube.exe twin 0x597535, with the same registers and frame offsets"
+
+[[function]]
 name = "cube::World::hitDamageSite"
 address = 0x4CF00E
 convention = "cdecl"
 kind = "site"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::World::applyHit", "manual:target hp -= hit.damage", "correlated:server-0x51D2CE9B:cube::World::hitDamageSite"]
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "manual:target hp -= hit.damage", "correlated:server-0x51D2CE9B:cube::World::hitDamageSite", "correlated:cube-0x51EA955E:cube::World::hitDamageSite", "manual:same instructions as Cube.exe 0x595FEE"]
 source = "kyubu"
 notes = "ESI is the target, EBX the cube::Hit"
+
+# applyHit's effect sites (add-dragon-boss 6.1, M7): the twins of Cube.exe's (task 2.3). From the knockback compare to the stun
+# write the code is the same instruction for instruction, 0xC6FE0 below Cube.exe's; before it Server.exe has an extra branch.
+
+[[function]]
+name = "cube::World::hitPushSite"
+address = 0x4CEE47
+convention = "cdecl"
+kind = "site"
+subsystem = "combat"
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "correlated:cube-0x51EA955E:cube::World::hitPushSite", "manual:same instructions as Cube.exe 0x595E27", "probe:server-hit-sites-0720"]
+source = "kyubu"
+notes = "in applyHit (ESI target, EBX cube::Hit). Stores the hit's knockback (XMM5-7) to the target's extra_vel (+0x4C..0x54). A mod sets XMM5-7 to the current values there to cancel it. Cube.exe twin 0x595E27"
+
+[[function]]
+name = "cube::World::hitVelocityResetSite"
+address = 0x4CEE5C
+convention = "cdecl"
+kind = "site"
+subsystem = "combat"
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "correlated:cube-0x51EA955E:cube::World::hitVelocityResetSite", "manual:same instructions as Cube.exe 0x595E3C", "probe:server-hit-sites-0720"]
+source = "kyubu"
+notes = "in applyHit (ESI target, EBX cube::Hit). Only when Hit+0x18 (stun) > 0: zeroes the target's velocity (+0x34..0x3C). Save it here, restore at hitVelocityResetEndSite. Cube.exe twin 0x595E3C"
+
+[[function]]
+name = "cube::World::hitVelocityResetEndSite"
+address = 0x4CEE71
+convention = "cdecl"
+kind = "site"
+subsystem = "combat"
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "correlated:cube-0x51EA955E:cube::World::hitVelocityResetEndSite", "manual:same instructions as Cube.exe 0x595E51", "probe:server-hit-sites-0720"]
+source = "kyubu"
+notes = "in applyHit (ESI target, EBX cube::Hit). The join after the velocity reset, reached with or without it. Restore the velocity saved at hitVelocityResetSite. Cube.exe twin 0x595E51"
+
+[[function]]
+name = "cube::World::hitSlowSite"
+address = 0x4CEE78
+convention = "cdecl"
+kind = "site"
+subsystem = "combat"
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "correlated:cube-0x51EA955E:cube::World::hitSlowSite", "manual:same instructions as Cube.exe 0x595E58", "probe:server-hit-sites-0720"]
+source = "kyubu"
+notes = "in applyHit (ESI target, EBX cube::Hit). Only when Hit+0x1C > 0, which no vanilla hit sets: raises the target's timer at +0x130. Set ECX to [ESI+0x130] to cancel. Cube.exe twin 0x595E58"
+
+[[function]]
+name = "cube::World::hitStunSite"
+address = 0x4CEEE1
+convention = "cdecl"
+kind = "site"
+subsystem = "combat"
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "correlated:cube-0x51EA955E:cube::World::hitStunSite", "manual:same instructions as Cube.exe 0x595EC1", "probe:server-hit-sites-0720"]
+source = "kyubu"
+notes = "in applyHit (ESI target, EBX cube::Hit). Only when Hit+0x18 (stun) > 0: raises the target's stun_time (+0x12C). Set ECX to [ESI+0x12C] to cancel. Cube.exe twin 0x595EC1"
 
 [[function]]
 name = "cube::World::hitForwardSite"
@@ -218,8 +287,9 @@ source = "kyubu"
 name = "cube::Creature::armor"
 address = 0x408300
 convention = "thiscall"
+prototype = "float __thiscall cube::Creature::armor(cube::Creature* this)"
 subsystem = "combat"
-status = "candidate"
+status = "verified"
 evidence = ["correlated:cube-0x51EA955E:cube::Creature::armor", "xref:cube::World::hitCreature", "correlated:server-0x51D2CE9B:cube::Creature::armor"]
 source = "kyubu"
 notes = "the same length (0x1B0) and callees as Cube.exe's, 90% of the bytes equal; calls item_armor four times. Its only caller is cube::World::hitCreature"
@@ -228,8 +298,9 @@ notes = "the same length (0x1B0) and callees as Cube.exe's, 90% of the bytes equ
 name = "cube::Creature::resistance"
 address = 0x411540
 convention = "thiscall"
+prototype = "float __thiscall cube::Creature::resistance(cube::Creature* this)"
 subsystem = "combat"
-status = "candidate"
+status = "verified"
 evidence = ["correlated:cube-0x51EA955E:cube::Creature::resistance", "xref:cube::World::hitCreature", "correlated:server-0x51D2CE9B:cube::Creature::resistance"]
 source = "kyubu"
 notes = "the same length (0x1B0) and callees as Cube.exe's, 90% of the bytes equal; calls item_resistance four times. Its only caller is cube::World::hitCreature"
@@ -240,7 +311,7 @@ address = 0x408F70
 convention = "fastcall"
 prototype = "float __fastcall creature_damage(cube::Creature* creature)"
 subsystem = "combat"
-status = "candidate"
+status = "verified"
 evidence = ["correlated:cube-0x51EA955E:creature_damage", "xref:cube::World::update", "correlated:server-0x51D2CE9B:creature_damage"]
 source = "kyubu"
 notes = "the same length (0x300) and callees as Cube.exe's, 83% of the bytes equal; calls item_damage. Six call sites, all in cube::World::update"
@@ -465,7 +536,7 @@ address = 0x412550
 convention = "thiscall"
 prototype = "void __thiscall creature_level_up(cube::Creature* this, cube::World* world)"
 subsystem = "combat"
-status = "candidate"
+status = "verified"
 evidence = ["correlated:cube-0x51EA955E:creature_level_up", "manual:the same loop as Cube.exe's", "correlated:server-0x51D2CE9B:creature_level_up"]
 source = "kyubu"
 notes = "level-up loop, twin of Cube.exe's (0x447B00): while xp >= int(1000 f + 50), level += 1, hp = max hp. ECX = creature, one stack argument (the World), `ret 4` at 0x41266D. Called only for the killer's pet (kill_record_apply 0x4D6311)."
@@ -487,8 +558,8 @@ address = 0x4CF3AD
 convention = "cdecl"
 kind = "site"
 subsystem = "combat"
-status = "candidate"
-evidence = ["xref:cube::World::applyHit", "correlated:cube-0x51EA955E:cube::World::killXpSite", "correlated:server-0x51D2CE9B:cube::World::killXpSite"]
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "correlated:cube-0x51EA955E:cube::World::killXpSite", "correlated:server-0x51D2CE9B:cube::World::killXpSite", "probe:progression-calls-server-0720"]
 source = "kyubu"
 notes = "in applyHit's death branch, after the kill XP is computed: EBX is the victim, the XP is the float at [EBP-0x2F8]. A mod writes its own value there. Twin of Cube.exe's killXpSite (0x59638D); nothing jumps into it."
 
@@ -531,8 +602,8 @@ address = 0x40F650
 convention = "fastcall"
 prototype = "bool __fastcall is_giant_creature(cube::Creature* creature)"
 subsystem = "combat"
-status = "candidate"
-evidence = ["correlated:cube-0x51EA955E:is_giant_creature", "xref:cube::World::applyHit", "manual:same ten type compares as the Cube.exe twin; called at 0x4CF6FD", "correlated:server-0x51D2CE9B:is_giant_creature"]
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:is_giant_creature", "xref:cube::World::applyHit", "manual:same ten type compares as the Cube.exe twin; called at 0x4CF6FD", "correlated:server-0x51D2CE9B:is_giant_creature", "probe:progression-calls-server-0720"]
 source = "kyubu"
 notes = "twin of Cube.exe's is_giant_creature (0x4445D0), found by instruction match on 2026-10-04 (task 8.2 of add-level-rework). The kill XP block of applyHit calls it at 0x4CF35D, the twin of 0x59633D. Not traced in a replay"
 
@@ -593,3 +664,25 @@ status = "candidate"
 evidence = ["xref:cube::World::projectileUpdateSite", "correlated:cube-0x51EA955E:cube::World::projectileSurfaceSite", "manual:the same bytes as Cube.exe's, after getBlock at 0x547E91"]
 source = "kyubu"
 notes = "twin of Cube.exe's: the projectile is inside a solid block of the server's own zones; EDI the projectile"
+
+[[function]]
+name = "creatures_are_enemies"
+address = 0x4CFCC0
+convention = "stdcall"
+prototype = "bool __stdcall creatures_are_enemies(cube::Creature* a, cube::Creature* b)"
+subsystem = "combat"
+status = "verified"
+evidence = ["correlated:cube-0x51EA955E:creatures_are_enemies", "xref:cube::CombatBehavior::update", "probe:creature-calls-server-0720"]
+source = "kyubu"
+notes = "the same prologue and tests as Cube.exe's (ret 8); called from cube::CombatBehavior::update at 0x40352C"
+
+[[function]]
+name = "cube::World::questQuantitySite"
+address = 0x4CF982
+convention = "cdecl"
+kind = "site"
+subsystem = "combat"
+status = "verified"
+evidence = ["xref:cube::World::applyHit", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "in applyHit's zone-completion block, after the quantity of the reward item (type 13) is truncated into ESI, before `mov [ebp-0x190], 0`. The mission zone's level is at [EBP-0x2D0], its +p byte at [EBP-0x2CC]"

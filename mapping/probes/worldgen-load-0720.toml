@@ -1,0 +1,44 @@
+# Run B: a copy of the sandbox run A kept (FROM=worldgen-load-save-0720 kyubu-mapping/tmp/fast_replay.sh worldgen-load-0720 <out>): the saved zone is generated again.
+# Written 2026-11-14 for task 2.2 of add-structure-generation. Question: when is cube::Serializer::loadZone called in zone generation, with which arguments?
+id = "worldgen-load-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-14"
+steps = [
+    "native replay with mods-dev/auto_enter in a kept sandbox (the sandbox of worldgen-load-save-0720)",
+]
+observations = [
+    "run 6 (evidence/structure-generation-2026-11-14/worldgen-load-run6, passed; run 5 first failed on a wrong expectation of mine): on a copy of the sandbox run A left, one call of cube::Serializer::loadZone, from 0x5EDE46 (returns to 0x5EDE4B), on the zone thread; with no saved zone it was never called (worldgen-site-0720, 26 zones)",
+    "ECX of the call is a temporary cube::Serializer built from the zone's database key (0x44A8A0 at 0x5EDE3F), not the World: the World and the Zone are the stack arguments (push edi = Zone, push esi = World, so the prototype stands)",
+    "order in generateZone: zoneGeneratedSite 0x5EDD69, then (a saved state for the zone) loadZone 0x5EDE46, then computeLight 0x5EDE84",
+]
+
+[[confirms]]
+entry = "cube::Serializer::loadZone"
+observed = "called once for the one zone with saved state, from 0x5EDE46, after the site; its ECX is a Serializer, not the World"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 120
+mods = ["mods-dev/auto_enter"]
+log_expect = { latest = ["worldgen: world entered"] }
+script = """
+log worldgen: script up
+trace args 8
+trace add cube::Serializer::loadZone
+trace add cube::World::zoneGeneratedSite
+trace add cube::Zone::Zone
+trace add cube::World::computeLight
+trace start
+wait world
+log worldgen: world entered
+wait 90 until calls cube::World::zoneGeneratedSite >= 12
+wait 10 until calls cube::World::computeLight >= 12
+trace stop
+trace report
+log worldgen: traced
+expect cube::Serializer::loadZone calls cube::Serializer::loadZone >= 1
+expect cube::Serializer::loadZone from cube::Serializer::loadZone @0x5EDE4B
+expect cube::Serializer::loadZone threads cube::Serializer::loadZone == 1
+"""

@@ -9,7 +9,7 @@ jobs:
     # lock, atlas references, and the staleness of every file generated from mapping/ (symbol maps with
     # their committed signatures, headers, Lua files, docs/game/, Ghidra mappings, survey summary).
     # No game files, no secrets, no packages to install. The full check, which also regenerates the
-    # signatures from Cube.exe and Server.exe, runs in the private contract level (add-feature-testing).
+    # signatures from Cube.exe and Server.exe, runs in the private contract level.
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

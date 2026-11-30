@@ -1,0 +1,363 @@
+# Section 6 of openspec/release/api-calls.md: the ui write, widget and title calls at the title screen. Replay it with
+# kmap probe replay (command in the workspace recipes); the window is 1024 x 768.
+id = "ui-calls-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = [
+    "ui_calls_proto reads the 26 game nodes, copies the black panel template and the creation screen's Back button, changes the copies, connects a click, makes a widget that draws two lines, and adds two title rows",
+    "the input hovers and clicks both rows (the second hides every row), shows them again, clicks the copied button, removes everything, clicks the button again, then adds one row and clicks the loader's Exit",
+]
+observations = [
+    "title-run3, 2026-11-29 (evidence/ui-calls-2026-11-29), passed: 37 checks; the screenshots show the added rows, the highlight, the hidden menu and the texts",
+    "every key resolved; the HUD nodes sit in the templates group at depth 2, the black panel template outside the tree",
+    "the panel's mesh went from 106 to 166 wide for add_width 60, the template's stayed 106",
+    "a copy of a hidden node is hidden",
+    "a click on the loader's Exit row closed the game (lifecycle.shutdown)",
+    "window.focus was not seen: a headless game is never deactivated",
+]
+
+[[confirms]]
+entry = "plasma::Node::clone"
+observed = "copies of the templates under the start scene, with their widgets"
+
+[[confirms]]
+entry = "plasma::Node::setParent"
+observed = "a node moved to the last child of its parent"
+
+[[confirms]]
+entry = "plasma::Node::setText"
+observed = "the copied button read \"Probe button\""
+
+[[confirms]]
+entry = "plasma::Widget::setPosition"
+observed = "the corner read back as written"
+
+[[confirms]]
+entry = "plasma::Widget::setSize"
+observed = "320 x 90 read back"
+
+[[confirms]]
+entry = "plasma::Widget::getPosition"
+observed = "40, 300 after the write"
+
+[[confirms]]
+entry = "plasma::Widget::getSize"
+observed = "as written; the title menu's width for the rows"
+
+[[confirms]]
+entry = "plasma::Widget::getCursor"
+observed = "a cursor in the button's frame; the hovered row"
+
+[[confirms]]
+entry = "plasma::Widget::Widget"
+observed = "a widget on a new node that the game drew every frame"
+
+[[confirms]]
+entry = "plasma::create_node"
+observed = "the widget's node, named after the mod"
+
+[[confirms]]
+entry = "operator_new"
+observed = "the widget and the connection the game keeps"
+
+[[confirms]]
+entry = "IntMap::operator[]"
+observed = "the click connection took; a second one was refused by the filled slot"
+
+[[confirms]]
+entry = "plasma::FontEngine::renderText"
+observed = "both lines seen where asked"
+
+[[confirms]]
+entry = "plasma::FontEngine::getFont"
+observed = "the font for the widths"
+
+[[confirms]]
+entry = "plasma::ScalableFont::measureText"
+observed = "Hello 74.25 at 18, half at 9"
+
+[[confirms]]
+entry = "plasma::ScalableFont.base_size"
+observed = "the widths scale with the size"
+
+[[confirms]]
+entry = "plasma::ScalableFont::drawText"
+observed = "the added rows and Exit drawn as the game's rows"
+
+[[confirms]]
+entry = "plasma::Node.shape"
+observed = "the mesh and text shapes of the copies"
+
+[[confirms]]
+entry = "plasma::Node.transformation"
+observed = "anchor read and written"
+
+[[confirms]]
+entry = "plasma::Node.widget"
+observed = "widgets found and clicked"
+
+[[confirms]]
+entry = "plasma::Display.key"
+observed = "hide and show"
+
+[[confirms]]
+entry = "plasma::Display.visible_values"
+observed = "hide and show"
+
+[[confirms]]
+entry = "plasma::Transformation"
+observed = "anchor and scale"
+
+[[confirms]]
+entry = "plasma::Transformation.translation_key"
+observed = "anchor"
+
+[[confirms]]
+entry = "plasma::Transformation.translation_values"
+observed = "anchor moved by 10, 6 and the corner with it"
+
+[[confirms]]
+entry = "plasma::Transformation.pivot_key"
+observed = "anchor"
+
+[[confirms]]
+entry = "plasma::Transformation.pivot_values"
+observed = "anchor"
+
+[[confirms]]
+entry = "plasma::Shape"
+observed = "its type told texts and meshes apart"
+
+[[confirms]]
+entry = "plasma::Shape.type"
+observed = "2 for the panel's mesh, 3 for the texts"
+
+[[confirms]]
+entry = "plasma::TextShape"
+observed = "the button's text"
+
+[[confirms]]
+entry = "plasma::TextShape.pixel_size"
+observed = "14 to 20, seen larger"
+
+[[confirms]]
+entry = "plasma::TextShape.stroke"
+observed = "3"
+
+[[confirms]]
+entry = "plasma::TextShape.flags"
+observed = "centred"
+
+[[confirms]]
+entry = "plasma::SmoothMeshShape"
+observed = "the panel"
+
+[[confirms]]
+entry = "plasma::SmoothMeshShape::vftable"
+observed = "the panel's mesh holds it"
+
+[[confirms]]
+entry = "plasma::SmoothMeshShape.bounds_min"
+observed = "the width measured"
+
+[[confirms]]
+entry = "plasma::SmoothMeshShape.bounds_max"
+observed = "the width measured"
+
+[[confirms]]
+entry = "plasma::Widget"
+observed = "the widget made"
+
+[[confirms]]
+entry = "plasma::Widget.node"
+observed = "the draw's node"
+
+[[confirms]]
+entry = "plasma::Widget.connections"
+observed = "the click's connection"
+
+[[confirms]]
+entry = "plasma::Widget::Connection"
+observed = "the game called its one slot at a click"
+
+[[confirms]]
+entry = "plasma::Widget::Connection.enabled_only"
+observed = "1, and the click arrived"
+
+[[confirms]]
+entry = "plasma::D3D9Engine.fonts"
+observed = "text drawn and measured through it"
+
+[[confirms]]
+entry = "plasma::D3D9Engine.world_view"
+observed = "the identity for a widget at the origin; the lines landed at their window places"
+
+[[confirms]]
+entry = "cube::StartMenuWidget"
+observed = "the title menu"
+
+[[confirms]]
+entry = "cube::StartMenuWidget.hover"
+observed = "16 and 17 over the added rows, 15 over the loader's Exit, -1 hidden"
+
+[[confirms]]
+entry = "cube::StartMenuWidget.node"
+observed = "the start menu node's widget"
+
+[[confirms]]
+entry = "cube::StartMenuWidget.engine"
+observed = "the menu draws through it"
+
+[[confirms]]
+entry = "cube::StartMenuWidget::draw"
+observed = "its hover over the game's rows kept"
+
+[[confirms]]
+entry = "cube::StartMenuWidget::drawEndSite"
+observed = "the added rows drawn each frame"
+
+[[confirms]]
+entry = "cube::title_label_start_game"
+observed = "blank while hidden, back after"
+
+[[confirms]]
+entry = "cube::title_label_options"
+observed = "blank while hidden, back after"
+
+[[confirms]]
+entry = "cube::title_label_exit"
+observed = "blank with rows added; the game's Exit back after they were removed"
+
+[[confirms]]
+entry = "cube::GameController.quit_requested"
+observed = "the loader's Exit closed the game"
+
+[[confirms]]
+entry = "cube::GameController::startMenuShownSite"
+observed = "ui.title_update once a frame with visible true"
+
+[[confirms]]
+entry = "cube::GameController.logo"
+observed = "the node cubeworld"
+
+[[confirms]]
+entry = "cube::GameController.start_scene"
+observed = "parent of the copies"
+
+[[confirms]]
+entry = "cube::GameController.start_menu_node"
+observed = "carries the menu widget"
+
+[[confirms]]
+entry = "cube::GameController.templates"
+observed = "86 children, hidden, under root"
+
+[[confirms]]
+entry = "cube::GameController.character_select"
+observed = "a hidden panel under root"
+
+[[confirms]]
+entry = "cube::GameController.world_select"
+observed = "a hidden panel under root"
+
+[[confirms]]
+entry = "cube::GameController.world_create"
+observed = "a hidden panel under root"
+
+[[confirms]]
+entry = "cube::GameController.options_panel"
+observed = "a blackwidget in the start scene"
+
+[[confirms]]
+entry = "cube::GameController.blackwidget_template"
+observed = "a blackwidget outside the tree"
+
+[[confirms]]
+entry = "cube::GameController.creation_back_button"
+observed = "a button with the game's own click"
+
+[[confirms]]
+entry = "cube::GameController.character_name"
+observed = "the node charactername"
+
+[[confirms]]
+entry = "cube::GameController.server_name"
+observed = "the node serverName"
+
+[[confirms]]
+entry = "cube::GameController.world_seed"
+observed = "the node worldSeed"
+
+[[confirms]]
+entry = "cube::GameController.world_name"
+observed = "the node worldName"
+
+[[confirms]]
+entry = "cube::GameController.life_bar"
+observed = "the node lifebar"
+
+[[confirms]]
+entry = "cube::GameController.land_name"
+observed = "the node landname"
+
+[[confirms]]
+entry = "cube::GameController.minimap"
+observed = "the node minimap"
+
+[[confirms]]
+entry = "cube::GameController.riding_bar"
+observed = "the node ridingbar"
+
+[[confirms]]
+entry = "cube::GameController.landscape"
+observed = "the node landscape"
+
+[[confirms]]
+entry = "cube::GameController.info"
+observed = "the node info"
+
+[[confirms]]
+entry = "cube::GameController.quest_tag"
+observed = "the node questtag"
+
+[[confirms]]
+entry = "cube::GameController.small_quest_tag"
+observed = "the node smallquesttag"
+
+[[confirms]]
+entry = "cube::GameController.crosshair"
+observed = "the node crosshair"
+
+[[confirms]]
+entry = "cube::GameController.text_fx"
+observed = "the node textFX"
+
+[[confirms]]
+entry = "cube::GameController.wait"
+observed = "the node wait"
+
+[[confirms]]
+entry = "cube::GameController.picroma"
+observed = "the node picroma"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/ui_calls_proto"]
+input = [
+    "until uic: ready", "shot ready",
+    "move 512 564", "until uic: hover 16", "shot hover_row1", "click 512 564", "until uic: row 1 clicked",
+    "move 512 614", "until uic: hover 17", "click 512 614", "until uic: hidden", "wait 1", "shot hidden",
+    "key F6", "until uic: shown again", "wait 1", "shot shown",
+    "move 150 225", "click 150 225", "until uic: clone clicked", "shot clicked",
+    "key F7", "until uic: removed:", "wait 1", "shot removed", "click 150 225", "wait 1",
+    "key F9", "until uic: exit armed", "move 512 614", "until uic: hover 15", "shot exit_row", "click 512 614",
+]
+log_expect = { latest = ["uic: row 1 clicked", "uic: row 2 clicked", "uic: clone clicked: the button", "uic: exit armed"] }
+log_reject = { latest = ["FAIL", "Lua error"] }
+script = """
+log ui-calls-0720: script up
+expect - hooks == 0
+"""

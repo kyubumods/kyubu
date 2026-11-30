@@ -1,4 +1,4 @@
--- sound_ids_proto, client side (task 2.7 of add-ability-animation, probe sound-ids). play_sound (0x484820) takes the sound id as its
+-- sound_ids_proto, client side (probe sound-ids). play_sound (0x484820) takes the sound id as its
 -- first stack argument (a switch of 101 cases; id 32 is step2.wav and 33 is step-water.wav by static read) and no caller passes 32 or 33
 -- as an immediate. This hook logs each call with the local player's current_mode and the caller, so the script's phases (idle, walk,
 -- jump, swing) show what plays when. The hook only reads.

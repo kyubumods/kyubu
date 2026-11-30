@@ -1,0 +1,118 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save), with CONFIG set to the evidence folder's
+# config.toml ([dev] zone_capture). Written 2026-11-16 for task 3.5 of add-den-terrain-preview: the zones round ten dens of
+# draconix:den captured as the game made them (before and after the den), for kyubu-structures.
+id = "den-terrain-capture-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-16"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter, with [dev] zone_capture on: each zone a den may reach is written before and after the structures",
+    "the console runs draconix:den list, then draconix:den visit <n> and draconix:den visit <n> room for the ten nearest dens: the player is put high over the den's mouth, then its room, so the zones round both are made",
+]
+observations = [
+    "run 1 (evidence/den-terrain-2026-11-16/run1), passed, no ERROR: 24 dens within 4,096 blocks; 192 captures written (96 zones, each before and after the structures), 439 ms a capture on average (972 at most), about 1.1 MB and 1,345 plants a zone",
+    "den visit numbered the dens by distance from the player at each call, so after the first teleport some room visits went to another den (the command now keeps the numbering of the last den list)",
+    "2026-11-18, the new entrance (add-dragon-den D10; evidence/den-entrance-2026-11-18/run3), passed, no ERROR: 9 hoods laid on ground +0 to +70 over the terrain height (one over the 64 the design assumed: its sill is held at 64), all 9 clear in front of the opening and walked into down the hole with no climb; den 0 refused by the hood's zone rule, den 3 not placed by the loader",
+    "kyubu-structures built 13 dens on the captures with the mod's DLL: in the 40 zones built both there and in the game, no block differs in shape or type; only the colour of the rock under columns grown downward differs (the game tints it by a noise the capture does not hold)",
+]
+
+[[confirms]]
+entry = "cube::World::zoneGeneratedSite"
+observed = "run 1: zone generations traced after the world was entered (9 by the time the script stopped tracing)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 600
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until den-capture: world entered",
+    "console draconix:den list",
+    "until den(s) within 4096 blocks",
+    "console draconix:den visit 0",
+    "until den visit 0:",
+    "wait 12",
+    "shot 00-mouth",
+    "console draconix:den visit 0 room",
+    "until den visit 0 room:",
+    "wait 12",
+    "console draconix:den visit 1",
+    "until den visit 1:",
+    "wait 12",
+    "shot 01-mouth",
+    "console draconix:den visit 1 room",
+    "until den visit 1 room:",
+    "wait 12",
+    "console draconix:den visit 2",
+    "until den visit 2:",
+    "wait 12",
+    "shot 02-mouth",
+    "console draconix:den visit 2 room",
+    "until den visit 2 room:",
+    "wait 12",
+    "console draconix:den visit 3",
+    "until den visit 3:",
+    "wait 12",
+    "shot 03-mouth",
+    "console draconix:den visit 3 room",
+    "until den visit 3 room:",
+    "wait 12",
+    "console draconix:den visit 4",
+    "until den visit 4:",
+    "wait 12",
+    "shot 04-mouth",
+    "console draconix:den visit 4 room",
+    "until den visit 4 room:",
+    "wait 12",
+    "console draconix:den visit 5",
+    "until den visit 5:",
+    "wait 12",
+    "shot 05-mouth",
+    "console draconix:den visit 5 room",
+    "until den visit 5 room:",
+    "wait 12",
+    "console draconix:den visit 6",
+    "until den visit 6:",
+    "wait 12",
+    "shot 06-mouth",
+    "console draconix:den visit 6 room",
+    "until den visit 6 room:",
+    "wait 12",
+    "console draconix:den visit 7",
+    "until den visit 7:",
+    "wait 12",
+    "shot 07-mouth",
+    "console draconix:den visit 7 room",
+    "until den visit 7 room:",
+    "wait 12",
+    "console draconix:den visit 8",
+    "until den visit 8:",
+    "wait 12",
+    "shot 08-mouth",
+    "console draconix:den visit 8 room",
+    "until den visit 8 room:",
+    "wait 12",
+    "console draconix:den visit 9",
+    "until den visit 9:",
+    "wait 12",
+    "shot 09-mouth",
+    "console draconix:den visit 9 room",
+    "until den visit 9 room:",
+    "wait 12",
+]
+# The fixed waits: the zones round a new place are made over several seconds and nothing says when the last one is done.
+log_expect = { latest = ["zone_capture: on (dev)", "zone_capture: wrote", "draconix: den visit 9 room:"] }
+log_reject = { latest = ["ERROR"] }
+script = """
+log den-capture: script up
+trace add cube::World::zoneGeneratedSite
+trace start
+wait world
+log den-capture: world entered
+wait 240 until calls cube::World::zoneGeneratedSite >= 9
+trace stop
+trace report
+expect cube::World::zoneGeneratedSite calls cube::World::zoneGeneratedSite >= 9
+log den-capture: done
+"""

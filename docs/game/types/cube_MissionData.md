@@ -5,10 +5,11 @@
 
 - **Kind:** struct, 0x68 bytes
 - **Status:** candidate (source: cuwo)
-- **Builds:** Server.exe, Server.exe only
+- **Builds:** Cube.exe, Server.exe, Server.exe only
 - **C:** `cube_MissionData` in `cubeworld/types.h`
 - **Lua:** `cubeworld.cast("cube_MissionData", address)`
-- **Evidence:** `cuwo:cuwo/tgen_wrap.pxd`, `manual:mission_at steps 0x68 bytes through Region+0x14018 (8 x 8 records)`
+- **Evidence:** `cuwo:cuwo/tgen_wrap.pxd`, `manual:mission_at steps 0x68 bytes through Region+0x14018 (8 x 8 records)`, `manual:Cube.exe generateZone 0x5E4AAB steps 0x68 bytes through Region+0x14018`, `probe:worldgen-site-0720`
+- **Confirmed by:** [worldgen-site-0720](../probes.md#worldgen-site-0720)
 
 cuwo's name for a region's area record. region_generate fills 64 per region; the level and +N fields below drive spawn levels, dungeon levels and power_base
 
@@ -16,12 +17,16 @@ cuwo's name for a region's area record. region_generate fills 64 per region; the
 
 | Offset | Name | Type | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|
-| 0x0 | `origin_x` | `uint64_t` | candidate |  |  |
-| 0x8 | `origin_y` | `uint64_t` | candidate |  |  |
-| 0x10 | `size` | `float` | candidate |  | the area's radius, in blocks. cuwo types it as an integer, but the game stores floats (128, 150). mission_influence treats a size below 0.001 as no area |
-| 0x18 | `place_category_id` | `uint32_t` | candidate |  | region_generate writes kinds 2 to 7, 11, 12, 14 (and 15 in one case); mission_influence special-cases 11 to 14 |
-| 0x24 | `area_level` | `uint32_t` | candidate |  | int(level_from_power_fraction(rank/64)) for the mission's rank in its region: vanilla levels 1 to 1261, even steps in power 1 to 99. Dungeon tiles and spawn_level_from_mission copy it |
+| 0x0 | `origin_x` | `uint64_t` | verified | [structure-title-calls-0720](../probes.md#structure-title-calls-0720) |  |
+| 0x8 | `origin_y` | `uint64_t` | verified | [structure-title-calls-0720](../probes.md#structure-title-calls-0720) |  |
+| 0x10 | `size` | `float` | verified | [dragon-den-quest-0720](../probes.md#dragon-den-quest-0720) | the area's radius, in blocks. cuwo types it as an integer, but the game stores floats (128, 150). mission_influence treats a size below 0.001 as no area |
+| 0x18 | `place_category_id` | `uint32_t` | verified | [dragon-den-quest-0720](../probes.md#dragon-den-quest-0720), [structure-title-calls-0720](../probes.md#structure-title-calls-0720), [worldgen-ground-0720](../probes.md#worldgen-ground-0720), [worldgen-site-0720](../probes.md#worldgen-site-0720) | region_generate writes kinds 2 to 7, 11, 12, 14 (and 15 in one case); mission_influence special-cases 11 to 14 |
+| 0x1C | `style` | `uint32_t` | verified | [structure-title-calls-0720](../probes.md#structure-title-calls-0720) | the subtype of the kind: for a dungeon's castle record (kind 14) the dungeon's style, copied from its zone cell (0 castle ... 5 pyramid) |
+| 0x20 | `seed` | `uint32_t` | verified | [structure-title-calls-0720](../probes.md#structure-title-calls-0720) | the seed of the area's proper name (the '@' of "@ Castle"); not the dungeon cell's seed |
+| 0x24 | `area_level` | `uint32_t` | verified | [structure-title-calls-0720](../probes.md#structure-title-calls-0720) | int(level_from_power_fraction(rank/64)) for the mission's rank in its region: vanilla levels 1 to 1261, even steps in power 1 to 99. Dungeon tiles and spawn_level_from_mission copy it |
 | 0x28 | `dword28` | `uint32_t` | candidate |  | the area's +N (power_base for its monsters), rolled from area_level: below 5 gives 0, 5-9 gives 0-1, 10-14 gives 0-2, 15-18 gives 1-3, from 19 gives 1-4. cuwo only names it by offset |
+| 0x34 | `mission_kind` | `uint32_t` | candidate | [dragon-den-quest-0720](../probes.md#dragon-den-quest-0720) | the area's quest: 0 none, 1 a monster, 5 a dungeon (a castle area always draws 5), 9 a village invasion and others. The game draws quests for two areas of a region each day |
+| 0x41 | `mission_progress` | `uint8_t` | candidate | [dragon-den-quest-0720](../probes.md#dragon-den-quest-0720), [dragon-den-quest-name-0720](../probes.md#dragon-den-quest-name-0720) | 0 not started, 1 started (a player came inside the area), 2 completed |
 
 ## Methods
 

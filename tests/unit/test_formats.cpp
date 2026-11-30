@@ -74,7 +74,6 @@ TEST_CASE("asset-overlay: vox to cub conversion") {
 }
 
 TEST_CASE("asset-overlay: broken vox") {
-    // covers: asset-overlay/Broken vox (parser part)
     auto vox = make_vox(2, 2, 2, {{0, 0, 0, 1}}, {{10, 20, 30}});
     vox.resize(vox.size() / 2);
     std::string err;
@@ -94,7 +93,6 @@ TEST_CASE("asset-overlay: sound and icon validation") {
 }
 
 TEST_CASE("asset-overlay: dictionary merge") {
-    // covers: asset-overlay/Two mods edit different strings (merge part)
     std::string base =
         "\xEF\xBB\xBF<root>\r\n\r\n  <name key=\"Sword\" tags=\"n\">\r\n    <singular>Sword</singular>\r\n  </name>\r\n\r\n"
         "  <speech key=\"title:warrior:1.4\">\r\n    Eine schleimige Angelegenheit\r\n  </speech>\r\n\r\n</root>\r\n";

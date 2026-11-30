@@ -1,0 +1,51 @@
+# Task 2.2 of add-dragon-pet (P2), second half: the bags of unknown-consumable-0720 after the game saved and loaded them. The run starts from
+# that run's kept sandbox (FROM=unknown-consumable-0720 in fast_replay.sh), with no give: the character is loaded from the save and the
+# type 1 items with sub_types 64 (two) and 10 have to be in its bags.
+id = "unknown-consumable-reload-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-21"
+steps = [
+    "Native replay from the kept sandbox of unknown-consumable-0720: auto_enter loaded the saved character Tester; no item was given",
+]
+observations = [
+    "run passed (evidence/dragon-pet-mapping-2026-11-21/unknown-consumable-reload-0720): started from the kept sandbox of unknown-consumable-0720 with no give; the saved character's bags held the type 1 sub_type 64 stack (count 2) and the sub_type 10 item (count 1), and the emptied slots were still empty, so a save and load keeps an unknown consumable sub_type",
+    "the Q key used the sub_type 64 item after the load: its count went from 2 to 1 (02-after-use.png)",
+]
+
+[[confirms]]
+entry = "cube::Creature.inventory"
+observed = "the bags saved with the character keep a type 1 item with an unknown sub_type (64, 10) and its stack count across a save and load"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter"]
+input = [
+    "until unkr: ready",
+    "key i", "wait 8", "click 375 77", "wait 8", "shot 01-bags-after-load",
+    "key i", "wait 3", "hold q 0.3", "until unkr: used", "shot 02-after-use", "until unkr: done"
+]
+script = """
+log unkr: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+wait 5
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 4
+expect - value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 5
+expect - value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x354 + 4
+expect - value u8 == 10 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x354 + 5
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x354
+expect - value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 4
+expect - value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+log unkr: ready
+wait 60 until value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238
+expect - value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238
+expect - value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 5
+log unkr: used
+wait 5
+log unkr: done
+wait 2
+"""

@@ -91,13 +91,13 @@ class Catalog:
 
 def run_py(rel, *args, env=None):
     return subprocess.run([sys.executable, str(rel / 'install' / 'kyubu_install.py'), *map(str, args)],
-                          capture_output=True, text=True, env=env)
+                          capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
 
 
 def run_ps(rel, action, game, *extra, env=None):
     return subprocess.run([PWSH, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File',
                            str(rel / 'install' / 'kyubu_install.ps1'), '-Action', action, '-GameDir', str(game), *extra],
-                          capture_output=True, text=True, env=env)
+                          capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
 
 
 RUNNERS = ['py'] + (['ps'] if PWSH else [])
@@ -106,14 +106,14 @@ RUNNERS = ['py'] + (['ps'] if PWSH else [])
 def do(kind, rel, action, game, *extra, env=None):
     if kind == 'py':
         return run_py(rel, action, game, *extra, env=env)
-    ps_extra = ['-' + ''.join(w.capitalize() for w in e.lstrip('-').split('-')) for e in extra]
+    names = {'--4gb': '-LargeAddress', '--no-4gb': '-NoLargeAddress'}
+    ps_extra = [names.get(e) or '-' + ''.join(w.capitalize() for w in e.lstrip('-').split('-')) for e in extra]
     return run_ps(rel, action, game, *ps_extra, env=env)
 
 
 @needs_game
 @pytest.mark.parametrize('kind', RUNNERS)
 def test_round_trip_restores_vanilla(env, kind):
-    # covers: loader-bootstrap/Uninstall
     game, rel, cat = env
     before = {f: sha(game / f) for f in GAME_FILES}
 
@@ -189,6 +189,52 @@ def test_kyubu_installs_without_mod_manager(env, kind, fault):
         assert 'ModManager was not installed' in r.stdout + r.stderr
 
 
+HOSTS = ['Cube.exe', 'Server.exe']
+
+
+@needs_game
+@pytest.mark.parametrize('kind', RUNNERS)
+def test_4gb_option_is_applied_and_undone(env, kind):
+    game, rel, cat = env
+    before = {f: sha(game / f) for f in HOSTS}
+
+    # with nobody to ask, or told no, the executables are not written
+    for extra in ([], ['--no-4gb']):
+        r = do(kind, rel, 'install', game, '--no-mod-manager', *extra)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert {f: sha(game / f) for f in HOSTS} == before
+
+    r = do(kind, rel, 'install', game, '--no-mod-manager', '--4gb')
+    assert r.returncode == 0, r.stdout + r.stderr
+    for f in HOSTS:
+        assert ki.is_large_address_aware(str(game / f))
+        assert ki.stock_sha256(str(game / f)) == ki.KNOWN_HOSTS[f]
+        assert sha(game / 'kyubu' / 'backup' / f) == before[f]
+
+    # an upgrade accepts the unlocked executables and keeps the original in the backup
+    r = do(kind, rel, 'install', game, '--no-mod-manager', '--4gb')
+    assert r.returncode == 0 and 'already unlocked' in r.stdout, r.stdout + r.stderr
+    assert sha(game / 'kyubu' / 'backup' / 'Cube.exe') == before['Cube.exe']
+
+    r = do(kind, rel, 'uninstall', game, '--purge')
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert {f: sha(game / f) for f in HOSTS} == before
+
+
+@needs_game
+@pytest.mark.parametrize('kind', RUNNERS)
+def test_4gb_from_another_tool_is_left_alone(env, kind):
+    game, rel, cat = env
+    ki.set_large_address_aware(str(game), 'Cube.exe')
+    shutil.rmtree(game / 'kyubu')
+    unlocked = sha(game / 'Cube.exe')
+    r = do(kind, rel, 'install', game, '--no-mod-manager')
+    assert r.returncode == 0, r.stdout + r.stderr
+    r = do(kind, rel, 'uninstall', game)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert sha(game / 'Cube.exe') == unlocked
+
+
 def test_ed25519_matches_a_real_implementation():
     pytest.importorskip('cryptography')
     from cryptography.hazmat.primitives import serialization
@@ -210,9 +256,11 @@ def test_loader_api_requirements():
 
 def test_pinned_values_match_the_sources():
     # the catalog key is mod_manager's release key, the API is the proxy's, and both installers pin the same values
-    keys = open(os.path.join(ROOT, 'mods-gameplay', 'mod_manager', 'src', 'keys.h')).read()
-    release = re.findall(r'0x([0-9a-f]{2})', keys[keys.index('#endif'):])[:32]
-    assert ki.CATALOG_KEY == ''.join(release)
+    keys_h = os.path.join(ROOT, 'mods-gameplay', 'mod_manager', 'src', 'keys.h')
+    if os.path.isfile(keys_h):   # ModManager has its own repository: the public Kyubu copy checks the rest
+        keys = open(keys_h).read()
+        release = re.findall(r'0x([0-9a-f]{2})', keys[keys.index('#endif'):])[:32]
+        assert ki.CATALOG_KEY == ''.join(release)
     api = open(os.path.join(ROOT, 'sdk', 'include', 'kyubu_api.h')).read()
     major = int(re.search(r'#define KYUBU_API_VERSION_MAJOR (\d+)', api).group(1))
     minor = int(re.search(r'#define KYUBU_API_VERSION_MINOR (\d+)', api).group(1))

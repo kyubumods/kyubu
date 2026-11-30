@@ -1,5 +1,5 @@
--- stats_proto, client side (task 4.3 of add-ability-api, probe ability-stat-detours). The ability has no callbacks: the step
--- runner (task 4.4) does not exist yet, so the probe looks only at what the game asks the stat functions. `stats_proto:state`
+-- stats_proto, client side (probe ability-stat-detours). The ability has no callbacks: the step
+-- runner does not exist yet, so the probe looks only at what the game asks the stat functions. `stats_proto:state`
 -- prints the player's mode and mp and the game's answers (ability_cost, ability_cooldown at levels -1, 0, 1 and 9, canUseAbility)
 -- for the mod's number, the placeholder (111) and smash (54), and modeDuration for the player's current mode.
 local ffi = require("ffi")
@@ -9,7 +9,7 @@ local P_MODE, P_TIME, P_MP, P_CLASS, P_COOLDOWNS = 0x68, 0x6C, 0x170, 0x140, 0x1
 
 local ID = "stats_proto:burst"
 -- definitions are allowed in the register phase only: the scripts load before it starts
--- (a loader before task 4.1 has no kyubu.ability: the probe then only reads smash's values, the baseline of "Smash unchanged")
+-- (a loader without the ability API has no kyubu.ability: the probe then only reads smash's values, the baseline of "Smash unchanged")
 local function number_of() return kyubu.ability and kyubu.ability.number(ID) or nil end
 kyubu.on("lifecycle.register", function()
   if not kyubu.ability then kyubu.info("stats_proto: this loader has no kyubu.ability"); return end
@@ -99,7 +99,7 @@ end)
 -- What the game does each frame, logged only when it changes: the player's mode (with the mode time and mp; mp falls by itself,
 -- so it is not a trigger), canUseAbility
 -- for the mod's number, and the cooldown-map entries of the mod's number, the placeholder and smash. The hook is the one of
--- task 2.1 (cube::GameController::abilityBarBuiltSite, 0x48BFDC: [esp+0x10] is the game controller); it only reads.
+-- (cube::GameController::abilityBarBuiltSite, 0x48BFDC: [esp+0x10] is the game controller); it only reads.
 local seen = { mode = -1, can = "", cd = "" }
 local function observe(p)
   local mode = ffi.cast("uint8_t*", p + P_MODE)[0]

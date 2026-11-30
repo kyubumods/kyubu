@@ -5,8 +5,8 @@
   python tools/check_public_files.py <paths>    check these paths instead
 
 Rejects Ghidra projects (*.gpr, *.rep/, *.gzf), type archives (*.gdt: release assets only), anything under
-a decomp/ folder, and the game's own files. Exits non-zero and names each offending file.
-(Minimal version for add-mapping-workspace; add-feature-testing task 5.5 turns it into an allow-list.)
+a decomp/ folder, zone captures (*.kzone), and the game's own files. Exits non-zero and names each offending file.
+(A deny list.)
 """
 import fnmatch
 import os
@@ -19,6 +19,7 @@ RULES = [
     ('*.gpr', 'Ghidra project file'),
     ('*.gzf', 'Ghidra packed program'),
     ('*.gdt', 'Ghidra type archive (attach it to a release instead)'),
+    ('*.kzone', 'zone capture (the game\'s generated terrain; keep it in the evidence folder)'),
 ]
 DIR_RULES = [
     (lambda d: d.endswith('.rep'), 'Ghidra project folder'),

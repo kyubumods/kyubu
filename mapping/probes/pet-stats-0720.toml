@@ -1,0 +1,64 @@
+# Task 2.6 of add-dragon-pet (P7): what entity type 101 changes for a pet, 07-20 build. Native replay (fast_replay.sh) with mods-dev/auto_enter and the
+# dev mod mods-dev/pet_build_proto: a level-1 Dragon pet (entity 101) and a level-1 Wolf pet (entity 28) are equipped in turn; the mod calls the game's own
+# stat functions on the companion (is_giant_creature 0x4445D0, maxHp, armor, resistance, creature_damage 0x43DC60) and reads its appearance (flags +0x7E, size +0x80), then
+# two still hostile pink slimes (entity 38, level 1) are spawned on the server side for the pet to fight, and the hp of each is logged at every change.
+id = "pet-stats-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world (owner level 1, Pet Taming 0); pet_build_proto equipped a Dragon pet item (type 0x13, sub_type 101, level 1), logged the companion's stats through the game's own functions, then spawned two still hostile slimes (entity 38, level 1) 6 blocks north of the player with kyubu.game.creature_spawn, made the owner hit one of them for 1 every 50 World steps (a companion fights what its owner fights) and logged the hp of each whenever it changed 6 blocks north of the player with kyubu.game.creature_spawn and logged their hp whenever it changed",
+    "The same with a Wolf pet item (sub_type 28)",
+]
+observations = [
+    "run 4 passed (evidence/dragon-pet-mapping-2026-11-21/pet-stats-0720, about 70 s; runs 1 to 3 fixed the probe: a channel name must start with the mod id, and without a hit by the owner the pet does not fight; slimes with the monster behaviour hit the pet and the owner instead): a level-1 Dragon pet (entity 101) and a level-1 Wolf pet (entity 28), owner level 1, Pet Taming 0, both built by initCompanion with multipliers 100/1/1/1/1",
+    "the stats are the same: max hp 100.000, armor 2.000, resistance 2.000 and the damage stat (creature_damage) 9.0000 for both, so entity 101 changes none of the numbers of a pet (they come from level, multipliers and the unarmed bite; Infinite-Cubes' formulas have no entity term)",
+    "what 101 does change: is_giant_creature reads 1 for the Dragon pet and 0 for the Wolf pet; the appearance flags (+0x7E) read 0x0033 against 0x0031 (one more bit); the size (+0x80) reads 0.96 x 0.96 x 2.16 for the Dragon (no size of its own: the player-sized default) and 1.52 x 1.52 x 3.23 for the Wolf",
+    "the boss rules in hitCreature (static, 07-20 code; constants read from the exe): a boss target's stun chance is x0.15 (float 0.15 at 0x6FCDB8); an attacker that is not a boss and not a player has its stun chance x0.1 (0x6FCB7C), so a Dragon pet's own hits would stun ten times as often as a wolf's; the kill xp x20 (0x6FCD74) and the walk speed 8 against 6 (0x745E70) do not matter for a pet (a pet's xp is not paid, its speed is 12 or the mod's)",
+    "fight: the owner hit a still slime for 1 every 50 steps; the pet then hit it (the owner's 1 damage after armor shows no hp change). Wolf pet: a hit every 1.45 s, 5.4 to 10.8 damage (about 9 times 0.6 to 1.2), a slime dead after 14 hits in 18.9 s. Dragon pet (the game's own AI for race 101): 6 hits in 25 s, 5.5 to 8.2 damage, 1.4 to 7 s apart; the same damage range, a slower rhythm. The mod drives a rooted Dragon pet itself (D8), so the game's rhythm does not matter",
+    "not probed: the stun itself (no stun test); a kill of a Dragon pet by a hostile (the xp x20 goes to the killer, which is no player); Pet Taming above 0; the Dragon pet's hit box against the mod's 1.2 x 1.2 x 1.0 guess (task 3.5)",
+]
+
+[[confirms]]
+entry = "is_giant_creature"
+observed = "read 1 for a Dragon pet (entity 101) and 0 for a Wolf pet (entity 28), called on the companion"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pbpp: ready",
+    "console pet_build_proto:equip 101 1",
+    "console pet_build_proto:stats d1",
+    "until pbp: d1 done",
+    "console pet_build_proto:slime 38 1 2",
+    "until pbps: fight over (batch 1)",
+    "console pet_build_proto:stats d2",
+    "until pbp: d2 done",
+    "console pet_build_proto:unequip",
+    "console pet_build_proto:state gap",
+    "until pbp: gap done",
+    "console pet_build_proto:equip 28 1",
+    "console pet_build_proto:stats w1",
+    "until pbp: w1 done",
+    "console pet_build_proto:slime 38 1 2",
+    "until pbps: fight over (batch 2)",
+    "console pet_build_proto:stats w2",
+    "until pbp: w2 done",
+    "console pet_build_proto:owner 77",
+]
+log_expect = { latest = ["pbp: w2 done"] }
+log_reject = { latest = ["FAILED"] }
+# The script ends when the input's last step sets the owner's level to 77; the seconds are the limit.
+script = """
+log pbpp: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: ready
+wait 180 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pbpp: done
+wait 2
+"""

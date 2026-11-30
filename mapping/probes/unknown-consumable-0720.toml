@@ -1,0 +1,92 @@
+# Task 2.2 of add-dragon-pet (P2): what the 07-20 Cube.exe does with a consumable (type 1) whose sub_type it does not know, with no mod hook
+# loaded. Native replay (fast_replay.sh) with mods-dev/auto_enter and mods-dev/give_item only: the console gives type 1 with sub_types 65, 64
+# (twice) and 10; the script reads the bags back, the input opens the bags and takes screenshots.
+id = "unknown-consumable-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-21"
+steps = [
+    "Native replay: mods-dev/auto_enter entered the saved world as Tester; give_item put type 1 sub_type 65, 64, 64 and 10 (level 1) into the bags",
+]
+observations = [
+    "the fourth run passed (evidence/dragon-pet-mapping-2026-11-21/unknown-consumable-0720): give_item put type 1 sub_type 65, 64, 64 and 10 (level 1) into the bags with no mod hook; they landed in slots 1, 2 (count 2: the two 64 stack) and 3 of the consumable bag",
+    "01-bags.png: every unknown sub_type is drawn with the same purple mushroom model (the default model slot, 0x34B, read from ModelLoader::itemModel's consumable function at 0x4EC370: sub_types above 9 all give it)",
+    "02 to 04 (tooltips): the name line reads only \"+1\", the box shows POWER 1 and the same mushroom, and no \"HP +\" line (the life potion's tooltip, 05, reads \"LIFE POTION +1\", \"POWER 1\", \"HP +200\"); item_heal returns 0 for a sub_type outside 1 to 9 (read from 0x4C6E10)",
+    "item_name's consumable branch asks the key lookup 0x59FBF0, which finds no (1, sub_type) entry in the map at World+0x800134 and returns an empty key; the empty name is why the box reads \"+1\"",
+    "use: the Q key took the five Life Potions first, then the sixth press used the sub_type 65 item: the stack was emptied, the action item at Creature+0x1E8 copied it (type 1, sub_type 65), current_mode went to 81 (eat), the game went on to the end of the run with no crash, and the quick-item box showed the next unknown item (06-after-use.png)",
+    "item_value reads only the type for a consumable (sub_type independent, read from 0x4C76E0); a shop sale was not probed",
+    "not probed: the bag click and ring-menu use paths, dropping and picking up (task 2.4), selling; sub_types above 65 other than 64, 65 and 10 are not tried, but no code in the five functions read treats 10 and 64 differently",
+]
+
+[[confirms]]
+entry = "item_heal"
+observed = "a type 1 item with sub_type 10, 64 or 65 gets no \"HP +\" line in its tooltip and the eat mode heals nothing extra; the function returns 0 outside sub_types 1 to 9"
+
+[[confirms]]
+entry = "item_name"
+observed = "with no mod hook a type 1 item with an unknown sub_type is named \"+1\": the base name is empty"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/give_item"]
+input = [
+    "until unk: ready",
+    "console give_item:give 1 65 1",
+    "console give_item:give 1 64 1",
+    "console give_item:give 1 64 1",
+    "console give_item:give 1 10 1",
+    "until unk: given",
+    "key i", "wait 8", "click 375 77", "wait 8", "shot 01-bags",
+    "move 387 160", "wait 4", "shot 02-tip-65",
+    "move 430 160", "wait 4", "shot 03-tip-64x2",
+    "move 477 160", "wait 4", "shot 04-tip-10",
+    "move 345 160", "wait 4", "shot 05-tip-potion",
+    "key i", "wait 3",
+    "until unk: press 1", "hold q 0.3",
+    "until unk: press 2", "hold q 0.3",
+    "until unk: press 3", "hold q 0.3",
+    "until unk: press 4", "hold q 0.3",
+    "until unk: press 5", "hold q 0.3",
+    "until unk: press 6", "hold q 0.3",
+    "until unk: used", "shot 06-after-use",
+    "until unk: done"
+]
+script = """
+log unk: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log unk: ready
+wait 60 until value u8 == 10 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x354 + 5
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+expect - value u8 == 65 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 5
+expect - value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238
+log unk: given
+watch mode u8 [[@0x76B1C8] + 0x8006D0] + 0x68
+log unk: press 1
+wait 120 until value i32 == 4 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log unk: press 2
+wait 30 until value i32 == 3 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log unk: press 3
+wait 30 until value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log unk: press 4
+wait 30 until value i32 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log unk: press 5
+wait 30 until value i32 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12]
+log unk: press 6
+wait 30 until value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value u8 == 0 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+expect - value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238 + 5
+expect - value i32 == 2 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x238
+expect - value u8 == 10 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x354 + 5
+expect - value u8 == 1 [[@0x76B1C8] + 0x8006D0] + 0x1E8
+expect - value u8 == 65 [[@0x76B1C8] + 0x8006D0] + 0x1E9
+expect - watch mode reached 81
+wait 30 until value u8 == 0 [[@0x76B1C8] + 0x8006D0] + 0x68
+log unk: used
+wait 20
+log unk: done
+wait 2
+"""

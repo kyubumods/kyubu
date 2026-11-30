@@ -1,4 +1,4 @@
-"""kmap export and the staleness checks (add-mapping-workspace tasks 4.1, 4.2).
+"""kmap export and the staleness checks.
 
 The unique-signature test needs the real Cube.exe: KYUBU_GAME_DIR (default ~/game), skipped otherwise.
 """
@@ -38,7 +38,6 @@ def load_map(path):
 
 @pytest.mark.parametrize('build', [CUBE, SERVER])
 def test_migration_round_trip(build):
-    # covers: mapping-exports/Migration round trip
     old = load_map(os.path.join(FIXTURE_101, f'{build}.toml'))
     new = {s['name']: s for s in load_map(os.path.join(ROOT, 'symbols', f'{build}.toml'))}
     for s in old:
@@ -75,7 +74,6 @@ def test_committed_artifacts_are_current(real_copy):
 
 
 def test_hand_edit(real_copy):
-    # covers: mapping-exports/Hand edit
     p = real_copy.root / 'symbols' / f'{CUBE}.toml'
     p.write_text(p.read_text().replace('address = 0x489130', 'address = 0x489140', 1))
     code, out, err = real_copy.check()
@@ -84,7 +82,6 @@ def test_hand_edit(real_copy):
 
 
 def test_guess_stays_private(real_copy):
-    # covers: mapping-database/Guess stays private (and mapping-exports: nothing below candidate is exported)
     f = real_copy.mapping / CUBE / 'functions' / 'core.toml'
     f.write_text(f.read_text() + '\n' + function_entry('cube::Creature::secretGuess', '0x4A1230', 'guess'))
     code, out, err = real_copy.run('export', '--offline')
@@ -119,7 +116,6 @@ class FakeSigner:
 
 
 def test_signature_is_extended_until_unique():
-    # covers: mapping-exports/Unique signature (synthetic)
     prologue = bytes([0x55, 0x8B, 0xEC, 0x6A, 0xFF, 0x68, 0x10, 0x20, 0x30, 0x40, 0x64, 0xA1, 0, 0, 0, 0, 0x50,
                       0x83, 0xEC, 0x10])
     text = b''.join(prologue + bytes([0x90] * 10) + bytes([i]) + bytes([0xCC] * 33) for i in range(50))
@@ -135,7 +131,6 @@ def test_signature_is_extended_until_unique():
 
 @pytest.mark.skipif(not os.path.isfile(os.path.join(GAME, 'Cube.exe')), reason='no Cube World folder')
 def test_unique_signature_on_the_game():
-    # covers: mapping-exports/Unique signature (real Cube.exe: GameController::update starts with the SEH prologue)
     from kmap.config import Context
     from kmap.export import Signer
     ctx = Context(ROOT)

@@ -1,0 +1,10 @@
+id = "world_options_proto"
+name = "World options prototype"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client", "server"]
+description = "Development only: logs its world option's value at lifecycle.world_enter and on config.changed."
+
+[scripts]
+client = "scripts/log.lua"
+server = "scripts/log.lua"

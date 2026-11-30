@@ -6,7 +6,7 @@
 // A detour (add_detour) records calls the same way but is a full function hook, as the loader's own detours are:
 // a pass-through handler for a __thiscall function whose callee pops a given number of 32-bit stack arguments. It
 // checks a prototype in the running game: when the count is wrong the stack is off after the first call and the
-// game crashes, so a session that runs through with the detour in place is the evidence (add-game-api task 2.1).
+// game crashes, so a session that runs through with the detour in place is the evidence.
 #pragma once
 #include <atomic>
 #include <cstdint>
@@ -44,7 +44,7 @@ struct Call {
 };
 
 // Every call is also tallied by where it came from: the return address, ECX and the thread. Unlike the last 32
-// calls, the tally keeps a rare caller (another thread's) beside a frequent one (add-game-api task 2.2).
+// calls, the tally keeps a rare caller (another thread's) beside a frequent one.
 struct Site {
     uint32_t ret;
     uint32_t ecx;

@@ -1,0 +1,80 @@
+# add-dragon-pet (2026-11-23): the Dragon pet's max hp by level, without the level mod. Not a task: the user asked how a companion's health grows and how the level mod changes it.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter. `ninja draconix emtweaks ascent auto_enter` in toolchains/kyubu-mingw-c first.
+id = "dragon-pet-hp"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself; the owner is set to level 100",
+    "a black Dragon pet item (entity 101) is written at levels 1, 10, 25, 50, 75 and 100 in turn, then a red one at 50 (hurt to 10 hp and regenerated, then killed and returned after 20 s), and the companion's max hp is logged each time (pet_build_proto:stats)"
+]
+observations = [
+    "run 1 (2026-11-23) passed (evidence/dragon-pet-hp-2026-11-23/dragon-pet-hp): a black Dragon pet (entity 101) with its owner at level 100, `pet_build_proto:stats` after each equip: max hp 100.0 at level 1, 190.7 at 10, 310.9 at 25, 437.8 at 50, 514.0 at 75, 564.0 at 100; armor and resistance 2.0, 3.8, 6.2, 8.8, 10.3, 11.3; damage 9.0, 17.2, 28.0, 39.4, 46.3, 50.8. They are the game's formula: max hp = 100 x 2^(3 x (1 - 1/(0.05 x (level - 1) + 1))), an asymptote of 800; nothing of the pet's is added by the mod (the sizes in the same lines are its box)",
+    "runs 2 to 4 (2026-11-23, after the user asked for twice the hp; evidence/dragon-pet-hp-2026-11-23/run2..run4): max hp 200.0 at level 1, 381.3 at 10, 621.8 at 25, 875.7 at 50, 1028.0 at 75, 1128.1 at 100, and 875.7 for a red level 50 pet: exactly twice run 1 (`hp multiplier 100.0 -> 200.0` at each build); run 4 also hurt the pet to 10 hp (regeneration a tenth of the max a second), killed it and it came back after 20 s at `hp 875.70 max 875.70` (no second build: the game fills it at the raised multiplier); runs 1 and 2 are the game's own numbers and the first version's hp scaling, see notes.md",
+    "not probed: a pet of another race (pet-stats-0720 found entity 101 changes no stat), a pet below its owner's level, gear (a pet wears none)",
+]
+
+[[confirms]]
+entry = "cube::Creature::maxHp"
+observed = "a level 1 to 100 Dragon pet read 100.0, 190.7, 310.9, 437.8, 514.0, 564.0 at levels 1, 10, 25, 50, 75, 100"
+
+[[confirms]]
+entry = "cube::CreatureData.max_hp_multiplier"
+observed = "written 200 in place of the 100 the game sets at each build: max hp exactly doubled at every level"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+input = [
+    "until dpg: A",
+    "console pet_build_proto:owner 100",
+    "console pet_build_proto:equip 101 1 0 1",
+    "console pet_build_proto:stats hp1",
+    "until hp1 stats",
+    "console pet_build_proto:equip 101 10 0 1",
+    "console pet_build_proto:stats hp10",
+    "until hp10 stats",
+    "console pet_build_proto:equip 101 25 0 1",
+    "console pet_build_proto:stats hp25",
+    "until hp25 stats",
+    "console pet_build_proto:equip 101 50 0 1",
+    "console pet_build_proto:stats hp50",
+    "until hp50 stats",
+    "console pet_build_proto:equip 101 75 0 1",
+    "console pet_build_proto:stats hp75",
+    "until hp75 stats",
+    "console pet_build_proto:equip 101 100 0 1",
+    "console pet_build_proto:stats hp100",
+    "until hp100 stats",
+    "console pet_build_proto:equip 101 50 0 0",
+    "console pet_build_proto:stats hpr50",
+    "until hpr50 stats",
+    "console pet_build_proto:hurt 10",
+    "until regeneration done",
+    "console pet_build_proto:state reg",
+    "until pbp: reg done",
+    "console pet_build_proto:kill",
+    "until REVIVED",
+    "console pet_build_proto:state ret",
+    "until pbp: ret done",
+    "console pet_build_proto:owner 77",
+    "until dpg: done"
+]
+log_expect = { latest = ["hp1 stats", "hp100 stats", "hpr50 stats", "hp multiplier 100.0 -> 200.0", "regeneration done", "REVIVED"] }
+log_reject = { latest = ["FAULTED", "cannot be made", "item_define"] }
+script = """
+log dpg: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dpg: A
+wait 600 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log dpg: done
+wait 2
+"""

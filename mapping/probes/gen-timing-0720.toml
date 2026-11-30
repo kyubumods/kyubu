@@ -1,0 +1,53 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh):
+# mods-dev/auto_enter enters the world with no clicks.
+# Written 2026-11-25 for the world-creation backdrop (add-ascent-rebalance, toward 6.5). Question: where does one world load spend its
+# 2 to 3 s: generating zones (which steps of cube::World::generateZone), meshing chunks, or the zone and chunk threads' sleeps?
+# The dev mod mods-dev/gen_timing times the load that auto_enter's change_world starts, and logs a report.
+id = "gen-timing-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.1"
+date = "2026-11-25"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: the saved character Tester enters the saved world testworld by itself",
+    "gen_timing times from that change_world until the zone thread has passed 100 times with nothing to generate and the chunks within 6 of the camera are meshed, then logs its report and 'gen_timing: done'",
+]
+observations = [
+    "run 1 (evidence/gen-timing-2026-11-25/run1), native, Ryzen 5 5600G (6 cores, 12 threads), 97 fps: the load of testworld (seed 1234) from auto_enter's change_world; the setup was done (new seed in) after 969 ms",
+    "27 zones in 27.5 s on the zone thread: 1,020 ms each, the slowest 1,363 ms, strictly one after another. Spans of a zone: the terrain (entry to the last terrainHeight before the first sprite or house) 608 ms, sites, plants and creatures 192 ms, saved state, sunlight and lists 220 ms",
+    "exclusive time: generateZone's own code 52.8% (538 ms a zone), terrainHeight 24.1% (78,000 calls a zone, 3.15 us each, timing included), computeLight 21.6% (220 ms a zone), generateHouse 0.6%, Zone::Zone 0.1%, placeSprite and refreshZonePopulation under 0.1%; no dungeon and no saved zone in this load",
+    "the chunks within 3 chunks of the camera held the new meshes 5.3 s after change_world, within 6 at 10.7 s, within 10 at 11.2 s",
+    "the threads' sleeps last what they ask on this PC (the timer runs at 1 ms): Sleep(20) 20.66 ms on average (2.6 s over 126 passes), Sleep(5) 5.63 ms (11.7 s over 2,081 passes). Chunk passes: 843 under 0.5 ms (nothing to mesh yet), 1,238 of 0.5 ms or more (meshing) for 18.1 s",
+    "terrainHeight was also called 175,500 times outside generateZone (other threads) in the window",
+    "one zone was already being generated for the menu world when change_world came: the timeline's first-zone time is before change_world (printed as a huge number); the totals include that zone",
+]
+
+[[confirms]]
+entry = "cube::GameController::zoneThreadSleepSite"
+observed = "reached once per pass on the zone thread (127 passes), each followed by its Sleep(20) (20.66 ms on average)"
+
+[[confirms]]
+entry = "cube::GameController::chunkThreadSleepSite"
+observed = "reached once per pass on the chunk thread (2,081 passes), each followed by its Sleep(5) (5.63 ms on average)"
+
+[[confirms]]
+entry = "cube::World::terrainHeight"
+observed = "called about 78,000 times a zone from inside generateZone on the zone thread, 3.15 us a call; 24% of a zone's time"
+
+[[confirms]]
+entry = "cube::World::computeLight"
+observed = "called once a zone from generateZone, after cube::World::zoneGeneratedSite, 220 ms a zone"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 150
+mods = ["mods-dev/auto_enter", "mods-dev/gen_timing"]
+log_expect = { latest = ["gen_timing: loaded, 14 of 14 hooks", "gen_timing: done"] }
+input = [
+    "until gen_timing: done", "shot 01-world",
+]
+script = """
+log gen-timing-0720: gen_timing
+wait world
+expect - hooks == 0
+"""

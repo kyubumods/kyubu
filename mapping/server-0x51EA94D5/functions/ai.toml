@@ -4,9 +4,10 @@
 name = "cube::CombatBehavior::CombatBehavior"
 address = 0x4029E0
 convention = "thiscall"
+prototype = "cube::CombatBehavior* __thiscall cube::CombatBehavior::CombatBehavior(cube::CombatBehavior* this, float value)"
 subsystem = "ai"
-status = "candidate"
-evidence = ["rtti:cube::CombatBehavior", "manual:stores the vtable; called directly, not from a slot", "correlated:server-0x51D2CE9B:cube::CombatBehavior::CombatBehavior"]
+status = "verified"
+evidence = ["rtti:cube::CombatBehavior", "manual:stores the vtable; called directly, not from a slot", "correlated:server-0x51D2CE9B:cube::CombatBehavior::CombatBehavior", "probe:server-creature-build-0720"]
 source = "kyubu"
 
 [[function]]
@@ -24,8 +25,8 @@ address = 0x40350E
 convention = "cdecl"
 kind = "site"
 subsystem = "ai"
-status = "candidate"
-evidence = ["xref:cube::CombatBehavior::update", "correlated:cube-0x51EA955E:cube::CombatBehavior::targetScanSite", "manual:same code before it as Cube.exe 0x42D0EE, at the same +0x5CE in update"]
+status = "verified"
+evidence = ["xref:cube::CombatBehavior::update", "correlated:cube-0x51EA955E:cube::CombatBehavior::targetScanSite", "manual:same code before it as Cube.exe 0x42D0EE, at the same +0x5CE in update", "probe:server-pet-twins-0720"]
 source = "kyubu"
 notes = "once per candidate in the scan for a first target: EBX the candidate, XMM2 its squared distance (divided by the stealth factor), XMM4 the squared radius. A huge XMM2 here keeps that creature out of the scan (the Ninja's true stealth on the server). Cube.exe twin 0x42D0EE"
 
@@ -33,9 +34,10 @@ notes = "once per candidate in the scan for a first target: EBX the candidate, X
 name = "cube::CompanionBehavior::CompanionBehavior"
 address = 0x4055D0
 convention = "thiscall"
+prototype = "cube::CompanionBehavior* __thiscall cube::CompanionBehavior::CompanionBehavior(cube::CompanionBehavior* this)"
 subsystem = "ai"
-status = "candidate"
-evidence = ["rtti:cube::CompanionBehavior", "manual:stores the vtable; called directly, not from a slot", "correlated:server-0x51D2CE9B:cube::CompanionBehavior::CompanionBehavior"]
+status = "verified"
+evidence = ["rtti:cube::CompanionBehavior", "manual:stores the vtable; called directly, not from a slot", "correlated:server-0x51D2CE9B:cube::CompanionBehavior::CompanionBehavior", "probe:server-pet-twins-0720"]
 source = "kyubu"
 
 [[function]]
@@ -51,9 +53,10 @@ source = "kyubu"
 name = "cube::LookAtPlayerBehavior::LookAtPlayerBehavior"
 address = 0x414720
 convention = "thiscall"
+prototype = "cube::LookAtPlayerBehavior* __thiscall cube::LookAtPlayerBehavior::LookAtPlayerBehavior(cube::LookAtPlayerBehavior* this)"
 subsystem = "ai"
-status = "candidate"
-evidence = ["rtti:cube::LookAtPlayerBehavior", "manual:stores the vtable; called directly, not from a slot", "correlated:server-0x51D2CE9B:cube::LookAtPlayerBehavior::LookAtPlayerBehavior"]
+status = "verified"
+evidence = ["rtti:cube::LookAtPlayerBehavior", "manual:stores the vtable; called directly, not from a slot", "correlated:server-0x51D2CE9B:cube::LookAtPlayerBehavior::LookAtPlayerBehavior", "probe:server-creature-build-0720"]
 source = "kyubu"
 
 [[function]]
@@ -87,9 +90,10 @@ source = "kyubu"
 name = "cube::RandomWalkBehavior::RandomWalkBehavior"
 address = 0x41CB90
 convention = "thiscall"
+prototype = "cube::RandomWalkBehavior* __thiscall cube::RandomWalkBehavior::RandomWalkBehavior(cube::RandomWalkBehavior* this)"
 subsystem = "ai"
-status = "candidate"
-evidence = ["rtti:cube::RandomWalkBehavior", "manual:stores the vtable; called directly, not from a slot", "correlated:server-0x51D2CE9B:cube::RandomWalkBehavior::RandomWalkBehavior"]
+status = "verified"
+evidence = ["rtti:cube::RandomWalkBehavior", "manual:stores the vtable; called directly, not from a slot", "correlated:server-0x51D2CE9B:cube::RandomWalkBehavior::RandomWalkBehavior", "probe:server-creature-build-0720"]
 source = "kyubu"
 
 [[function]]
@@ -105,9 +109,10 @@ source = "kyubu"
 name = "cube::SequentialBehavior::SequentialBehavior"
 address = 0x41CFC0
 convention = "thiscall"
+prototype = "cube::SequentialBehavior* __thiscall cube::SequentialBehavior::SequentialBehavior(cube::SequentialBehavior* this)"
 subsystem = "ai"
-status = "candidate"
-evidence = ["rtti:cube::SequentialBehavior", "manual:stores the vtable; called directly, not from a slot", "correlated:server-0x51D2CE9B:cube::SequentialBehavior::SequentialBehavior"]
+status = "verified"
+evidence = ["rtti:cube::SequentialBehavior", "manual:stores the vtable; called directly, not from a slot", "correlated:server-0x51D2CE9B:cube::SequentialBehavior::SequentialBehavior", "probe:server-creature-build-0720"]
 source = "kyubu"
 
 [[function]]

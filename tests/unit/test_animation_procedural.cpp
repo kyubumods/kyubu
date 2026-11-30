@@ -1,4 +1,4 @@
-// Unit tests of the procedural tracks (openspec add-ability-animation tasks 8.1 and 8.2): `osc`, `spring` and `expr` in the evaluator,
+// Unit tests of the procedural tracks: `osc`, `spring` and `expr` in the evaluator,
 // the validator and `kanim`. No game. The pure evaluator and the loader's own parser are what the game runs, so what is checked here
 // is what the draw gets.
 #include "doctest.h"

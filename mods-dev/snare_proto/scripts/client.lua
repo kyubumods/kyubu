@@ -1,8 +1,8 @@
--- snare_proto, client side (task 9.2b of add-skills-unleashed, probe snare-freeze). The Scout's snare as the user wants it (2026-10-18):
+-- snare_proto, client side (probe snare-freeze). The Scout's snare:
 -- the target is frozen in place, its animation stopped, no stun look and no stun mark; the only sign is that it turns whitish.
 --   stand   every World step the creature's horizontal velocity and knockback are zeroed (lib/combat.stand_still)
 --   nobrain its behaviour pointer (Creature+0x13E4) is taken off and put back at the end: no AI, so no walking, no turning and no attack
---           (the user's play-test 2026-10-18: zeroing the velocity left the creature moving at 1%, turning and hitting; an emptied threat
+--           (seen in play: zeroing the velocity left the creature moving at 1%, turning and hitting; an emptied threat
 --           map did not stop the attacks either; the stun stops everything but lies the creature down and shows stars: rejected)
 --   freeze  at the draw join site (draw_creature_join_site 0x41F135, EDI the draw record at Creature+0x1498) the record's words
 --           +0x10 to +0x4EC are saved on the first draw after the snare and written back at every draw after it

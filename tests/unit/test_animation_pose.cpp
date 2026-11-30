@@ -1,4 +1,4 @@
-// Unit tests of the pose provider (openspec add-ability-animation tasks 4.1, 4.2 and 5.1): the decisions of a draw (plan_borrow,
+// Unit tests of the pose provider (4.2 and 5.1): the decisions of a draw (plan_borrow,
 // plan_draw), the game's hide bits, the tracks written over a fake draw record and put back (apply_tracks, restore_pose), and the
 // provider turning itself off on a build whose entries are unverified. The detour and the join site's hook need the game: the replays
 // `anim-borrow` and `anim-tracks` run them.
@@ -146,7 +146,6 @@ anim::Timing at_ms(float elapsed, float duration) {
 }  // namespace
 
 TEST_CASE("ability-animation: the game's hide bits are not the loader's") {
-    // covers: ability-animation/Hidden groups and bad input: Hidden head (the mask the game reads)
     CHECK(game_hide_bits(anim::kHideHead) == 0x01);
     CHECK(game_hide_bits(anim::kHideHair) == 0x02);
     CHECK(game_hide_bits(anim::kHideShoulders) == 0x04);
@@ -157,7 +156,6 @@ TEST_CASE("ability-animation: the game's hide bits are not the loader's") {
 }
 
 TEST_CASE("ability-animation: a borrow clip gives the pose id, the retimed clock and the hide bits") {
-    // covers: ability-animation/The borrowed look (phase 1): A mod ability wears a vanilla pose; Retimed
     anim::Clip c;
     c.duration_ms = 500;
     c.borrow.present = true;
@@ -189,7 +187,6 @@ TEST_CASE("ability-animation: a borrow clip gives the pose id, the retimed clock
 }
 
 TEST_CASE("ability-animation: the clip's fraction follows the ability's duration, the borrowed clock does not") {
-    // covers: ability-animation/The end and the duration: The ability sets the duration
     anim::Clip c;
     c.duration_from_ability = true;
     c.borrow.present = true;
@@ -257,8 +254,6 @@ TEST_CASE("ability-animation: only a borrow clip with a pose id is worn") {
 }
 
 TEST_CASE("ability-animation: a draw wears the clip bound to its mod ability, and a vanilla mode is untouched") {
-    // covers: ability-animation/The borrowed look (phase 1): A mod ability wears a vanilla pose
-    // covers: ability-animation/Where a clip is drawn: Vanilla modes are untouched
     PoseState state;
     reset_registries();
     PoseMod demo;
@@ -270,7 +265,7 @@ TEST_CASE("ability-animation: a draw wears the clip bound to its mod ability, an
     f.mode = number;
     f.record_time_ms = 500;
     BorrowPlan p;
-    CHECK_FALSE(plan_draw(f, &p));   // no clip bound: the ability looks as add-ability-api leaves it
+    CHECK_FALSE(plan_draw(f, &p));   // no clip bound: the ability looks as it does without one
     Animations::get().bind("demo:slam", "demo:slam");
     CHECK(plan_draw(f, &p));
     CHECK(p.pose_id == 2);
@@ -288,7 +283,6 @@ TEST_CASE("ability-animation: a draw wears the clip bound to its mod ability, an
 }
 
 TEST_CASE("ability-animation: a creature's own binding is worn by that creature alone") {
-    // covers: add-skills-unleashed-multiplayer 8.1 (ability_animation_bind_for at the draw)
     PoseState state;
     reset_registries();
     PoseMod demo;
@@ -309,7 +303,6 @@ TEST_CASE("ability-animation: a creature's own binding is worn by that creature 
 }
 
 TEST_CASE("ability-animation: a clip that went away gives the game's pose, and a tracks-only clip is worn on pose 0") {
-    // covers: ability-registry/Rebinding and missing clips: A clip that does not exist (at the draw)
     PoseState state;
     reset_registries();
     PoseMod demo;
@@ -357,7 +350,6 @@ TEST_CASE("ability-animation: a clip with a borrow and tracks keeps the borrowed
 }
 
 TEST_CASE("ability-animation: with no safe join site a clip with tracks is refused with the reason, and a borrow still works") {
-    // covers: ability-animation/A safe site only: No safe site
     PoseState state;
     reset_registries();
     PoseMod demo;
@@ -407,8 +399,6 @@ TEST_CASE("ability-animation: with no safe join site a clip with tracks is refus
 }
 
 TEST_CASE("ability-animation: tracks are written over the record's vectors and put back") {
-    // covers: ability-animation/The pose override (phase 2): A new pose
-    // covers: ability-animation/The pose override (phase 2): Only what a track touches
     FakeRecord rec;
     anim::Clip c;
     c.duration_ms = 400;
@@ -499,7 +489,6 @@ TEST_CASE("ability-animation: a clip with nothing to write leaves the record alo
 }
 
 TEST_CASE("ability-animation: a part the creature lacks is skipped, the rest applies, and it is logged once per mode and part") {
-    // covers: ability-animation/A part the creature lacks: A part the creature lacks
     FakeRecord rec;
     anim::Clip c;
     c.duration_ms = 400;
@@ -544,7 +533,6 @@ TEST_CASE("ability-animation: a part the creature lacks is skipped, the rest app
 }
 
 TEST_CASE("ability-animation: a client without the mod draws the game's own look and logs nothing") {
-    // covers: ability-animation/Multiplayer and saves: A client without the mod
     // The other player's mode is a number this client's registry does not hold (112 and up, no mod loaded here): the game draws pose 0
     // for it (mapping 2.2) and the provider must not interfere, throw or log.
     PoseState state;
@@ -561,7 +549,6 @@ TEST_CASE("ability-animation: a client without the mod draws the game's own look
 }
 
 TEST_CASE("animation-editor: the preview clock poses the local player only") {
-    // covers: animation-editor/Preview on the local player: Scrub
     PoseState state;
     reset_registries();
     PoseMod demo;
@@ -633,7 +620,6 @@ TEST_CASE("ability-animation: a borrow with tracks and no duration on the clock 
 }
 
 TEST_CASE("ability-animation: the provider turns itself off with a log line on an unverified build") {
-    // covers: ability-animation/The provider on a build and on the server: Unverified build
     PoseState state;
     force_primitive_for_test(Prim::animation_pose, 0);
     const uint64_t since = Log::get().sequence();
@@ -653,8 +639,7 @@ namespace {
 uint32_t rank_of_test(uint32_t number) { return number == 120 ? 3u : 1u; }
 }  // namespace
 
-TEST_CASE("ability-animation: the signals of a draw come from the creature's own data (task 8.3)") {
-    // covers: animation-editor/Procedural tracks: An oscillation (the signals an `expr` reads)
+TEST_CASE("ability-animation: the signals of a draw come from the creature's own data") {
     cube_CreatureData data;
     std::memset(&data, 0, sizeof data);
     data.charged_mp = 0.75f;
@@ -683,7 +668,7 @@ TEST_CASE("ability-animation: the signals of a draw come from the creature's own
     set_rank_source_for_test(nullptr);
 }
 
-TEST_CASE("ability-animation: an expr track reads the draw's signals and writes the record, and puts it back (task 8.3)") {
+TEST_CASE("ability-animation: an expr track reads the draw's signals and writes the record, and puts it back") {
     FakeRecord rec;
     anim::ClipLoad r = anim::parse_clip(R"(duration = 400
 [[track]]

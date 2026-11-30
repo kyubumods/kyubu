@@ -1,0 +1,61 @@
+# Task 3.1 of add-dragon-pet: the loader's item_define (mods-dev/mod_item_proto, a Lua dev mod with no hooks of its own) names and models
+# four item kinds through the loader's detours of item_name and ModelLoader::itemModel: the same four items and the same screenshots as
+# item-text-model-0720, whose hooks lived in the mod. Native replay (fast_replay.sh).
+id = "mod-item"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-22"
+steps = [
+    "Native replay: auto_enter entered the saved world; give_item put type 1 sub_type 64 and 65 and type 19 sub_type 101 (material 0 and 1) into the bags; the mod defined them with item_define at lifecycle.register",
+]
+observations = [
+    "passed (evidence/dragon-pet-mapping-2026-11-21/mod-item, 61 s): the Lua dev mod mods-dev/mod_item_proto called kyubu.game.item_define at lifecycle.register for 1/64 'Red Dragon Egg', 1/65 'Black Dragon Egg', 19/101/0 'Red Dragon' and 19/101/1 'Black Dragon', each with an egg model of its own namespace (mod_item_proto:egg_red / egg_black); the loader logged 'mod items: the name and model detours are installed' at the first call, and every call returned true",
+    "refusals in the same run: item_define of the game's own consumable 1/5 answered 'the game names consumable sub_type 5 itself (0 to 9)', and of a weapon (type 3) 'only consumables (type 1) and pet items (type 19) can be defined'; nothing was defined for either",
+    "names: the tooltips read RED DRAGON EGG +1 (02) and BLACK DRAGON EGG +1 (03), and the pet tab's read PET: RED DRAGON (05) and PET: BLACK DRAGON (06) with the game's LVL 1 and XP 0/50 lines: the loader keeps the game's text up to its ': ' and adds the mod's name",
+    "models: the egg models show in the consumable and pet bag cells, in the tooltips, on the cursor (07) and in the quick-item box (08); the registry id is read on each draw, so the renumbering the log shows (egg_black 2569->2570, egg_red 2570->2571) needed no event handler in the mod, which the first probe of 2.3 did",
+    "the dropped egg on the ground at the player's feet was not told apart in 08 (the quick-item box covers it); the ground draw goes through the same ModelLoader::itemModel detour, as item-text-model-0720 showed with the mod's own hook",
+    "not probed: the received line, a shop, the ring menu, a save and load of a mod item (probes pet-material-reload-0720 and unknown-consumable-reload-0720 covered the items themselves), Server.exe (item_define is client-only)",
+]
+
+[[confirms]]
+entry = "item_name"
+observed = "the loader's detour of item_name overwrote the name of a defined item (bags tooltips and the quick-item box), and for a pet item kept the game's 'Pet: ' prefix before the mod's name"
+
+[[confirms]]
+entry = "ModelLoader::itemModel"
+observed = "the loader's detour of ModelLoader::itemModel returned the model of the mod's registry id for a defined item in the bags, tooltips, on the cursor and on the ground"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/give_item", "mods-dev/mod_item_proto"]
+input = [
+    "until mi: ready",
+    "console give_item:give 1 64 1",
+    "console give_item:give 1 65 1",
+    "console give_item:give 19 101 1 0 0",
+    "console give_item:give 19 101 1 0 1",
+    "until mi: given",
+    "key i", "wait 8", "click 375 77", "wait 8", "shot 01-bags-consumables",
+    "move 387 160", "wait 4", "shot 02-tip-red-egg",
+    "move 430 160", "wait 4", "shot 03-tip-black-egg",
+    "click 445 77", "wait 8", "shot 04-bags-pets",
+    "move 345 160", "wait 4", "shot 05-tip-pet-red",
+    "move 387 160", "wait 4", "shot 06-tip-pet-black",
+    "click 375 77", "wait 6", "click 387 160", "wait 4", "shot 07-egg-on-cursor",
+    "click 850 560", "wait 4", "key i", "wait 8", "shot 08-egg-dropped",
+    "until mi: done"
+]
+script = """
+log mi: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log mi: ready
+wait 60 until value u8 == 64 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 5
+expect - value u8 == 1 [[[[@0x76B1C8] + 0x8006D0] + 0x11DC] + 12] + 0x11C + 4
+log mi: given
+wait 40
+log mi: done
+wait 2
+"""

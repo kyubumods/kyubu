@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""kcat: the publishing tool of the Kyubu mod catalog (add-mod-manager, D12).
+"""kcat: the publishing tool of the Kyubu mod catalog.
 
 Works on a local clone of the catalog folder (index.json, index.json.sig, mods/<id>/<id>-<version>.zip).
 Uploading is `git push`. Signing is Ed25519 (RFC 8032), the same check Monocypher does in ModManager.
@@ -26,7 +26,7 @@ FORMAT = 1
 ID_RE = re.compile(r'^[a-z][a-z0-9_]{1,31}$')
 GAME_FILES = {'cube.exe', 'server.exe', 'server.zip', 'data1.db', 'data2.db', 'data3.db', 'data4.db'}
 MAX_UNPACKED = 512 * 1024 * 1024
-SHIPPED = ('mod.toml', 'config.toml', 'scripts', 'assets', 'symbols')   # what the game reads; same list as scripts/stage_lua_mod.sh
+SHIPPED = ('mod.toml', 'config.toml', 'scripts', 'assets', 'data', 'symbols')   # what the game and the mods read
 DEFAULT_KEYS_H = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'mods-gameplay', 'mod_manager', 'src', 'keys.h')
 LOCAL_CONFIG = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'kcat.toml')
 DEFAULT_KEY = os.path.join(os.path.expanduser('~'), '.kyubu', 'catalog.key')
@@ -145,7 +145,7 @@ def sha256_file(path):
 
 
 def folder_listing(folder):
-    """The D5 canonical listing: '<path> <size> <sha256>\\n' per file, '/' paths, sorted by path bytes."""
+    """The canonical listing: '<path> <size> <sha256>\\n' per file, '/' paths, sorted by path bytes."""
     rows = []
     for root, _, files in os.walk(folder):
         for name in files:
@@ -618,10 +618,10 @@ def trusted_keys(keys_h):
 
 
 def cmd_verify(cat, keys_h):
-    """D16: cmd_check against the real keys of keys.h. Returns the problems."""
+    """Cmd_check against the real keys of keys.h. Returns the problems."""
     keys = trusted_keys(keys_h)
     if not keys:
-        return ['%s holds no real public key yet (task 10.1)' % keys_h]
+        return ['%s holds no real public key yet' % keys_h]
     return cmd_check(cat, keys)
 
 
@@ -674,7 +674,7 @@ def _run(cmd, env, runner, cwd=None):
 
 
 def cmd_build(mod_folder, out=None, build_dir=None, toolchain_bin=None, runner=subprocess.run, say=print):
-    """D16: a mod's source folder to the folder `kcat add` takes. Returns the output folder."""
+    """A mod's source folder to the folder `kcat add` takes. Returns the output folder."""
     mod_folder = os.path.abspath(mod_folder)
     try:
         with open(os.path.join(mod_folder, 'mod.toml'), 'rb') as f:
@@ -756,7 +756,7 @@ def test_key_bytes(keys_h):
 
 
 def scan_test_key(folder, keys_h):
-    """Relative paths of the DLLs in folder that contain a test public key (D16 release guard)."""
+    """Relative paths of the DLLs in folder that contain a test public key (release guard)."""
     keys = test_key_bytes(keys_h)
     bad = []
     for root, _, files in os.walk(folder):
@@ -859,8 +859,62 @@ def _public_file_problems(repo, paths):
     return ['%s: %s' % (p, why) for p in paths for why in [check_public_files.problem(p)] if why]
 
 
+def _version_at(repo, rev, mid, runner):
+    """The version of mod `mid` in the mod.toml that commit `rev` of `repo` holds; None when it holds none."""
+    def git_out(*args):
+        r = runner(['git'] + list(args), cwd=repo, capture_output=True, encoding='utf-8', errors='replace')
+        return r.stdout if r.returncode == 0 else ''
+    for path in git_out('ls-tree', '-r', '--name-only', rev).splitlines():
+        if path != 'mod.toml' and not path.endswith('/mod.toml'):
+            continue
+        try:
+            man = tomllib.loads(git_out('show', '%s:./%s' % (rev, path)))
+        except tomllib.TOMLDecodeError:
+            continue
+        if man.get('id') == mid:
+            return man.get('version')
+    return None
+
+
+def _published_besides(cat, mid, ver):
+    """The highest version of `mid` in the catalog other than `ver`; None for a mod's first release."""
+    mod = find_mod(cat.load(), mid)
+    others = [v['version'] for v in mod['versions'] if v['version'] != ver] if mod else []
+    return max(others, key=lambda v: Version.parse(v).key()) if others else None
+
+
+def _keep_old_version(repo, mid, ver, published, runner, say):
+    """Keeps the code of the version that `ver` replaces in a branch named after that version. Run before `ver` is
+    committed: the branch is made at HEAD, the old version's last commit. An existing branch is never moved.
+    Returns (the local branch to push or None, True when this call made it)."""
+    if published is None:
+        return None, False          # a first release
+    at_head = _version_at(repo, 'HEAD', mid, runner)
+    old = at_head if at_head and at_head != ver else published
+    for ref, local in (('refs/heads/' + old, old), ('refs/remotes/origin/' + old, None)):
+        if runner(['git', 'rev-parse', '-q', '--verify', ref], cwd=repo, capture_output=True, text=True).returncode:
+            continue
+        if _version_at(repo, ref, mid, runner) != old:
+            raise KcatError('%s: the branch %s does not hold %s %s' % (repo, old, mid, old))
+        return local, False
+    if at_head is None:
+        say('kcat: %s holds no earlier version of %s: no branch.' % (repo, mid))
+        return None, False
+    if at_head == ver:
+        raise KcatError('%s already holds %s %s, so the branch of %s cannot be made from it; make it at the last commit '
+                        'of %s (git branch %s <commit>) and run kcat again' % (repo, mid, ver, old, old, old))
+    _git(['branch', old, 'HEAD'], repo, runner)
+    say('kcat: kept %s %s in the branch %s of %s' % (mid, old, old, repo))
+    return old, True
+
+
+def _push_branch(repo, branch, runner):
+    if branch:
+        _git(['push', 'origin', 'refs/heads/%s:refs/heads/%s' % (branch, branch)], repo, runner)
+
+
 def _sync_source(target, mid, ver, runner, say):
-    """Runs the sync into the source repository and commits what changed as "<id> <version>". True when it committed."""
+    """Runs the sync into the source repository and commits what changed as "<version>". True when it committed."""
     repo = target['repo']
     if target['sync']:
         say('kcat: copying the source of %s into %s' % (mid, repo))
@@ -874,7 +928,11 @@ def _sync_source(target, mid, ver, runner, say):
         say('kcat: the source of %s %s is already committed in %s' % (mid, ver, repo))
         return False
     _git(['add', '-A'], repo, runner)
-    _git(['commit', '-q', '-m', '%s %s' % (mid, ver)], repo, runner)
+    # status also lists files that differ only in line endings, which leave nothing to commit
+    if runner(['git', 'diff', '--cached', '--quiet'], cwd=repo, capture_output=True, text=True).returncode == 0:
+        say('kcat: the source of %s %s is already committed in %s' % (mid, ver, repo))
+        return False
+    _git(['commit', '-q', '-m', ver], repo, runner)
     say('kcat: committed the source of %s %s in %s (%d file(s))' % (mid, ver, repo, len(changed)))
     return True
 
@@ -912,7 +970,8 @@ _FROM_CONFIG = object()
 
 def cmd_tag(cat, mod_folder, runner=subprocess.run, say=print, target=_FROM_CONFIG):
     """In the mod's source repository ([source] of kcat.toml, or else the mod folder's own repository, where a changed
-    mod.toml is committed first): tag the version, push, create the GitHub release with the catalog's zip."""
+    mod.toml is committed first, after the old version's branch): tag the version, push, create the GitHub release with
+    the catalog's zip, titled with the version and with no description."""
     mod_folder = os.path.abspath(mod_folder)
     man, _ = _read_mod(mod_folder)
     mid, ver = man['id'], man['version']
@@ -927,8 +986,10 @@ def cmd_tag(cat, mod_folder, runner=subprocess.run, say=print, target=_FROM_CONF
     if target is None:
         r = runner(['git', 'status', '--porcelain', '--', 'mod.toml'], cwd=mod_folder, capture_output=True, text=True)
         if r.returncode == 0 and r.stdout.strip():
+            branch, _ = _keep_old_version(repo, mid, ver, _published_besides(cat, mid, ver), runner, say)
+            _push_branch(repo, branch, runner)
             _git(['add', 'mod.toml'], mod_folder, runner)
-            _git(['commit', '-q', '-m', '%s %s' % (mid, ver)], mod_folder, runner)
+            _git(['commit', '-q', '-m', ver], mod_folder, runner)
     have = runner(['git', 'rev-parse', '-q', '--verify', 'refs/tags/' + tag], cwd=repo, capture_output=True, text=True)
     if have.returncode != 0:
         _git(['tag', tag], repo, runner)
@@ -939,19 +1000,23 @@ def cmd_tag(cat, mod_folder, runner=subprocess.run, say=print, target=_FROM_CONF
     if seen.returncode == 0:
         say('kcat: GitHub release %s already exists.' % tag)
         return
-    notes = entry.get('changes') or '%s %s' % (mid, ver)
-    _run(['gh', 'release', 'create', tag, cat.zip_path(entry['url']), '--title', '%s %s' % (man['name'], ver),
-          '--notes', notes], None, runner, repo)
+    _run(['gh', 'release', 'create', tag, cat.zip_path(entry['url']), '--title', ver, '--notes', ''],
+         None, runner, repo)
     say('kcat: tagged %s and created the GitHub release.' % tag)
 
 
 def cmd_release(cat, mod_folder, key, keys_h, bump=None, changes='', push=True, build_dir=None, toolchain_bin=None,
                 unit_tests=None, runner=subprocess.run, say=print):
-    """D16: the one publish command. Everything local first; the catalog push is the point of no return."""
+    """The one publish command. Everything local first; the catalog push is the point of no return."""
     mod_folder = os.path.abspath(mod_folder)
     man, mod_text = _read_mod(mod_folder)
     mid, old_ver = man['id'], man['version']
     new_ver = bump_version(old_ver, bump) if bump else old_ver
+    third = os.path.join(cat.folder, 'third_party.json')
+    if os.path.isfile(third):
+        with open(third, encoding='utf-8') as f:
+            if mid in json.load(f):
+                raise KcatError('%s is a third-party mod; publish it with `kcat third-party`' % mid)
     # With [source] in kcat.toml the mod is built from the development tree and its source is committed in its public
     # repository (which must be clean); without it the mod folder's own repository is the source and must be clean.
     target = source_target(mid, new_ver)
@@ -984,8 +1049,13 @@ def cmd_release(cat, mod_folder, key, keys_h, bump=None, changes='', push=True, 
     zip_path = cat.zip_path('mods/%s/%s-%s.zip' % (mid, mid, new_ver))
     had_zip = os.path.exists(zip_path)
     tmp = tempfile.mkdtemp(prefix='kcat-release-')
-    synced = committed = False
+    synced = committed = made_branch = False
+    branch = None
+    repo = target['repo'] if target else mod_folder
     try:
+        if push:   # before anything is committed; it stops here when the old version cannot be kept
+            branch, made_branch = _keep_old_version(repo, mid, new_ver, _published_besides(cat, mid, new_ver),
+                                                    runner, say)
         if new_ver != old_ver:
             with open(os.path.join(mod_folder, 'mod.toml'), 'wb') as f:
                 f.write(re.sub(r'(?m)^(version\s*=\s*)"[^"]*"', lambda m: '%s"%s"' % (m.group(1), new_ver),
@@ -1002,9 +1072,13 @@ def cmd_release(cat, mod_folder, key, keys_h, bump=None, changes='', push=True, 
         if push and target:
             synced = True
             committed = _sync_source(target, mid, new_ver, runner, say)
+        if push:   # the old version is on origin before anything of the new one is
+            _push_branch(repo, branch, runner)
     except BaseException:
         if synced:
             _restore_source(target, committed, runner)
+        if made_branch:
+            runner(['git', 'branch', '-q', '-D', branch], cwd=repo, capture_output=True, text=True)
         for p, data in snap.items():
             if data is None:
                 if os.path.exists(p):
@@ -1020,10 +1094,10 @@ def cmd_release(cat, mod_folder, key, keys_h, bump=None, changes='', push=True, 
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if not push:
-        say('kcat: %s %s is added, signed and verified. Not pushed: commit the catalog and run `kcat tag` yourself.'
-            % (mid, new_ver))
+        say('kcat: %s %s is added, signed and verified. Not pushed: commit the catalog (message "%s") and run '
+            '`kcat tag` yourself.' % (mid, new_ver, new_ver))
         return
-    cmd_finish(cat, key, keys_h, '%s %s' % (mid, new_ver), True, runner, say)
+    cmd_finish(cat, key, keys_h, new_ver, True, runner, say)
     try:
         cmd_tag(cat, mod_folder, runner, say, target)
     except KcatError as e:
@@ -1071,6 +1145,8 @@ def main(argv=None, confirm=None):
     s = sub.add_parser('hook')
     s.add_argument('--keys-h')
     sub.add_parser('sign')
+    s = sub.add_parser('third-party', help="publish a mod from someone else's GitHub repository (docs/third-party-mods.md)")
+    s.add_argument('args', nargs=argparse.REMAINDER)
     s = sub.add_parser('check')
     s.add_argument('--pubkey', help='public key in hex (default: derived from --key)')
     a = ap.parse_args(argv)
@@ -1084,6 +1160,13 @@ def main(argv=None, confirm=None):
 
     cat = Catalog(a.catalog)
     try:
+        if a.cmd == 'third-party':
+            sys.modules.setdefault('kcat', sys.modules[__name__])   # one KcatError class when run as a script
+            here = os.path.dirname(os.path.abspath(__file__))
+            if here not in sys.path:
+                sys.path.insert(0, here)
+            import thirdparty
+            return thirdparty.main(a.args, cat, a.key)
         if a.cmd == 'name':
             idx = cat.load()
             idx['name'] = a.text

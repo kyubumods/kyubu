@@ -1,0 +1,17 @@
+# The straight passage with a torch.
+tags = ["corridor"]
+weight = 2
+
+[[connector]]
+name = "back"
+kind = "door"
+facing = "-y"
+at = [3, 0, 1]
+size = [2, 1, 3]
+
+[[connector]]
+name = "front"
+kind = "door"
+facing = "+y"
+at = [3, 7, 1]
+size = [2, 1, 3]

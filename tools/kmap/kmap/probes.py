@@ -28,12 +28,16 @@ closed 2 s after the script has finished (under Wine, once the input is done too
     server.log.
   - Two clients (Windows only): with client = "join" and watcher = true, a third game, the watcher, a plain Kyubu-loaded
     Cube.exe, joins the same server as "Watcher" after the client has joined. The input still drives the client; the
-    steps `shot watcher <name>`, `until watcher <text>` and `console watcher <command>` act on the watcher instead.
+    steps `shot watcher <name>`, `until watcher <text>` and `console watcher <command>` act on the watcher instead, and
+    so do `key|hold|type|click|move|wheel watcher ...`. With fast_join, `quit watcher` closes the watcher's game and
+    `join watcher` starts it again (watcher_join = "late": it first joins at that step).
     Its log is kept as watcher.log. `log_expect = { client = [...], watcher = [...], server = [...] }` lists text
     that must appear in a second game's log: each is a row of the report, and a missing one fails the replay.
-    `latest` names the probed host's own log (latest.log), on any replay.
+    `latest` names the probed host's own log (latest.log), on any replay. `log_reject`, of the same shape, lists text
+    that must NOT appear (an `ERROR` line, a failed gate): each is a row too, and one that is found fails the replay.
 """
 import datetime
+import json
 import os
 import re
 import shutil
@@ -53,7 +57,9 @@ HOSTS = ('Cube.exe', 'Server.exe')
 CLIENTS = ('join',)
 SERVERS = ('local',)
 INPUT = re.compile(r'^(wait \d+(\.\d+)?|key \S+|hold \S+ \d+(\.\d+)?|console .+|type .+|click \d+ \d+|move \d+ \d+|until .+|wheel (up|down) \d+|'
-                   r'shot [A-Za-z0-9_-]+|shot watcher [A-Za-z0-9_-]+|until watcher .+|console watcher .+|modfile [a-z][a-z0-9_]* [A-Za-z0-9_./-]+ [A-Za-z0-9_./-]+|'
+                   r'shot [A-Za-z0-9_-]+|shot watcher [A-Za-z0-9_-]+|until watcher .+|console watcher .+|'
+                   r'key watcher \S+|hold watcher \S+ \d+(\.\d+)?|type watcher .+|click watcher \d+ \d+|move watcher \d+ \d+|'
+                   r'wheel watcher (up|down) \d+|join watcher|quit watcher|modfile [a-z][a-z0-9_]* [A-Za-z0-9_./-]+ [A-Za-z0-9_./-]+|'
                    r'inbox [a-z][a-z0-9_]* [A-Za-z0-9_./-]+ [A-Za-z0-9_-]+\.txt|'
                    r'dropmod [a-z][a-z0-9_]* [A-Za-z0-9_./-]+ [a-z][a-z0-9_]*)$')
 EXPECT_LINE = re.compile(r'\[kyubu_probe\] \[[^\]]*\] expect (\S+): (held|FAILED) \((.*)\)$')
@@ -83,8 +89,9 @@ def script_expectations(script):
 
 # Mods that live in their own repositories. Probe records name them by their folder in the development tree; a
 # checkout without the folder (the public Kyubu repository) accepts them. Replaying such a probe needs the mod.
-EXTERNAL_MODS = ('mods-gameplay/emtweaks', 'mods-gameplay/level_rework', 'mods-gameplay/mod_manager',
-                 'mods-gameplay/skills_unleashed', 'mods-gameplay/title_plus')
+EXTERNAL_MODS = ('mods-gameplay/emtweaks', 'mods-gameplay/ascent', 'mods-gameplay/mod_manager',
+                 'mods-gameplay/skills_unleashed', 'mods-gameplay/title_plus', 'mods-gameplay/armorer',
+                 'mods-gameplay/bossbar', 'mods-gameplay/draconix', 'mods-gameplay/lovely_options', 'mods-gameplay/worldset')
 
 
 def mods_problems(pid, mods, repo=None):
@@ -138,7 +145,51 @@ def mods_on_problems(pid, r):
     return [f'probe {pid}: [replay] mods_on: this replay runs no {g}' for g in on if g not in replay_games(r)]
 
 
-WATCHER_STEP = re.compile(r'^(shot|until|console) watcher ')
+def options_problems(pid, r):
+    """Problems of [replay] options: `options.<mod> = { key = value }`, each a mod of the record's `mods`."""
+    options = r['options']
+    ids = {m.split('/')[-1] for m in r.get('mods', []) if isinstance(m, str)}
+    if not isinstance(options, dict) or not options or not all(
+            isinstance(t, dict) and t and all(OPTION_KEY.match(k) and isinstance(v, (bool, int, float, str)) for k, v in t.items())
+            for t in options.values()):
+        return [f'probe {pid}: [replay] options must be a table of mods, each a table of option values, '
+                'e.g. options = { ascent = { dev_commands = true } }']
+    return [f"probe {pid}: [replay] options: {mod} is not one of the record's mods" for mod in options if mod not in ids]
+
+
+def write_options(sandbox, options):
+    """[replay] options into a sandbox's kyubu/config/<mod>.toml, before its game starts."""
+    cfg = sandbox / 'kyubu' / 'config'
+    for mod, values in options.items():
+        cfg.mkdir(parents=True, exist_ok=True)
+        # a JSON boolean, number or string is the same text in TOML
+        text = ''.join(f'{k} = {json.dumps(v)}\n' for k, v in values.items())
+        (cfg / f'{mod}.toml').write_text(text, encoding='utf-8')
+
+
+OPTION_KEY = re.compile(r'^[a-z][a-z0-9_]*$')
+WATCHER_STEP = re.compile(r'^((shot|until|console|key|hold|type|click|move|wheel) watcher |(join|quit) watcher$)')
+WATCHER_JOINS = ('start', 'late')
+
+
+def watcher_steps_problems(pid, r):
+    """Problems of the watcher's steps: `join watcher` and `quit watcher` need fast_join (the watcher's auto_enter joins
+    by itself), a join needs the watcher out of the game (watcher_join = "late", or after a `quit watcher`), and every
+    other watcher step needs it in the game."""
+    out, inside = [], r.get('watcher_join', 'start') != 'late'
+    for step in r.get('input', []) if isinstance(r.get('input', []), list) else []:
+        if not isinstance(step, str) or not WATCHER_STEP.match(step):
+            continue
+        if step in ('join watcher', 'quit watcher'):
+            if r.get('fast_join') is not True:
+                out.append(f'probe {pid}: [replay] input "{step}" needs fast_join = true (the watcher joins by auto_enter)')
+            elif (step == 'join watcher') == inside:
+                out.append(f'probe {pid}: [replay] input "{step}": the watcher is {"already in" if inside else "not in"} '
+                           'the game there')
+            inside = step == 'join watcher'
+        elif not inside:
+            out.append(f'probe {pid}: [replay] input "{step}" acts on the watcher before it has joined (a `join watcher` first)')
+    return out
 
 
 def second_logs(replay):
@@ -149,20 +200,21 @@ def second_logs(replay):
     return ['server'] if replay.get('server') == 'local' else []
 
 
-def log_expect_problems(pid, r):
-    """Problems of [replay] log_expect: a table of log names (`latest`, the probed host's, or a second game's), each
-    a list of texts to find in that log."""
-    t = r['log_expect']
+def log_expect_problems(pid, r, key='log_expect'):
+    """Problems of [replay] log_expect (or log_reject, with `key`): a table of log names (`latest`, the probed host's,
+    or a second game's), each a list of texts to find (or not to find) in that log."""
+    t = r[key]
     names = ['latest'] + second_logs(r)
     if not isinstance(t, dict) or not t:
-        return [f'probe {pid}: [replay] log_expect must be a table such as {{ watcher = ["text"] }}']
+        return [f'probe {pid}: [replay] {key} must be a table such as {{ watcher = ["text"] }}']
     out = []
     for name, texts in t.items():
         if name not in names:
-            out.append(f'probe {pid}: [replay] log_expect.{name}: this replay keeps no {name}.log '
+            out.append(f'probe {pid}: [replay] {key}.{name}: this replay keeps no {name}.log '
                        f'(it keeps {", ".join(n + ".log" for n in names) or "none"})')
         if not isinstance(texts, list) or not texts or not all(isinstance(x, str) and x.strip() for x in texts):
-            out.append(f'probe {pid}: [replay] log_expect.{name} must be a list of texts to find in {name}.log')
+            out.append(f'probe {pid}: [replay] {key}.{name} must be a list of texts to '
+                       f'{"find" if key == "log_expect" else "refuse"} in {name}.log')
     return out
 
 
@@ -173,6 +225,19 @@ def log_expect_results(replay, logs):
         body = logs.get(name) or ''
         for x in texts:
             out.append((name, x, x in body))
+    return out
+
+
+def log_reject_results(replay, logs):
+    """[(name, text, absent)] for each text of [replay] log_reject: True when the text is not in that log. A log that
+    was not kept (None) gives no rows: there is nothing to check."""
+    out = []
+    for name, texts in (replay.get('log_reject') or {}).items():
+        body = logs.get(name)
+        if body is None:
+            continue
+        for x in texts:
+            out.append((name, x, x not in body))
     return out
 
 
@@ -213,11 +278,23 @@ def replay_problems(pid, p, repo=None):
         elif r['watcher'] and r.get('client') != 'join':
             out.append(f'probe {pid}: [replay] watcher = true needs client = "join" (the watcher joins the same server)')
     watching = r.get('watcher') is True
+    if 'watcher_join' in r:
+        if r['watcher_join'] not in WATCHER_JOINS:
+            out.append(f'probe {pid}: [replay] watcher_join must be one of {", ".join(WATCHER_JOINS)}')
+        elif r['watcher_join'] == 'late' and not (watching and r.get('fast_join') is True):
+            out.append(f'probe {pid}: [replay] watcher_join = "late" needs watcher = true and fast_join = true')
     for step in r.get('input', []) if isinstance(r.get('input', []), list) else []:
         if isinstance(step, str) and WATCHER_STEP.match(step) and not watching:
             out.append(f'probe {pid}: [replay] input "{step}" acts on the watcher, but the record has no watcher = true')
+    if watching:
+        out.extend(watcher_steps_problems(pid, r))
+    for step in r.get('input', []) if isinstance(r.get('input', []), list) else []:
+        if isinstance(step, str) and step.startswith('until client ') and r.get('client') != 'join':
+            out.append(f'probe {pid}: [replay] input "{step}" reads the joined client\'s log, but the record has no client = "join"')
     if 'log_expect' in r:
         out.extend(log_expect_problems(pid, r))
+    if 'log_reject' in r:
+        out.extend(log_expect_problems(pid, r, 'log_reject'))
     rd = r.get('render_distance')
     if rd is not None and not (isinstance(rd, int) and not isinstance(rd, bool) and 5 <= rd <= 100):
         out.append(f'probe {pid}: [replay] render_distance must be a whole number from 5 to 100')
@@ -227,11 +304,13 @@ def replay_problems(pid, p, repo=None):
     inputs = r.get('input', [])
     if not isinstance(inputs, list) or not all(isinstance(i, str) and INPUT.match(i) for i in inputs):
         out.append(f'probe {pid}: [replay] input must be a list of "wait <s>", "key <key>", "hold <key> <s>", '
-                   '"console <command>", "type <text>", "click <x> <y>", "move <x> <y>", "wheel up|down <n>", "until <log text>", "shot <name>", "shot watcher <name>", "until watcher <text>", "console watcher <command>", "modfile <mod> <from> <to>", "inbox <mod> <from> <name>.txt" or "dropmod <mod> <dir> <name>"')
+                   '"console <command>", "type <text>", "click <x> <y>", "move <x> <y>", "wheel up|down <n>", "until <log text>", "shot <name>", "shot watcher <name>", "until watcher <text>", "console watcher <command>", the watcher\'s "key|hold|type|click|move|wheel watcher ...", "join watcher", "quit watcher", "until client <text>", "modfile <mod> <from> <to>", "inbox <mod> <from> <name>.txt" or "dropmod <mod> <dir> <name>"')
     if 'mods' in r:
         out.extend(mods_problems(pid, r['mods'], repo))
     if 'mods_on' in r:
         out.extend(mods_on_problems(pid, r))
+    if 'options' in r:
+        out.extend(options_problems(pid, r))
     confirmed = {c.get('entry') for c in p.get('confirms', []) if isinstance(c, dict)}
     expects = script_expectations(script)
     for entry, line in expects:
@@ -287,6 +366,7 @@ observations = [
 # watcher = true              # with client = "join": a second Cube.exe joins too, as "Watcher" (Windows native only); its log: watcher.log
 # fast_join = true            # with client = "join": the clients join by mods-dev/auto_enter with a saved character, both at once (Windows native)
 # log_expect = {{ watcher = ["text"] }}   # texts that must appear in a second game's log (client, watcher, server)
+# log_reject = {{ latest = ["ERROR"] }}   # texts that must NOT appear in a log (latest or a second game's); one found fails
 # seconds = 120               # the game is closed after this, or once the script has finished
 # render_distance = 40        # Wine: the options' renderDistance (5 to 100; default 40, or KMAP_RENDER_DISTANCE): lower is faster
 # mods = []                   # repository mod folders installed next to kyubu_probe, e.g. "mods-examples/hello_lua"
@@ -390,8 +470,10 @@ def write_report(out_dir, pid, record, verdict, ok, finished, log_name, how, tit
         lines.append(f'| `{entry}` | {v} | {obs} |')
     if log_checks:
         lines += ['', '| Log | Text | Result |', '|---|---|---|']
-        for name, text, found in log_checks:
-            lines.append(f'| [{name}.log]({name}.log) | `{text.replace("|", chr(92) + "|")}` | {"found" if found else "MISSING"} |')
+        for row in log_checks:
+            name, text, ok = row[:3]
+            label = row[3] if len(row) > 3 else ('found' if ok else 'MISSING')
+            lines.append(f'| [{name}.log]({name}.log) | `{text.replace("|", chr(92) + "|")}` | {label} |')
     (out_dir / 'report.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
 
 
@@ -524,6 +606,7 @@ def build_sandbox(ctx, game, kind, kyubu, dest, host, mods, replay, keep=None):
     for m in mods:
         shutil.rmtree(dest / 'mods' / m.name, ignore_errors=True)
         shutil.copytree(m, dest / 'mods' / m.name)
+    write_options(dest, replay.get('options', {}))
     if os.environ.get('CONFIG'):
         shutil.copy2(os.environ['CONFIG'], dest / 'kyubu' / 'config.toml')
     return dest
@@ -608,6 +691,7 @@ def run_native(ctx, sandbox, host, replay, second=None, watcher=None):
     log = sandbox / 'kyubu' / 'logs' / 'latest.log'
     started = time.time()
     procs, job = [], Job()
+    seat = None                                   # the watcher's game for `join watcher` / `quit watcher` (fast_join)
     try:
         proc = start_host(job, sandbox, host)
         procs.append((proc, host))
@@ -623,12 +707,16 @@ def run_native(ctx, sandbox, host, replay, second=None, watcher=None):
             gamepilot.join_server()
         elif second and replay.get('fast_join') is True:      # client = "join", both clients join by auto_enter
             wait_game_ready(log, started, proc)
-            joiners = [second[0]] + ([watcher] if watcher else [])
+            late = replay.get('watcher_join') == 'late'
+            joiners = [second[0]] + ([watcher] if watcher and not late else [])
             for sb in joiners:
                 procs.append((start_host(job, sb, 'Cube.exe'), 'Cube.exe'))
             for sb, (p, _) in zip(joiners, procs[1:]):
                 if not wait_log(sb / 'kyubu' / 'logs' / 'latest.log', '] connected to ', started, p, 240):
                     say(f'fast_join: {sb.name} did not join (no "connected to" in its log)')
+            if watcher:
+                seat = WatcherSeat(job, procs, watcher, started)
+                seat.proc = None if late else procs[2][0]
             input_sb = second[0]
             gamepilot.configure(input_sb, 'native')
             gamepilot.WORLD_LOG = str(input_sb / 'kyubu' / 'logs' / 'latest.log')
@@ -664,7 +752,7 @@ def run_native(ctx, sandbox, host, replay, second=None, watcher=None):
                     gamepilot.existing_world()
         alive = JobAlive(job, proc)
         if host == 'Cube.exe' or second:
-            drive_input(sandbox, input_sb, replay, log, started, alive, [], watcher)
+            drive_input(sandbox, input_sb, replay, log, started, alive, [], watcher, seat)
         deadline, finished_at = started + seconds, None
         while time.time() < deadline and alive.poll() is None:
             text = log.read_text(encoding='utf-8-sig', errors='replace') if log.is_file() else ''
@@ -682,6 +770,32 @@ def run_native(ctx, sandbox, host, replay, second=None, watcher=None):
         job.wait_empty(10)
         job.close()
     return code, died
+
+
+class WatcherSeat:
+    """The watcher's game in a fast_join replay, for the input steps `join watcher` (it starts, and its auto_enter joins the
+    server: a player who comes late) and `quit watcher` (its window is closed: a player who leaves). A quit game's log is
+    kept as kyubu/logs/session-<n>.log, so the next join starts a log of its own and watcher.log holds them all."""
+
+    def __init__(self, job, procs, sandbox, started):
+        self.job, self.procs, self.sandbox, self.started = job, procs, sandbox, started
+        self.proc = None
+        self.logs = sandbox / 'kyubu' / 'logs'
+
+    def join(self):
+        """Starts the watcher and waits (240 s at most) for its loader's `connected to` line. False if it did not join."""
+        self.proc = start_host(self.job, self.sandbox, 'Cube.exe')
+        self.procs.append((self.proc, 'Cube.exe'))
+        return wait_log(self.logs / 'latest.log', '] connected to ', self.started, self.proc, 240)
+
+    def quit(self):
+        """Closes the watcher's window as a player would (killed after 10 s) and keeps its log aside."""
+        close_game(self.proc, grace=10)
+        self.procs[:] = [(p, exe) for p, exe in self.procs if p is not self.proc]   # its exit is not a failed host
+        self.proc = None
+        n = len(list(self.logs.glob('session-*.log'))) + 1
+        if (self.logs / 'latest.log').is_file():
+            os.replace(self.logs / 'latest.log', self.logs / f'session-{n}.log')
 
 
 def wait_game_ready(log, started, proc, timeout=240):
@@ -759,20 +873,61 @@ def run_wine(ctx, sandbox_parent, game, kyubu, staged_mod, host, replay, mods=()
     return sb
 
 
-def drive_input(sb, input_sb, replay, log, started, proc, sent, watcher=None):
+def drive_input(sb, input_sb, replay, log, started, proc, sent, watcher=None, seat=None):
     """The record's `input` steps, for both paths: `sb` is the probed host's sandbox (its mods/, shots/, kyubu/inbox/),
     `input_sb` the sandbox of the game that takes the input (the joining client's, else `sb`), `log` the probed host's
     log. gamepilot's backend (xdotool under Wine, inbox files natively) does the keys and the mouse. `sent` collects the
     console lines. A step that cannot run ends the input (it says why). `watcher` is the watcher's sandbox (watcher = true):
-    `shot watcher`, `until watcher` and `console watcher` act on it."""
+    `shot watcher`, `until watcher`, `console watcher` and the watcher's keys and mouse (`key watcher`, `hold watcher`, ...)
+    act on it; `seat` (a WatcherSeat, fast_join) runs `join watcher` and `quit watcher`."""
     import gamepilot
     for step in replay.get('input', []):
         verb, _, rest = step.partition(' ')
+        if step.startswith('until client '):
+            # the joined client's log (client = "join"), where a plain `until` reads the server's
+            text = step[len('until client '):]
+            if input_sb == sb:
+                say(f'input: "{step}" needs client = "join"; the remaining input steps are skipped')
+                break
+            if not wait_log(input_sb / 'kyubu' / 'logs' / 'latest.log', text, started, proc, replay.get('seconds', 120)):
+                say(f'input: "{text}" never appeared in the client\'s log; the remaining input steps are skipped')
+                break
+            continue
         if WATCHER_STEP.match(step):
             if not watcher:
                 say(f'input: "{step}" needs a watcher (watcher = true, Windows); the remaining input steps are skipped')
                 break
-            rest = rest[len('watcher '):]
+            rest = rest[len('watcher'):].strip()
+            if verb in ('join', 'quit'):
+                if seat is None:
+                    say(f'input: "{step}" needs fast_join = true; the remaining input steps are skipped')
+                    break
+                if verb == 'quit':
+                    seat.quit()
+                elif not seat.join():
+                    say('input: the watcher did not join (no "connected to" in its log); the remaining input steps are skipped')
+                    break
+                continue
+            if verb in ('key', 'hold', 'type', 'click', 'move', 'wheel'):
+                was = gamepilot.SANDBOX       # the native backend's keys and mouse are inbox files of the game's sandbox
+                gamepilot.SANDBOX = str(watcher)
+                try:
+                    if verb == 'key':
+                        gamepilot.key(rest)
+                    elif verb == 'hold':
+                        k, secs = rest.split()
+                        gamepilot.hold_keys(k, float(secs))
+                    elif verb == 'type':
+                        gamepilot.type_text(rest, 300)
+                    elif verb == 'wheel':
+                        direction, ticks = rest.split()
+                        gamepilot.wheel(direction, int(ticks))
+                    else:
+                        x, y = rest.split()
+                        (gamepilot.click((int(x), int(y))) if verb == 'click' else gamepilot.move(int(x), int(y)))
+                finally:
+                    gamepilot.SANDBOX = was
+                continue
             if verb == 'shot':
                 (sb / 'shots').mkdir(parents=True, exist_ok=True)
                 was = gamepilot.SANDBOX
@@ -836,7 +991,7 @@ def drive_input(sb, input_sb, replay, log, started, proc, sent, watcher=None):
             os.utime(b)   # the copy's own time, so the game sees a change
         elif verb == 'dropmod':
             # "dropmod <mod> <dir> <name>": a folder shipped inside an installed mod is copied to mods/<name>, as a player drops a mod
-            # into mods\ while the game runs (the Mods page rescan, add-mod-manager 6.5)
+            # into mods\ while the game runs (the Mods page rescan)
             mod, src, name = rest.split()
             root = (sb / 'mods' / mod).resolve()
             a = (root / src).resolve()
@@ -847,7 +1002,7 @@ def drive_input(sb, input_sb, replay, log, started, proc, sent, watcher=None):
             shutil.copytree(a, dest)
         elif verb == 'inbox':
             # "inbox <mod> <from> <name>.txt": a file of an installed mod becomes a request in <game>/kyubu/inbox/ (the capture mod's
-            # dev-mode file inbox, add-ability-animation 7.6). Written under a temporary name and renamed, as a dropper should.
+            # dev-mode file inbox). Written under a temporary name and renamed, as a dropper should.
             mod, src, name = rest.split()
             root = (sb / 'mods' / mod).resolve()
             a = (root / src).resolve()
@@ -919,9 +1074,19 @@ def second(ctx, sandbox_parent, game, kyubu, name, exe, started, seconds, mods=(
 
 def client_log(sandbox, name='client'):
     """The log of the second host (client = "join": 'client', server = "local": 'server'): its sandbox sits next to
-    the probed host's."""
-    p = sandbox.parent / name / 'kyubu' / 'logs' / 'latest.log'
-    return p.read_text(encoding='utf-8-sig', errors='replace') if p.is_file() else None
+    the probed host's. A watcher that quit and joined again (WatcherSeat) left a session-<n>.log for each earlier
+    game: they come first, in order, each after a line that names it."""
+    logs = sandbox.parent / name / 'kyubu' / 'logs'
+    parts = []
+    for s in sorted(logs.glob('session-*.log'), key=lambda f: int(f.stem.split('-')[1])):
+        parts.append(f'--- {s.name} (an earlier game of the watcher, before a `quit watcher`) ---\n')
+        parts.append(s.read_text(encoding='utf-8-sig', errors='replace'))
+    p = logs / 'latest.log'
+    if p.is_file():
+        if parts:
+            parts.append('--- latest.log (the watcher\'s last game) ---\n')
+        parts.append(p.read_text(encoding='utf-8-sig', errors='replace'))
+    return ''.join(parts) if parts else None
 
 
 def cmd_replay(ctx, pid, game, kyubu, probe=None, out=None, keep=False):
@@ -1022,7 +1187,7 @@ def cmd_replay(ctx, pid, game, kyubu, probe=None, out=None, keep=False):
         (out_dir / 'latest.log').write_text(text, encoding='utf-8')
         for png in sorted((sandbox / 'shots').glob('*.png')):          # the input's `shot` steps
             shutil.copy2(png, out_dir / png.name)
-        if (sandbox / 'kyubu' / 'capture').is_dir():                    # what `anim capture` wrote (add-ability-animation 7.3)
+        if (sandbox / 'kyubu' / 'capture').is_dir():                    # what `anim capture` wrote
             shutil.copytree(sandbox / 'kyubu' / 'capture', out_dir / 'capture', dirs_exist_ok=True)
         replies = sorted((sandbox / 'kyubu' / 'inbox').glob('*.reply'))   # what the capture mod's file inbox answered (7.6)
         if replies:
@@ -1161,13 +1326,18 @@ def cmd_replay_all(ctx, ids, everything, jobs, game, kyubu, probe=None, out=None
 def report(out_dir, pid, record, text, how, title, logs=None):
     results, finished = parse_log(text)
     verdict, ok = verdicts(record, results, finished)
-    checks = log_expect_results(record.get('replay') or {}, {**logs, 'latest': text}) if logs is not None else []
-    ok = ok and all(found for _, _, found in checks)
+    checks = []
+    if logs is not None:
+        kept = {**logs, 'latest': text}
+        replay = record.get('replay') or {}
+        checks = [(n, x, f, 'found' if f else 'MISSING') for n, x, f in log_expect_results(replay, kept)]
+        checks += [(n, x, a, 'absent' if a else 'PRESENT') for n, x, a in log_reject_results(replay, kept)]
+    ok = ok and all(good for _, _, good, _ in checks)
     write_report(out_dir, pid, record, verdict, ok, finished, 'latest.log', how, title, checks)
     for entry, (v, details) in verdict.items():
         say(f'  {entry}: {v}' + (f' ({"; ".join(details)})' if details else ''))
-    for name, x, found in checks:
-        say(f'  {name}.log: {x!r} {"found" if found else "MISSING"}')
+    for name, x, _, label in checks:
+        say(f'  {name}.log: {x!r} {label}')
     say(f'{title.lower()} of {pid}: {"passed" if ok else "FAILED"}; report and log in {out_dir}')
     return 0 if ok else 1
 

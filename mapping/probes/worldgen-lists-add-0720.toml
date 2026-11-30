@@ -1,0 +1,53 @@
+# Written 2026-11-15 for task 5.3 of add-structure-generation. Question: do worldgen_object_add, worldgen_light_add and
+# worldgen_spawn_add work in the game: added in every generated zone without a fault, refused outside the zone and outside the
+# event, and does the game make a creature from each spawn added, with the id the call returned and the type, level and hostile
+# type asked? mods-dev/worldgen_lists_proto adds a chest, a torch and a skeleton per zone and looks the skeletons up after
+# generation. Replay: kyubu-mapping/tmp/fast_replay.sh worldgen-lists-add-0720 <out>.
+id = "worldgen-lists-add-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "native replay with mods-dev/auto_enter: Tester enters testworld by itself",
+    "the zones around the player are generated; the proto adds a chest, a torch and a skeleton to each, then finds 5 skeletons",
+]
+observations = [
+    "run 1 failed on the proto's own refusal test (a light with scale 0 raises in Lua, as documented, instead of returning nil); the calls themselves held: 6 zones, a chest, a torch and a skeleton in each, 5 skeletons made",
+    "run 2 (evidence/worldgen-lists-2026-11-15/run2) passed: 6 events, 6 chests (index 1 in zone 32800 32800 after the game's own object), 6 torches, 6 spawns, 0 bad; the chest one column west and the torch one column south refused (nil, outside) 6 of 6",
+    "the game made 5 creatures from the added spawns, each found by the id the call returned (key + 255, e.g. 550301081855 for zone 32800 32800): type 17 (skeleton), level 7, hostile 1; worldgen_object_add from sim.tick refused with KY_E_PHASE",
+]
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_lists_proto"]
+input = ["until worldgen_lists: server: 5 skeletons found"]
+log_expect = { latest = ["worldgen: installed at cube::World::zoneGeneratedSite", "worldgen_lists: server: 5 skeletons found, 0 wrong", "refusals right", "bad 0", "worldgen_object_add outside the event: nil only inside worldgen.zone"] }
+log_reject = { latest = ["ERROR", "worldgen_lists: server: error", "worldgen_lists: client: error", "is off"] }
+script = """
+log worldgen-lists-add: script up
+wait world
+log worldgen-lists-add: world entered
+trace add cube::ZoneObject::ZoneObject
+trace add cube::Spawn::Spawn
+trace add spawn_equipment
+trace start
+wait 200 until calls cube::ZoneObject::ZoneObject >= 1
+trace stop
+trace report
+expect cube::ZoneObject::ZoneObject calls cube::ZoneObject::ZoneObject >= 1
+log worldgen-lists-add: done
+"""
+
+[[confirms]]
+entry = "cube::ZoneObject::ZoneObject"
+observed = "run 2: the loader built 6 chests with it, the game kept them (2 calls traced after the world was entered)"
+
+[[confirms]]
+entry = "cube::Spawn::Spawn"
+observed = "run 2: 6 spawns built with it from the game's allocator; the game made creatures of the asked type and level from 5"
+
+[[confirms]]
+entry = "spawn_equipment"
+observed = "run 2: called on each added spawn; the creatures made from them were normal skeletons at level 7, no fault"

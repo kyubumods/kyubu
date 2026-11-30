@@ -11,7 +11,7 @@
 
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by |
 |---|---|---|---|---|---|---|---|
-| `cube::LookAtPlayerBehavior::LookAtPlayerBehavior` | `cube::LookAtPlayerBehavior* __thiscall cube::LookAtPlayerBehavior::LookAtPlayerBehavior(cube::LookAtPlayerBehavior* this)` | 0x4C7FD0 | 0x4140C0 | 0x4C8130 | 0x414720 | Cube.exe verified, Server.exe candidate, Cube.exe verified, Server.exe candidate | [spawn-behavior](../probes.md#spawn-behavior) |
+| `cube::LookAtPlayerBehavior::LookAtPlayerBehavior` | `cube::LookAtPlayerBehavior* __thiscall cube::LookAtPlayerBehavior::LookAtPlayerBehavior(cube::LookAtPlayerBehavior* this)` | 0x4C7FD0 | 0x4140C0 | 0x4C8130 | 0x414720 | Cube.exe verified, Server.exe candidate, Cube.exe verified, Server.exe verified | [server-creature-build-0720](../probes.md#server-creature-build-0720), [spawn-behavior](../probes.md#spawn-behavior) |
 | `cube::LookAtPlayerBehavior::update` | — | 0x4C7FF0 | 0x4140D0 | 0x4C8140 | 0x414730 | candidate |  |
 
 ## RTTI

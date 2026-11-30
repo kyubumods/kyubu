@@ -1,0 +1,114 @@
+# The modpack cube_world_alpha_plus on a server: every mod of the pack on Server.exe, a joined client and a watcher (kmap probe
+# replay, client = "join", watcher = true), so that a fault between the pack's mods shows before a release. The first one, found in
+# play on 2026-11-09, was a stale level_rework that patched the protocol itself: the loader's join gate was then off on both ends,
+# no channel worked, and every ability that needs one did nothing in a joined game.
+#
+# What it checks: the join gate is in force on all three games with the pack's gate mods at their versions; the Fire Mage's cast
+# goes client -> server on skills_unleashed:ability and the server's circle hits su_dummy's monster; the watcher draws the cast
+# from what the server tells it; draconix (since 2026-11-27, W9 of add-dragon-pet/mp-test-plan.md) is in the gate and its
+# server and client sides start; no game logs an ERROR line, a gate that is not in force or a refused channel.
+#
+# fast_join needs a character made with level_rework (it refuses one without its save marker): set KMAP_FAST_JOIN_SAVE to the
+# characters.db of a level_rework save (a `--keep` run of server-protocol-modded-0720 makes one in its client sandbox).
+id = "server-pack-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-27"
+steps = [
+    "native replay: Server.exe, a joined client and a watcher, all three with every release mod (armorer, ascent, bossbar, draconix, emtweaks, lovely_options, mod_manager, skills_unleashed, title_plus, worldset) and mp_fill, su_rank, su_dummy",
+    "the clients join by fast_join with a character made with level_rework (KMAP_FAST_JOIN_SAVE)",
+    "the client made itself a Fire Mage (su_rank options), held key 4 for 1.2 s and let go",
+]
+observations = [
+    "regression run (regress2), 2026-11-27 (evidence/dragon-mp-2026-11-25/server-pack-0720-regress2), passed with KMAP_FAST_JOIN_SAVE set (the first regression run had it unset: Ascent refused the seed character and nobody joined): gate 0x94FDDA40 for ascent 0.5.0, draconix 0.2.1, skills_unleashed 0.1.5",
+    "written 2026-11-09 after the first two-PC play of the pack: the client's log there had `join gate: ... the gate is NOT in force` and `remote does not support channels` (level_rework 0.1.1 of the catalog); runs follow",
+    "run 1, 2026-11-09 (evidence/pack-mp-2026-11-09/server-pack-0720-run1), passed, with level_rework 0.1.2 and skills_unleashed 0.1.4 built from the repository (the files the release publishes): join gate 0x93306B08 in force on the server, the client and the watcher, both clients accepted; `link: the channels work` on the server and the client; the server took the cast (charge 0.89, radius 9.4) 1.5 s after the link check and its circle made 100 hits on su_dummy's monster, whose hp fell on both clients (111.38, 111.12, 110.85, ...); the watcher drew the cast 23 ms after the server took it; no ERROR line in any of the three logs",
+    "the clients' character: a --keep run of server-protocol-modded-0720 (client version 1522461076, level_rework alone), its client's Save/characters.db copied to kyubu-mapping/tmp/replay-seed-level-rework/Save/",
+    "limits: one ability (the Fire Mage: a message each way); the gate-off guard of lib/link (abilities cancelled without channels) is checked only in test_link.cpp, since a replay cannot stage another build of a mod than the build folder's",
+    "run 2, 2026-11-09 (evidence/su-bystander-2026-11-09/server-pack-0720-run1), passed with skills_unleashed 0.1.5: the server's first circle tick on su_dummy's monster was 2.7 damage with its resistance 2.6 read through cube::Creature::resistance on Server.exe and added (lib/combat hit_through), 43 hits; no ERROR in the three logs",
+    "native run 3, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-pack-0720-run3), passed with draconix 0.2.1 added and ascent 0.5.0 (KMAP_FAST_JOIN_SAVE: the client save of a kept server-protocol-modded-0720 run): gate 0x94FDDA40 in force on all three games for ascent 0.5.0, draconix 0.2.1 and skills_unleashed 0.1.5; draconix's server and both client sides ready; the Fire Mage cast and its circle as before; no ERROR",
+    "native run, 2026-11-30, passed with every release mod (armorer 0.3.0, ascent 0.5.0, bossbar 0.3.0, draconix 0.2.1, emtweaks 0.1.5, lovely_options 0.1.0, mod_manager 0.1.4, skills_unleashed 0.1.5, title_plus 0.1.1, worldset 0.1.0): join gate 0xB8B73F96 in force on all three games; no ERROR line",
+]
+
+[[confirms]]
+entry = "cube::World::abilityDispatchSite"
+observed = "the dispatch site runs on the server while a joined client of the whole pack casts the Fire Circle"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+seconds = 480
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/ascent", "mods-gameplay/skills_unleashed", "mods-gameplay/title_plus", "mods-gameplay/draconix",
+        "mods-gameplay/armorer", "mods-gameplay/bossbar", "mods-gameplay/lovely_options", "mods-gameplay/worldset", "mods-gameplay/mod_manager",
+        "mods-dev/mp_fill", "mods-dev/su_rank", "mods-dev/su_dummy"]
+input = [
+    "console config su_rank specialization fire_mage",
+    "console config su_rank ability skills_unleashed:fire_mage",
+    "console config skills_unleashed log_effects true",
+    "console watcher config skills_unleashed log_effects true",
+    "shot 01-client-joined",
+    "shot watcher 01-joined",
+    "click 820 384",
+    "hold 4 1.2",
+    "until server: fire_mage: cast at",
+    "until watcher fire_mage: watched cast at",
+    "shot 02-client-circle",
+    "shot watcher 02-circle",
+    "until server: fire_mage: the circle is over after",
+    "shot 03-client-after",
+]
+# The gate line names the gate mods with their versions: a pack with another ascent or skills_unleashed fails here.
+log_expect = { latest = [
+    "join gate: version",
+    "ascent 0.5.0",
+    "skills_unleashed 0.1.5",
+    "draconix 0.2.1",
+    "draconix: server side ready",
+    "skills_unleashed: server: fire_mage: cast at",
+    "skills_unleashed: server: fire_mage: the circle (radius",
+    "skills_unleashed: server: fire_mage: the first tick on creature",
+    "skills_unleashed: server: fire_mage: the circle is over after",
+], client = [
+    "join gate: version",
+    "ascent 0.5.0",
+    "skills_unleashed 0.1.5",
+    "draconix 0.2.1",
+    "draconix: client side ready",
+    "su_rank: the character is class 3, specialization 0 (fire_mage)",
+    "skills_unleashed: fire_mage: cast at",
+], watcher = [
+    "join gate: version",
+    "draconix: client side ready",
+    "skills_unleashed: fire_mage: watched cast at",
+    "skills_unleashed: effect shockwave at",
+] }
+log_reject = { latest = [
+    "ERROR",
+    "the gate is NOT in force",
+    "remote does not support channels",
+    "skills_unleashed: link: no channels",
+    "the circle is over after 0 hits",
+], client = [
+    "ERROR",
+    "the gate is NOT in force",
+    "remote does not support channels",
+    "skills_unleashed: link: no channels",
+], watcher = [
+    "ERROR",
+    "the gate is NOT in force",
+    "remote does not support channels",
+] }
+script = """
+log server-pack-0720: the modpack on a server
+trace args 3
+trace add @0x537BC4
+trace start
+wait 400 until calls @0x537BC4 >= 1
+trace stop
+trace report
+expect cube::World::abilityDispatchSite calls @0x537BC4 >= 1
+log server-pack-0720: done
+"""

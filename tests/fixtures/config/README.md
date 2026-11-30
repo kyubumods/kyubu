@@ -1,6 +1,6 @@
 # Config fixtures
 
-Used by `tests/unit/test_config.cpp` (add-mod-config tasks 1.1, 1.2 and 2.x).
+Used by `tests/unit/test_config.cpp`.
 
 - `cfg_demo/`: a mod declaring `radius` (float, 1.0 to 32.0) and `mode` (string, "fire" or "ice").
 - `cfg_demo_v2/`: the same mod after an update that declares a new option, `speed`.

@@ -1,4 +1,4 @@
-// The pose provider (openspec add-ability-animation, design D4): a function hook on draw_creature and a mid hook at its join site.
+// The pose provider: a function hook on draw_creature and a mid hook at its join site.
 // Phase 1, the borrowed look. When the creature's mode is a mod ability with a bound clip that has a `[borrow]` table,
 // the detour writes the borrowed POSE id and the retimed clock into the draw record (+8 and +4), adds the clip's hide groups to the mask,
 // calls the original and puts the record back. The creature itself is never changed.
@@ -40,10 +40,10 @@ struct BorrowPlan {
 // False, with the plan untouched, for a clip with no `[borrow]` (plan_draw gives a tracks-only clip pose 0) and for a borrowed id that is not a pose id.
 bool plan_borrow(const anim::Clip& clip, float elapsed_ms, float ability_duration_ms, BorrowPlan* out);
 
-// The signals an `expr` track can read at a draw (design D11), from the creature's own data: `charge` is `charged_mp`
+// The signals an `expr` track can read at a draw, from the creature's own data: `charge` is `charged_mp`
 // (verified, probe ability-costs), `speed` the length of `velocity` on the ground plane (x and y; verified, probe creature-fields) in
 // the game's own units (about 10 at a walk), and `rank` the local player's rank in the mod ability `mode` (112 to 255, the ranks
-// file of add-ability-api). Another creature, a vanilla mode and the Animator's preview have a rank of 1. A value that is not finite
+// file). Another creature, a vanilla mode and the Animator's preview have a rank of 1. A value that is not finite
 // reads 0, and a negative charge is 0.
 anim::Signals creature_signals(const cube_CreatureData& data, bool is_local, uint32_t mode);
 

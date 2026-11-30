@@ -124,6 +124,7 @@ def player_release(build, out, ver, strip):
 
 Install:    run install\\install.cmd (asks for your Cube World folder)
             or: python install\\kyubu_install.py install "<Cube World folder>"
+            Say yes to the recommended 4 GB option: the 32-bit game may then use 4 GB of memory, not 2.
 Uninstall:  run install\\uninstall.cmd
 Mods:       the installer downloads ModManager from the mod catalog (it needs a connection; run it
             again later if it was offline): choose Mods on the title menu to browse the catalog and

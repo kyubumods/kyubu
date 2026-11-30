@@ -5,11 +5,12 @@
 name = "item_name"
 address = 0x598A50
 convention = "thiscall"
+prototype = "std::wstring* __thiscall item_name(cube::World* this, std::wstring* out, const cube::ItemData* item)"
 subsystem = "items"
-status = "candidate"
-evidence = ["string:\"item:shabby\"", "manual:builds an item's display name from its ItemData", "correlated:cube-0x51D2CE9C:item_name"]
+status = "verified"
+evidence = ["string:\"item:shabby\"", "manual:builds an item's display name from its ItemData", "correlated:cube-0x51D2CE9C:item_name", "probe:item-text-model-0720"]
 source = "kyubu"
-notes = "args (out string, item); reads type +0, sub_type +1, modifier +4, material +0xD and upgrade_count +0x114 (the cuwo ItemData layout); the quality word is an item:<word> key, formulas get Formula: and recurse, pets Pet:"
+notes = "args (out string, item); a pet (type 0x13) is named from its sub_type, not its material; types 1, 2, 14 look up (type, sub_type) via 0x59FBF0; the +N suffix is the caller's. Probe item-text-model-0720: call it, then overwrite the out wstring to rename an item. Atlas: items"
 
 [[function]]
 name = "material_name"
@@ -32,6 +33,17 @@ source = "kyubu"
 notes = "first arg the item; calls item_name; also Already known, Ridable, the class line. Callers: the draw slots of the adaption and enchant widgets, 0x4D50A0. +N and Power line: item_power (0x4A2AC6, 0x4A2E8D). 0x4A37F1 is the pet XP line (type 0x13), not a power"
 
 [[function]]
+name = "cube::GameController::useItem"
+address = 0x4A2780
+convention = "thiscall"
+prototype = "void __thiscall cube::GameController::useItem(cube::GameController* this, void* item_stack)"
+subsystem = "items"
+status = "verified"
+evidence = ["manual:type 1 and no stun, then a bomb interaction or the eat/drink mode", "xref:cube::GameController::update", "probe:use-item-0720", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "ret 4; the stack is a count word then the item. The player is [this+0x8006D0]. Callers: 0x47D72B (a click on a consumable in the bags), 0x492136 (key Q, the quick item), 0x497E76 (ring menu R or E). Q and the ring check the level first, on a stack from collect_usable_consumables; the click does not"
+
+[[function]]
 name = "item_received_message"
 address = 0x480FB0
 convention = "thiscall"
@@ -52,7 +64,7 @@ subsystem = "items"
 status = "verified"
 evidence = ["xref:ModelLoader::get", "manual:switch on ItemData type, sub_type, material; returns a model table slot", "correlated:cube-0x51D2CE9C:ModelLoader::itemModel"]
 source = "kyubu"
-notes = "a slot from the item type, sub_type, modifier, rarity and material: weapons through weapon_model_slot, armour as a base by type and material + (modifier % 5) * 5 + min(rarity, 4), fixed slots otherwise (details: the items atlas page); ret 4"
+notes = "a slot from the item type, sub_type, modifier, rarity and material (atlas items). Probe item-text-model-0720: a detour returning ModelLoader::get(mod slot) drew a mod model in bags, cursor and on the ground (zone item draw 0x42F910); re-read mod slots on registry.remapped; ret 4"
 
 [[function]]
 name = "weapon_model_slot"
@@ -77,7 +89,7 @@ subsystem = "items"
 status = "candidate"
 evidence = ["manual:int(level_curve(item.level) * 100 + 1)", "xref:item_tooltip", "correlated:cube-0x51D2CE9C:item_power"]
 source = "kyubu"
-notes = "the \"+N\" of item names and the Power line of the info box: 1 at level 1, 51 at 21, 84 at 100, 99 at 981, 100 at 1981. Callers: item_tooltip, item_received_message, can_equip_item, the inventory draw slot, the voxel widget, GameController::update. level_rework: stored 2000 + N gives N"
+notes = "the \"+N\" of item names and the Power line of the info box: 1 at level 1, 51 at 21, 84 at 100, 99 at 981, 100 at 1981. Callers: item_tooltip, item_received_message, can_equip_item, the inventory draw slot, the voxel widget, GameController::update. ascent: stored 2000 + N gives N"
 
 [[function]]
 name = "can_equip_item"
@@ -86,7 +98,7 @@ convention = "thiscall"
 prototype = "bool __thiscall can_equip_item(cube::Creature* this, cube::ItemData* item)"
 subsystem = "items"
 status = "verified"
-evidence = ["xref:item_power", "manual:false when item_power > the creature's power, else the class check", "manual:ret 4, the result in AL; ECX = the creature, one stack argument, the item", "correlated:cube-0x51D2CE9C:can_equip_item"]
+evidence = ["xref:item_power", "manual:false when item_power > the creature's power, else the class check", "manual:ret 4, the result in AL; ECX = the creature, one stack argument, the item", "correlated:cube-0x51D2CE9C:can_equip_item", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "the power gate (the creature's power from its level, curve inlined), then item_usable_by_class 0x4C6F20 with Creature+0x140. Only two callers: 0x47BD6B (the input handler 0x47B600: probably the item held at Creature+0x11EC, inferred; error sound 0x32 when refused) and 0x47CFD6 (an inventory entry)"
 
@@ -130,9 +142,9 @@ convention = "thiscall"
 prototype = "void __thiscall level_up_teach_formulas(cube::GameController* this, uint32_t level)"
 subsystem = "items"
 status = "candidate"
-evidence = ["xref:cube::GameController::update", "manual:adds known formulas chosen by level mod 3, 4 and 5 and by class", "correlated:cube-0x51D2CE9C:level_up_teach_formulas"]
+evidence = ["xref:cube::GameController::update", "manual:adds known formulas chosen by level mod 3, 4 and 5 and by class", "correlated:cube-0x51D2CE9C:level_up_teach_formulas", "probe:ascent-craft-level-0720"]
 source = "kyubu"
-notes = "called on LEVEL UP! with the new level. Adds ItemData records (type, sub_type) to the known-formula list of the player style (Creature+0x1D28, list at +0x14) unless known: potions and food by level mod 4 and 5, starter items at level 1, class armour or weapons by level mod 3"
+notes = "new level in, stored raw as each new recipe's +0x10; the only level read in crafting. Adds to the list at +0x14 of Creature+0x1D28: potions and food by level mod 4 and 5, starters at 1, class gear by mod 3. Callers 0x4777B6 (new character, 1) and GameController::update"
 
 # The item stats (read statically on 2026-09-30). item_tooltip calls each getter right before it prints the getter's
 # label, and the creature stat functions call the same getters for the worn items. The getters were first located in
@@ -148,7 +160,7 @@ subsystem = "items"
 status = "candidate"
 evidence = ["manual:2^(3*level_curve(level)) * 2^(rarity/4), two calls to pow", "xref:item_hp", "correlated:cube-0x51D2CE9C:stat_scale"]
 source = "kyubu"
-notes = "the item stat multiplier, 2^(3*curve(level)) * 2^(rarity/4): 1.0 at level 1, 5.64 at 100, 7.84 at 1981; rarity step x1.19. 29 callers: 14 item getters, 6 sheet item ratings (0x438307 to 0x438CCD), 6 sheet partners, 3 creature sites (0x4DFA0B, 0x4DFA8A, 0x59BCB4). level_rework splits by caller"
+notes = "the item stat multiplier, 2^(3*curve(level)) * 2^(rarity/4): 1.0 at level 1, 5.64 at 100, 7.84 at 1981; rarity step x1.19. 29 callers: 14 item getters, 6 sheet item ratings (0x438307 to 0x438CCD), 6 sheet partners, 3 creature sites (0x4DFA0B, 0x4DFA8A, 0x59BCB4). ascent splits by caller"
 
 [[function]]
 name = "item_armor"
@@ -178,8 +190,8 @@ address = 0x4C6E10
 convention = "fastcall"
 prototype = "float __fastcall item_heal(cube::ItemData* item)"
 subsystem = "items"
-status = "candidate"
-evidence = ["string:\"HP +\"", "xref:item_tooltip", "xref:cube::World::update", "correlated:cube-0x51D2CE9C:item_heal"]
+status = "verified"
+evidence = ["string:\"HP +\"", "xref:item_tooltip", "xref:cube::World::update", "correlated:cube-0x51D2CE9C:item_heal", "probe:unknown-consumable-0720"]
 source = "kyubu"
 notes = "the \"HP +\" line of a consumable (type 1): the hp it restores, in st0; 0 for other types. cube::World::update also calls it, probably when one is used"
 
@@ -189,8 +201,8 @@ address = 0x4C6F20
 convention = "thiscall"
 prototype = "bool __thiscall item_usable_by_class(cube::ItemData* this, int32_t class_type)"
 subsystem = "items"
-status = "candidate"
-evidence = ["xref:can_equip_item", "manual:item_tooltip asks it for classes 1 to 4, then prints Warrior ... Rogue", "correlated:cube-0x51D2CE9C:item_usable_by_class"]
+status = "verified"
+evidence = ["xref:can_equip_item", "manual:item_tooltip asks it for classes 1 to 4, then prints Warrior ... Rogue", "correlated:cube-0x51D2CE9C:item_usable_by_class", "manual:disassembly 2026-11-29; not run"]
 source = "kyubu"
 notes = "the class check (ret 4): whether a class may use the item. can_equip_item runs it after the power gate with the creature's class (Creature+0x140); item_tooltip lists the classes it accepts"
 
@@ -263,7 +275,7 @@ notes = "the DMG line of the info box, in st0: weapons only (type 3). creature_d
 # Where an item's level comes from (task 6.1 of add-level-rework, M8), read statically on 2026-10-03.
 # Every generated item gets its level word (+0x10) from one of the two twin generators, called with (out, level, rarity,
 # category). A kill's gear drop, the loot a spawn carries and the zone-completion bonus item pass a creature level, a mod
-# level after 5.2, straight in: level_rework stores item_stored_level(N) = 2000 + N there (6.6). The store (0x5C9B30) builds its stock from
+# level after 5.2, straight in: ascent stores item_stored_level(N) = 2000 + N there (6.6). The store (0x5C9B30) builds its stock from
 # level_from_power_fraction(i/30) and is already item scale. The call at 0x47CA79 (onMouseDown) reads a stored level.
 
 [[function]]
@@ -272,10 +284,10 @@ address = 0x5F8AD0
 convention = "thiscall"
 prototype = "cube::ItemData* __thiscall item_generate(void* this, cube::ItemData* out, int16_t level, uint8_t rarity, int32_t category)"
 subsystem = "items"
-status = "candidate"
-evidence = ["manual:four stack arguments, level stored at ItemData+0x10", "xref:item_generate_alt", "correlated:cube-0x51D2CE9C:item_generate"]
+status = "verified"
+evidence = ["manual:four stack arguments, level stored at ItemData+0x10", "xref:item_generate_alt", "correlated:cube-0x51D2CE9C:item_generate", "probe:progression-calls-0720"]
 source = "kyubu"
-notes = "makes one random item of the category (-1: any; callers also pass the creature's class byte). The level (2nd stack argument): level_rework stores 2000 + N. Twin of item_generate_alt: callers pick one by a coin flip. Callers 0x47CA79, 0x596A56, 0x59B4A9, 0x5C9E6B, 0x5D982A, 0x5F6DE0"
+notes = "makes one random item of the category (-1: any; callers also pass the creature's class byte). The level (2nd stack argument): ascent stores 2000 + N. Twin of item_generate_alt: callers pick one by a coin flip. Callers 0x47CA79, 0x596A56, 0x59B4A9, 0x5C9E6B, 0x5D982A, 0x5F6DE0"
 
 [[function]]
 name = "item_generate_alt"
@@ -283,8 +295,8 @@ address = 0x5F51E0
 convention = "thiscall"
 prototype = "cube::ItemData* __thiscall item_generate_alt(void* this, cube::ItemData* out, int16_t level, uint8_t rarity, int32_t category)"
 subsystem = "items"
-status = "candidate"
-evidence = ["manual:ret 0x10, same arguments as item_generate", "xref:item_generate", "correlated:cube-0x51D2CE9C:item_generate_alt"]
+status = "verified"
+evidence = ["manual:ret 0x10, same arguments as item_generate", "xref:item_generate", "correlated:cube-0x51D2CE9C:item_generate_alt", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "the twin of item_generate, another template list, same arguments. Callers 0x47CA87, 0x596A5D, 0x59B4C4, 0x5C9E79, 0x5D9886, 0x5F6DE7 (item_generate_any)"
 
@@ -294,8 +306,8 @@ address = 0x5F6D50
 convention = "thiscall"
 prototype = "cube::ItemData* __thiscall item_generate_any(void* this, cube::ItemData* out, int16_t level, uint8_t rarity)"
 subsystem = "items"
-status = "candidate"
-evidence = ["manual:ret 0xC; picks a generator by coin flip, category -1", "correlated:cube-0x51D2CE9C:item_generate_any"]
+status = "verified"
+evidence = ["manual:ret 0xC; picks a generator by coin flip, category -1", "correlated:cube-0x51D2CE9C:item_generate_any", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "front end of the generator pair, any category; the level is the 2nd stack argument. Makes an inventory-style entry (type byte 2). Callers 0x59BC7A (kill drop, victim level), 0x5D343F and 0x5F84AE (area level); 6.2 converts all three"
 
@@ -318,7 +330,7 @@ subsystem = "items"
 status = "candidate"
 evidence = ["manual:ret 8, ECX is the item, args float window and bool upper", "xref:level_curve", "correlated:cube-0x51D2CE9C:item_level_reroll"]
 source = "kyubu"
-notes = "re-rolls a stored level in the power domain: random between the inverse of (curve - window) and, if upper, (curve + window); returns below level 2. level_rework replaces it for mod items. Window 0.05, 20 callers: kill drop 0x59B4D9, 0x59B5DF (upper); 18 worn-item calls from 0x5ED6FB and 0x60FD85"
+notes = "re-rolls a stored level in the power domain: random between the inverse of (curve - window) and, if upper, (curve + window); returns below level 2. ascent replaces it for mod items. Window 0.05, 20 callers: kill drop 0x59B4D9, 0x59B5DF (upper); 18 worn-item calls from 0x5ED6FB and 0x60FD85"
 
 [[function]]
 name = "kill_drop_level_site"
@@ -329,7 +341,7 @@ subsystem = "items"
 status = "candidate"
 evidence = ["manual:after the load of the victim's level at 0x59B45F", "correlated:cube-0x51D2CE9C:kill_drop_level_site"]
 source = "kyubu"
-notes = "in the drop function 0x59B180 (one caller, applyHit 0x59622E; hostile victims and entity 143, the chest, take it). The gear drop, 1 kill in 10, has ESI = the victim's level here, then ESI = level - 1 + a coin flip, min 1, goes to the generators. level_rework sets ESI = 2000 + N here"
+notes = "in the drop function 0x59B180 (one caller, applyHit 0x59622E; hostile victims and entity 143, the chest, take it). The gear drop, 1 kill in 10, has ESI = the victim's level here, then ESI = level - 1 + a coin flip, min 1, goes to the generators. ascent sets ESI = 2000 + N here"
 
 [[function]]
 name = "kill_drop_typed_item_site"
@@ -373,7 +385,7 @@ subsystem = "items"
 status = "guess"
 evidence = ["manual:item_generate call in applyHit's zone-completion block", "correlated:cube-0x51D2CE9C:bonus_item_site"]
 source = "kyubu"
-notes = "applyHit's zone-completion block makes an item through the generator pair (0x596A56 item_generate, 0x596A5D alt): level = the mission zone's, rarity = its +p. level_rework converts both returns (0x596A5B, 0x596A62) to item_stored_level(N) (item_level(N) before the scale is installed; 4.6, 6.6)"
+notes = "applyHit's zone-completion block makes an item through the generator pair (0x596A56 item_generate, 0x596A5D alt): level = the mission zone's, rarity = its +p. ascent converts both returns (0x596A5B, 0x596A62) to item_stored_level(N) (item_level(N) before the scale is installed; 4.6, 6.6)"
 
 [[function]]
 name = "item_generate_level_one"
@@ -436,7 +448,7 @@ subsystem = "items"
 status = "candidate"
 evidence = ["manual:body of stat_scale, divided by 8 at the end", "xref:item_crit", "xref:item_tempo", "correlated:cube-0x51D2CE9C:stat_scale_eighth"]
 source = "kyubu"
-notes = "stat_scale(level, rarity) / 8, same arguments, result in st0. Three callers that read the item level raw: item_crit 0x4C6C87, item_tempo 0x4C7CDC, the getter at 0x4C7A90 (0x4C7AC3). It does not call stat_scale. level_rework hooks it, routed by return address"
+notes = "stat_scale(level, rarity) / 8, same arguments, result in st0. Three callers that read the item level raw: item_crit 0x4C6C87, item_tempo 0x4C7CDC, the getter at 0x4C7A90 (0x4C7AC3). It does not call stat_scale. ascent hooks it, routed by return address"
 
 [[function]]
 name = "adaption_price"
@@ -458,7 +470,7 @@ subsystem = "items"
 status = "candidate"
 evidence = ["manual:store of ESI = Creature+0x190 into the slot item", "correlated:cube-0x51D2CE9C:adaption_commit_level_site"]
 source = "kyubu"
-notes = "in the input handler 0x47B600: after payment the adaption writes Creature+0x190 (the player's level, 1 to 100 in the mod) over the item's stored level. level_rework stores 2000 + N when the item's level is below N, else the same word (a price of 0 stops the click at 0x47C795)"
+notes = "in the input handler 0x47B600: after payment the adaption writes Creature+0x190 (the player's level, 1 to 100 in the mod) over the item's stored level. ascent stores 2000 + N when the item's level is below N, else the same word (a price of 0 stops the click at 0x47C795)"
 
 [[function]]
 name = "spawn_equipment"
@@ -466,7 +478,181 @@ address = 0x5C7730
 convention = "thiscall"
 prototype = "void __thiscall spawn_equipment(void* this, void* spawn, int32_t flag)"
 subsystem = "items"
-status = "candidate"
-evidence = ["manual:ret 8, level word of nine worn items", "correlated:cube-0x51D2CE9C:spawn_equipment"]
+status = "verified"
+evidence = ["manual:ret 8, level word of nine worn items", "correlated:cube-0x51D2CE9C:spawn_equipment", "xref:cube::World::generateZone"]
 source = "kyubu"
-notes = "fills a Spawn's nine worn ItemData slots (Spawn +0x238 to +0xAF8) and gives each the Spawn's +0x34, a mod level, as its level word. Callers 0x5D79C9, 0x5D99FD, 0x5DECFE, 0x5ED34F, 0x60FD4A. level_rework rewrites the words to 2000 + N after it runs (task 6.9)"
+notes = "fills a Spawn's nine worn ItemData slots (Spawn +0x238 to +0xAF8) and gives each the Spawn's +0x34, a mod level, as its level word. Callers 0x5D79C9, 0x5D99FD, 0x5DECFE, 0x5ED34F, 0x60FD4A. ascent rewrites the words to 2000 + N after it runs (task 6.9)"
+
+# add-ascent-rebalance task 5.1: where crafting reads a level (read 2026-11-26).
+
+[[function]]
+name = "craft_item"
+address = 0x4709C0
+convention = "thiscall"
+subsystem = "items"
+status = "candidate"
+evidence = ["string:\"You can't carry more of these items.\"", "xref:cube::GameController::update", "xref:item_received_message", "manual:takes the ingredients and adds a copy of the selected recipe's result", "probe:ascent-pace-craft-0720"]
+source = "kyubu"
+notes = "called at full progress (a float at GameController+0x1000E78, +ms*0.001 a frame, done at 1.0). Copies the recipe at +0x1000E7C with its level word; a material gains 1 to 3 one time in five. No read of the character's level"
+
+[[function]]
+name = "cube::World::findFormula"
+address = 0x59CFF0
+convention = "thiscall"
+subsystem = "items"
+status = "candidate"
+evidence = ["xref:craft_item", "manual:builds a recipe's ingredients from the item", "xref:cube::GameController::update"]
+source = "kyubu"
+notes = "ret 8: (item, formula*), bool. The result is a copy of the item; every ingredient has level 1; the item's level is not read. The ingredient vector is at formula+0x11C"
+
+[[function]]
+name = "update_formula_list"
+address = 0x4A14C0
+convention = "thiscall"
+subsystem = "items"
+status = "candidate"
+evidence = ["xref:cube::World::findFormula", "xref:craft_item", "manual:sorts the known-formula list into the six crafting tabs"]
+source = "kyubu"
+notes = "thiscall on the game controller. Walks every known formula (Creature+0x1D28, list at +0x14) into its tab; no level filter and no read of the character's level"
+
+[[function]]
+name = "collect_usable_consumables"
+address = 0x47AE10
+convention = "thiscall"
+subsystem = "items"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:lists type-1 bag stacks, level word <= the player level (0x47AEFA)", "probe:ascent-consumable-0720"]
+source = "kyubu"
+notes = "the list the quick item (called at 0x491F20) and the ring menu (0x497B15) offer; also called at 0x48D7C9 and 0x4BAC8C. The compare is of the raw level word with Creature+0x190, so a mod's 2000 + N word is always left out"
+
+[[function]]
+name = "cube::World::itemKillReturn"
+address = 0x59B4AE
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "the return of item_generate in applyHit's kill drop: the level is the victim's less one, plus a coin flip"
+
+[[function]]
+name = "cube::World::itemKillAltReturn"
+address = 0x59B4C9
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "the return of item_generate_alt in the kill drop, the twin of itemKillReturn"
+
+[[function]]
+name = "cube::World::itemSpawnReturn"
+address = 0x5D982F
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "the return of item_generate in the spawn builder: the first item of a new Spawn's loot"
+
+[[function]]
+name = "cube::World::itemSpawnAltReturn"
+address = 0x5D988B
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "the return of item_generate_alt in the spawn builder: the second item of a new Spawn's loot"
+
+[[function]]
+name = "cube::World::itemRewardReturn"
+address = 0x596A5B
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "the return of item_generate in applyHit's zone-completion block: the reward item, level the mission zone's, rarity its +p"
+
+[[function]]
+name = "cube::World::itemRewardAltReturn"
+address = 0x596A62
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "the return of item_generate_alt in the zone-completion block, the twin of itemRewardReturn"
+
+[[function]]
+name = "cube::World::itemKillAnyReturn"
+address = 0x59BC7F
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "the return of item_generate_any in a kill drop: the level is the victim's"
+
+[[function]]
+name = "cube::World::itemAreaReturn"
+address = 0x5D3444
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "the return of item_generate_any in the zone builder: the level is the area's"
+
+[[function]]
+name = "cube::World::itemAreaSecondReturn"
+address = 0x5F84B3
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:item_generate", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "the return of item_generate_any in a second generator, called with the area's level"
+
+[[function]]
+name = "cube::GameController::quickUseLevelSite"
+address = 0x4920E5
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:cube::GameController::useItem", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "in update's quick-item key, `movsx eax, word [eax+0x14]` before `cmp eax, [esi+0x190]; jle`: EAX the stack (the item is +4), ESI the player; above refuses with the game's message"
+
+[[function]]
+name = "cube::GameController::ringUseLevelSite"
+address = 0x497E06
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:cube::GameController::useItem", "manual:disassembly 2026-11-29; not run"]
+source = "kyubu"
+notes = "in update's ring menu, `movsx eax, word [eax+0x14]` before the same compare: EAX the stack, ESI the player"
+
+[[function]]
+name = "cube::GameController::usableListLevelSite"
+address = 0x47AEF5
+convention = "cdecl"
+kind = "site"
+subsystem = "items"
+status = "verified"
+evidence = ["xref:cube::GameController::useItem", "probe:progression-calls-0720"]
+source = "kyubu"
+notes = "in the function that lists the usable consumables (0x47AE10), `movsx eax, word [eax+edx+0x14]` before `cmp eax, [ebx+0x190]; jg`: EAX+EDX the stack, EBX the player; above leaves the stack out"

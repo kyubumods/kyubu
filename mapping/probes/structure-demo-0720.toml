@@ -1,0 +1,45 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-15 for task 6.2 of add-structure-generation: the demo cellar stands in the world as its layout says
+id = "structure-demo-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-15"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter; mods-examples/structure_demo's structures/cellar.structure.toml loads (grid placement)",
+    "the console runs teleport:tp structures structure_demo:cellar (the instances near the player, structure_find), then teleport:tp structure structure_demo:cellar (to a random checked one within 4,096 blocks: beside its box in run 3, in front of its start piece since run 4; the nearest until run 2)",
+    "the console runs structure_check_proto:compare structure_demo:cellar: structure_check_proto takes the nearest instance, reads its pieces with structure_layout, works the stamped blocks out again with the loader's structgen sources from the mod's files, and reads each one back with world_block once its zones are loaded; since run 6 it also reads the clearing (terrain.clear) round the start piece, which must be air",
+]
+observations = [
+    "run 2 (evidence/structure-demo-game-2026-11-15/run2), passed, no ERROR: teleport:tp structures listed 14 instances of structure_demo:cellar within 4,096 blocks, the nearest checked one anchored at 8398429 8396055 z 195 (1,736 blocks from the spawn); teleport:tp structure moved the player beside its box (x 8398408, y 8396031) to hover and land",
+    "zone 32806 32797 built it: 12 pieces, 11,531 blocks (the fills and the pieces), 22 of 22 props, 2.04 ms for the zone (stamping 1.78 ms, laying 0 ms: structure_find had laid it); zone 32806 32796 lists it (within its reach) but holds none of its blocks (0 pieces, 0 blocks: the box starts at y 8396037, in zone 32797)",
+    "structure_check_proto: box 8398383..8398433, 8396037..8396075, 185..203; 12 pieces, 22 props, 12 fills; the 4,443 blocks the pieces stamp all equal the layout (colour and solid type) through world_block on the client's World, 0 differ; the 2,645 cells of the pieces' boxes no voxel writes are all air",
+    "run 3 (evidence/structure-demo-game-2026-11-15/run3), passed after teleport:tp structure became a random pick: it went to pick 5 of 14 checked, the instance at 8399485 8395888 z 189 (2,760 blocks away); structure_check_proto: 6 pieces, 20 props, 6 fills, 3,291 of 3,291 blocks match, 2,069 open cells all air",
+    "run 4 (evidence/structure-demo-game-2026-11-15/run4), passed after teleport:tp structure began landing 4 blocks in front of the start piece and skipping failed layouts: 14 checked, 0 failed skipped; the instance at 8400203 8396239 z 158, landed at 8400203 8396231 (the hut's -y side, rotation 0; the box's south middle would have been 15 blocks east); structure_check_proto: 15 pieces, 23 props, 5,261 of 5,261 blocks match, 2,979 open cells all air",
+    "run 6 (evidence/structure-demo-game-2026-11-15/run6), passed after cellar.structure.toml took terrain.clear = 3 and placement.rise = 4 and structure_check_proto began judging the clearing: still 14 instances within 4,096 blocks; the instance at 8400797 8395234 z 160 (zone 32815 32793: 15 pieces, 15,478 blocks, 22 props, 2.49 ms); 16 fills (15 carves and the clearing), 5,278 of 5,278 piece blocks match, 2,962 open cells all air, the clearing's 1,512 cells outside the pieces all air (run 5 passed the same before the clearing was judged)",
+    "run 1 failed only because the check's command was named structure_check:compare, which the loader refuses (a command starts with its mod's id); renamed structure_check_proto:compare",
+]
+
+[[confirms]]
+entry = "cube::World::zoneGeneratedSite"
+observed = "9 calls traced after the world was entered, one per generated zone; the structure was stamped at the site in zone 32806 32797"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/teleport", "mods-dev/structure_check_proto", "mods-examples/structure_demo"]
+input = ["until structure-demo: world entered", "console teleport:tp structures structure_demo:cellar", "until structure instance(s) listed", "console teleport:tp structure structure_demo:cellar", "until teleport: moved to", "console structure_check_proto:compare structure_demo:cellar", "until structure_check: structure_demo:cellar at", "until teleport: landing by itself", "shot 01-landed"]
+log_expect = { latest = ["structures: structure_demo: assets/structures/cellar.structure.toml loaded (10 pieces)", "teleport: going to structure structure_demo:cellar at", "structures: zone", "structure_check: structure_demo:cellar at", "structure_check: MATCH", "clearing 3: "] }
+log_reject = { latest = ["ERROR", "structure_check: error", "MISMATCH"] }
+script = """
+log structure-demo: script up
+trace add cube::World::zoneGeneratedSite
+trace start
+wait world
+log structure-demo: world entered
+wait 240 until calls cube::World::zoneGeneratedSite >= 9
+trace stop
+trace report
+expect cube::World::zoneGeneratedSite calls cube::World::zoneGeneratedSite >= 9
+log structure-demo: done
+"""

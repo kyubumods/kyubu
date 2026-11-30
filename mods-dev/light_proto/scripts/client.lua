@@ -1,5 +1,5 @@
 -- light_proto (probe light-place). The Fire Mage's circle pushed a light record into the frame's light vector every frame and gave
--- no light in play, while the player's light showed (2026-10-18). This puts lights of its own at light_collect_site, in phases of
+-- no light in play, while the player's light showed. This puts lights of its own at light_collect_site, in phases of
 -- PHASE_MS each, so that a replay's screenshots show which of them light anything, and logs every record of the vector at the
 -- start of each phase: the game's own lamp record (the player's lamp is lit by hand in phase `lamp`) beside the mod's.
 local ffi = require("ffi")

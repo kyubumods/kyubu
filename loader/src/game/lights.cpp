@@ -1,4 +1,4 @@
-// The lights primitive: point lights of mods (openspec add-light-api; docs/game-api.md, light_spawn).
+// The lights primitive: point lights of mods (docs/game-api.md, light_spawn).
 //
 // cube::GameController::render fills a std::vector of cube::Light (0x30 bytes) every frame: one for each lit lamp, projectile,
 // spell flash and lit world object. It then sorts the vector by the squared distance to the camera, hands each light to the terrain

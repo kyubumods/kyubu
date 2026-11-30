@@ -1,0 +1,101 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh worldgen-site-0720 <out>).
+# Written 2026-11-14 for tasks 2.1 to 2.4 of add-structure-generation. Questions: are the generator functions called as mapped while
+# zones are generated, does cube::World::zoneGeneratedSite run once per generated zone with the World and the Zone in ESI and EDI,
+# and do the zone's lists and the terrain function read as mapped there (the dev mod mods-dev/worldgen_proto logs them)?
+id = "worldgen-site-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-14"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself; the trace starts at the menu, before any zone is generated",
+    "traced cube::Zone::Zone, the generators, the block write, the tail calls of generateZone and the site while the zones round the player are generated",
+    "mods-dev/worldgen_proto hooks the site and logs each zone's lists and the terrain comparison",
+]
+observations = [
+    "run 5 (evidence/structure-generation-2026-11-14/worldgen-site-run5): 10 of 10 expectations held; the site ran once per cube::Zone::Zone, always on the zone thread, ESI the World ([game_controller] + 0x2E4), EDI the new Zone (the argument refreshZonePopulation had just got)",
+    "generateDungeon ran once after the teleport, from 0x5E84C3, with (zone, region, 0x802320, 0x801C20, variant 0, large 0): x and y are the zone's first column plus 32",
+    "generateHouse (zone, record) from 0x5E9672; placeSprite 127 calls with (sprite, position, rotation 1 or 3, block type 6, style 1, zone, 0, margins); setBlock 7.5 million calls in run 1 with (x, y, z, block, zone)",
+    "worldgen_proto: 24 zones, 44,557 plants, 141 objects, 300 spawns read with the mapped layouts, none outside its zone's square, no value out of range, list size equal to the nodes walked",
+    "the dungeon zone 32803 32796 (castle): objects of types 4, 7, 12, 16, 35 to 37, 65; plants 50 (chain) and 54 (yellow torch: scale 0.0625, colour 0.8 0.7 0.2, flags 1); spawns hostile 1 (guards) and hostile 6 entity 143 (chests). 01-dungeon-room.png shows the torch on the wall, the stools and two guards at the dumped places",
+    "terrainHeight gives the same value with the zone and with a null zone on 100 columns; a plain column's top (base_z + size) is floor(terrainHeight) + 2, higher under trees and buildings; ground_z is floor(terrainHeight) - 8 on plain columns, so it is not the surface",
+    "run 7 (evidence/structure-generation-2026-11-14/worldgen-site-run7), task 2.4: at the site the zone's scenery record read as region (getRegion) + 0x14018 + 0x68 * ((zone_x / 8 % 8) * 8 + zone_y / 8 % 8): 26 zones gave kinds 1 (x1), 2, 3, 14 (x22); the one kind 1 zone (32800 32800, centre 8397824 8397824 blocks, radius 532) is the one zone for which generateHouse ran once; the dungeon zone (tile_kind 3) lies in a kind 14 record",
+    "not covered: cube::Serializer::loadZone was never called (testworld has no saved zone state); no door or lever was in this dungeon; Server.exe and a joined client (tasks 2.5, 2.6)",
+]
+
+[[confirms]]
+entry = "cube::World::zoneGeneratedSite"
+observed = "once per generated zone on the zone thread, ESI the World and EDI the Zone; a Lua mid hook read the zone's lists there without a fault"
+
+[[confirms]]
+entry = "cube::World::refreshZonePopulation"
+observed = "every call from generateZone returned to the site, with the World as this and the Zone as its argument"
+
+[[confirms]]
+entry = "cube::World::generateDungeon"
+observed = "called once for the dungeon zone from 0x5E84C3 with the zone, the region, the zone's first column plus 32, variant 0, large 0"
+
+[[confirms]]
+entry = "cube::World::generateHouse"
+observed = "called from 0x5E9672 with the zone and a record, once per settlement record of a zone"
+
+[[confirms]]
+entry = "cube::World::placeSprite"
+observed = "127 calls on the zone thread with the World as this; rotation 1 or 3, block type 6, style 1, the zone being generated"
+
+[[confirms]]
+entry = "cube::World::setBlock"
+observed = "called with block x, y, z, a block pointer and the zone; 3,049 calls came from placeSprite's write at 0x5F4A79"
+
+[[confirms]]
+entry = "cube::World::terrainHeight"
+observed = "called from generateZone with x, y and the zone; called by the dev mod with a null zone it returned the same heights"
+
+[[confirms]]
+entry = "cube::World::computeLight"
+observed = "called once per zone from 0x5EDE84 with the zone's block square, after the site"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-dev/worldgen_proto", "mods-dev/teleport"]
+input = ["until worldgen: world entered", "console teleport:tp dungeon 1", "until client: dungeon zone dumped", "until worldgen: traced", "console teleport:tp 8397646 8395977 229.2", "until worldgen: look", "shot 01-dungeon-room"]
+script = """
+log worldgen: script up
+trace args 8
+trace add cube::Zone::Zone
+trace add cube::World::generateDungeon
+trace add cube::World::generateHouse
+trace add cube::World::placeSprite
+trace add cube::World::setBlock
+trace add cube::World::terrainHeight
+trace add cube::World::refreshZonePopulation
+trace add cube::Serializer::loadZone
+trace add cube::World::computeLight
+trace add cube::World::zoneGeneratedSite
+trace start
+wait world
+log worldgen: world entered
+wait 150 until calls cube::World::generateDungeon >= 1
+wait 8
+trace stop
+trace report
+log worldgen: traced
+expect cube::World::zoneGeneratedSite calls cube::World::zoneGeneratedSite within 2 of cube::Zone::Zone
+expect cube::World::zoneGeneratedSite threads cube::World::zoneGeneratedSite == 1
+expect cube::World::refreshZonePopulation from cube::World::refreshZonePopulation @0x5EDD69 this [@0x76B1C8] + 0x2E4
+expect cube::World::generateDungeon from cube::World::generateDungeon @0x5E84C8 this [@0x76B1C8] + 0x2E4
+expect cube::World::generateDungeon arg cube::World::generateDungeon 5 <= 5
+expect cube::World::generateDungeon arg cube::World::generateDungeon 6 == 0
+expect cube::World::generateHouse from cube::World::generateHouse @0x5E9677 this [@0x76B1C8] + 0x2E4
+expect cube::World::placeSprite calls cube::World::placeSprite >= 10
+expect cube::World::placeSprite threads cube::World::placeSprite == 1 this [@0x76B1C8] + 0x2E4
+expect cube::World::setBlock from cube::World::setBlock @0x5F4A7E this [@0x76B1C8] + 0x2E4
+expect cube::World::terrainHeight from cube::World::terrainHeight @0x5E4C7A this [@0x76B1C8] + 0x2E4
+expect cube::World::computeLight from cube::World::computeLight @0x5EDE89 this [@0x76B1C8] + 0x2E4
+expect - hooks == 0
+# the screenshot waits for the room to be drawn: the game gives no signal for a finished chunk mesh, so this is a time
+wait 12
+log worldgen: look
+wait 3
+"""

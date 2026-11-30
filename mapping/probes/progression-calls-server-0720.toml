@@ -1,0 +1,35 @@
+# The 1.6 progression events on Server.exe with a joined client (openspec/release/api-calls.md, section 8).
+id = "progression-calls-server-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-11-29"
+steps = ["progression_proto on Server.exe with a joined client: the simulation events, net.player_update and net_disconnect"]
+observations = [
+    "server-run1, 2026-11-29, passed: 13 checks",
+    "8337 net.player_update events on the connection thread; the written level 9 was the level the server held",
+    "net_disconnect ended the joined connection and refused a number that is no client",
+    "creature_level, area_level, the +N levels, xp_reward and item.generate ran as in single-player",
+]
+
+[[confirms]]
+entry = "creature_update_level_site"
+observed = "the written level was kept"
+
+[[confirms]]
+entry = "cube::World::killXpSite"
+observed = "the written experience was gained by the joined player"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-dev/progression_proto"]
+input = ["until pp: server done"]
+log_expect = { latest = ["pp: server done:"] }
+log_reject = { latest = ["FAIL", "Lua error"] }
+script = """
+log progression-calls-server-0720: script up
+expect - hooks == 0
+"""

@@ -1,0 +1,62 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-11-25 for task 4.13 of add-dragon-den (the user's "fix the quest name": the quest tag of a den's site said "the
+# Catacombs of Kurmi", the vanilla dungeon's name): the den's title in the sentence's site name, through cube::World::addScenery.
+id = "dragon-den-quest-name-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-25"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter, with draconix (its den claims every ordinary dungeon, share 1.0, title '@ Den')",
+    "the inspector waits for the den's area record of zone 32796 32795 in the game World's region 512 512 (records index 27, as dragon-den-quest-0720) and gives it a dungeon quest: mission_kind 5, mission_progress 0",
+    "the player goes to the den (teleport:tp to its anchor 8395904 8395648), and into its room (den go); the quest starts (progress 1) and the quest tag shows its objective",
+    "the loader's cube::World::addScenery detour logs the sentence's '@scenery_' forms that held the game's name, and the title it gave them",
+]
+observations = [
+    "run 1 (kyubu-mapping/tmp/out-dragon-den-quest-name-1), passed, no ERROR: the detour installed on cube::World::addScenery; the quest started (progress 1) when the player reached the den",
+    "the loader logged one '@scenery_' form holding the game's name, 'Catacombs of Kurmi', for zone 32796 32795, and gave it 'Kurmi Den'; the walk of the variables found no broken node",
+    "01-quest-tag.png: the tag reads 'Defeat the ruler in the Kurmi Den.' (dragon-den-quest-0720 showed 'the Catacombs of Kurmi'), under the banner 'Kurmi Den'",
+]
+
+[[confirms]]
+entry = "cube::World::addScenery"
+observed = "detoured (3 stack arguments, ret 0xC): the quest tag's sentence took its site form from it, and the game ran on"
+
+[[confirms]]
+entry = "cube::SpeechContext.variables"
+observed = "the tree at context + 8 held '@scenery_' = 'Catacombs of Kurmi'; the title written there showed in the tag"
+
+[[confirms]]
+entry = "cube::MissionData.mission_progress"
+observed = "1 when the player reached the den: the quest started and its tag showed"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/teleport", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dragon-den-quest-name: quest set",
+    "console teleport:tp 8395904 8395648", "until teleport: moved to", "until teleport: landing by itself",
+    "until dragon-den-quest-name: quest started",
+    "console draconix:den go", "until draconix: den go:", "until fights in the room of the den",
+    "until form(s) of a sentence", "wait 2", "shot 01-quest-tag",
+]
+# The fixed wait: the frames before the screenshot have no log line to wait on.
+log_expect = { latest = ["the site name detour for sentences is installed", "names the site 'Kurmi Den' in", "titles the site 'Kurmi Den'"] }
+log_reject = { latest = ["ERROR", "keep the game's site names", "not a tree the loader can walk"] }
+script = """
+log dragon-den-quest-name: script up
+wait world
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+wait 120 until value f32 == 400 [[@0x76B1C8] + 0x200BA0] + 0x14B20
+inspect cube::MissionData [[@0x76B1C8] + 0x200BA0] + 0x14B10
+inspect set mission_kind 5
+inspect set mission_progress 0
+log dragon-den-quest-name: quest set
+wait 120 until value u8 == 1 [[@0x76B1C8] + 0x200BA0] + 0x14B51
+expect cube::MissionData.mission_progress value u8 == 1 [[@0x76B1C8] + 0x200BA0] + 0x14B51
+log dragon-den-quest-name: quest started
+"""

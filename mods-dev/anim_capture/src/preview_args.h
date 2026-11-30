@@ -1,4 +1,4 @@
-// The words of `anim preview`, and the line the console answers with (openspec add-ability-animation, task 7.1). Pure: no game and no
+// The words of `anim preview`, and the line the console answers with. Pure: no game and no
 // loader, so a unit test builds it (tests/unit/test_anim_capture.cpp).
 #pragma once
 #include <cmath>

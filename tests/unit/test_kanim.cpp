@@ -1,4 +1,4 @@
-// Unit tests of the `kanim` commands (openspec add-ability-animation task 3.6). No game. The output of each command on the clips
+// Unit tests of the `kanim` commands. No game. The output of each command on the clips
 // in tests/fixtures/kanim is compared with the golden files beside them (a golden file is the output the user reads, so a
 // change to the wording is a change to the file).
 #include "doctest.h"
@@ -223,7 +223,7 @@ TEST_CASE("kanim: an invalid clip fails every command with code 1 and prints its
     }
     o.json = true;
     CHECK(describe(clip_text("bad"), "bad.anim.toml", o).text == golden("check_bad.json"));
-    // Text that is not a clip at all. (Not `[[[track`: toml++ asserts on a header like that without NDEBUG; see notes.md, task 3.2.)
+    // Text that is not a clip at all. (Not `[[[track`: toml++ asserts on a header like that without NDEBUG; see notes.md.)
     Result junk = check("[[track", "junk.anim.toml", Options{});
     CHECK(junk.code == 1);
     CHECK(check("", "empty.anim.toml", Options{}).code == 1);   // `duration` is required

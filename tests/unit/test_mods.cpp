@@ -62,7 +62,6 @@ TEST_CASE("mod-packages: manifest schema") {
 }
 
 TEST_CASE("mod-packages: invalid id") {
-    // covers: mod-packages/Invalid id
     std::vector<std::string> errors;
     auto m = Manifest::parse("id = \"My Mod\"\nname = \"x\"\nversion = \"1.0.0\"\nkyubu = \"^1.0\"\nsides = [\"client\"]\n",
                              "mods/x/mod.toml", errors);
@@ -105,14 +104,12 @@ const ResolvedMod& get(const Resolution& r, const std::string& id) {
 }  // namespace
 
 TEST_CASE("mod-packages: missing dependency") {
-    // covers: mod-packages/Missing dependency
     auto r = resolve_mods({cand("bb", "1.0.0", "[dependencies]\naa = \">=1.0\"\n")}, all_enabled, 3, kApi);
     CHECK(get(r, "bb").status == ResolveStatus::Failed);
     CHECK(get(r, "bb").reason == "bb needs aa >=1.0, which is not installed");
 }
 
 TEST_CASE("mod-packages: cascade") {
-    // covers: mod-packages/Cascade
     auto r = resolve_mods({cand("bb", "1.0.0", "[dependencies]\naa = \"*\"\n"), cand("cc", "1.0.0", "[dependencies]\nbb = \"*\"\n")},
                           all_enabled, 3, kApi);
     CHECK(get(r, "cc").status == ResolveStatus::Failed);
@@ -128,8 +125,16 @@ TEST_CASE("mod-packages: version mismatch and incompatibility") {
     CHECK(get(r2, "aa").status == ResolveStatus::Load);
 }
 
+TEST_CASE("mod-packages: a mod that replaces another stands down while both are installed") {
+    auto both = resolve_mods({cand("aa", "1.0.0"), cand("bb", "1.0.0", "replaces = [\"aa\"]\n")}, all_enabled, 3, kApi);
+    CHECK(get(both, "aa").status == ResolveStatus::Load);
+    CHECK(get(both, "bb").status == ResolveStatus::Failed);
+    CHECK(get(both, "bb").reason.find("bb replaces aa") == 0);
+    auto alone = resolve_mods({cand("bb", "1.0.0", "replaces = [\"aa\"]\n")}, all_enabled, 3, kApi);
+    CHECK(get(alone, "bb").status == ResolveStatus::Load);
+}
+
 TEST_CASE("mod-packages: duplicate id") {
-    // covers: mod-packages/Duplicate id
     auto r = resolve_mods({cand("foo", "1.0.0", "", "mods/foo"), cand("foo", "0.9.0", "", "mods/foo-old.zip")}, all_enabled, 3, kApi);
     for (auto& m : r.mods) {
         CHECK(m.status == ResolveStatus::Failed);
@@ -139,7 +144,6 @@ TEST_CASE("mod-packages: duplicate id") {
 }
 
 TEST_CASE("mod-packages: API version mismatch") {
-    // covers: mod-packages/API version mismatch
     Candidate c = cand("xx");
     c.manifest->api_req = *VersionReq::parse("^2.0");
     auto r = resolve_mods({c}, all_enabled, 3, Version{1, 4, 0, ""});
@@ -148,7 +152,6 @@ TEST_CASE("mod-packages: API version mismatch") {
 }
 
 TEST_CASE("mod-packages: same result every launch") {
-    // covers: mod-packages/Same result every launch
     std::vector<Candidate> a = {cand("zeta"), cand("alpha", "1.0.0", "load_after = [\"zeta\"]\n"), cand("mid"),
                                 cand("lib"), cand("user", "1.0.0", "[dependencies]\nlib = \"*\"\n")};
     std::vector<Candidate> b(a.rbegin(), a.rend());   // different discovery order
@@ -159,7 +162,6 @@ TEST_CASE("mod-packages: same result every launch") {
 }
 
 TEST_CASE("mod-packages: cycle") {
-    // covers: mod-packages/Cycle
     auto r = resolve_mods({cand("aa", "1.0.0", "load_after = [\"bb\"]\n"), cand("bb", "1.0.0", "load_after = [\"aa\"]\n"), cand("cc")},
                           all_enabled, 3, kApi);
     CHECK(get(r, "aa").status == ResolveStatus::Failed);
@@ -169,12 +171,10 @@ TEST_CASE("mod-packages: cycle") {
 }
 
 TEST_CASE("mod-packages: disabled mod and side filtering") {
-    // covers: mod-packages/Disabled mod
     auto r = resolve_mods({cand("aa"), cand("bb", "1.0.0", "[dependencies]\naa = \"*\"\n")},
                           [](const std::string& id) { return id != "aa"; }, 3, kApi);
     CHECK(get(r, "aa").status == ResolveStatus::Disabled);
     CHECK(get(r, "bb").reason == "bb needs aa, which is disabled");
-    // covers: mod-packages/Server-only mod in a multiplayer client (resolution part)
     std::vector<std::string> e;
     Candidate s;
     s.path = "mods/srv";

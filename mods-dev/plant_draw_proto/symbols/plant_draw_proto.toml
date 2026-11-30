@@ -1,0 +1,18 @@
+# Symbols defined by this mod until they are in the mapping.
+build = "cube-0x51EA955E"
+
+[[symbol]]
+name = "plant_draw_proto:renderPlantDrawSite"
+address = 0x4BE72A
+signature = "8B 8C 24 64 01 00 00 5F 5E 5B 33 CC E8 4D F0 1C 00"
+convention = "cdecl"
+status = "candidate"
+notes = "just after renderPlant's Model::draw call (0x4BE725): ESI the model; EBP+0x1C the view, EBP+0x20 the projection"
+
+[[symbol]]
+name = "plant_draw_proto:plantPassEndSite"
+address = 0x4B21C7
+signature = "80 BF E6 06 80 00 00 0F 85 06 11 00 00"
+convention = "cdecl"
+status = "candidate"
+notes = "after the per-chunk pass and its light reset: EDI the GameController; ESP+0x79C view, +0x74C projection, +0x73C tint"

@@ -1,7 +1,7 @@
-"""tools/icon_check.py and tools/icon_style.json (change add-skills-unleashed, tasks 4.1 to 4.3; spec ability-icons).
+"""tools/icon_check.py and tools/icon_style.json (spec ability-icons).
 
 Every failure of the spec has an icon made for it here. The vanilla icons are the game's: they are read from
-KYUBU_VANILLA_ICONS or kyubu-mapping/pose-library/vanilla/icons on the owner's PC and never enter the repository; the tests
+KYUBU_VANILLA_ICONS or $KMAP_HOME/pose-library/vanilla/icons and never enter the repository; the tests
 that need them are skipped without.
 """
 import json
@@ -62,7 +62,6 @@ def edit(rows, fn):
 
 
 def test_style_file_is_numbers_only():
-    # covers: ability-icons/The style envelope: numbers only
     def walk(v, path):
         if isinstance(v, dict):
             for k, x in v.items():
@@ -79,7 +78,6 @@ def test_style_file_is_numbers_only():
 
 
 def test_a_built_icon_passes_on_every_tone():
-    # covers: ability-icons/Original pixel art from text grids: A grid builds
     for tone in STYLE['tones']:
         t, rows = build(grid(tone))
         assert t == tone
@@ -88,7 +86,6 @@ def test_a_built_icon_passes_on_every_tone():
 
 
 def test_build_writes_a_14_by_14_opaque_png(tmp_path):
-    # covers: ability-icons/The format of an ability icon: A built icon
     src = tmp_path / 'icons-src'
     src.mkdir()
     (src / 'berserker.grid').write_text(grid(), encoding='utf-8')
@@ -109,14 +106,12 @@ def test_build_defaults_to_the_mods_assets_icons(tmp_path):
 
 
 def test_wrong_size_is_refused():
-    # covers: ability-icons/The format of an ability icon: A 16 x 16 icon
     _, rows = build(grid())
     out = ic.check_rows(STYLE, 16, 16, [[(0, 0, 0, 255)] * 16] * 16, 'big')
     assert len(out) == 1 and '16 x 16' in out[0]
 
 
 def test_a_translucent_pixel_is_refused():
-    # covers: ability-icons/The format of an ability icon: A translucent pixel
     _, rows = build(grid())
     bad = edit(rows, lambda r: r[0].__setitem__(0, (r[0][0][0], r[0][0][1], r[0][0][2], 128)))
     out = problems(bad)
@@ -124,7 +119,6 @@ def test_a_translucent_pixel_is_refused():
 
 
 def test_a_file_name_the_loader_would_refuse_is_refused(tmp_path):
-    # covers: ability-icons/Format: A file name the loader refuses
     _, rows = build(grid())
     for name, ok in (('berserker.png', True), ('a.png', True), ('.png', False), ('with space.png', False), ('icon.jpg', False),
                      ('x' * 61 + '.png', False)):
@@ -135,7 +129,6 @@ def test_a_file_name_the_loader_would_refuse_is_refused(tmp_path):
 
 
 def test_a_background_that_is_no_tone_is_refused():
-    # covers: ability-icons/The style envelope: A flat grey background
     _, rows = build(grid())
     grey = [[(128, 128, 128, 255) if rows[y][x] == ic.background(STYLE, 'red_orange', x, y) + (255,) else rows[y][x]
              for x in range(14)] for y in range(14)]
@@ -144,7 +137,6 @@ def test_a_background_that_is_no_tone_is_refused():
 
 
 def test_a_subject_that_covers_everything_is_refused():
-    # covers: ability-icons/The style envelope: A subject that fills the square
     _, rows = build(grid())
     full = [[(200, 40 + (x * 7) % 90, 50 + (y * 5) % 80, 255) for x in range(14)] for y in range(14)]
     out = problems(full)
@@ -152,7 +144,6 @@ def test_a_subject_that_covers_everything_is_refused():
 
 
 def test_an_icon_with_a_few_black_pixels_is_refused_and_one_with_none_is_allowed():
-    # covers: ability-icons/The style envelope: A missing outline
     _, rows = build(grid())
 
     def clear_outline(r, keep):
@@ -172,7 +163,6 @@ def test_an_icon_with_a_few_black_pixels_is_refused_and_one_with_none_is_allowed
 
 
 def test_noise_has_too_many_colours():
-    # covers: ability-icons/The style envelope: A photographic subject
     _, rows = build(grid())
     noisy = [[(10 + (x * 17 + y * 5) % 240, 10 + (x * 3 + y * 29) % 240, 10 + (x * 11 + y * 13) % 240, 255)
               if (x + y) % 3 else rows[y][x] for x in range(14)] for y in range(14)]
@@ -182,7 +172,6 @@ def test_noise_has_too_many_colours():
 
 
 def test_grid_errors_are_named():
-    # covers: ability-icons/Original pixel art from text grids: A malformed grid
     rows13 = '\n'.join(grid().splitlines()[:-1])
     for text, needle in [
         (grid('purple'), 'tone'),
@@ -216,7 +205,6 @@ def test_sheet_needs_six_vanilla_icons_of_the_tone(tmp_path):
 
 @pytest.mark.skipif(NO_VANILLA, reason='the game\'s icons are not here (KYUBU_VANILLA_ICONS)')
 def test_every_vanilla_ability_icon_on_the_four_tones_passes():
-    # covers: ability-icons/The style envelope: The game's own icons pass
     failed, passed = [], 0
     for f in sorted(os.listdir(VANILLA)):
         if not f.endswith('.png'):
@@ -238,7 +226,6 @@ def test_every_vanilla_ability_icon_on_the_four_tones_passes():
 
 @pytest.mark.skipif(NO_VANILLA, reason='the game\'s icons are not here (KYUBU_VANILLA_ICONS)')
 def test_built_backgrounds_stay_within_the_tolerance_of_the_games(tmp_path):
-    # covers: ability-icons/Original pixel art from text grids: A grid builds (the glow matches the game's)
     out = tmp_path / 'sheet.png'
     for tone, ref in (('red_orange', 'slam'), ('light_blue', 'teleport'), ('deep_blue', 'smash'), ('violet', 'perforate')):
         w, h, rows = ic.read_png(os.path.join(VANILLA, ref + '.png'))

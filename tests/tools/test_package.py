@@ -108,7 +108,7 @@ def test_nothing_private_or_source_only_ships(zips):
 
 
 def test_sdk_has_the_probe_mod_and_the_player_release_does_not(zips):
-    # add-mapping-workspace task 5.1: kyubu_probe is packaged in the SDK
+    # Kyubu_probe is packaged in the SDK
     player, sdk = zips
     src = tree('mods-dev/kyubu_probe')
     for name, data in src.items():
@@ -132,7 +132,7 @@ def test_sdk_without_a_built_probe_has_its_sources(tmp_path):
 
 
 def test_sdk_templates_declare_an_option(zips):
-    # add-mod-config 4.1: both templates ship a config.toml, and the native template stages it next to bin/
+    # Both templates ship a config.toml, and the native template stages it next to bin/
     _, sdk = zips
     for t in ('lua-mod', 'native-mod'):
         shipped = sdk[f'templates/{t}/config.toml']
@@ -141,6 +141,8 @@ def test_sdk_templates_declare_an_option(zips):
     assert b'config.toml ${STAGE}/config.toml' in sdk['templates/native-mod/CMakeLists.txt']
 
 
+@pytest.mark.skipif(not os.path.isfile(os.path.join(ROOT, 'mods-gameplay', 'mod_manager', 'src', 'keys.h')),
+                    reason='ModManager is in its own repository')
 def test_release_guard_finds_the_test_key_in_a_dll(tmp_path):
     keys = package.test_key_problems(str(tmp_path))
     assert keys == []                                   # nothing there

@@ -1,9 +1,9 @@
-// The Animator's camera maths (openspec add-ability-animation, task 6.3): an orbit camera over the rig reference's frame, the two fixed
+// The Animator's camera maths: an orbit camera over the rig reference's frame, the two fixed
 // views of a capture, a projection, and a ray through a pixel (6.4 picks parts with it). Pure: no windows.h, no ImGui, no Direct3D.
 //
 // The frame is the rig reference's (docs/animations.md, "Frame and order"): x to the figure's right, y forward, z up; right-handed.
 // The figure faces +y. A capture's camera looks along +y whatever the player's yaw, so the figure's face is seen at body_yaw 180 and
-// its left profile at 90 (design D11). In this camera:
+// its left profile at 90. In this camera:
 //   Front  the camera is at +y of the target and looks along -y: the figure faces the camera and its right (+x) is on the screen's left.
 //   Left   the camera is at -x of the target and looks along +x: the figure's left side faces the camera and it faces the screen's left.
 // Matrices are column-vector, `m[row][col]`, p' = M p. View space is x right, y up, the camera looks down -z. Depth runs 0 at the near

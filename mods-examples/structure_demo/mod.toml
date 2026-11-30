@@ -1,0 +1,6 @@
+id = "structure_demo"
+name = "Structure demo"
+version = "0.1.0"
+kyubu = "^1.4"
+sides = ["client", "server"]
+description = "Example of mod structures: a small stone cellar (a hut, steps down, passages, a crypt, a storeroom) in the world."

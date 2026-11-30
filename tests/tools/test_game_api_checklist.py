@@ -1,5 +1,5 @@
-"""The adding-a-function checklist of docs/game-api.md, walked for a test-only function (openspec add-game-api,
-game-api "A new function"; task 4.1).
+"""The adding-a-function checklist of docs/game-api.md, walked for a test-only function (
+game-api "A new function").
 
 A scratch copy of the files the checklist touches gets `creature_example`, the one function of a new primitive
 `example`, step by step. Then the entries test, the side-rules test, the LuaLS test and the docs check pass on it, and
@@ -144,7 +144,6 @@ def test_the_repository_passes_every_check(loaded, tmp_path):
 
 
 def test_a_new_function(loaded, tmp_path):
-    # covers: game-api/A new function (every step done: the four checks pass)
     t = texts()
     for _, step in STEPS:
         step(t)
@@ -158,7 +157,6 @@ SKIPPED = [('primitives.md', {'entries'}), ('entries.inc', {'entries'}), ('membe
 
 @pytest.mark.parametrize('skipped,failing', SKIPPED, ids=[s for s, _ in SKIPPED])
 def test_a_skipped_step_fails_its_check(loaded, tmp_path, skipped, failing):
-    # covers: game-api/A new function (each check fails when its step is skipped)
     t = texts()
     for name, step in STEPS:
         if name != skipped:

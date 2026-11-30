@@ -1,0 +1,11 @@
+id = "world_drop_proto"
+name = "World drop prototype"
+version = "0.1.0"
+kyubu = "^1.1"
+sides = ["client", "server"]
+trust = "full"
+description = "Development only (probe world-drop-item): the console command world_drop_proto:drop <type> <sub_type> [blocks east] makes the server side call world_drop_item inside the next World step; it also tries the refused calls (client side, outside a step, unloaded zone)."
+
+[scripts]
+client = "scripts/client.lua"
+server = "scripts/server.lua"

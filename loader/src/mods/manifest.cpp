@@ -90,6 +90,9 @@ std::optional<Manifest> Manifest::parse(const std::string& text, const std::stri
     m.authors = strings(t["authors"]);
     m.description = t["description"].value_or(std::string());
     m.load_after = strings(t["load_after"]);
+    m.replaces = strings(t["replaces"]);
+    for (auto& old : m.replaces)
+        if (!valid_mod_id(old) || old == m.id) errors.push_back(src + ": key 'replaces': '" + old + "' is not another mod's id");
     m.load_before = strings(t["load_before"]);
     m.requires_server = t["requires_server"].value_or(false);
     m.assets = t["assets"].value_or(std::string("assets"));
@@ -97,7 +100,7 @@ std::optional<Manifest> Manifest::parse(const std::string& text, const std::stri
     m.trust = t["trust"].value_or(std::string("full"));
     if (m.trust != "full" && m.trust != "restricted") errors.push_back(src + ": key 'trust': must be \"full\" or \"restricted\"");
     m.gate = t["gate"].value_or(false);
-    m.manage_mods = t["manage_mods"].value_or(false);   // 1.2: an optional bool, false by default (add-mod-manager)
+    m.manage_mods = t["manage_mods"].value_or(false);   // 1.2: an optional bool, false by default
 
     parse_deps(t["dependencies"].as_table(), "dependencies", m.dependencies, errors, src);
     parse_deps(t["incompatible"].as_table(), "incompatible", m.incompatible, errors, src);

@@ -88,8 +88,8 @@ address = 0x43EDE0
 convention = "thiscall"
 prototype = "void* __thiscall creature_map_erase(std::map* this, void** out_next, void* node)"
 subsystem = "creatures"
-status = "candidate"
-evidence = ["xref:cube::World::creatureDespawnSite", "manual:std::map erase(iterator) of the World's map, ret 8; 16 callers", "correlated:cube-0x51D2CE9C:creature_map_erase"]
+status = "verified"
+evidence = ["xref:cube::World::creatureDespawnSite", "manual:std::map erase(iterator) of the World's map, ret 8; 16 callers", "correlated:cube-0x51D2CE9C:creature_map_erase", "probe:unseen-0720"]
 source = "kyubu"
 notes = "erases one node of a map with 8-byte keys and a 4-byte value (World+4, or a creature's threat map +0x13A4): rebalances, frees the node, lowers the size at this+4, stores the next node in *out_next. World::update's despawn and death paths use it. The node must belong to this map"
 
@@ -119,9 +119,10 @@ notes = "the deleting destructor 0x43C840 is called virtually: by cube::World::u
 name = "cube::Spawn::Spawn"
 address = 0x5ADB20
 convention = "thiscall"
+prototype = "cube::Spawn* __thiscall cube::Spawn::Spawn(cube::Spawn* this)"
 subsystem = "creatures"
-status = "candidate"
-evidence = ["rtti:cube::Spawn", "manual:stores the vtable; not called from a vtable slot", "correlated:cube-0x51D2CE9C:cube::Spawn::Spawn"]
+status = "verified"
+evidence = ["rtti:cube::Spawn", "manual:stores the vtable; not called from a vtable slot", "correlated:cube-0x51D2CE9C:cube::Spawn::Spawn", "manual:radius 200, hostile 1, race 4, level 1 stores"]
 source = "kyubu"
 notes = "sizeof 4336 (operator new); called by cube::World::generateZone and the region generators it calls (0x5AF170, 0x5CC510, 0x5D9460, 0x5DC6E0, 0x5F0CE0), which also build a CombatBehavior"
 
@@ -142,8 +143,8 @@ address = 0x444020
 convention = "cdecl"
 prototype = "void __cdecl creature_level_range(uint32_t entity_type, int32_t* min_level, int32_t* max_level)"
 subsystem = "creatures"
-status = "candidate"
-evidence = ["correlated:server-0x51EA94D5:creature_level_range", "manual:the same 68-entry type table, compared case by case", "correlated:cube-0x51D2CE9C:creature_level_range"]
+status = "verified"
+evidence = ["correlated:server-0x51EA94D5:creature_level_range", "manual:the same 68-entry type table, compared case by case", "correlated:cube-0x51D2CE9C:creature_level_range", "probe:progression-calls-0720"]
 source = "kyubu"
 notes = "Cube.exe's twin of the Server.exe level table (single-player world generation); see the Server.exe entry and the creatures atlas page for the ranges"
 
@@ -212,6 +213,17 @@ status = "verified"
 evidence = ["xref:cube::GameController::render", "xref:ModelLoader::get", "correlated:cube-0x51D2CE9C:stun_mark_model_site"]
 source = "kyubu"
 notes = "In render, just after the stun mark's ModelLoader::get(0x9F5): EAX is the Model*, ESI the creature, and [ESP + 0x10C] the ModelLoader. Another Model* in EAX is drawn in the mark's place, at its spot, size (Creature scale x 0.1) and turn"
+
+[[function]]
+name = "stun_mark_scale_site"
+address = 0x4B6008
+convention = "cdecl"
+kind = "site"
+subsystem = "creatures"
+status = "candidate"
+evidence = ["xref:cube::GameController::render", "manual:read from the disassembly 2026-11-25; not yet run"]
+source = "kyubu"
+notes = "In render, after the stun mark's size is made (hit box width at Creature+0x80, x 0.1): low float of XMM0, used next as the mark's x, y, z scale. Lowering it caps the mark on a huge creature. Was 0x4B5F7E until 2026-11-25: there XMM0 is the mark's lift (half the height)."
 
 [[function]]
 name = "draw_creature_quiver_left_site"
@@ -366,3 +378,72 @@ status = "verified"
 evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-11-06"]
 source = "kyubu"
 notes = "In render's creature loop, on a creature with hp <= 0, at the test of the draw flag [ESI+0x1D10]. ESI the creature, EDI the GameController. Writing 0 there skips the game's own burst of the creature's parts; call createParticles from here for a mod body. Probe death-burst-call, replayed 2026-11-06."
+
+[[function]]
+name = "cube::ZoneObject::ZoneObject"
+address = 0x58EAA0
+convention = "thiscall"
+prototype = "cube::ZoneObject* __thiscall cube::ZoneObject::ZoneObject(cube::ZoneObject* this)"
+subsystem = "world"
+status = "verified"
+evidence = ["xref:cube::World::generateHouse", "manual:37 callers; state 1, linked_index -1, inventory at +0x48; ret 0", "xref:ZoneObjectVector::push_back"]
+source = "kyubu"
+notes = "the constructor of a zone object (Infinite-Cubes Zone::Object): state 1, transition and occupant 0, an empty inventory, linked_index -1. The generators build one on the stack, fill type, pos, rotation and size, and push a copy"
+
+[[function]]
+name = "is_pet_race"
+address = 0x444760
+convention = "cdecl"
+prototype = "bool __cdecl is_pet_race(int32_t race)"
+subsystem = "creatures"
+status = "verified"
+evidence = ["manual:a table over the races from 19; true for the ridable ones", "xref:cube::GameController::update", "xref:cube::World::update", "probe:pet-ride-0720"]
+source = "kyubu"
+aliases = ["isPet"]
+notes = "whether a race can be ridden. Three callers: 0x496A64 (the [R] Ride prompt), 0x61934F (the riding step: false ends the ride) and 0x4A3B34 (the Ridable line of a pet item). False for the Dragon, race 101."
+
+[[function]]
+name = "riding_speed"
+address = 0x446AA0
+convention = "cdecl"
+prototype = "float __cdecl riding_speed(int32_t points)"
+subsystem = "creatures"
+status = "verified"
+evidence = ["manual:0 below one point, else 2 - 1 / (points x 0.1 + 1)", "xref:cube::World::update", "probe:pet-ride-0720"]
+source = "kyubu"
+aliases = ["ridingSpeed"]
+notes = "the speed factor of the Pet Riding points, returned on the x87 stack. 0 points gives 0, and the riding step then ends the ride. Callers: 0x61936B (riding step), 0x478C02 (the skill text)."
+
+[[function]]
+name = "rider_offset"
+address = 0x446950
+convention = "cdecl"
+prototype = "cube::FloatVector3* __cdecl rider_offset(cube::FloatVector3* out, int32_t race)"
+subsystem = "creatures"
+status = "candidate"
+evidence = ["manual:writes a vector by race through its first argument and returns it", "xref:draw_creature"]
+source = "kyubu"
+aliases = ["riderOffset"]
+notes = "the rider seat correction by mount race; only caller 0x413CA8. Zero for a race it does not list, so for the Dragon (101). Static only."
+
+[[function]]
+name = "cube::Creature::isGliding"
+address = 0x444650
+convention = "thiscall"
+prototype = "bool __thiscall cube::Creature::isGliding(cube::Creature* this)"
+subsystem = "creatures"
+status = "candidate"
+evidence = ["manual:glider toggle, falling, off the ground, no stun, no roll", "xref:cube::World::update"]
+source = "kyubu"
+notes = "true while the glider really carries the creature. The gravity branch uses it for the tenth of gravity."
+
+[[function]]
+name = "draw_creature_ride_seat_site"
+address = 0x413C4C
+convention = "cdecl"
+kind = "site"
+subsystem = "creatures"
+status = "candidate"
+evidence = ["xref:draw_creature", "manual:the ride pose case, reads the mount height at +0x88"]
+source = "kyubu"
+notes = "the ride pose with a mount: ESI the mount (not null). Seat height = mount height (+0x88) x 0.75 + foot lift x 0.3, 0.25 back, plus rider_offset(race); races 22 and 23 sit 0.75 lower. The height is the mount box, which the Dragon pet sets from its tier. Static only."

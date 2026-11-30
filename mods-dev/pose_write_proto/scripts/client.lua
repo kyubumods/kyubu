@@ -1,5 +1,5 @@
--- pose_write_proto, client side (task 2.5 of add-ability-animation, probe pose-write). draw_creature (0x4129C0) is a __thiscall: ECX is the
--- draw record (Creature + 0x1498). 0x41F135 is the join site found by task 2.4: EDI is the record, and the four adds of the hand vectors
+-- pose_write_proto, client side (probe pose-write). draw_creature (0x4129C0) is a __thiscall: ECX is the
+-- draw record (Creature + 0x1498). 0x41F135 is the join site found by: EDI is the record, and the four adds of the hand vectors
 -- (call 0x412920) follow it. For the local player the hook writes one vector of the record on every draw; the phases step by wall clock
 -- (os.time), starting WARMUP seconds after the first draw of the player (the script's `wait world` / `wait 20` stall is over by then). The first log line of a phase is "posewrite: phase N label",
 -- the second, SHOT_AT seconds later, is "posewrite: shotNN label" (NN two digits) (the replay takes its screenshot on it).
@@ -9,7 +9,7 @@ local JOIN = 0x41F135
 local GC_PLAYER = 0x8006C8
 local WARMUP, PHASE_S, SHOT_AT = 40, 8, 4
 
--- record offsets of the task 2.3 table: hand A position +0x0C, euler +0x24; hand B position +0x18, euler +0x30
+-- record offsets: hand A position +0x0C, euler +0x24; hand B position +0x18, euler +0x30
 -- (no write to anything of the creature itself: the creature's own fields are not at the record's offsets, see the evidence README, 2.5)
 local HA_POS, HA_EUL, HB_POS, HB_EUL = 0x0C, 0x24, 0x18, 0x30
 -- a phase is { label, { {offset, axis, value}, ... } }; axis 0 = x, 1 = y, 2 = z, degrees for an euler and model units for a position

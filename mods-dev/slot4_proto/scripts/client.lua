@@ -1,4 +1,4 @@
--- slot4_proto, client side (task 2.1 of add-ability-api, probe ability-slot4). The game builds the player's skill bar each
+-- slot4_proto, client side (probe ability-slot4). The game builds the player's skill bar each
 -- frame in cube::GameController::update: five ids in a std::vector<int> at GameController+0x80080C, then a learned gate.
 -- The hook at 0x48BFDC (right after the gate: `mov edi,[esp+0x10]`) finds the game controller at [esp+0x10] and the vector
 -- at [esp+0x34] and, when the vector holds exactly those five ids, appends ID with the game's own push_back (0x5BE230,
@@ -148,7 +148,7 @@ kyubu.command("slot4_proto:cooldowns", "slot4_proto:cooldowns: every entry of th
   kyubu.info(text); print(text)
 end)
 
--- Task 2.4 (probe ability-stats): a function hook on ability_cooldown (0x43EF40: __thiscall, ability id and skill level on the
+-- Probe ability-stats: a function hook on ability_cooldown (0x43EF40: __thiscall, ability id and skill level on the
 -- stack, `ret 8`, the milliseconds in EAX) that returns a marked value for one id and passes every other call through. The
 -- skill tooltip (skill_description_fill) and World::update both call it. `slot4_proto:mark <id> <ms>` installs it, `mark 0`
 -- removes it (the tracer cannot trace a function that is hooked here, so the probe removes the mark before tracing).
@@ -176,7 +176,7 @@ kyubu.command("slot4_proto:markstatus", "slot4_proto:markstatus: whether the abi
   kyubu.info(text); print(text)
 end)
 
--- Task 2.6 (probe ability-icons): the icon map at GameController+0x800818, a std::map<int, T*> (head pointer at +0, size at +4;
+-- Probe ability-icons: the icon map at GameController+0x800818, a std::map<int, T*> (head pointer at +0, size at +4;
 -- a node holds left, parent, right, the colour and isnil bytes, the key at +0x10 and the 4-byte value at +0x14). The game's
 -- operator[] (0x4044D0) inserts a node with a null value when the HUD looks up an id that has none, and the HUD skips a null
 -- value. `find_icon` walks the tree the way 0x4044D0 does but never inserts; `slot4_proto:icon <id> <source id>` copies the

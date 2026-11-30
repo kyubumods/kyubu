@@ -1,0 +1,77 @@
+# Task 7.3 of add-dragon-pet: creature_stamina_get and creature_stamina_set on the player's stamina bar (the one climbing and gliding spend), 07-20 build.
+# Native replay (fast_replay.sh) with mods-dev/auto_enter and mods-dev/pet_build_proto (command `stam`). The player rides, since flight will spend this bar from the saddle.
+id = "player-stamina-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.5"
+date = "2026-11-23"
+steps = [
+    "native replay: Tester at level 60 with a Dragon pet, on the ride (mode 106, written raw); the stamina is full and its bar hidden",
+    "the value is held at 0.5, then 0.1, each written every step: the bar shows that fill and the value stays put against the game's refill",
+    "the hold ends: the game refills the bar by itself and hides it at 1",
+]
+observations = [
+    "full: 1.000, stamina bar hidden",
+    "held every step at 0.5 and 0.1 while riding: read 0.501 and 0.101, the bar shows half and low (shots)",
+    "let go at 0.1: 0.526 about 4.25 s later, the game's refill of 0.1 a second; the ride stays on (mode 106)",
+]
+
+[[confirms]]
+entry = "cube::Creature.stamina"
+observed = "a value written each step shows on the HUD stamina bar; the game refills it 0.1/s"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto"]
+input = [
+    "until pride: ready",
+    "console pet_build_proto:owner 60",
+    "console pet_build_proto:equip 19 50",
+    "console pet_build_proto:ride skill 1",
+    "console pet_build_proto:state s1",
+    "until pbp: s1 done",
+    "console pet_build_proto:ride on stam",
+    "until ride stam: on",
+    "console pet_build_proto:stam log full",
+    "until stam full: value",
+    "shot stamina-full",
+    "console pet_build_proto:stam hold 0.5 half",
+    "until stam half: hold 0.5: true",
+    "hold w 1.0",
+    "console pet_build_proto:stam log half-after",
+    "until stam half-after: value",
+    "shot stamina-half",
+    "console pet_build_proto:stam hold 0.1 low",
+    "until stam low: hold 0.1: true",
+    "hold w 1.0",
+    "console pet_build_proto:stam log low-after",
+    "until stam low-after: value",
+    "shot stamina-low",
+    "console pet_build_proto:stam off free",
+    "until stam free: off",
+    "hold w 3.0",
+    "console pet_build_proto:stam log refill",
+    "until stam refill: value",
+    "shot stamina-refilling",
+    "console pet_build_proto:ride log after",
+    "until ride after:",
+    "console pet_build_proto:owner 77",
+    "until pride: done",
+]
+script = """
+log pride: script up
+wait world
+wait 30 until value i32 == 1 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: ready
+wait 280 until value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+expect - value i32 == 77 [[@0x76B1C8] + 0x8006D0] + 0x190
+log pride: done
+wait 2
+"""
+log_expect = { latest = [
+    "pbp: stam full: value 1.000",
+    "pbp: stam half-after: value 0.50",
+    "pbp: stam low-after: value 0.10",
+] }
+log_reject = { latest = ["FAILED", "ERROR"] }

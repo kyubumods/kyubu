@@ -17,12 +17,15 @@ one block column of a zone: blocks from base_z up, size of them. Below base_z th
 | Offset | Name | Type | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|
 | 0x10 | `base_z` | `int32_t` | verified | [world-block-client](../probes.md#world-block-client), [world-block-server](../probes.md#world-block-server) | the z (blocks) of blocks[0] |
+| 0x14 | `ground_z` | `int32_t` | candidate |  | not the surface: base_z - 8 when the column is made (floor(terrainHeight) - 8 on plain ground, probe worldgen-site-0720), raised by later passes; the house generator and the map read it. The top of a column is base_z + size |
 | 0x18 | `blocks` | [`cube::Block*`](cube_Block.md) | verified | [world-block-client](../probes.md#world-block-client), [world-block-server](../probes.md#world-block-server) | size blocks, from base_z up |
 | 0x1C | `size` | `int32_t` | verified | [world-block-client](../probes.md#world-block-client), [world-block-server](../probes.md#world-block-server) | how many blocks the column holds |
 
 ## Methods
 
-No methods are mapped at `candidate` or better yet.
+| Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `cube::Field::setBlock` | `void __thiscall cube::Field::setBlock(cube::Field* this, int32_t index, const cube::Block* block)` | — | — | 0x44E700 | 0x41FE60 | candidate |  | Cube.exe: stores a block at blocks[index], growing the column (a new array, base_z lowered for a negative index). A block that has the water bit 0x80 keeps it and is replaced only by a block with a kind<br>Server.exe: stores a block at blocks[index], growing the column for a negative index or one past size |
 
 ## RTTI
 

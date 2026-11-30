@@ -1,0 +1,13 @@
+id = "emtweaks_swap_proto"
+name = "EMTweaks swap prototype"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe emtweaks-draw-0720): once the player stands still in a world it makes two shockwaves that hold still and marks the blocks round the player as metal, so that a replay can take a picture of both. Does nothing else."
+
+[dependencies]
+emtweaks = "^0.1"
+
+[scripts]
+client = "scripts/client.lua"

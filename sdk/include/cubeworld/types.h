@@ -29,26 +29,40 @@ typedef struct cube_Light cube_Light;
 typedef struct cube_LongVector3 cube_LongVector3;
 typedef struct cube_LookAtPlayerBehavior cube_LookAtPlayerBehavior;
 typedef struct cube_MissionData cube_MissionData;
+typedef struct cube_Particle cube_Particle;
 typedef struct cube_ParticleData cube_ParticleData;
+typedef struct cube_Plant cube_Plant;
 typedef struct cube_Projectile cube_Projectile;
 typedef struct cube_RandomInteractionBehavior cube_RandomInteractionBehavior;
 typedef struct cube_RandomWalkBehavior cube_RandomWalkBehavior;
 typedef struct cube_Region cube_Region;
+typedef struct cube_RegionCell cube_RegionCell;
 typedef struct cube_SequentialBehavior cube_SequentialBehavior;
 typedef struct cube_Server cube_Server;
 typedef struct cube_Spawn cube_Spawn;
 typedef struct cube_SpawnLocationBehavior cube_SpawnLocationBehavior;
+typedef struct cube_SpeechContext cube_SpeechContext;
 typedef struct cube_StartMenuWidget cube_StartMenuWidget;
 typedef struct cube_StepOutput cube_StepOutput;
 typedef struct cube_WalkPathBehavior cube_WalkPathBehavior;
 typedef struct cube_World cube_World;
+typedef struct cube_WorldInfo cube_WorldInfo;
 typedef struct cube_WorldMap cube_WorldMap;
+typedef struct cube_WorldPreviewWidget cube_WorldPreviewWidget;
 typedef struct cube_Zone cube_Zone;
+typedef struct cube_ZoneItem cube_ZoneItem;
+typedef struct cube_ZoneObject cube_ZoneObject;
 typedef struct plasma_D3D9Drawing plasma_D3D9Drawing;
 typedef struct plasma_D3D9Engine plasma_D3D9Engine;
 typedef struct plasma_Display plasma_Display;
 typedef struct plasma_Node plasma_Node;
+typedef struct plasma_ScalableFont plasma_ScalableFont;
+typedef struct plasma_Shape plasma_Shape;
+typedef struct plasma_SmoothMeshShape plasma_SmoothMeshShape;
+typedef struct plasma_TextShape plasma_TextShape;
+typedef struct plasma_Transformation plasma_Transformation;
 typedef struct plasma_Widget plasma_Widget;
+typedef struct plasma_Widget_Connection plasma_Widget_Connection;
 typedef struct std_list std_list;
 typedef struct std_list_node std_list_node;
 typedef struct std_map std_map;
@@ -649,7 +663,7 @@ struct cube_AppearanceData {
     uint8_t hair_green;                      /* 0x3 CUBEWORLD_CANDIDATE */
     uint8_t hair_blue;                       /* 0x4 CUBEWORLD_CANDIDATE */
     uint8_t _unk_5[0x1];
-    uint16_t flags;                          /* 0x6 CUBEWORLD_CANDIDATE */
+    uint16_t flags;                          /* 0x6 */
     cube_FloatVector3 scale;                 /* 0x8 */
     int16_t head_model;                      /* 0x14 CUBEWORLD_CANDIDATE */
     int16_t hair_model;                      /* 0x16 CUBEWORLD_CANDIDATE */
@@ -682,6 +696,7 @@ struct cube_AppearanceData {
     cube_FloatVector3 tail_offset;           /* 0x94 CUBEWORLD_CANDIDATE */
     cube_FloatVector3 wing_offset;           /* 0xA0 CUBEWORLD_CANDIDATE */
 };
+CW_STATIC_ASSERT(offsetof(cube_AppearanceData, flags) == 0x6, cube_AppearanceData_flags, "cube::AppearanceData.flags is at 0x6");
 CW_STATIC_ASSERT(offsetof(cube_AppearanceData, scale) == 0x8, cube_AppearanceData_scale, "cube::AppearanceData.scale is at 0x8");
 CW_STATIC_ASSERT(sizeof(cube_AppearanceData) == 0xAC, cube_AppearanceData_sizeof, "cube::AppearanceData is 0xAC bytes");
 
@@ -762,14 +777,14 @@ CW_STATIC_ASSERT(sizeof(cube_LongVector3) == 0x18, cube_LongVector3_sizeof, "cub
 /* cube::CreatureData (from cuwo) */
 struct cube_CreatureData {
     cube_LongVector3 pos;                    /* 0x0 */
-    float body_roll;                         /* 0x18 CUBEWORLD_CANDIDATE */
-    float body_pitch;                        /* 0x1C CUBEWORLD_CANDIDATE */
+    float body_pitch;                        /* 0x18 */
+    float body_roll;                         /* 0x1C */
     float body_yaw;                          /* 0x20 */
     cube_FloatVector3 velocity;              /* 0x24 */
     cube_FloatVector3 accel;                 /* 0x30 */
     cube_FloatVector3 extra_vel;             /* 0x3C */
     float look_pitch;                        /* 0x48 CUBEWORLD_CANDIDATE */
-    uint32_t physics_flags;                  /* 0x4C CUBEWORLD_CANDIDATE */
+    uint32_t physics_flags;                  /* 0x4C */
     uint8_t hostile_type;                    /* 0x50 */
     uint8_t _unk_51[0x3];
     uint32_t entity_type;                    /* 0x54 */
@@ -811,13 +826,13 @@ struct cube_CreatureData {
     uint8_t _unk_17e[0x2];
     int32_t level;                           /* 0x180 */
     int32_t current_xp;                      /* 0x184 */
-    uint64_t parent_owner;                   /* 0x188 CUBEWORLD_CANDIDATE */
+    uint64_t parent_owner;                   /* 0x188 */
     uint32_t unknown_or_not_used1;           /* 0x190 CUBEWORLD_CANDIDATE */
     uint32_t unknown_or_not_used2;           /* 0x194 CUBEWORLD_CANDIDATE */
     uint8_t power_base;                      /* 0x198 CUBEWORLD_CANDIDATE */
     uint8_t _unk_199[0x3];
     int32_t unknown_or_not_used4;            /* 0x19C CUBEWORLD_CANDIDATE */
-    cube_IntVector3 start_chunk;             /* 0x1A0 CUBEWORLD_CANDIDATE */
+    cube_IntVector3 start_chunk;             /* 0x1A0 */
     uint32_t super_weird;                    /* 0x1AC CUBEWORLD_CANDIDATE */
     cube_LongVector3 spawn_pos;              /* 0x1B0 CUBEWORLD_CANDIDATE */
     uint8_t not_used19;                      /* 0x1C8 CUBEWORLD_CANDIDATE */
@@ -830,10 +845,13 @@ struct cube_CreatureData {
     char name[16];                           /* 0x1158 */
 };
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, pos) == 0x0, cube_CreatureData_pos, "cube::CreatureData.pos is at 0x0");
+CW_STATIC_ASSERT(offsetof(cube_CreatureData, body_pitch) == 0x18, cube_CreatureData_body_pitch, "cube::CreatureData.body_pitch is at 0x18");
+CW_STATIC_ASSERT(offsetof(cube_CreatureData, body_roll) == 0x1C, cube_CreatureData_body_roll, "cube::CreatureData.body_roll is at 0x1C");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, body_yaw) == 0x20, cube_CreatureData_body_yaw, "cube::CreatureData.body_yaw is at 0x20");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, velocity) == 0x24, cube_CreatureData_velocity, "cube::CreatureData.velocity is at 0x24");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, accel) == 0x30, cube_CreatureData_accel, "cube::CreatureData.accel is at 0x30");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, extra_vel) == 0x3C, cube_CreatureData_extra_vel, "cube::CreatureData.extra_vel is at 0x3C");
+CW_STATIC_ASSERT(offsetof(cube_CreatureData, physics_flags) == 0x4C, cube_CreatureData_physics_flags, "cube::CreatureData.physics_flags is at 0x4C");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, hostile_type) == 0x50, cube_CreatureData_hostile_type, "cube::CreatureData.hostile_type is at 0x50");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, entity_type) == 0x54, cube_CreatureData_entity_type, "cube::CreatureData.entity_type is at 0x54");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, current_mode) == 0x58, cube_CreatureData_current_mode, "cube::CreatureData.current_mode is at 0x58");
@@ -852,6 +870,8 @@ CW_STATIC_ASSERT(offsetof(cube_CreatureData, mp) == 0x160, cube_CreatureData_mp,
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, max_hp_multiplier) == 0x168, cube_CreatureData_max_hp_multiplier, "cube::CreatureData.max_hp_multiplier is at 0x168");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, level) == 0x180, cube_CreatureData_level, "cube::CreatureData.level is at 0x180");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, current_xp) == 0x184, cube_CreatureData_current_xp, "cube::CreatureData.current_xp is at 0x184");
+CW_STATIC_ASSERT(offsetof(cube_CreatureData, parent_owner) == 0x188, cube_CreatureData_parent_owner, "cube::CreatureData.parent_owner is at 0x188");
+CW_STATIC_ASSERT(offsetof(cube_CreatureData, start_chunk) == 0x1A0, cube_CreatureData_start_chunk, "cube::CreatureData.start_chunk is at 0x1A0");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, equipment) == 0x2F0, cube_CreatureData_equipment, "cube::CreatureData.equipment is at 0x2F0");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, skills) == 0x1128, cube_CreatureData_skills, "cube::CreatureData.skills is at 0x1128");
 CW_STATIC_ASSERT(offsetof(cube_CreatureData, name) == 0x1158, cube_CreatureData_name, "cube::CreatureData.name is at 0x1158");
@@ -895,38 +915,57 @@ struct cube_Creature {
     uint64_t id;                             /* 0x8 */
     cube_CreatureData data;                  /* 0x10 */
     uint8_t _unk_1178[0xC];
-    float hit_flash;                         /* 0x1184 CUBEWORLD_CANDIDATE */
+    float hit_flash;                         /* 0x1184 */
     uint8_t _unk_1188[0x8];
-    float stealth;                           /* 0x1190 CUBEWORLD_CANDIDATE */
+    float stealth;                           /* 0x1190 */
     float stamina;                           /* 0x1194 */
-    uint8_t _unk_1198[0x44];
+    float riding_stamina;                    /* 0x1198 */
+    uint8_t _unk_119c[0x2C];
+    uint64_t pet_id;                         /* 0x11C8 */
+    uint8_t _unk_11d0[0xC];
     cube_Inventory inventory;                /* 0x11DC */
     uint8_t _unk_130c[0x90];
     std_map ability_cooldowns;               /* 0x139C */
     std_map threat;                          /* 0x13A4 */
-    std_map hit_counts;                      /* 0x13AC CUBEWORLD_CANDIDATE */
+    std_map hit_counts;                      /* 0x13AC */
     float spent_mp;                          /* 0x13B4 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_13b8[0xC];
+    uint8_t _unk_13b8[0x4];
+    float fall_start_height;                 /* 0x13BC */
+    uint8_t _unk_13c0[0x4];
     int32_t behavior_time;                   /* 0x13C4 */
     uint8_t _unk_13c8[0x1C];
     cube_Behavior* behavior;                 /* 0x13E4 */
-    uint8_t _unk_13e8[0xA78];
+    uint8_t _unk_13e8[0x940];
+    void* character_style;                   /* 0x1D28 */
+    float despawn_distance;                  /* 0x1D2C */
+    uint8_t _unk_1d30[0x8];
+    uint8_t dungeon_mission_target;          /* 0x1D38 */
+    uint8_t _unk_1d39[0x127];
 };
 CW_STATIC_ASSERT(offsetof(cube_Creature, id) == 0x8, cube_Creature_id, "cube::Creature.id is at 0x8");
 CW_STATIC_ASSERT(offsetof(cube_Creature, data) == 0x10, cube_Creature_data, "cube::Creature.data is at 0x10");
+CW_STATIC_ASSERT(offsetof(cube_Creature, hit_flash) == 0x1184, cube_Creature_hit_flash, "cube::Creature.hit_flash is at 0x1184");
+CW_STATIC_ASSERT(offsetof(cube_Creature, stealth) == 0x1190, cube_Creature_stealth, "cube::Creature.stealth is at 0x1190");
 CW_STATIC_ASSERT(offsetof(cube_Creature, stamina) == 0x1194, cube_Creature_stamina, "cube::Creature.stamina is at 0x1194");
+CW_STATIC_ASSERT(offsetof(cube_Creature, riding_stamina) == 0x1198, cube_Creature_riding_stamina, "cube::Creature.riding_stamina is at 0x1198");
+CW_STATIC_ASSERT(offsetof(cube_Creature, pet_id) == 0x11C8, cube_Creature_pet_id, "cube::Creature.pet_id is at 0x11C8");
 CW_STATIC_ASSERT(offsetof(cube_Creature, inventory) == 0x11DC, cube_Creature_inventory, "cube::Creature.inventory is at 0x11DC");
 CW_STATIC_ASSERT(offsetof(cube_Creature, ability_cooldowns) == 0x139C, cube_Creature_ability_cooldowns, "cube::Creature.ability_cooldowns is at 0x139C");
 CW_STATIC_ASSERT(offsetof(cube_Creature, threat) == 0x13A4, cube_Creature_threat, "cube::Creature.threat is at 0x13A4");
+CW_STATIC_ASSERT(offsetof(cube_Creature, hit_counts) == 0x13AC, cube_Creature_hit_counts, "cube::Creature.hit_counts is at 0x13AC");
+CW_STATIC_ASSERT(offsetof(cube_Creature, fall_start_height) == 0x13BC, cube_Creature_fall_start_height, "cube::Creature.fall_start_height is at 0x13BC");
 CW_STATIC_ASSERT(offsetof(cube_Creature, behavior_time) == 0x13C4, cube_Creature_behavior_time, "cube::Creature.behavior_time is at 0x13C4");
 CW_STATIC_ASSERT(offsetof(cube_Creature, behavior) == 0x13E4, cube_Creature_behavior, "cube::Creature.behavior is at 0x13E4");
+CW_STATIC_ASSERT(offsetof(cube_Creature, character_style) == 0x1D28, cube_Creature_character_style, "cube::Creature.character_style is at 0x1D28");
+CW_STATIC_ASSERT(offsetof(cube_Creature, despawn_distance) == 0x1D2C, cube_Creature_despawn_distance, "cube::Creature.despawn_distance is at 0x1D2C");
+CW_STATIC_ASSERT(offsetof(cube_Creature, dungeon_mission_target) == 0x1D38, cube_Creature_dungeon_mission_target, "cube::Creature.dungeon_mission_target is at 0x1D38");
 CW_STATIC_ASSERT(sizeof(cube_Creature) == 0x1E60, cube_Creature_sizeof, "cube::Creature is 0x1E60 bytes");
 
 /* cube::Field (from kyubu) */
 struct cube_Field {
     uint8_t _unk_0[0x10];
     int32_t base_z;                          /* 0x10 */
-    uint8_t _unk_14[0x4];
+    int32_t ground_z;                        /* 0x14 CUBEWORLD_CANDIDATE */
     cube_Block* blocks;                      /* 0x18 */
     int32_t size;                            /* 0x1C */
 };
@@ -961,16 +1000,26 @@ struct cube_World {
     uint8_t _unk_b5[0x3];
     cube_Creature* local_player;             /* 0xB8 */
     cube_Region* regions[1048576];           /* 0xBC */
-    uint8_t _unk_4000bc[0x400004];
+    void* climate_records[1048576];          /* 0x4000BC */
+    uint8_t _unk_8000bc[0x4];
     win32_CriticalSection lock;              /* 0x8000C0 */
-    uint8_t _unk_8000d8[0x1C4];
+    uint8_t _unk_8000d8[0x84];
+    int32_t time;                            /* 0x80015C */
+    uint8_t _unk_800160[0x4];
+    int32_t seed;                            /* 0x800164 */
+    uint8_t _unk_800168[0x20];
+    int32_t generation_seed;                 /* 0x800188 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_80018c[0x110];
 };
 CW_STATIC_ASSERT(offsetof(cube_World, creatures) == 0x4, cube_World_creatures, "cube::World.creatures is at 0x4");
 CW_STATIC_ASSERT(offsetof(cube_World, projectiles) == 0x14, cube_World_projectiles, "cube::World.projectiles is at 0x14");
 CW_STATIC_ASSERT(offsetof(cube_World, joined) == 0xB4, cube_World_joined, "cube::World.joined is at 0xB4");
 CW_STATIC_ASSERT(offsetof(cube_World, local_player) == 0xB8, cube_World_local_player, "cube::World.local_player is at 0xB8");
 CW_STATIC_ASSERT(offsetof(cube_World, regions) == 0xBC, cube_World_regions, "cube::World.regions is at 0xBC");
+CW_STATIC_ASSERT(offsetof(cube_World, climate_records) == 0x4000BC, cube_World_climate_records, "cube::World.climate_records is at 0x4000BC");
 CW_STATIC_ASSERT(offsetof(cube_World, lock) == 0x8000C0, cube_World_lock, "cube::World.lock is at 0x8000C0");
+CW_STATIC_ASSERT(offsetof(cube_World, time) == 0x80015C, cube_World_time, "cube::World.time is at 0x80015C");
+CW_STATIC_ASSERT(offsetof(cube_World, seed) == 0x800164, cube_World_seed, "cube::World.seed is at 0x800164");
 CW_STATIC_ASSERT(sizeof(cube_World) == 0x80029C, cube_World_sizeof, "cube::World is 0x80029C bytes");
 
 /* cube::GameController (from kyubu) */
@@ -979,23 +1028,44 @@ struct cube_GameController {
     int32_t window_width;                    /* 0x11C CUBEWORLD_CANDIDATE */
     int32_t window_height;                   /* 0x120 CUBEWORLD_CANDIDATE */
     uint8_t _unk_124[0x1C];
-    cube_LongVector3 camera_position;        /* 0x140 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_158[0x48];
-    uint8_t quit_requested;                  /* 0x1A0 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_1a1[0x37];
+    cube_LongVector3 camera_position;        /* 0x140 */
+    cube_LongVector3 camera_focus;           /* 0x158 */
+    uint8_t _unk_170[0x14];
+    int32_t sound_volume;                    /* 0x184 */
+    int32_t music_volume;                    /* 0x188 */
+    uint8_t _unk_18c[0x14];
+    uint8_t quit_requested;                  /* 0x1A0 */
+    uint8_t _unk_1a1[0x3];
+    float camera_rotation[3];                /* 0x1A4 */
+    uint8_t _unk_1b0[0x28];
     int64_t render_origin[2];                /* 0x1D8 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_1e8[0xFC];
+    uint8_t _unk_1e8[0xC4];
+    int32_t chunk_origin[2];                 /* 0x2AC CUBEWORLD_CANDIDATE */
+    uint8_t _unk_2b4[0x28];
+    int32_t view_distance;                   /* 0x2DC CUBEWORLD_CANDIDATE */
+    void* chunks;                            /* 0x2E0 CUBEWORLD_CANDIDATE */
     cube_World world;                        /* 0x2E4 */
     uint8_t _unk_800580[0x14C];
     uint32_t socket;                         /* 0x8006CC */
     cube_Creature* player;                   /* 0x8006D0 */
-    uint8_t _unk_8006d4[0x3C];
+    uint8_t _unk_8006d4[0x10];
+    uint8_t map_open;                        /* 0x8006E4 */
+    uint8_t _unk_8006e5[0x1F];
+    uint8_t build_mode;                      /* 0x800704 */
+    uint8_t _unk_800705[0xB];
     plasma_D3D9Engine* engine;               /* 0x800710 */
-    uint8_t _unk_800714[0x3C];
+    void* audio;                             /* 0x800714 */
+    uint8_t _unk_800718[0x28];
+    std_list particles;                      /* 0x800740 */
+    uint8_t _unk_800748[0x8];
     plasma_Node* text_fx;                    /* 0x800750 */
     plasma_Node* minimap;                    /* 0x800754 */
-    plasma_Node* land_name;                  /* 0x800758 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_80075c[0xB8];
+    plasma_Node* land_name;                  /* 0x800758 */
+    uint8_t _unk_80075c[0xC];
+    plasma_Node* life_bar;                   /* 0x800768 */
+    uint8_t _unk_80076c[0x68];
+    plasma_Node* riding_bar;                 /* 0x8007D4 */
+    uint8_t _unk_8007d8[0x3C];
     std_vector ability_bar;                  /* 0x800814 */
     std_map ability_icons;                   /* 0x800820 */
     std_map skill_icons;                     /* 0x800828 */
@@ -1006,17 +1076,17 @@ struct cube_GameController {
     uint8_t _unk_80085c[0x4];
     plasma_Node* info;                       /* 0x800860 */
     uint8_t _unk_800864[0x4];
-    plasma_Node* quest_tag;                  /* 0x800868 CUBEWORLD_CANDIDATE */
-    plasma_Node* small_quest_tag;            /* 0x80086C CUBEWORLD_CANDIDATE */
+    plasma_Node* quest_tag;                  /* 0x800868 */
+    plasma_Node* small_quest_tag;            /* 0x80086C */
     uint8_t _unk_800870[0x4];
-    plasma_Node* start_scene;                /* 0x800874 CUBEWORLD_CANDIDATE */
+    plasma_Node* start_scene;                /* 0x800874 */
     plasma_Node* logo;                       /* 0x800878 */
     plasma_Node* picroma;                    /* 0x80087C */
     uint8_t _unk_800880[0x4];
-    plasma_Node* templates;                  /* 0x800884 CUBEWORLD_CANDIDATE */
-    plasma_Node* character_select;           /* 0x800888 CUBEWORLD_CANDIDATE */
-    plasma_Node* world_select;               /* 0x80088C CUBEWORLD_CANDIDATE */
-    plasma_Node* world_create;               /* 0x800890 CUBEWORLD_CANDIDATE */
+    plasma_Node* templates;                  /* 0x800884 */
+    plasma_Node* character_select;           /* 0x800888 */
+    plasma_Node* world_select;               /* 0x80088C */
+    plasma_Node* world_create;               /* 0x800890 */
     uint8_t _unk_800894[0x4];
     plasma_Node* wait;                       /* 0x800898 */
     uint8_t _unk_80089c[0x10];
@@ -1025,63 +1095,97 @@ struct cube_GameController {
     plasma_Node* locked_enemy;               /* 0x8008B4 CUBEWORLD_CANDIDATE */
     plasma_Node* locked_friend;              /* 0x8008B8 CUBEWORLD_CANDIDATE */
     uint8_t _unk_8008bc[0xC];
-    plasma_Node* blackwidget_template;       /* 0x8008C8 CUBEWORLD_CANDIDATE */
+    plasma_Node* blackwidget_template;       /* 0x8008C8 */
     uint8_t _unk_8008cc[0x25];
     uint8_t skills_open;                     /* 0x8008F1 */
     uint8_t _unk_8008f2[0x1A];
     void* skill_widget;                      /* 0x80090C CUBEWORLD_CANDIDATE */
     uint8_t _unk_800910[0x8];
-    plasma_Node* start_menu_node;            /* 0x800918 CUBEWORLD_CANDIDATE */
+    plasma_Node* start_menu_node;            /* 0x800918 */
     cube_StartMenuWidget* start_menu;        /* 0x80091C CUBEWORLD_CANDIDATE */
     uint8_t _unk_800920[0x54];
-    plasma_Node* character_name;             /* 0x800974 CUBEWORLD_CANDIDATE */
+    plasma_Node* character_name;             /* 0x800974 */
     uint8_t _unk_800978[0xC];
-    std_vector characters;                   /* 0x800984 CUBEWORLD_CANDIDATE */
+    std_vector characters;                   /* 0x800984 */
     uint8_t _unk_800990[0xC];
-    plasma_Node* creation_back_button;       /* 0x80099C CUBEWORLD_CANDIDATE */
+    plasma_Node* creation_back_button;       /* 0x80099C */
     uint8_t _unk_8009a0[0xC];
-    plasma_Node* server_name;                /* 0x8009AC CUBEWORLD_CANDIDATE */
+    plasma_Node* server_name;                /* 0x8009AC */
     uint8_t _unk_8009b0[0x8];
-    plasma_Node* world_seed;                 /* 0x8009B8 CUBEWORLD_CANDIDATE */
-    plasma_Node* world_name;                 /* 0x8009BC CUBEWORLD_CANDIDATE */
-    uint8_t _unk_8009c0[0x1C];
-    std_vector worlds;                       /* 0x8009DC CUBEWORLD_CANDIDATE */
+    plasma_Node* world_seed;                 /* 0x8009B8 */
+    plasma_Node* world_name;                 /* 0x8009BC */
+    std_vector world_rows;                   /* 0x8009C0 */
+    uint8_t _unk_8009cc[0x10];
+    std_vector worlds;                       /* 0x8009DC */
     uint8_t _unk_8009e8[0xC];
     plasma_Node* name_error;                 /* 0x8009F4 */
     plasma_Node* connection_error;           /* 0x8009F8 */
     uint8_t _unk_8009fc[0x4];
-    plasma_Node* options_panel;              /* 0x800A00 CUBEWORLD_CANDIDATE */
+    plasma_Node* options_panel;              /* 0x800A00 */
     uint8_t _unk_800a04[0x8];
-    int32_t selected_character;              /* 0x800A0C CUBEWORLD_CANDIDATE */
-    int32_t selected_world;                  /* 0x800A10 CUBEWORLD_CANDIDATE */
+    int32_t selected_character;              /* 0x800A0C */
+    int32_t selected_world;                  /* 0x800A10 */
     uint8_t _unk_800a14[0x800604];
 };
+CW_STATIC_ASSERT(offsetof(cube_GameController, camera_position) == 0x140, cube_GameController_camera_position, "cube::GameController.camera_position is at 0x140");
+CW_STATIC_ASSERT(offsetof(cube_GameController, camera_focus) == 0x158, cube_GameController_camera_focus, "cube::GameController.camera_focus is at 0x158");
+CW_STATIC_ASSERT(offsetof(cube_GameController, sound_volume) == 0x184, cube_GameController_sound_volume, "cube::GameController.sound_volume is at 0x184");
+CW_STATIC_ASSERT(offsetof(cube_GameController, music_volume) == 0x188, cube_GameController_music_volume, "cube::GameController.music_volume is at 0x188");
+CW_STATIC_ASSERT(offsetof(cube_GameController, quit_requested) == 0x1A0, cube_GameController_quit_requested, "cube::GameController.quit_requested is at 0x1A0");
+CW_STATIC_ASSERT(offsetof(cube_GameController, camera_rotation) == 0x1A4, cube_GameController_camera_rotation, "cube::GameController.camera_rotation is at 0x1A4");
 CW_STATIC_ASSERT(offsetof(cube_GameController, world) == 0x2E4, cube_GameController_world, "cube::GameController.world is at 0x2E4");
 CW_STATIC_ASSERT(offsetof(cube_GameController, socket) == 0x8006CC, cube_GameController_socket, "cube::GameController.socket is at 0x8006CC");
 CW_STATIC_ASSERT(offsetof(cube_GameController, player) == 0x8006D0, cube_GameController_player, "cube::GameController.player is at 0x8006D0");
+CW_STATIC_ASSERT(offsetof(cube_GameController, map_open) == 0x8006E4, cube_GameController_map_open, "cube::GameController.map_open is at 0x8006E4");
+CW_STATIC_ASSERT(offsetof(cube_GameController, build_mode) == 0x800704, cube_GameController_build_mode, "cube::GameController.build_mode is at 0x800704");
 CW_STATIC_ASSERT(offsetof(cube_GameController, engine) == 0x800710, cube_GameController_engine, "cube::GameController.engine is at 0x800710");
+CW_STATIC_ASSERT(offsetof(cube_GameController, audio) == 0x800714, cube_GameController_audio, "cube::GameController.audio is at 0x800714");
+CW_STATIC_ASSERT(offsetof(cube_GameController, particles) == 0x800740, cube_GameController_particles, "cube::GameController.particles is at 0x800740");
 CW_STATIC_ASSERT(offsetof(cube_GameController, text_fx) == 0x800750, cube_GameController_text_fx, "cube::GameController.text_fx is at 0x800750");
 CW_STATIC_ASSERT(offsetof(cube_GameController, minimap) == 0x800754, cube_GameController_minimap, "cube::GameController.minimap is at 0x800754");
+CW_STATIC_ASSERT(offsetof(cube_GameController, land_name) == 0x800758, cube_GameController_land_name, "cube::GameController.land_name is at 0x800758");
+CW_STATIC_ASSERT(offsetof(cube_GameController, life_bar) == 0x800768, cube_GameController_life_bar, "cube::GameController.life_bar is at 0x800768");
+CW_STATIC_ASSERT(offsetof(cube_GameController, riding_bar) == 0x8007D4, cube_GameController_riding_bar, "cube::GameController.riding_bar is at 0x8007D4");
 CW_STATIC_ASSERT(offsetof(cube_GameController, ability_bar) == 0x800814, cube_GameController_ability_bar, "cube::GameController.ability_bar is at 0x800814");
 CW_STATIC_ASSERT(offsetof(cube_GameController, ability_icons) == 0x800820, cube_GameController_ability_icons, "cube::GameController.ability_icons is at 0x800820");
 CW_STATIC_ASSERT(offsetof(cube_GameController, skill_icons) == 0x800828, cube_GameController_skill_icons, "cube::GameController.skill_icons is at 0x800828");
 CW_STATIC_ASSERT(offsetof(cube_GameController, skill_buttons) == 0x800844, cube_GameController_skill_buttons, "cube::GameController.skill_buttons is at 0x800844");
 CW_STATIC_ASSERT(offsetof(cube_GameController, landscape) == 0x800858, cube_GameController_landscape, "cube::GameController.landscape is at 0x800858");
 CW_STATIC_ASSERT(offsetof(cube_GameController, info) == 0x800860, cube_GameController_info, "cube::GameController.info is at 0x800860");
+CW_STATIC_ASSERT(offsetof(cube_GameController, quest_tag) == 0x800868, cube_GameController_quest_tag, "cube::GameController.quest_tag is at 0x800868");
+CW_STATIC_ASSERT(offsetof(cube_GameController, small_quest_tag) == 0x80086C, cube_GameController_small_quest_tag, "cube::GameController.small_quest_tag is at 0x80086C");
+CW_STATIC_ASSERT(offsetof(cube_GameController, start_scene) == 0x800874, cube_GameController_start_scene, "cube::GameController.start_scene is at 0x800874");
 CW_STATIC_ASSERT(offsetof(cube_GameController, logo) == 0x800878, cube_GameController_logo, "cube::GameController.logo is at 0x800878");
 CW_STATIC_ASSERT(offsetof(cube_GameController, picroma) == 0x80087C, cube_GameController_picroma, "cube::GameController.picroma is at 0x80087C");
+CW_STATIC_ASSERT(offsetof(cube_GameController, templates) == 0x800884, cube_GameController_templates, "cube::GameController.templates is at 0x800884");
+CW_STATIC_ASSERT(offsetof(cube_GameController, character_select) == 0x800888, cube_GameController_character_select, "cube::GameController.character_select is at 0x800888");
+CW_STATIC_ASSERT(offsetof(cube_GameController, world_select) == 0x80088C, cube_GameController_world_select, "cube::GameController.world_select is at 0x80088C");
+CW_STATIC_ASSERT(offsetof(cube_GameController, world_create) == 0x800890, cube_GameController_world_create, "cube::GameController.world_create is at 0x800890");
 CW_STATIC_ASSERT(offsetof(cube_GameController, wait) == 0x800898, cube_GameController_wait, "cube::GameController.wait is at 0x800898");
 CW_STATIC_ASSERT(offsetof(cube_GameController, crosshair) == 0x8008AC, cube_GameController_crosshair, "cube::GameController.crosshair is at 0x8008AC");
+CW_STATIC_ASSERT(offsetof(cube_GameController, blackwidget_template) == 0x8008C8, cube_GameController_blackwidget_template, "cube::GameController.blackwidget_template is at 0x8008C8");
 CW_STATIC_ASSERT(offsetof(cube_GameController, skills_open) == 0x8008F1, cube_GameController_skills_open, "cube::GameController.skills_open is at 0x8008F1");
+CW_STATIC_ASSERT(offsetof(cube_GameController, start_menu_node) == 0x800918, cube_GameController_start_menu_node, "cube::GameController.start_menu_node is at 0x800918");
+CW_STATIC_ASSERT(offsetof(cube_GameController, character_name) == 0x800974, cube_GameController_character_name, "cube::GameController.character_name is at 0x800974");
+CW_STATIC_ASSERT(offsetof(cube_GameController, characters) == 0x800984, cube_GameController_characters, "cube::GameController.characters is at 0x800984");
+CW_STATIC_ASSERT(offsetof(cube_GameController, creation_back_button) == 0x80099C, cube_GameController_creation_back_button, "cube::GameController.creation_back_button is at 0x80099C");
+CW_STATIC_ASSERT(offsetof(cube_GameController, server_name) == 0x8009AC, cube_GameController_server_name, "cube::GameController.server_name is at 0x8009AC");
+CW_STATIC_ASSERT(offsetof(cube_GameController, world_seed) == 0x8009B8, cube_GameController_world_seed, "cube::GameController.world_seed is at 0x8009B8");
+CW_STATIC_ASSERT(offsetof(cube_GameController, world_name) == 0x8009BC, cube_GameController_world_name, "cube::GameController.world_name is at 0x8009BC");
+CW_STATIC_ASSERT(offsetof(cube_GameController, world_rows) == 0x8009C0, cube_GameController_world_rows, "cube::GameController.world_rows is at 0x8009C0");
+CW_STATIC_ASSERT(offsetof(cube_GameController, worlds) == 0x8009DC, cube_GameController_worlds, "cube::GameController.worlds is at 0x8009DC");
 CW_STATIC_ASSERT(offsetof(cube_GameController, name_error) == 0x8009F4, cube_GameController_name_error, "cube::GameController.name_error is at 0x8009F4");
 CW_STATIC_ASSERT(offsetof(cube_GameController, connection_error) == 0x8009F8, cube_GameController_connection_error, "cube::GameController.connection_error is at 0x8009F8");
+CW_STATIC_ASSERT(offsetof(cube_GameController, options_panel) == 0x800A00, cube_GameController_options_panel, "cube::GameController.options_panel is at 0x800A00");
+CW_STATIC_ASSERT(offsetof(cube_GameController, selected_character) == 0x800A0C, cube_GameController_selected_character, "cube::GameController.selected_character is at 0x800A0C");
+CW_STATIC_ASSERT(offsetof(cube_GameController, selected_world) == 0x800A10, cube_GameController_selected_world, "cube::GameController.selected_world is at 0x800A10");
 CW_STATIC_ASSERT(sizeof(cube_GameController) == 0x1001018, cube_GameController_sizeof, "cube::GameController is 0x1001018 bytes");
 
 /* cube::Hit (from cuwo) */
 struct cube_Hit {
-    uint64_t entity_id;                      /* 0x0 CUBEWORLD_CANDIDATE */
+    uint64_t entity_id;                      /* 0x0 */
     uint64_t target_id;                      /* 0x8 */
-    float damage;                            /* 0x10 CUBEWORLD_CANDIDATE */
+    float damage;                            /* 0x10 */
     uint8_t critical;                        /* 0x14 CUBEWORLD_CANDIDATE */
     uint8_t _unk_15[0x3];
     int32_t stun_duration;                   /* 0x18 */
@@ -1093,7 +1197,9 @@ struct cube_Hit {
     uint8_t show_light;                      /* 0x46 CUBEWORLD_CANDIDATE */
     uint8_t _unk_47[0x1];
 };
+CW_STATIC_ASSERT(offsetof(cube_Hit, entity_id) == 0x0, cube_Hit_entity_id, "cube::Hit.entity_id is at 0x0");
 CW_STATIC_ASSERT(offsetof(cube_Hit, target_id) == 0x8, cube_Hit_target_id, "cube::Hit.target_id is at 0x8");
+CW_STATIC_ASSERT(offsetof(cube_Hit, damage) == 0x10, cube_Hit_damage, "cube::Hit.damage is at 0x10");
 CW_STATIC_ASSERT(offsetof(cube_Hit, stun_duration) == 0x18, cube_Hit_stun_duration, "cube::Hit.stun_duration is at 0x18");
 CW_STATIC_ASSERT(offsetof(cube_Hit, hit_dir) == 0x38, cube_Hit_hit_dir, "cube::Hit.hit_dir is at 0x38");
 CW_STATIC_ASSERT(sizeof(cube_Hit) == 0x48, cube_Hit_sizeof, "cube::Hit is 0x48 bytes");
@@ -1114,17 +1220,51 @@ CW_STATIC_ASSERT(sizeof(cube_Light) == 0x30, cube_Light_sizeof, "cube::Light is 
 
 /* cube::MissionData CUBEWORLD_CANDIDATE (from cuwo) */
 struct cube_MissionData {
-    uint64_t origin_x;                       /* 0x0 CUBEWORLD_CANDIDATE */
-    uint64_t origin_y;                       /* 0x8 CUBEWORLD_CANDIDATE */
-    float size;                              /* 0x10 CUBEWORLD_CANDIDATE */
+    uint64_t origin_x;                       /* 0x0 */
+    uint64_t origin_y;                       /* 0x8 */
+    float size;                              /* 0x10 */
     uint8_t _unk_14[0x4];
-    uint32_t place_category_id;              /* 0x18 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_1c[0x8];
-    uint32_t area_level;                     /* 0x24 CUBEWORLD_CANDIDATE */
+    uint32_t place_category_id;              /* 0x18 */
+    uint32_t style;                          /* 0x1C */
+    uint32_t seed;                           /* 0x20 */
+    uint32_t area_level;                     /* 0x24 */
     uint32_t dword28;                        /* 0x28 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_2c[0x3C];
+    uint8_t _unk_2c[0x8];
+    uint32_t mission_kind;                   /* 0x34 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_38[0x9];
+    uint8_t mission_progress;                /* 0x41 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_42[0x26];
 };
+CW_STATIC_ASSERT(offsetof(cube_MissionData, origin_x) == 0x0, cube_MissionData_origin_x, "cube::MissionData.origin_x is at 0x0");
+CW_STATIC_ASSERT(offsetof(cube_MissionData, origin_y) == 0x8, cube_MissionData_origin_y, "cube::MissionData.origin_y is at 0x8");
+CW_STATIC_ASSERT(offsetof(cube_MissionData, size) == 0x10, cube_MissionData_size, "cube::MissionData.size is at 0x10");
+CW_STATIC_ASSERT(offsetof(cube_MissionData, place_category_id) == 0x18, cube_MissionData_place_category_id, "cube::MissionData.place_category_id is at 0x18");
+CW_STATIC_ASSERT(offsetof(cube_MissionData, style) == 0x1C, cube_MissionData_style, "cube::MissionData.style is at 0x1C");
+CW_STATIC_ASSERT(offsetof(cube_MissionData, seed) == 0x20, cube_MissionData_seed, "cube::MissionData.seed is at 0x20");
+CW_STATIC_ASSERT(offsetof(cube_MissionData, area_level) == 0x24, cube_MissionData_area_level, "cube::MissionData.area_level is at 0x24");
 CW_STATIC_ASSERT(sizeof(cube_MissionData) == 0x68, cube_MissionData_sizeof, "cube::MissionData is 0x68 bytes");
+
+/* cube::Particle (from kyubu) */
+struct cube_Particle {
+    int32_t type;                            /* 0x0 */
+    int32_t age;                             /* 0x4 */
+    cube_LongVector3 position;               /* 0x8 */
+    uint8_t _unk_20[0x34];
+    float velocity[3];                       /* 0x54 */
+    uint8_t _unk_60[0x4C];
+    float size;                              /* 0xAC */
+    uint8_t collides_with_blocks;            /* 0xB0 */
+    uint8_t _unk_b1[0x3];
+    int32_t lifetime;                        /* 0xB4 */
+};
+CW_STATIC_ASSERT(offsetof(cube_Particle, type) == 0x0, cube_Particle_type, "cube::Particle.type is at 0x0");
+CW_STATIC_ASSERT(offsetof(cube_Particle, age) == 0x4, cube_Particle_age, "cube::Particle.age is at 0x4");
+CW_STATIC_ASSERT(offsetof(cube_Particle, position) == 0x8, cube_Particle_position, "cube::Particle.position is at 0x8");
+CW_STATIC_ASSERT(offsetof(cube_Particle, velocity) == 0x54, cube_Particle_velocity, "cube::Particle.velocity is at 0x54");
+CW_STATIC_ASSERT(offsetof(cube_Particle, size) == 0xAC, cube_Particle_size, "cube::Particle.size is at 0xAC");
+CW_STATIC_ASSERT(offsetof(cube_Particle, collides_with_blocks) == 0xB0, cube_Particle_collides_with_blocks, "cube::Particle.collides_with_blocks is at 0xB0");
+CW_STATIC_ASSERT(offsetof(cube_Particle, lifetime) == 0xB4, cube_Particle_lifetime, "cube::Particle.lifetime is at 0xB4");
+CW_STATIC_ASSERT(sizeof(cube_Particle) == 0xB8, cube_Particle_sizeof, "cube::Particle is 0xB8 bytes");
 
 /* cube::ParticleData (from cuwo) */
 struct cube_ParticleData {
@@ -1138,6 +1278,26 @@ struct cube_ParticleData {
     uint32_t reserved;                       /* 0x44 CUBEWORLD_CANDIDATE */
 };
 CW_STATIC_ASSERT(sizeof(cube_ParticleData) == 0x48, cube_ParticleData_sizeof, "cube::ParticleData is 0x48 bytes");
+
+/* cube::Plant (from kyubu) */
+struct cube_Plant {
+    int32_t type;                            /* 0x0 */
+    uint8_t _unk_4[0x4];
+    cube_LongVector3 pos;                    /* 0x8 */
+    float scale;                             /* 0x20 */
+    float rotation;                          /* 0x24 */
+    float daylight;                          /* 0x28 CUBEWORLD_CANDIDATE */
+    cube_FloatVector3 color;                 /* 0x2C */
+    uint32_t flags;                          /* 0x38 */
+    uint8_t _unk_3c[0x4];
+};
+CW_STATIC_ASSERT(offsetof(cube_Plant, type) == 0x0, cube_Plant_type, "cube::Plant.type is at 0x0");
+CW_STATIC_ASSERT(offsetof(cube_Plant, pos) == 0x8, cube_Plant_pos, "cube::Plant.pos is at 0x8");
+CW_STATIC_ASSERT(offsetof(cube_Plant, scale) == 0x20, cube_Plant_scale, "cube::Plant.scale is at 0x20");
+CW_STATIC_ASSERT(offsetof(cube_Plant, rotation) == 0x24, cube_Plant_rotation, "cube::Plant.rotation is at 0x24");
+CW_STATIC_ASSERT(offsetof(cube_Plant, color) == 0x2C, cube_Plant_color, "cube::Plant.color is at 0x2C");
+CW_STATIC_ASSERT(offsetof(cube_Plant, flags) == 0x38, cube_Plant_flags, "cube::Plant.flags is at 0x38");
+CW_STATIC_ASSERT(sizeof(cube_Plant) == 0x40, cube_Plant_sizeof, "cube::Plant is 0x40 bytes");
 
 /* cube::Projectile (from cuwo) */
 struct cube_Projectile {
@@ -1165,13 +1325,34 @@ CW_STATIC_ASSERT(offsetof(cube_Projectile, kind) == 0x60, cube_Projectile_kind, 
 CW_STATIC_ASSERT(offsetof(cube_Projectile, age) == 0x68, cube_Projectile_age, "cube::Projectile.age is at 0x68");
 CW_STATIC_ASSERT(sizeof(cube_Projectile) == 0x70, cube_Projectile_sizeof, "cube::Projectile is 0x70 bytes");
 
+/* cube::RegionCell (from kyubu) */
+struct cube_RegionCell {
+    uint8_t kind;                            /* 0x0 */
+    uint8_t style;                           /* 0x1 */
+    uint8_t _unk_2[0x2];
+    int32_t seed;                            /* 0x4 */
+    int32_t level;                           /* 0x8 */
+    uint8_t rarity;                          /* 0xC */
+    uint8_t _unk_d[0x3];
+};
+CW_STATIC_ASSERT(offsetof(cube_RegionCell, kind) == 0x0, cube_RegionCell_kind, "cube::RegionCell.kind is at 0x0");
+CW_STATIC_ASSERT(offsetof(cube_RegionCell, style) == 0x1, cube_RegionCell_style, "cube::RegionCell.style is at 0x1");
+CW_STATIC_ASSERT(offsetof(cube_RegionCell, seed) == 0x4, cube_RegionCell_seed, "cube::RegionCell.seed is at 0x4");
+CW_STATIC_ASSERT(offsetof(cube_RegionCell, level) == 0x8, cube_RegionCell_level, "cube::RegionCell.level is at 0x8");
+CW_STATIC_ASSERT(offsetof(cube_RegionCell, rarity) == 0xC, cube_RegionCell_rarity, "cube::RegionCell.rarity is at 0xC");
+CW_STATIC_ASSERT(sizeof(cube_RegionCell) == 0x10, cube_RegionCell_sizeof, "cube::RegionCell is 0x10 bytes");
+
 /* cube::Region (from kyubu) */
 struct cube_Region {
-    uint8_t _unk_0[0x10018];
+    uint8_t _unk_0[0x18];
+    cube_RegionCell cells[4096];             /* 0x18 */
     cube_Zone* zones[4096];                  /* 0x10018 */
-    uint8_t _unk_14018[0x1A10];
+    cube_MissionData records[64];            /* 0x14018 */
+    uint8_t _unk_15a18[0x10];
 };
+CW_STATIC_ASSERT(offsetof(cube_Region, cells) == 0x18, cube_Region_cells, "cube::Region.cells is at 0x18");
 CW_STATIC_ASSERT(offsetof(cube_Region, zones) == 0x10018, cube_Region_zones, "cube::Region.zones is at 0x10018");
+CW_STATIC_ASSERT(offsetof(cube_Region, records) == 0x14018, cube_Region_records, "cube::Region.records is at 0x14018");
 CW_STATIC_ASSERT(sizeof(cube_Region) == 0x15A28, cube_Region_sizeof, "cube::Region is 0x15A28 bytes");
 
 /* cube::Server (from kyubu) */
@@ -1183,31 +1364,58 @@ struct cube_Server {
 CW_STATIC_ASSERT(offsetof(cube_Server, world) == 0x4, cube_Server_world, "cube::Server.world is at 0x4");
 CW_STATIC_ASSERT(sizeof(cube_Server) == 0x54, cube_Server_sizeof, "cube::Server is 0x54 bytes");
 
-/* cube::Spawn CUBEWORLD_CANDIDATE (from kyubu) */
+/* cube::Spawn (from kyubu) */
 struct cube_Spawn {
-    uint8_t _unk_0[0x28];
-    int32_t hostile_type;                    /* 0x28 CUBEWORLD_CANDIDATE */
-    uint32_t entity_type;                    /* 0x2C CUBEWORLD_CANDIDATE */
+    uint8_t _unk_0[0x8];
+    float spawn_radius;                      /* 0x8 */
+    uint8_t _unk_c[0x4];
+    cube_LongVector3 pos;                    /* 0x10 */
+    int32_t hostile_type;                    /* 0x28 */
+    uint32_t entity_type;                    /* 0x2C */
     uint8_t _unk_30[0x4];
-    int32_t level;                           /* 0x34 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_38[0x20];
-    uint8_t power_base;                      /* 0x58 CUBEWORLD_CANDIDATE */
+    int32_t level;                           /* 0x34 */
+    uint8_t _unk_38[0x10];
+    int64_t creature_id;                     /* 0x48 */
+    uint8_t _unk_50[0x4];
+    float rotation;                          /* 0x54 */
+    uint8_t power_base;                      /* 0x58 */
     uint8_t _unk_59[0x1B];
-    cube_AppearanceData appearance;          /* 0x74 CUBEWORLD_CANDIDATE */
+    cube_AppearanceData appearance;          /* 0x74 */
     uint8_t _unk_120[0xFD0];
 };
+CW_STATIC_ASSERT(offsetof(cube_Spawn, spawn_radius) == 0x8, cube_Spawn_spawn_radius, "cube::Spawn.spawn_radius is at 0x8");
+CW_STATIC_ASSERT(offsetof(cube_Spawn, pos) == 0x10, cube_Spawn_pos, "cube::Spawn.pos is at 0x10");
+CW_STATIC_ASSERT(offsetof(cube_Spawn, hostile_type) == 0x28, cube_Spawn_hostile_type, "cube::Spawn.hostile_type is at 0x28");
+CW_STATIC_ASSERT(offsetof(cube_Spawn, entity_type) == 0x2C, cube_Spawn_entity_type, "cube::Spawn.entity_type is at 0x2C");
+CW_STATIC_ASSERT(offsetof(cube_Spawn, level) == 0x34, cube_Spawn_level, "cube::Spawn.level is at 0x34");
+CW_STATIC_ASSERT(offsetof(cube_Spawn, creature_id) == 0x48, cube_Spawn_creature_id, "cube::Spawn.creature_id is at 0x48");
+CW_STATIC_ASSERT(offsetof(cube_Spawn, rotation) == 0x54, cube_Spawn_rotation, "cube::Spawn.rotation is at 0x54");
+CW_STATIC_ASSERT(offsetof(cube_Spawn, power_base) == 0x58, cube_Spawn_power_base, "cube::Spawn.power_base is at 0x58");
+CW_STATIC_ASSERT(offsetof(cube_Spawn, appearance) == 0x74, cube_Spawn_appearance, "cube::Spawn.appearance is at 0x74");
 CW_STATIC_ASSERT(sizeof(cube_Spawn) == 0x10F0, cube_Spawn_sizeof, "cube::Spawn is 0x10F0 bytes");
 
-/* cube::StartMenuWidget CUBEWORLD_CANDIDATE (from kyubu) */
+/* cube::SpeechContext (from kyubu) */
+struct cube_SpeechContext {
+    std_map tags;                            /* 0x0 */
+    std_map variables;                       /* 0x8 */
+};
+CW_STATIC_ASSERT(offsetof(cube_SpeechContext, tags) == 0x0, cube_SpeechContext_tags, "cube::SpeechContext.tags is at 0x0");
+CW_STATIC_ASSERT(offsetof(cube_SpeechContext, variables) == 0x8, cube_SpeechContext_variables, "cube::SpeechContext.variables is at 0x8");
+CW_STATIC_ASSERT(sizeof(cube_SpeechContext) == 0x10, cube_SpeechContext_sizeof, "cube::SpeechContext is 0x10 bytes");
+
+/* cube::StartMenuWidget (from kyubu) */
 struct cube_StartMenuWidget {
     uint8_t _unk_0[0x4];
-    plasma_D3D9Engine* engine;               /* 0x4 CUBEWORLD_CANDIDATE */
+    plasma_D3D9Engine* engine;               /* 0x4 */
     uint8_t _unk_8[0x140];
-    plasma_Node* node;                       /* 0x148 CUBEWORLD_CANDIDATE */
+    plasma_Node* node;                       /* 0x148 */
     uint8_t _unk_14c[0x14];
-    int32_t hover;                           /* 0x160 CUBEWORLD_CANDIDATE */
+    int32_t hover;                           /* 0x160 */
     cube_GameController* controller;         /* 0x164 CUBEWORLD_CANDIDATE */
 };
+CW_STATIC_ASSERT(offsetof(cube_StartMenuWidget, engine) == 0x4, cube_StartMenuWidget_engine, "cube::StartMenuWidget.engine is at 0x4");
+CW_STATIC_ASSERT(offsetof(cube_StartMenuWidget, node) == 0x148, cube_StartMenuWidget_node, "cube::StartMenuWidget.node is at 0x148");
+CW_STATIC_ASSERT(offsetof(cube_StartMenuWidget, hover) == 0x160, cube_StartMenuWidget_hover, "cube::StartMenuWidget.hover is at 0x160");
 CW_STATIC_ASSERT(sizeof(cube_StartMenuWidget) == 0x168, cube_StartMenuWidget_sizeof, "cube::StartMenuWidget is 0x168 bytes");
 
 /* cube::StepOutput (from kyubu) */
@@ -1220,18 +1428,108 @@ struct cube_StepOutput {
 };
 CW_STATIC_ASSERT(offsetof(cube_StepOutput, particles) == 0x10, cube_StepOutput_particles, "cube::StepOutput.particles is at 0x10");
 
+/* std::string_storage (from kyubu) */
+union std_string_storage {
+    char buf[16];                            /* 0x0 */
+    char* ptr;                               /* 0x0 */
+    uint8_t _unk_0[0x10];
+};
+CW_STATIC_ASSERT(offsetof(std_string_storage, buf) == 0x0, std_string_storage_buf, "std::string_storage.buf is at 0x0");
+CW_STATIC_ASSERT(offsetof(std_string_storage, ptr) == 0x0, std_string_storage_ptr, "std::string_storage.ptr is at 0x0");
+CW_STATIC_ASSERT(sizeof(std_string_storage) == 0x10, std_string_storage_sizeof, "std::string_storage is 0x10 bytes");
+
+/* std::string (from kyubu) */
+struct std_string {
+    std_string_storage bx;                   /* 0x0 */
+    uint32_t size;                           /* 0x10 */
+    uint32_t capacity;                       /* 0x14 */
+};
+CW_STATIC_ASSERT(offsetof(std_string, bx) == 0x0, std_string_bx, "std::string.bx is at 0x0");
+CW_STATIC_ASSERT(offsetof(std_string, size) == 0x10, std_string_size, "std::string.size is at 0x10");
+CW_STATIC_ASSERT(offsetof(std_string, capacity) == 0x14, std_string_capacity, "std::string.capacity is at 0x14");
+CW_STATIC_ASSERT(sizeof(std_string) == 0x18, std_string_sizeof, "std::string is 0x18 bytes");
+
+/* cube::WorldInfo CUBEWORLD_CANDIDATE (from kyubu) */
+struct cube_WorldInfo {
+    uint8_t _unk_0[0x8];
+    std_string name;                         /* 0x8 */
+    uint8_t _unk_20[0x4];
+};
+CW_STATIC_ASSERT(offsetof(cube_WorldInfo, name) == 0x8, cube_WorldInfo_name, "cube::WorldInfo.name is at 0x8");
+CW_STATIC_ASSERT(sizeof(cube_WorldInfo) == 0x24, cube_WorldInfo_sizeof, "cube::WorldInfo is 0x24 bytes");
+
+/* cube::WorldPreviewWidget (from kyubu) */
+struct cube_WorldPreviewWidget {
+    uint8_t _unk_0[0x160];
+    cube_WorldInfo* world_info;              /* 0x160 */
+};
+CW_STATIC_ASSERT(offsetof(cube_WorldPreviewWidget, world_info) == 0x160, cube_WorldPreviewWidget_world_info, "cube::WorldPreviewWidget.world_info is at 0x160");
+
 /* cube::Zone (from kyubu) */
 struct cube_Zone {
-    uint8_t _unk_0[0x78];
+    uint8_t _unk_0[0x4];
+    std_list plants;                         /* 0x4 */
+    std_vector objects;                      /* 0xC */
+    std_vector spawns;                       /* 0x18 */
+    uint8_t _unk_24[0xC];
+    std_vector items;                        /* 0x30 */
+    uint8_t _unk_3c[0x24];
+    int32_t zone_x;                          /* 0x60 */
+    int32_t zone_y;                          /* 0x64 */
+    uint8_t _unk_68[0x10];
     uint8_t tile_kind;                       /* 0x78 CUBEWORLD_CANDIDATE */
     uint8_t tile_style;                      /* 0x79 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_7a[0x6];
+    uint8_t _unk_7a[0x2];
+    int32_t tile_seed;                       /* 0x7C */
     int32_t level;                           /* 0x80 CUBEWORLD_CANDIDATE */
     uint8_t power_base;                      /* 0x84 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_85[0x23];
+    uint8_t _unk_85[0x1B];
+    int32_t base_spawn_count;                /* 0xA0 */
+    uint8_t _unk_a4[0x4];
     cube_Field* fields;                      /* 0xA8 */
 };
+CW_STATIC_ASSERT(offsetof(cube_Zone, plants) == 0x4, cube_Zone_plants, "cube::Zone.plants is at 0x4");
+CW_STATIC_ASSERT(offsetof(cube_Zone, objects) == 0xC, cube_Zone_objects, "cube::Zone.objects is at 0xC");
+CW_STATIC_ASSERT(offsetof(cube_Zone, spawns) == 0x18, cube_Zone_spawns, "cube::Zone.spawns is at 0x18");
+CW_STATIC_ASSERT(offsetof(cube_Zone, items) == 0x30, cube_Zone_items, "cube::Zone.items is at 0x30");
+CW_STATIC_ASSERT(offsetof(cube_Zone, zone_x) == 0x60, cube_Zone_zone_x, "cube::Zone.zone_x is at 0x60");
+CW_STATIC_ASSERT(offsetof(cube_Zone, zone_y) == 0x64, cube_Zone_zone_y, "cube::Zone.zone_y is at 0x64");
+CW_STATIC_ASSERT(offsetof(cube_Zone, tile_seed) == 0x7C, cube_Zone_tile_seed, "cube::Zone.tile_seed is at 0x7C");
+CW_STATIC_ASSERT(offsetof(cube_Zone, base_spawn_count) == 0xA0, cube_Zone_base_spawn_count, "cube::Zone.base_spawn_count is at 0xA0");
 CW_STATIC_ASSERT(offsetof(cube_Zone, fields) == 0xA8, cube_Zone_fields, "cube::Zone.fields is at 0xA8");
+
+/* cube::ZoneItem (from kyubu) */
+struct cube_ZoneItem {
+    cube_ItemData item;                      /* 0x0 */
+    int64_t position[3];                     /* 0x118 */
+    uint8_t _unk_130[0x18];
+};
+CW_STATIC_ASSERT(offsetof(cube_ZoneItem, item) == 0x0, cube_ZoneItem_item, "cube::ZoneItem.item is at 0x0");
+CW_STATIC_ASSERT(offsetof(cube_ZoneItem, position) == 0x118, cube_ZoneItem_position, "cube::ZoneItem.position is at 0x118");
+CW_STATIC_ASSERT(sizeof(cube_ZoneItem) == 0x148, cube_ZoneItem_sizeof, "cube::ZoneItem is 0x148 bytes");
+
+/* cube::ZoneObject (from kyubu) */
+struct cube_ZoneObject {
+    int32_t type;                            /* 0x0 */
+    uint8_t _unk_4[0x4];
+    cube_LongVector3 pos;                    /* 0x8 */
+    int32_t rotation;                        /* 0x20 */
+    cube_FloatVector3 size;                  /* 0x24 */
+    uint8_t state;                           /* 0x30 */
+    uint8_t _unk_31[0x3];
+    int32_t transition_ms;                   /* 0x34 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_38[0x8];
+    int64_t occupant_id;                     /* 0x40 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_48[0x130];
+    int32_t linked_index;                    /* 0x178 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_17c[0xC];
+};
+CW_STATIC_ASSERT(offsetof(cube_ZoneObject, type) == 0x0, cube_ZoneObject_type, "cube::ZoneObject.type is at 0x0");
+CW_STATIC_ASSERT(offsetof(cube_ZoneObject, pos) == 0x8, cube_ZoneObject_pos, "cube::ZoneObject.pos is at 0x8");
+CW_STATIC_ASSERT(offsetof(cube_ZoneObject, rotation) == 0x20, cube_ZoneObject_rotation, "cube::ZoneObject.rotation is at 0x20");
+CW_STATIC_ASSERT(offsetof(cube_ZoneObject, size) == 0x24, cube_ZoneObject_size, "cube::ZoneObject.size is at 0x24");
+CW_STATIC_ASSERT(offsetof(cube_ZoneObject, state) == 0x30, cube_ZoneObject_state, "cube::ZoneObject.state is at 0x30");
+CW_STATIC_ASSERT(sizeof(cube_ZoneObject) == 0x188, cube_ZoneObject_sizeof, "cube::ZoneObject is 0x188 bytes");
 
 /* plasma::D3D9Drawing (from kyubu) */
 struct plasma_D3D9Drawing {
@@ -1247,7 +1545,9 @@ CW_STATIC_ASSERT(offsetof(plasma_D3D9Drawing, engine) == 0x124, plasma_D3D9Drawi
 
 /* plasma::D3D9Engine (from kyubu) */
 struct plasma_D3D9Engine {
-    uint8_t _unk_0[0xB4];
+    uint8_t _unk_0[0x34];
+    void* fonts;                             /* 0x34 */
+    uint8_t _unk_38[0x7C];
     plasma_Node* root;                       /* 0xB4 */
     uint8_t _unk_b8[0x1C];
     float cursor_x;                          /* 0xD4 CUBEWORLD_CANDIDATE */
@@ -1266,6 +1566,7 @@ struct plasma_D3D9Engine {
     void* device;                            /* 0x2C0 */
     uint8_t _unk_2c4[0xC];
 };
+CW_STATIC_ASSERT(offsetof(plasma_D3D9Engine, fonts) == 0x34, plasma_D3D9Engine_fonts, "plasma::D3D9Engine.fonts is at 0x34");
 CW_STATIC_ASSERT(offsetof(plasma_D3D9Engine, root) == 0xB4, plasma_D3D9Engine_root, "plasma::D3D9Engine.root is at 0xB4");
 CW_STATIC_ASSERT(offsetof(plasma_D3D9Engine, width) == 0x10C, plasma_D3D9Engine_width, "plasma::D3D9Engine.width is at 0x10C");
 CW_STATIC_ASSERT(offsetof(plasma_D3D9Engine, height) == 0x110, plasma_D3D9Engine_height, "plasma::D3D9Engine.height is at 0x110");
@@ -1277,9 +1578,9 @@ CW_STATIC_ASSERT(sizeof(plasma_D3D9Engine) == 0x2D0, plasma_D3D9Engine_sizeof, "
 /* plasma::Display (from kyubu) */
 struct plasma_Display {
     uint8_t _unk_0[0x68];
-    int32_t key;                             /* 0x68 CUBEWORLD_CANDIDATE */
+    int32_t key;                             /* 0x68 */
     uint8_t _unk_6c[0x28];
-    int32_t* visible_values;                 /* 0x94 CUBEWORLD_CANDIDATE */
+    int32_t* visible_values;                 /* 0x94 */
     uint8_t _unk_98[0x80];
     uint32_t colour_index;                   /* 0x118 */
     uint8_t _unk_11c[0x28];
@@ -1287,6 +1588,8 @@ struct plasma_Display {
     uint8_t _unk_148[0xB8];
     uint32_t flags;                          /* 0x200 CUBEWORLD_CANDIDATE */
 };
+CW_STATIC_ASSERT(offsetof(plasma_Display, key) == 0x68, plasma_Display_key, "plasma::Display.key is at 0x68");
+CW_STATIC_ASSERT(offsetof(plasma_Display, visible_values) == 0x94, plasma_Display_visible_values, "plasma::Display.visible_values is at 0x94");
 CW_STATIC_ASSERT(offsetof(plasma_Display, colour_index) == 0x118, plasma_Display_colour_index, "plasma::Display.colour_index is at 0x118");
 CW_STATIC_ASSERT(offsetof(plasma_Display, colour_table) == 0x144, plasma_Display_colour_table, "plasma::Display.colour_table is at 0x144");
 
@@ -1318,15 +1621,94 @@ struct plasma_Node {
     uint8_t _unk_24[0x4];
     plasma_Node* parent;                     /* 0x28 */
     std_list children;                       /* 0x2C */
-    uint8_t _unk_34[0x4];
-    void* transformation;                    /* 0x38 CUBEWORLD_CANDIDATE */
+    void* shape;                             /* 0x34 */
+    void* transformation;                    /* 0x38 */
     plasma_Display* display;                 /* 0x3C */
-    plasma_Widget* widget;                   /* 0x40 CUBEWORLD_CANDIDATE */
+    plasma_Widget* widget;                   /* 0x40 */
 };
 CW_STATIC_ASSERT(offsetof(plasma_Node, name) == 0xC, plasma_Node_name, "plasma::Node.name is at 0xC");
 CW_STATIC_ASSERT(offsetof(plasma_Node, parent) == 0x28, plasma_Node_parent, "plasma::Node.parent is at 0x28");
 CW_STATIC_ASSERT(offsetof(plasma_Node, children) == 0x2C, plasma_Node_children, "plasma::Node.children is at 0x2C");
+CW_STATIC_ASSERT(offsetof(plasma_Node, shape) == 0x34, plasma_Node_shape, "plasma::Node.shape is at 0x34");
+CW_STATIC_ASSERT(offsetof(plasma_Node, transformation) == 0x38, plasma_Node_transformation, "plasma::Node.transformation is at 0x38");
 CW_STATIC_ASSERT(offsetof(plasma_Node, display) == 0x3C, plasma_Node_display, "plasma::Node.display is at 0x3C");
+CW_STATIC_ASSERT(offsetof(plasma_Node, widget) == 0x40, plasma_Node_widget, "plasma::Node.widget is at 0x40");
+
+/* plasma::ScalableFont (from kyubu) */
+struct plasma_ScalableFont {
+    uint8_t _unk_0[0xE0];
+    float base_size;                         /* 0xE0 */
+};
+CW_STATIC_ASSERT(offsetof(plasma_ScalableFont, base_size) == 0xE0, plasma_ScalableFont_base_size, "plasma::ScalableFont.base_size is at 0xE0");
+
+/* plasma::Shape (from kyubu) */
+struct plasma_Shape {
+    uint8_t _unk_0[0x48];
+    int32_t type;                            /* 0x48 */
+};
+CW_STATIC_ASSERT(offsetof(plasma_Shape, type) == 0x48, plasma_Shape_type, "plasma::Shape.type is at 0x48");
+
+/* plasma::SmoothMeshShape (from kyubu) */
+struct plasma_SmoothMeshShape {
+    uint8_t _unk_0[0x878];
+    float bounds_min[2];                     /* 0x878 */
+    float bounds_max[2];                     /* 0x880 */
+};
+CW_STATIC_ASSERT(offsetof(plasma_SmoothMeshShape, bounds_min) == 0x878, plasma_SmoothMeshShape_bounds_min, "plasma::SmoothMeshShape.bounds_min is at 0x878");
+CW_STATIC_ASSERT(offsetof(plasma_SmoothMeshShape, bounds_max) == 0x880, plasma_SmoothMeshShape_bounds_max, "plasma::SmoothMeshShape.bounds_max is at 0x880");
+
+/* plasma::TextShape (from kyubu) */
+struct plasma_TextShape {
+    uint8_t _unk_0[0x1BC];
+    float pixel_size;                        /* 0x1BC */
+    float stroke;                            /* 0x1C0 */
+    uint8_t _unk_1c4[0x28];
+    int32_t flags;                           /* 0x1EC */
+};
+CW_STATIC_ASSERT(offsetof(plasma_TextShape, pixel_size) == 0x1BC, plasma_TextShape_pixel_size, "plasma::TextShape.pixel_size is at 0x1BC");
+CW_STATIC_ASSERT(offsetof(plasma_TextShape, stroke) == 0x1C0, plasma_TextShape_stroke, "plasma::TextShape.stroke is at 0x1C0");
+CW_STATIC_ASSERT(offsetof(plasma_TextShape, flags) == 0x1EC, plasma_TextShape_flags, "plasma::TextShape.flags is at 0x1EC");
+
+/* plasma::Transformation (from kyubu) */
+struct plasma_Transformation {
+    uint8_t _unk_0[0x68];
+    int32_t translation_key;                 /* 0x68 */
+    uint8_t _unk_6c[0x28];
+    float* translation_values;               /* 0x94 */
+    uint8_t _unk_98[0x28];
+    int32_t deformation_key;                 /* 0xC0 */
+    uint8_t _unk_c4[0x28];
+    float* deformation_values;               /* 0xEC */
+    uint8_t _unk_f0[0x80];
+    int32_t pivot_key;                       /* 0x170 */
+    uint8_t _unk_174[0x28];
+    float* pivot_values;                     /* 0x19C */
+};
+CW_STATIC_ASSERT(offsetof(plasma_Transformation, translation_key) == 0x68, plasma_Transformation_translation_key, "plasma::Transformation.translation_key is at 0x68");
+CW_STATIC_ASSERT(offsetof(plasma_Transformation, translation_values) == 0x94, plasma_Transformation_translation_values, "plasma::Transformation.translation_values is at 0x94");
+CW_STATIC_ASSERT(offsetof(plasma_Transformation, deformation_key) == 0xC0, plasma_Transformation_deformation_key, "plasma::Transformation.deformation_key is at 0xC0");
+CW_STATIC_ASSERT(offsetof(plasma_Transformation, deformation_values) == 0xEC, plasma_Transformation_deformation_values, "plasma::Transformation.deformation_values is at 0xEC");
+CW_STATIC_ASSERT(offsetof(plasma_Transformation, pivot_key) == 0x170, plasma_Transformation_pivot_key, "plasma::Transformation.pivot_key is at 0x170");
+CW_STATIC_ASSERT(offsetof(plasma_Transformation, pivot_values) == 0x19C, plasma_Transformation_pivot_values, "plasma::Transformation.pivot_values is at 0x19C");
+
+/* plasma::Widget (from kyubu) */
+struct plasma_Widget {
+    uint8_t _unk_0[0x148];
+    plasma_Node* node;                       /* 0x148 */
+    uint8_t _unk_14c[0x4];
+    std_map connections;                     /* 0x150 */
+    uint8_t _unk_158[0x8];
+};
+CW_STATIC_ASSERT(offsetof(plasma_Widget, node) == 0x148, plasma_Widget_node, "plasma::Widget.node is at 0x148");
+CW_STATIC_ASSERT(offsetof(plasma_Widget, connections) == 0x150, plasma_Widget_connections, "plasma::Widget.connections is at 0x150");
+CW_STATIC_ASSERT(sizeof(plasma_Widget) == 0x160, plasma_Widget_sizeof, "plasma::Widget is 0x160 bytes");
+
+/* plasma::Widget::Connection (from kyubu) */
+struct plasma_Widget_Connection {
+    uint8_t _unk_0[0x4];
+    uint8_t enabled_only;                    /* 0x4 */
+};
+CW_STATIC_ASSERT(offsetof(plasma_Widget_Connection, enabled_only) == 0x4, plasma_Widget_Connection_enabled_only, "plasma::Widget::Connection.enabled_only is at 0x4");
 
 /* std::list_node (from kyubu) */
 struct std_list_node {
@@ -1336,27 +1718,6 @@ struct std_list_node {
 CW_STATIC_ASSERT(offsetof(std_list_node, next) == 0x0, std_list_node_next, "std::list_node.next is at 0x0");
 CW_STATIC_ASSERT(offsetof(std_list_node, prev) == 0x4, std_list_node_prev, "std::list_node.prev is at 0x4");
 CW_STATIC_ASSERT(sizeof(std_list_node) == 0x8, std_list_node_sizeof, "std::list_node is 0x8 bytes");
-
-/* std::string_storage (from kyubu) */
-union std_string_storage {
-    char buf[16];                            /* 0x0 */
-    char* ptr;                               /* 0x0 */
-    uint8_t _unk_0[0x10];
-};
-CW_STATIC_ASSERT(offsetof(std_string_storage, buf) == 0x0, std_string_storage_buf, "std::string_storage.buf is at 0x0");
-CW_STATIC_ASSERT(offsetof(std_string_storage, ptr) == 0x0, std_string_storage_ptr, "std::string_storage.ptr is at 0x0");
-CW_STATIC_ASSERT(sizeof(std_string_storage) == 0x10, std_string_storage_sizeof, "std::string_storage is 0x10 bytes");
-
-/* std::string (from kyubu) */
-struct std_string {
-    std_string_storage bx;                   /* 0x0 */
-    uint32_t size;                           /* 0x10 */
-    uint32_t capacity;                       /* 0x14 */
-};
-CW_STATIC_ASSERT(offsetof(std_string, bx) == 0x0, std_string_bx, "std::string.bx is at 0x0");
-CW_STATIC_ASSERT(offsetof(std_string, size) == 0x10, std_string_size, "std::string.size is at 0x10");
-CW_STATIC_ASSERT(offsetof(std_string, capacity) == 0x14, std_string_capacity, "std::string.capacity is at 0x14");
-CW_STATIC_ASSERT(sizeof(std_string) == 0x18, std_string_sizeof, "std::string is 0x18 bytes");
 
 /* std::tree_node (from kyubu) */
 struct std_tree_node {

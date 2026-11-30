@@ -1,5 +1,5 @@
 """The public-file check keeps Ghidra projects, type archives, decompiler dumps and game files out of the
-repository (add-mapping-workspace task 1.5)."""
+repository."""
 import os
 import shutil
 import subprocess
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools'))
 import check_public_files as cpf  # noqa: E402
 
 
-@pytest.mark.parametrize('path', ['work/kyubu.gpr', 'work/kyubu.rep/idata/00/x.prp', 'cube.gzf', 'types/cube.gdt',
+@pytest.mark.parametrize('path', ['work/kyubu.gpr', 'work/kyubu.rep/idata/00/x.prp', 'cube.gzf', 'types/cube.gdt', 'evidence/den/-5_130_131.kzone',
                                   'decomp/GameController.c', 'mapping/decomp/a.c', 'game/Cube.exe', 'data1.db'])
 def test_rejected(path):
     assert cpf.problem(path)
@@ -28,7 +28,6 @@ def test_allowed(path):
 
 @pytest.mark.skipif(not shutil.which('git'), reason='git not available')
 def test_decompiler_dump_committed_by_mistake(tmp_path):
-    # covers: mapping-workspace/Decompiler dump committed by mistake
     repo = tmp_path / 'repo'
     (repo / 'tools').mkdir(parents=True)
     shutil.copy2(CHECK, repo / 'tools' / 'check_public_files.py')

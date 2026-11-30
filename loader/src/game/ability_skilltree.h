@@ -1,4 +1,4 @@
-// Learning the fourth ability in the skill tree (openspec add-ability-api, design D13). The game's skill panel has
+// Learning the fourth ability in the skill tree. The game's skill panel has
 // 11 buttons, one per `Creature.skills` entry; button 9 (ABILITY4) is built, laid out and handled by the clicks, and hidden
 // twice. Kyubu shows it while a mod holds the player's slot 4, gives it the holder's icon, and reads the holder's
 // rank from `skills[9]`.
@@ -38,7 +38,7 @@ enum class TreeStep {
 // button 9 when it is over the ability's max_rank.
 TreeStep skilltree_step(cube_GameController* gc);
 
-// Design D13's rank rule. When the tree is active (its hook installed) and `number` is the local player's learnable holder,
+// The rank rule. When the tree is active (its hook installed) and `number` is the local player's learnable holder,
 // the rank is skills[9] clamped to the ability's maximum rank and this returns true; otherwise false and `rank` is untouched.
 bool skilltree_rank_get(uint32_t number, uint32_t* rank);
 // The same test for a write: clamps `rank` to 0..max_rank, stores it in skills[9] of the local player and returns true.

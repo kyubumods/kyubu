@@ -1,4 +1,4 @@
--- world_block_proto (task 10.1 of add-skills-unleashed-multiplayer): on each side, once the player is in a loaded place, reads 81
+-- world_block_proto: on each side, once the player is in a loaded place, reads 81
 -- columns (9 by 9, 4 blocks apart) round a grid point near the player with kyubu.game.world_block, from z 255 down to z -16 (the
 -- same blocks on both hosts, whatever height each has for the player), and compares every block with the game's own cube::World::getBlock. It logs the top of each column (the highest solid
 -- block, "u" for unknown) and a sum of them, so the client's and the server's lines can be compared. The grid point is the

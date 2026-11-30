@@ -1,4 +1,4 @@
-"""Reader of the level_rework save marker in a Cube World `characters.db` (change add-level-rework, task 7.2, design D6).
+"""Reader of the level_rework save marker in a Cube World `characters.db`.
 
     python tests/tools/charflag.py <characters.db>      one line per character: slot, name, level, XP, marker state
 

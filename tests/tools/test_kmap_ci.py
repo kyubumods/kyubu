@@ -1,4 +1,4 @@
-"""`kmap check --offline` in the public CI workflow (add-mapping-workspace task 4.8).
+"""`kmap check --offline` in the public CI workflow.
 
 The workflow's own command runs here the way CI runs it: no workspace, no game files, no Ghidra and no third-party
 packages. Then the same command runs on a copy of the checkout with broken files, and must fail and name them.

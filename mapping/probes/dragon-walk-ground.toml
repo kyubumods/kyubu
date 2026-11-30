@@ -1,0 +1,46 @@
+# Replay it with KEEP=1 in a sandbox that holds the save of character Tester and world testworld (kyubu-mapping/tmp/fast_replay.sh dragon-walk-ground <out>).
+# Written 2026-11-06 for task 4.2 of add-dragon-boss. Question: does the draconix mod's server side walk a dragon over the terrain, its z following the ground, with the game unable to move it?
+id = "dragon-walk-ground"
+build = "cube-0x51EA955E"
+kyubu = "1.4"
+date = "2026-11-06"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "draconix:dragon spawn red 20 puts a sleeping dragon 30 blocks ahead; the server side tells the id once the creature is in the map",
+    "draconix:dragon walk 0 8 sets a goal 8 blocks north of the player; each tick the server side steers, reads the ground with getBlock, teleports the dragon and sets its yaw",
+    "screenshots at the start and at the end; the log lines `draconix: walk` give position and ground z",
+]
+observations = [
+    "run 4 (evidence/dragon-walk-ground-2026-11-06/run4): the dragon spawned at id -1 (runtime ids are negative: the map, not the sign, says whether it is in), was found in the map one tick later, and walked 21.6 blocks toward the goal in about 10 s; the ground z the server side read under it went 216.33, 215.33, 214.67, 214.33 (the terrain falls about 2 blocks on that line) and the position set each tick followed it; arrived at the goal. 02-arrived.png shows it closer than 01-start.png. Runs 1 to 3: no move (a wrong id test, then float coordinates: the world is 8.4 million blocks out and a float step of 0.06 vanishes, so steering runs from an origin)",
+]
+
+[[confirms]]
+entry = "cube::World::getBlock"
+observed = "used on the server side for the dragon's ground (4.2)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until dwg: A", "console draconix:dragon spawn red 20",
+    "until body on dragon", "wait 2", "shot 01-start",
+    "console draconix:dragon walk 0 8",
+    "until result 0 at", "shot 02-arrived",
+    "until dwg: B",
+]
+script = """
+log dwg: draconix walk
+wait world
+wait 15
+inspect player [@0x76B1C8]
+inspect set data.max_hp_multiplier 10000
+inspect set data.hp 20000
+inspect set data.body_yaw 0
+log dwg: A
+wait 30
+log dwg: B
+expect cube::World::getBlock hooks == 0
+"""

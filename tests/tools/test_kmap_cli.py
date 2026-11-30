@@ -1,4 +1,4 @@
-"""kmap CLI, workspace location, Ghidra pin and verified game inputs (add-mapping-workspace tasks 1.1-1.3).
+"""kmap CLI, workspace location, Ghidra pin and verified game inputs.
 
 Runs anywhere: Ghidra itself is replaced by small fake archives and fake game files pinned in a fixture
 workspace.toml. The real install and import are exercised by `kmap ghidra install` / `kmap init`.
@@ -31,7 +31,6 @@ def test_every_subcommand_is_offered():
 
 @pytest.mark.parametrize('args', COMMANDS, ids=lambda a: ' '.join(a))
 def test_workspace_inside_the_repository(kmap_repo, args):
-    # covers: mapping-workspace/Workspace inside the repository
     kmap_repo.monkeypatch.setenv('KMAP_HOME', str(kmap_repo.root / 'work'))
     code, out, err = kmap_repo.run(*args)
     assert code == 1
@@ -61,7 +60,6 @@ def fake_ghidra(folder, version):
 
 
 def test_wrong_ghidra_version(kmap_repo, tmp_path):
-    # covers: mapping-workspace/Wrong Ghidra version
     kmap_repo.monkeypatch.setenv('KMAP_GHIDRA', str(fake_ghidra(tmp_path / 'ghidra_11.4_PUBLIC', '11.4')))
     code, out, err = kmap_repo.run('survey')
     assert code == 1
@@ -70,7 +68,6 @@ def test_wrong_ghidra_version(kmap_repo, tmp_path):
 
 
 def test_corrupted_download(kmap_repo):
-    # covers: mapping-workspace/Corrupted download
     from kmap.config import Workspace
     pin = Workspace(kmap_repo.mapping / 'workspace.toml').ghidra
     archive = kmap_repo.home / 'downloads' / pin.archive
@@ -143,7 +140,6 @@ def make_game(tmp_path, cube=CUBE, server_zipped=True):
 
 
 def test_modified_executable(kmap_repo, tmp_path):
-    # covers: mapping-workspace/Modified executable
     pin_fake_builds(kmap_repo)
     bad = bytearray(CUBE)
     bad[100] ^= 0xFF
@@ -156,7 +152,6 @@ def test_modified_executable(kmap_repo, tmp_path):
 
 
 def test_server_only_inside_the_zip(kmap_repo, tmp_path):
-    # covers: mapping-workspace/Server only inside the zip (the import itself needs Ghidra: see kmap init)
     pin_fake_builds(kmap_repo)
     game = make_game(tmp_path)
     before = listing(game)

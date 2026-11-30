@@ -85,6 +85,10 @@ All candidate unless noted, Cube.exe:
 - `cube::GameController::render()` (verified): draw before or after the world.
 - `ModelLoader::loadAll()` (verified): the model table (the loader's model slots use it already).
 - `ModelLoader::get()`: every slot look-up outside the inlined ones in `draw_creature` and `ModelLoader::itemModel()`.
+- `cube::GameController::plantPassEndSite` (verified): the frame's point lights are at ESP+0x3A14 (positions) and +0x37D4 (colours).
+  Per-chunk lights, read from `render` and the setter at 0x448F10, not yet proved by a probe: GameController+0x2DC is the chunks per
+  side, +0x2E0 the array, 0x268 bytes a chunk; chunk+0x18 is its grid x and y, +0x78 16 vec4 positions, +0x178 16 vec3 colours. Shader+0x58
+  is the shininess register, +0x68 and +0x6C the light registers. A model's vertex alpha is 1, so its block light goes in the colour's alpha.
 
 ## Open questions
 
@@ -164,9 +168,11 @@ the running game (probe [shockwave-ring](../probes/shockwave-ring.toml)). Eviden
   matrices in D3D's row-vector layout (a translation in the last row). The render function gives every world draw of a
   frame the same view and projection (65 of 66 calls in the replay), so the pair seen most often is the camera.
 - **The render space.** A position is not the world's: `cube::GameController.render_origin` (+0x1D0, two int64: x and y)
-  is added to the world position before it is divided by 65,536, so the middle of the world (x = y = 8,396,928 blocks)
-  is 0. `cube::GameController.camera_position` (+0x140, int64 x 3) plus that origin is the shader's `cameraPosition`. The
-  z is not moved. A creature at the middle of the world, 215 blocks up, is at (0, 0, 215) in the shader; a terrain chunk is
+  is added to the world position before it is divided by 65,536. It is minus the camera's focus, so the render space follows
+  the player: at a den 3,072 blocks from the world's middle, the camera was at (-3.1, -3.5, 14.9) in it (2026-11-21). A
+  constant -8,396,928 blocks is right only at the world's middle, where the first probes stood.
+  `cube::GameController.camera_position` (+0x140, int64 x 3) plus that origin is the shader's `cameraPosition`. The
+  z is not moved. A creature at the focus, 215 blocks up, is at (0, 0, 215) in the shader; a terrain chunk is
   a world matrix with its corner (for example -32, -32, 198).
 - **The view matrix** looks from the camera to a point in front of it (the third-person camera's focus): its last row was
   (0, -86.6, 50) at the default zoom of a new character, a 30 degree pitch at a distance of 100 render units, and the

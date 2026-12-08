@@ -1,5 +1,6 @@
 // Entry point of the proxy DLL: identifies the host in DllMain, detours the executable's
 // entry point, and runs the full boot on the main thread once the loader lock is released.
+#include "server_folder.h"
 #include "crash.h"
 
 #include <shellapi.h>
@@ -11,6 +12,7 @@
 #include "log.h"
 #include "manage.h"
 #include "runtime.h"
+#include "server_console.h"
 #include "ui.h"
 
 namespace kyubu {
@@ -102,6 +104,9 @@ void boot_main() {
     l.passthrough = false;
     KINFO("Host build %s verified (image base 0x%08X)", l.host.build_id.c_str(), (unsigned)l.host.base);
 
+    // A Server.exe that is not in a server folder: say so before anything loads.
+    if (!shared_server_check()) TerminateProcess(GetCurrentProcess(), 0);
+
     crash_install(l.kyubu_dir, {});
     detect_safe_mode();
     if (l.safe_mode) {
@@ -119,6 +124,8 @@ void boot_main() {
     const PendingResult pending = apply_pending();
     const std::string pending_error = pending_notice(pending);
     if (!pending_error.empty() && l.host.host == KY_HOST_CLIENT) Ui::get().notice(pending_error, 20);
+    // Server.exe reads standard input itself (Q quits): take it over before its own reader starts, give it what is not a command.
+    if (l.host.host == KY_HOST_SERVER) server_console_start();
     runtime_boot();   // everything after M0: symbols, hooks, mods, events...
 }
 

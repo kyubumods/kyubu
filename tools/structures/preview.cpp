@@ -65,7 +65,14 @@ bool run_terrain(const sg::Structure& s, const std::string& structure_path, Terr
         run->world = made_up_world(src.ground, grown(b, kMadeUpMargin));
     }
     run->skipped.clear();
-    const std::vector<sg::Anchor> anchors = find_instances(run->world, s, &run->skipped);
+    std::vector<sg::Anchor> anchors;
+    if (src.forced) {
+        sg::Anchor a{};
+        a.x = src.anchor_x, a.y = src.anchor_y;
+        anchors.push_back(a);
+    } else {
+        anchors = find_instances(run->world, s, &run->skipped);
+    }
     BuiltFn built;
     if (run->host) built = [h = run->host.get()](World& w, const KyubuStructureBuiltData& d) { h->built(w, d); };
     run->instances = build_on_world(

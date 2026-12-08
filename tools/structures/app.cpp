@@ -242,6 +242,7 @@ struct App {
     std::string terrain_error;
     char terrain_folder[512] = {};
     int terrain_ground = 0;                 // 0 captures, 1 flat, 2 slope, 3 hills
+    uint32_t mod_seed = 0;                  // handed to a mod that reads KYUBU_PREVIEW_SEED; 0: the mod's own
     WorldView wv;
     int instance = -1;                      // the instance framed
     std::vector<std::string> report;
@@ -748,6 +749,16 @@ void start_walk(App& a, float x, float y) {
     a.walk_pitch = 10;
 }
 
+// A generator that fixes its own plan can offer others to look at: it reads this variable when run here.
+void set_mod_seed(App& a, uint32_t seed) {
+    a.mod_seed = seed;
+    SetEnvironmentVariableA("KYUBU_PREVIEW_SEED", std::to_string(seed).c_str());
+    // the mod reads it once, as it starts: load it again
+    a.run.host.reset();
+    a.run.host_error.clear();
+    build_terrain(a);
+}
+
 void draw_terrain_panel(App& a) {
     ImGui::SeparatorText("Ground");
     if (ImGui::Checkbox("real terrain (the mod's own code)", &a.terrain_mode)) {
@@ -772,6 +783,13 @@ void draw_terrain_panel(App& a) {
             frame_terrain(a);
         }
     }
+    uint32_t seed = a.mod_seed;
+    ImGui::SetNextItemWidth(120);
+    if (ImGui::InputScalar("mod seed (0: own)", ImGuiDataType_U32, &seed, nullptr, nullptr, "%u", ImGuiInputTextFlags_EnterReturnsTrue))
+        set_mod_seed(a, seed);
+    if (ImGui::Button("Next seed (N)")) set_mod_seed(a, a.mod_seed + 1);
+    ImGui::SameLine();
+    if (ImGui::Button("Previous (Shift+N)") && a.mod_seed) set_mod_seed(a, a.mod_seed - 1);
     if (ImGui::Button("Rebuild")) build_terrain(a);
     ImGui::SameLine();
     ImGui::TextDisabled("%.0f ms", a.run.ms);
@@ -1325,6 +1343,11 @@ void handle_keys(App& a) {
         return;
     }
     if (ImGui::IsKeyPressed(ImGuiKey_N, false)) {
+        if (a.terrain_mode) {
+            if (!io.KeyShift) set_mod_seed(a, a.mod_seed + 1);
+            else if (a.mod_seed) set_mod_seed(a, a.mod_seed - 1);
+            return;
+        }
         io.KeyShift ? --a.seed : ++a.seed;
         regenerate(a);
     }

@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 #define KYUBU_API_VERSION_MAJOR 1
-#define KYUBU_API_VERSION_MINOR 6
+#define KYUBU_API_VERSION_MINOR 7
 #define KYUBU_API_VERSION ((KYUBU_API_VERSION_MAJOR << 16) | KYUBU_API_VERSION_MINOR)
 
 #if defined(_MSC_VER)
@@ -323,7 +323,7 @@ typedef struct KyubuShot {
 typedef uint32_t KyubuBody;   /* a body definition the loader issued (0 = none) */
 typedef struct KyubuBodyPiece {
     const char* node;         /* the rig node that carries the model */
-    uint32_t    model_slot;   /* the model slot it is drawn with (Mod::model_slot) */
+    uint32_t    model_slot;   /* the model slot it is drawn with (Mod::model_slot); ignored where piece_models names the model */
 } KyubuBodyPiece;
 typedef struct KyubuBodyClip {
     const char* name;         /* 1 to 64 of a-z, 0-9, '_', '-', '.' */
@@ -341,6 +341,11 @@ typedef struct KyubuBodyDesc {
        the texts stay required, and a loader without this field reads them. */
     const void* clip_pack;
     uint32_t clip_pack_size;
+    /* appended (1.6): optional, piece_count model ids ("my_mod:head"), one for each of `pieces`; where one is not NULL it names the
+       piece's model and model_slot is ignored. The rig and clips are parsed at once, and the slot is looked up when the body is put
+       on. With an id for every piece the call needs no loaded model, so a mod can make it as it loads, on Server.exe too: what a
+       creature kind's body needs. */
+    const char* const* piece_models;
 } KyubuBodyDesc;
 #define KY_BODY_LOOP 1u       /* creature_body_play: loop the clip; without it the clip holds its last pose */
 typedef struct KyubuBodyState {
@@ -409,6 +414,11 @@ typedef struct KyubuSpawn {
     /* 1.5: read only when `size` covers them; a 1.1 caller's 64-byte struct leaves them out */
     uint32_t quest;         /* KY_SPAWN_QUEST_NONE or KY_SPAWN_QUEST_DUNGEON */
     int32_t  quest_zone[2]; /* KY_SPAWN_QUEST_DUNGEON: the zone (x, y; 256 blocks a side) of the dungeon, e.g. a claimed site's zone */
+    /* 1.7: read only when `size` covers both */
+    const char* kind;       /* a creature kind ("<mod id>:<kind id>", [[creature_kind]] in mod.toml), or NULL for a type of the game's.
+                               With a kind, entity_type must be 0: the creature gets the kind's type number, box and name.
+                               KY_E_NOT_FOUND when no such kind is registered, or this world has no number for it */
+    uint32_t reserved2;     /* 0 */
 } KyubuSpawn;
 
 /* 1.5: an item kind a mod names and draws itself (item_define). `type` and `sub_type` are the game's cube::ItemData fields; `material`
@@ -590,16 +600,34 @@ typedef struct KyubuParticle {
                                 `scale` from this far out, scale_end at the target, never growing back. Blocks, 0 to 256 */
 } KyubuParticle;
 
-/* 1.6: render.lighting (client, once a frame): the game's sky and fog colours for the frame. Writable: the four colours
+/* 1.6: render.lighting (client, once a frame): the game's sky and light colours for the frame. Writable: the four colours
    (red, green, blue, alpha, each 0 to 1) and time_ms, which draws the rest of this frame (the sun and the stars) as at that time of
-   day; the World's time is put back after the draw. */
+   day; the World's time is put back after the draw. 1.7: daylight, writable too. */
 typedef struct KyubuLightingData {
     uint32_t size;          /* sizeof(KyubuLightingData) */
     int32_t time_ms;        /* the World's time of day, 0 to 86399999 */
     int64_t pos[3];         /* the camera's place, world units */
-    float sky[3][4];        /* the sky's three colours */
-    float fog[4];
+    float sky[3][4];        /* the low sky, the sky overhead, and the fog and horizon band */
+    float fog[4];           /* despite its name, the land's ambient light */
+    /* 1.7: there only when `size` covers `daylight`; a shorter one means this game's daylight cannot be reached */
+    float daylight;         /* 0 (night) to 1 (noon), how bright this frame's land, creatures and clouds are drawn. A written value
+                               holds for this frame; one below 0, above 1 or not finite is ignored. time_ms does not change it */
+    float haze;             /* how far distance takes land, creatures and plants toward the fog colour (sky[2]), at most: the game's
+                               is 0.75. 0 as read: this game's haze cannot be reached. A written value, 0 to 1, holds for this frame;
+                               it does not move the fade into the sky at the edge of what is loaded */
+    float sun_and_stars;    /* how much of the sun and the stars shows: the game's is 1. 0 as read: this game's cannot be reached. A
+                               written value, 0 to 1, holds for this frame */
+    uint32_t reserved;
 } KyubuLightingData;
+
+/* 1.7: render.cloud (client, cancellable): one of the game's clouds is about to be drawn; raised for each, every frame. A cancelled
+   one is not drawn. Nothing is writable. */
+typedef struct KyubuCloudData {
+    uint32_t size;          /* sizeof(KyubuCloudData) */
+    float hidden_distance;  /* blocks: from this far from the camera (a straight line to pos) the fog has given all of this cloud the
+                               sky's colour. It still hides what a mod draws behind it */
+    int64_t pos[3];         /* the cloud's place, world units */
+} KyubuCloudData;
 
 /* 1.6: particle.push (client, cancellable): an effect is about to be spawned, by the game, the loader or a mod. A cancelled one is
    not spawned. Writable: particle's type, pos, accel, color, scale, count and spreading; its other members are 0 and unused. */
@@ -856,6 +884,8 @@ typedef struct KyubuWorldgenSpawn {
 
 /* The terrain queries of worldgen.zone. */
 #define KY_GROUND_TERRAIN 0x1u   /* worldgen_ground_height: the game's terrain height from the seed, not the zone's blocks */
+#define KY_GROUND_BELOW 0x2u     /* worldgen_ground_height: *z is in and out: the search starts at the z given and goes down */
+#define KY_GROUND_NO_TREES 0x4u  /* worldgen_ground_height: trunks and leaves (kinds 7 and 8) do not count */
 /* worldgen_site's flags: what the game generated in the zone because of its map cell and its scenery record */
 #define KY_SITE_DUNGEON 0x1u      /* the map cell is a dungeon (kind 3): the game ran its dungeon generator here */
 #define KY_SITE_PALACE 0x2u       /* the map cell is a palace (kind 5): the large dungeon generator */
@@ -938,6 +968,7 @@ typedef struct KyubuStructureBuiltData {
     uint32_t blocks;        /* blocks written */
     void*    world;         /* as worldgen.zone's */
     void*    zone;
+    int32_t  level;         /* 1.7: the level its creature props spawn at: a claimed dungeon's, the same in every zone; else this zone's */
 } KyubuStructureBuiltData;
 
 /* One hit for creature_hit. The caller sets `size`. */
@@ -1203,6 +1234,16 @@ typedef struct KyubuModelLook {
     float shininess;            /* 0 to 1: above 0 turns on the game's metal shimmer */
     int32_t light_block[2];     /* world block x and y, with KY_MODEL_LOOK_CHUNK_LIGHTS */
 } KyubuModelLook;
+
+/* 1.7: one registered creature kind (creature_kind_list). The caller sets `size`. */
+typedef struct KyubuCreatureKind {
+    uint32_t size;          /* sizeof(KyubuCreatureKind), set by the caller */
+    uint32_t number;        /* its creature type in this world, 156 to 255; 0 when this world has none for it */
+    char     id[104];       /* "<mod id>:<kind id>" */
+    char     name[16];      /* the name plate */
+    int32_t  like;          /* the cube::EntityType value whose traits it takes, -1 for none */
+    float    box[3];        /* the hit box, blocks */
+} KyubuCreatureKind;
 
 typedef struct KyubuApi {
     uint32_t size;              /* sizeof(KyubuApi) as built into the loader */
@@ -1688,7 +1729,9 @@ typedef struct KyubuApi {
        (cube::World::terrainHeight with no zone): floor(height) + 1, the top of a plain column before trees, cliffs, rivers and
        buildings; any column whose region is loaded (the event's own region always is), else KY_E_NOT_FOUND. It is computed from
        the seed and the loaded regions' records, so a column near a region whose records are not loaded yet may get another
-       answer later. KY_E_INVALID_ARG for a NULL `z` or an unknown flag. */
+       answer later. KY_E_INVALID_ARG for a NULL `z` or an unknown flag.
+       1.7: KY_GROUND_BELOW searches down from the z `*z` holds (the answer is never above it) and KY_GROUND_NO_TREES passes
+       trunks and leaves, both for the zone's own blocks; neither goes with KY_GROUND_TERRAIN. */
     KyubuResult (KYUBU_CALL* worldgen_ground_height)(KyubuModHandle self, int32_t x, int32_t y, uint32_t flags, int32_t* z);
     /* What the game put in the zone being generated: its map cell and its scenery record. KY_E_INVALID_ARG for a NULL or short
        `out`. */
@@ -2057,6 +2100,24 @@ typedef struct KyubuApi {
     KyubuResult (KYUBU_CALL* creature_recipe_set)(KyubuModHandle self, KyubuCreature creature, uint32_t index, const KyubuItem* item);
     /* Ends a joined player's connection (the socket of net.connect or net.player_update). Server side. KY_E_NOT_FOUND: not a client. */
     KyubuResult (KYUBU_CALL* net_disconnect)(KyubuModHandle self, uintptr_t connection);
+    /* Stocks the chest worldgen_object_add just added (its `index`, same event) with `count` (1 to 8) random items of `level`
+       (1 to 32767) and `rarity` (0 to 4), made as the game makes a creature's loot, and sets its state to 2: it spills them when
+       first opened. Only inside worldgen.zone. Cube.exe only. KY_E_NOT_FOUND: no object of that index; KY_E_INVALID_ARG: it is not
+       a chest (type 10), or a number is out of range. */
+    KyubuResult (KYUBU_CALL* worldgen_chest_stock)(KyubuModHandle self, uint32_t index, int32_t level, int32_t rarity, uint32_t count);
+    /* ---- game API ---- (1.7: creature kinds, docs/game-api.md; appended after worldgen_chest_stock, check api->size first). Either
+       side. */
+    /* The kind id of a creature, written to buf with its end. KY_E_NOT_FOUND: the creature is of a type of the game's (or of a kind
+       no mod registers any more). KY_E_BUFFER: cap is too small. */
+    KyubuResult (KYUBU_CALL* creature_kind_of)(KyubuModHandle self, KyubuCreature creature, char* buf, uint32_t cap);
+    /* The registered kinds, by id: index 0 and up until KY_E_NOT_FOUND. */
+    KyubuResult (KYUBU_CALL* creature_kind_list)(KyubuModHandle self, uint32_t index, KyubuCreatureKind* out);
+    /* ---- structures ---- (1.7: appended after creature_kind_list, check api->size first). */
+    /* For a custom generator, in its call: the ground at column x, y from the game's terrain function, as KY_GROUND_TERRAIN gives it,
+       for a layout that depends on the land round its anchor. Keep to columns of the anchor's region (64 zones, 16,384 blocks a
+       side), which is held whenever the instance is laid: a column of a region that is not held gives 0 and the layout is dropped for
+       that zone. KY_E_PHASE outside the generator; KY_E_INVALID_ARG for a NULL `z`. */
+    KyubuResult (KYUBU_CALL* structure_builder_ground)(KyubuModHandle self, KyubuStructureBuilder* b, int32_t x, int32_t y, int32_t* z);
 } KyubuApi;
 
 /* The payload of creature.pet_built, raised on the server side after the game built or rebuilt a companion from a pet

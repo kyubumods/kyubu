@@ -129,6 +129,17 @@ source = "kyubu"
 notes = "sets c20 to c29 of the world vertex shader (worldViewProj, worldView, world) from three 4x4 matrices; many drawing functions call it. The render function gives every world draw of a frame the same view and projection: the pair seen most often is the camera"
 
 [[function]]
+name = "cube::CubeShader::apply"
+address = 0x447D10
+convention = "thiscall"
+prototype = "void __thiscall cube::CubeShader::apply(cube::CubeShader* this)"
+subsystem = "rendering"
+status = "verified"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-12-07: SetPixelShader(this+0x8) on device this+0x1C"]
+source = "kyubu"
+notes = "The world's vertex and pixel shader. That pixel shader's code holds the haze's 0.75: land goes at most that far to the fog colour with distance (shader listing)."
+
+[[function]]
 name = "cube::CubeShader::setOpacity"
 address = 0x447FB0
 convention = "thiscall"
@@ -208,6 +219,17 @@ source = "kyubu"
 notes = "Just after renderPlant's Model::draw call (the call itself cannot be hooked: relative). ESI the model; EBP+8 the plant, EBP+0x1C the view, EBP+0x20 the projection."
 
 [[function]]
+name = "cube::GameController::groundItemModelSite"
+address = 0x4B229B
+convention = "cdecl"
+kind = "site"
+subsystem = "rendering"
+status = "verified"
+evidence = ["xref:ModelLoader::itemModel", "manual:3 crash dumps of 2026-12-07 fault just after, model null"]
+source = "kyubu"
+notes = "In render's loop over the zone's ground items, just after itemModel: EAX the model (null for a kind the game has no model for), ESI the item, EDI the GameController."
+
+[[function]]
 name = "cube::GameController::plantPassEndSite"
 address = 0x4B21C7
 convention = "cdecl"
@@ -217,3 +239,58 @@ status = "verified"
 evidence = ["xref:cube::GameController::render", "probe:plant-draw-site"]
 source = "kyubu"
 notes = "In render, once a frame, after the per-chunk terrain and near-plant loop and its light reset. EDI the GameController; ESP+0x79C view, +0x74C projection, +0x73C tint; shader at EDI+0x800580, ModelLoader at EDI+0x300. Far plants draw later. Draw hook for 3.2."
+
+[[function]]
+name = "cube::GameController::renderDaylightSite"
+address = 0x4AD7A6
+convention = "cdecl"
+kind = "site"
+subsystem = "rendering"
+status = "verified"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-12-07", "probe:sky-light-0720", "probe:sky-events-0720"]
+source = "kyubu"
+notes = "after World::lighting returns; EDI GameController. ESP+0xC4 float daylight, made once from World.time; ESP+0x73C float[4] frame colour, alpha copied from it. Land and creatures take the frame colour's alpha; clouds, stars, sun, lamps and block-lit objects read the local. Write both to dim"
+
+[[function]]
+name = "cube::GameController::renderNightSkySite"
+address = 0x4AE649
+convention = "cdecl"
+kind = "site"
+subsystem = "rendering"
+status = "verified"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-12-08"]
+source = "kyubu"
+notes = "EDI GameController. Before the stars (drawn when the daylight is under 0.5) and the sun, fixed function with no shaders. The compare of the daylight is here; both paths reach renderSunEndSite"
+
+[[function]]
+name = "cube::GameController::renderSunStartSite"
+address = 0x4AEA83
+convention = "cdecl"
+kind = "site"
+subsystem = "rendering"
+status = "verified"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-12-08"]
+source = "kyubu"
+notes = "EDI GameController. Where the stars' loop ends and their skips land: the sun's FVF, texture and sampler states follow. The stars before it are drawn with no texture"
+
+[[function]]
+name = "cube::GameController::renderSunEndSite"
+address = 0x4AED63
+convention = "cdecl"
+kind = "site"
+subsystem = "rendering"
+status = "verified"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-12-08"]
+source = "kyubu"
+notes = "EDI GameController. Just after the sun's DrawPrimitiveUP, before the world's shader is applied again"
+
+[[function]]
+name = "cube::GameController::renderCloudSite"
+address = 0x4B1A3B
+convention = "cdecl"
+kind = "site"
+subsystem = "rendering"
+status = "verified"
+evidence = ["xref:cube::GameController::render", "xref:Model::draw", "manual:disassembly and shader code 2026-12-07", "probe:sky-light-0720", "probe:sky-events-0720"]
+source = "kyubu"
+notes = "before one cloud is drawn (call at 0x4B1A42). EDI GameController; ESP+0xCBC int64[3] its place, +0x94 the Model* (size ints at +0x44), +0x14A4 its matrix (scale 5 to 9). The cloud shader makes a vertex the sky colour from 1.5 * float[GameController+0x1D4] blocks, but it still writes depth"

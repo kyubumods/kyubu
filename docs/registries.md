@@ -28,6 +28,7 @@ Calls in the wrong phase return `KY_E_PHASE`. Numbers do not exist before the re
 | `kyubu:sounds` | mod sounds | asset key in `data2.db` |
 | `kyubu:icons` | mod icons | asset key in `data3.db` |
 | `kyubu:abilities` | the vanilla abilities 0-110 named `cubeworld:<name>` (e.g. `cubeworld:smash` = 54; `cubeworld:mode_<n>` where the game's enum has no name), `kyubu:placeholder` = 111, mod abilities from 112 to 255 | the packed ability definition |
+| `kyubu:creature_kinds` | mod creature types from 156 to 255, by mod id then kind id; saved in the world's id map; entries come only from `[[creature_kind]]` in `mod.toml` ([mods.md](mods.md), "Creature kinds") | internal |
 
 A few vanilla model files are loaded into more than one slot; the plain id names the lowest slot and `cubeworld:<file>#<slot>` names each one. `kyubu:missing` is Kyubu's placeholder model (a magenta-and-black cube) used for content whose mod is gone.
 

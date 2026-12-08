@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "call.h"
+#include "creature_kinds.h"
 #include "cubeworld/functions.h"
 #include "game.h"
 #include "log.h"
@@ -24,19 +25,23 @@ static_assert(offsetof(KyubuSpawn, level) == 12 && offsetof(KyubuSpawn, pos) == 
                   offsetof(KyubuSpawn, owner) == 48 && offsetof(KyubuSpawn, path) == 56,
               "KyubuSpawn's layout is part of the ABI");
 // 1.5 appends quest at 60, in what was the 1.1 struct's tail padding (sizeof 64), and quest_zone at 64.
-static_assert(offsetof(KyubuSpawn, quest) == 60 && offsetof(KyubuSpawn, quest_zone) == 64 && sizeof(KyubuSpawn) == 72,
+static_assert(offsetof(KyubuSpawn, quest) == 60 && offsetof(KyubuSpawn, quest_zone) == 64,
               "KyubuSpawn's 1.5 fields follow the 1.1 ones");
+static_assert(offsetof(KyubuSpawn, kind) == 72 && offsetof(KyubuSpawn, reserved2) == 76 && sizeof(KyubuSpawn) == 80,
+              "KyubuSpawn's 1.7 fields follow the 1.5 ones");
 
 // What a 1.1 caller passes (sizeof 64 then); the 1.5 quest fields are read only when `size` covers them both (72), so the old
 // padding a 1.1 caller left unset is never read as a quest.
 constexpr uint32_t kSpawnMinSize = 64;
 constexpr uint32_t kSpawnQuestSize = offsetof(KyubuSpawn, quest_zone) + 2 * sizeof(int32_t);
+constexpr uint32_t kSpawnKindSize = sizeof(KyubuSpawn);
 // The spawn index a quest target's home gets: no zone has that many spawns, so the game finds no spawn and no gate of it (it deletes a
 // creature whose spawn index is in range when the day advances, and closes the gate linked to it when it dies).
 constexpr int32_t kNoSpawnIndex = 0x7FFFFFFF;
 constexpr int32_t kZonesPerAxis = 1024 * 64;
 
 uint32_t quest_of(const KyubuSpawn& s) { return s.size >= kSpawnQuestSize ? s.quest : KY_SPAWN_QUEST_NONE; }
+const char* kind_of(const KyubuSpawn& s) { return s.size >= kSpawnKindSize ? s.kind : nullptr; }
 
 // The ids of creatures built inside a World step whose insert waits for the after_step safe point. The id rule
 // counts them, so two spawns in one step get different ids.
@@ -196,7 +201,10 @@ void insert(cw_creature_map_slot_fn slot, cube_World* w, int64_t id, cube_Creatu
 // Why a spawn request is refused, naming the field; empty when every field is in range.
 std::string invalid_field(const KyubuSpawn& s) {
     if (s.size < kSpawnMinSize) return fmt("size is %u, below %u (the KyubuSpawn of 1.1)", s.size, (unsigned)kSpawnMinSize);
-    if (!enum_value_name("cube::EntityType", s.entity_type))
+    if (kind_of(s)) {
+        if (s.entity_type != 0) return fmt("entity_type is %u; with a kind it must be 0", s.entity_type);
+        if (s.reserved2 != 0) return fmt("reserved2 is %u, must be 0", s.reserved2);
+    } else if (!enum_value_name("cube::EntityType", s.entity_type))
         return fmt("entity_type is %u, not a value of cube::EntityType (game_enum lists them)", s.entity_type);
     if (s.hostile_type == 0) return "hostile_type is 0 (a player); a spawn takes another cube::HostileType value";
     if (!enum_value_name("cube::HostileType", s.hostile_type))
@@ -262,13 +270,21 @@ KyubuResult KYUBU_CALL k_creature_spawn(KyubuModHandle self, const KyubuSpawn* s
         args.path_count = spawn->path_count;
     }
 
+    CreatureKind made;   // of a kind: its number is the type
+    const char* wanted = kind_of(*spawn);
+    if (wanted) {
+        if (!g.need(Prim::creature_kinds)) return g.result();
+        if (!creature_kind_find(wanted, &made)) return g.refuse(KY_E_NOT_FOUND, fmt("no creature kind '%s' is registered", wanted));
+        if (!made.number) return g.refuse(KY_E_NOT_FOUND, fmt("this world has no free creature type number for '%s'", wanted));
+    }
+
     cube_World* w = g.world();
     const int64_t id = next_id(w);                                        // 1. the id
     auto* c = (cube_Creature*)r.alloc(sizeof(cube_Creature));             // 2. the game's allocator, 0x1E60 bytes
     r.construct(c, nullptr, (const uint64_t*)&id);                        // 3. the constructor, with the id
     cube_CreatureData& d = c->data;                                       // 4. the fields
     d.hostile_type = spawn->hostile_type;
-    d.entity_type = spawn->entity_type;
+    d.entity_type = wanted ? made.number : spawn->entity_type;
     d.level = spawn->level;
     d.pos.x = spawn->pos[0];
     d.pos.y = spawn->pos[1];
@@ -285,6 +301,8 @@ KyubuResult KYUBU_CALL k_creature_spawn(KyubuModHandle self, const KyubuSpawn* s
     }
     d.hp = r.max_hp(c, nullptr);                                          // 5. hp from max hp
     r.look(&d.entity_type, &d.appearance, nullptr);                       // 6. the look (style NULL: a random variation)
+    // a kind's number falls through the game's switch, so there are no part models: its box, name and combat flags go in
+    if (wanted) creature_kind_fit(r.look, c);
     if (kind != KY_SPAWN_STILL) give_behavior(r, b, c, kind, args);       // 8. the behaviour, before the insert
     if (in_step()) {                                                      // 7. the insert: after the step inside one
         auto pending = std::make_shared<Pending>(id);

@@ -6,6 +6,7 @@
 //  - creature_name_tag_rule: at cube::GameController::lookAtNameSite the call that writes the looked-at creature's kind line takes a
 //    std::wstring at [ESP+4]; the hook passes one of its own. The creature is *[ESP+0x38]. The game frees its temporaries by their
 //    stack address, never through that argument, and the update runs on the main thread, so one static string is enough.
+//    The same site writes a creature kind's name into that line (creature_kinds.h), with or without a rule.
 #include "creature_calls.h"
 
 #include <algorithm>
@@ -19,6 +20,7 @@
 
 #include "api.h"
 #include "call.h"
+#include "creature_kinds.h"
 #include "game.h"
 #include "handles.h"
 #include "hooks.h"
@@ -224,18 +226,22 @@ void name_tag_on_site(KyubuCpuContext* ctx) {
         std::lock_guard<std::mutex> lock(g_mu);
         rules = g_name_tag;
     }
-    if (rules.empty()) return;
     const std_wstring** argument = reinterpret_cast<const std_wstring**>(ctx->esp + 4);
     const std_wstring* line = *argument;
     cube_Creature* const* holder = *reinterpret_cast<cube_Creature* const* const*>(ctx->esp + 0x38);
     if (!line || !holder || !*holder) return;
     cube_Creature* c = *holder;
+    CreatureKind kind;
+    const bool of_kind = creature_kind_by_number(c->data.entity_type, &kind);
+    if (!of_kind && rules.empty()) return;
     KyubuNameTagQuery q = {};
     q.size = sizeof q;
     q.id = (int64_t)c->id;
     if (available(Prim::handles, nullptr)) q.creature = handle_for(KY_SIDE_CLIENT, c);
     const std::string game = utf8_of(*line);
     std::string text = game;
+    // The game's dictionary has no word for a kind, so its line holds the rank alone (" +2") or nothing: the kind's name goes in front.
+    if (of_kind && (text.empty() || text[0] == ' ')) text = kind.name + text;
     for (const auto& rule : rules) {
         char out[256] = {};
         if (rule.fn(&q, text.c_str(), out, sizeof out, rule.user)) {

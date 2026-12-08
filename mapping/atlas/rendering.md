@@ -179,6 +179,13 @@ the running game (probe [shockwave-ring](../probes/shockwave-ring.toml)). Eviden
   projection's diagonal (-1.61, 2.15, 1.0, 0.0). Neither is needed to draw: the matrices go to the fixed-function
   pipeline as they are.
 
+**Moving the camera.** `cube::GameController::update()` places the camera, tests it against blocks and builds
+`cube::GameController.camera_matrix`; at `cube::GameController::cameraViewMatrixSite()` the position and angles are still
+free to change, and the view matrices, `render_origin` and the chunk window follow. The chunk window is centred on the
+camera, but zones are loaded around players. Movement reads the angles earlier in the next update, so an override is
+undone at `cube::GameController::cameraRotationBlendSite()`. `render()` stores the HUD root's visibility itself
+(`cube::GameController::hudVisibleSite()`), so hiding it from outside does not last.
+
 The EMTweaks mod (`mods-gameplay/emtweaks`, docs (in the `emtweaks` repository)) uses all
 four: it hooks `cube::CubeShader::setMatrices` and the device's `Clear`, reads `render_origin`, and draws its rings
 with the fixed-function pipeline between the world and the interface.

@@ -12,7 +12,7 @@
 # characters.db of a level_rework save (a `--keep` run of server-protocol-modded-0720 makes one in its client sandbox).
 id = "server-pack-0720"
 build = "server-0x51EA94D5"
-kyubu = "1.6"
+kyubu = "1.7"
 date = "2026-11-27"
 steps = [
     "native replay: Server.exe, a joined client and a watcher, all three with every release mod (armorer, ascent, bossbar, draconix, emtweaks, lovely_options, mod_manager, skills_unleashed, title_plus, worldset) and mp_fill, su_rank, su_dummy",
@@ -63,9 +63,9 @@ input = [
 # The gate line names the gate mods with their versions: a pack with another ascent or skills_unleashed fails here.
 log_expect = { latest = [
     "join gate: version",
-    "ascent 0.5.0",
-    "skills_unleashed 0.1.5",
-    "draconix 0.2.1",
+    "ascent 0.5.1",
+    "skills_unleashed 0.1.7",
+    "draconix 0.3.1",
     "draconix: server side ready",
     "skills_unleashed: server: fire_mage: cast at",
     "skills_unleashed: server: fire_mage: the circle (radius",
@@ -73,9 +73,9 @@ log_expect = { latest = [
     "skills_unleashed: server: fire_mage: the circle is over after",
 ], client = [
     "join gate: version",
-    "ascent 0.5.0",
-    "skills_unleashed 0.1.5",
-    "draconix 0.2.1",
+    "ascent 0.5.1",
+    "skills_unleashed 0.1.7",
+    "draconix 0.3.1",
     "draconix: client side ready",
     "su_rank: the character is class 3, specialization 0 (fire_mage)",
     "skills_unleashed: fire_mage: cast at",

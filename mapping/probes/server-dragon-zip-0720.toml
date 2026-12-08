@@ -1,0 +1,69 @@
+# Draconix installed as a zip package (as a player has it) on Server.exe and on a
+# fast-joined client. Every earlier dragon replay ran the mod from a folder, where data/dragon.rig.toml is on disk; a zip's data/ is
+# not, so the body must be read from the package. The client asks for a level 1 dragon, walks in, and is bitten.
+id = "server-dragon-zip-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-12-06"
+steps = [
+    "native replay: Server.exe and a fast-joined client, emtweaks and draconix both installed as zip packages (mods_zip)",
+    "the client: `dragon spawn red 1`, `dragon only bite`, `dragon tp 0 40`: the dragon wakes, bites, and the client's hp falls",
+]
+observations = [
+    "2026-12-06: written with task 1.3 of add-creature-kinds; the run is in the task's notes",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before it asked for the dragon"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+mods_zip = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-zip-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon spawn red 1",
+    "until draconix: spawn red level 1",
+    "until client body on dragon",
+    "console draconix:dragon only bite",
+    "console draconix:dragon tp 0 40",
+    "until -> engaged",
+    "until client plays bite",
+    "until hit bite on",
+    "until client struck by a dragon's bite",
+    "shot 01-bitten",
+]
+# The client defines the body from the package (body_define dragon -> 0); the server defines none, but reads the rig and clips from the
+# package for the brain's numbers and hit volumes ("head at" is logged by load_pose, only after the rig was read; "hit bite on"); the
+# client takes the bite.
+log_expect = { latest = [
+    "draconix: server side ready",
+    "draconix: head at",
+    "draconix: spawn red level 1",
+    "-> engaged",
+    "hit bite on",
+], client = [
+    "draconix: client side ready",
+    "draconix: body_define dragon -> 0",
+    "draconix: red body on dragon",
+    "plays bite",
+    "struck by a dragon's bite",
+] }
+log_reject = { latest = ["ERROR", "cannot be posed", "did not spawn the dragon", ") -> -"], client = ["ERROR", "cannot be posed", "did not spawn the dragon", "cannot reach the server side"] }
+script = """
+log server-dragon-zip-0720: Draconix from a zip, on a server and a joined client
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-zip-0720: joined
+"""

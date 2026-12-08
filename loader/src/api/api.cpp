@@ -672,12 +672,13 @@ constexpr ApiSideRule kSideRules[] = {
     {"worldgen_fill", KY_SIDE_BOTH}, {"worldgen_stamp", KY_SIDE_BOTH},
     {"worldgen_object_add", KY_SIDE_BOTH}, {"worldgen_light_add", KY_SIDE_BOTH}, {"worldgen_spawn_add", KY_SIDE_BOTH},
     {"worldgen_ground_height", KY_SIDE_BOTH}, {"worldgen_site", KY_SIDE_BOTH}, {"worldgen_plants_remove", KY_SIDE_BOTH},
+    {"worldgen_chest_stock", KY_SIDE_BOTH},
     // structures: data and the zone thread's builder, the same on both sides
     {"structure_register", KY_SIDE_BOTH}, {"structure_builder_attempt", KY_SIDE_BOTH}, {"structure_builder_random", KY_SIDE_BOTH},
     {"structure_builder_piece", KY_SIDE_BOTH}, {"structure_builder_connector", KY_SIDE_BOTH}, {"structure_builder_place", KY_SIDE_BOTH},
     {"structure_builder_attach", KY_SIDE_BOTH}, {"structure_builder_cap", KY_SIDE_BOTH}, {"structure_builder_fits", KY_SIDE_BOTH},
     {"structure_builder_open", KY_SIDE_BOTH}, {"structure_builder_fill", KY_SIDE_BOTH}, {"structure_builder_prop", KY_SIDE_BOTH},
-    {"structure_builder_fail", KY_SIDE_BOTH}, {"structure_find", KY_SIDE_BOTH}, {"structure_layout", KY_SIDE_BOTH}, {"creature_body_rate", KY_SIDE_BOTH},
+    {"structure_builder_fail", KY_SIDE_BOTH}, {"structure_builder_ground", KY_SIDE_BOTH}, {"structure_find", KY_SIDE_BOTH}, {"structure_layout", KY_SIDE_BOTH}, {"creature_body_rate", KY_SIDE_BOTH},
     {"creature_give_item", KY_SIDE_CLIENT},   // the bags of the local player; the insert is mapped for Cube.exe only
     // mod options (1.1)
     {"config_get_bool", KY_SIDE_BOTH}, {"config_get_int", KY_SIDE_BOTH}, {"config_get_float", KY_SIDE_BOTH},
@@ -708,6 +709,7 @@ constexpr ApiSideRule kSideRules[] = {
     {"creature_box_set", KY_SIDE_BOTH},   // the owner check decides who may write
     {"pet_ride_rule", KY_SIDE_CLIENT},   // only the local player rides
     {"creature_stamina_get", KY_SIDE_CLIENT}, {"creature_stamina_set", KY_SIDE_CLIENT},   // the local player's bar; never sent
+    {"creature_kind_of", KY_SIDE_BOTH}, {"creature_kind_list", KY_SIDE_BOTH},
     {"world_drop_item", KY_SIDE_SERVER},   // the side that owns the World's items; a joined client has none
     // mod management (1.2): the loader's own data, no side
     {"mods_count", KY_SIDE_BOTH}, {"mods_get", KY_SIDE_BOTH}, {"mods_package_hash", KY_SIDE_BOTH},

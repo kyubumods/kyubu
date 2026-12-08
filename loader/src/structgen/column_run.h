@@ -33,4 +33,30 @@ int32_t run_in_column(B* cells, int32_t base, int32_t size, int32_t z, int32_t z
     return z;
 }
 
+// A column as it stands: `size` cells from z `base` up.
+template <class B>
+struct ColumnView {
+    B* cells;
+    int32_t base, size;
+};
+
+// Writes `b` to cells z0 to z1 - 1 of one column: in place where the rule above applies, else through `set(z)`, the game's setBlock for
+// one cell. `view()` gives the column as it is now: `set` may move it. The game makes a new array every time a column grows, so a run
+// that ends above the column writes its highest cell first and the column grows once, not once a block.
+template <class B, class View, class Set>
+void write_column_run(View&& view, int32_t z0, int32_t z1, const B& b, Set&& set) {
+    if (z1 - z0 > 1 && b.type != 0) {
+        const ColumnView<B> v = view();
+        if (z1 - 1 >= v.base + v.size) set(z1 - 1);
+    }
+    for (int32_t z = z0; z < z1;) {
+        const ColumnView<B> v = view();
+        z = run_in_column(v.cells, v.base, v.size, z, z1, b);
+        if (z >= z1) break;
+        if (b.type == 0 && z >= v.base + v.size) break;   // the game stores no air above a column
+        set(z);
+        ++z;
+    }
+}
+
 }  // namespace kyubu::structgen

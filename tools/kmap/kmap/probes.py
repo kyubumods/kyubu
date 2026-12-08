@@ -91,7 +91,8 @@ def script_expectations(script):
 # checkout without the folder (the public Kyubu repository) accepts them. Replaying such a probe needs the mod.
 EXTERNAL_MODS = ('mods-gameplay/emtweaks', 'mods-gameplay/ascent', 'mods-gameplay/mod_manager',
                  'mods-gameplay/skills_unleashed', 'mods-gameplay/title_plus', 'mods-gameplay/armorer',
-                 'mods-gameplay/bossbar', 'mods-gameplay/draconix', 'mods-gameplay/lovely_options', 'mods-gameplay/worldset')
+                 'mods-gameplay/bossbar', 'mods-gameplay/draconix', 'mods-gameplay/lovely_options', 'mods-gameplay/worldset',
+                 'mods-gameplay/freecam')
 
 
 def mods_problems(pid, mods, repo=None):
@@ -143,6 +144,16 @@ def mods_on_problems(pid, r):
     if 'mods' not in r:
         return [f'probe {pid}: [replay] mods_on says where the mods go, but the record has no mods']
     return [f'probe {pid}: [replay] mods_on: this replay runs no {g}' for g in on if g not in replay_games(r)]
+
+
+def mods_zip_problems(pid, r):
+    """Problems of [replay] mods_zip: the mods of the record that are installed as a zip package, not a folder."""
+    zipped = r['mods_zip']
+    ids = [m.split('/')[-1] for m in r.get('mods', []) if isinstance(m, str)]
+    if not isinstance(zipped, list) or not zipped or not all(isinstance(z, str) for z in zipped) or len(set(zipped)) != len(zipped):
+        return [f'probe {pid}: [replay] mods_zip must be a list of mods of the record, e.g. ["mods-gameplay/draconix"]']
+    return [f"probe {pid}: [replay] mods_zip: {z} is not one of the record's mods" for z in zipped if z.split('/')[-1] not in ids
+            or z not in r.get('mods', [])]
 
 
 def options_problems(pid, r):
@@ -309,6 +320,8 @@ def replay_problems(pid, p, repo=None):
         out.extend(mods_problems(pid, r['mods'], repo))
     if 'mods_on' in r:
         out.extend(mods_on_problems(pid, r))
+    if 'mods_zip' in r:
+        out.extend(mods_zip_problems(pid, r))
     if 'options' in r:
         out.extend(options_problems(pid, r))
     confirmed = {c.get('entry') for c in p.get('confirms', []) if isinstance(c, dict)}
@@ -371,6 +384,7 @@ observations = [
 # render_distance = 40        # Wine: the options' renderDistance (5 to 100; default 40, or KMAP_RENDER_DISTANCE): lower is faster
 # mods = []                   # repository mod folders installed next to kyubu_probe, e.g. "mods-examples/hello_lua"
 # mods_on = ["Cube.exe"]      # only these games get the mods (default: every game, the second host's too)
+# mods_zip = []              # of those mods, the ones installed as a zip package (mods/<name>.zip, as `kcat build` packs it: mod.toml, config.toml, scripts, assets, data, symbols, bin) instead of a folder
 # input = []                 # gamepilot: "wait 5", "key w", "hold w 10", "console <command>", "click <x> <y>",
 #                             # "move <x> <y>" (the cursor alone, a hover), "until <log text>" (waits for the script's `log <text>`), "shot <name>" (a screenshot);
 #                             # "hold mouse1 1" holds a mouse button, "hold w+mouse2 1" several at once, "wheel down 8" turns the mouse wheel (camera zoom);
@@ -545,6 +559,20 @@ def stage_mods(repo, mods, dest, kyubu=None):
     return out
 
 
+ZIP_PARTS = ('mod.toml', 'config.toml', 'scripts', 'assets', 'data', 'symbols', 'bin')   # what `kcat build` packs (bin: the staged DLLs)
+
+
+def zip_mod(src, out):
+    """The mod folder `src` as the package a player installs (mods/<name>.zip): only the parts kcat packs, so a file the
+    mod reads from data/ or assets/ must come out of the package, not out of a folder."""
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+        for part in ZIP_PARTS:
+            p = Path(src) / part
+            for f in ([p] if p.is_file() else sorted(p.rglob('*')) if p.is_dir() else []):
+                if f.is_file():
+                    z.write(f, f.relative_to(src).as_posix())
+
+
 def copy_game(ctx, game, dest, host):
     """A throw-away copy of the game (the original is only read). Server.exe comes out of Server.zip if needed."""
     shutil.rmtree(dest, ignore_errors=True)
@@ -603,9 +631,14 @@ def build_sandbox(ctx, game, kind, kyubu, dest, host, mods, replay, keep=None):
     for lua in (ctx.repo / 'loader' / 'lua').glob('*.lua'):    # require("cubeworld") for full-trust mods
         shutil.copy2(lua, dest / 'kyubu' / 'lua' / lua.name)
     (dest / 'mods').mkdir(exist_ok=True)
+    zipped = {z.split('/')[-1] for z in replay.get('mods_zip', [])}
     for m in mods:
         shutil.rmtree(dest / 'mods' / m.name, ignore_errors=True)
-        shutil.copytree(m, dest / 'mods' / m.name)
+        (dest / 'mods' / f'{m.name}.zip').unlink(missing_ok=True)
+        if m.name in zipped:
+            zip_mod(m, dest / 'mods' / f'{m.name}.zip')
+        else:
+            shutil.copytree(m, dest / 'mods' / m.name)
     write_options(dest, replay.get('options', {}))
     if os.environ.get('CONFIG'):
         shutil.copy2(os.environ['CONFIG'], dest / 'kyubu' / 'config.toml')

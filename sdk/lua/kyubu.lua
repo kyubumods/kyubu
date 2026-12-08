@@ -59,6 +59,7 @@
 ---@field seed? number worldgen.zone: the world seed
 ---@field id? string structure.built: the structure, "<mod id>:<id>"
 ---@field anchor? integer[] structure.built: the instance's anchor block {x, y, z}
+---@field level? number structure.built: the level its creature props spawn at (a claimed dungeon's)
 ---@field pieces? number structure.built: the pieces with blocks in this zone
 ---@field props? number structure.built: the props of this zone
 ---@field blocks? number structure.built: the blocks written
@@ -358,8 +359,10 @@ function game.shot_take() end
 ---@return string? why the reason
 function game.projectile_push(data) end
 ---Defines a body: model pieces on a rig, posed by the Animator's clips (docs/game-api.md, "Creature bodies"). `rig` is the text of a `.rig.toml`,
----`pieces` maps each rig node that has a model to a model slot of the mod, `clips` maps a clip name to the text of an `.anim.toml`.
----@param t {name: string?, rig: string, pieces: table<string, integer>, clips: table<string, string>?}
+---`pieces` maps each rig node that has a model to a model slot of the mod or to a model id ("my_mod:head"), `clips` maps a clip
+---name to the text of an `.anim.toml`. With ids for every piece the call needs no loaded model, so it works as the mod loads and on
+---Server.exe: a creature kind's body is defined so, by `lifecycle.post_register`.
+---@param t {name: string?, rig: string, pieces: table<string, integer|string>, clips: table<string, string>?}
 ---@return integer? body the body id; nil when it is refused
 ---@return string? why the reason
 function game.body_define(t) end
@@ -1171,9 +1174,29 @@ local _SoundSpec = {}
 ---@return string? why the reason
 function game.creature_spawn(spawn) end
 
+---The creature kind of a creature (docs/game-api.md, "Creature kinds"). Either side.
+---@param creature KyubuCreature
+---@return string? id "<mod id>:<kind id>"; nil for a creature of the game's own types, or when the call fails
+---@return string? why the reason, when the call fails
+function game.creature_kind_of(creature) end
+
+---A registered creature kind.
+---@class KyubuCreatureKind
+---@field id string "<mod id>:<kind id>"
+---@field name string the name plate
+---@field number integer its creature type in this world, 156 to 255; 0 when this world has none for it
+---@field like? integer the cube::EntityType whose traits it takes
+---@field box number[] the hit box, blocks
+
+---The registered creature kinds, by id. Either side.
+---@return KyubuCreatureKind[]? kinds
+---@return string? why the reason, when the call fails
+function game.creature_kind_list() end
+
 ---What kyubu.game.creature_spawn builds.
 ---@class KyubuSpawn
----@field type integer cube::EntityType (kyubu.game.enum("cube::EntityType") lists them)
+---@field type? integer cube::EntityType (kyubu.game.enum("cube::EntityType") lists them); required without `kind`, absent with it
+---@field kind? string a creature kind, "<mod id>:<kind id>" ([[creature_kind]] in mod.toml): the creature gets its type number, box and name
 ---@field hostile integer cube::HostileType other than 0: 1 hostile, 2 friendly, 3 named friendly (a name and a talk prompt), 5 pet (nameless), 6 target
 ---@field level integer 1 or more
 ---@field pos {x: number, y: number, z: number}|number[] world units (a fraction is dropped): 65,536 per block

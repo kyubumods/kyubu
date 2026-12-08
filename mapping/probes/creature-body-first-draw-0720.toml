@@ -1,0 +1,46 @@
+# A creature type number above the game's own.
+id = "creature-body-first-draw-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-12-07"
+steps = [
+    "native replay, single player, with draconix: Model::draw timed per model; a dragon spawned after the mark, its pieces' first and tenth draws compared",
+]
+observations = [
+    "2026-12-07, passed, three runs: 32, 32 and 31 models first drawn after the dragon's spawn; their first draws took 4.9, 9.1 and 5.3 ms together (worst 0.66, 1.6, 0.47) and their tenth draws 0.06 ms together",
+    "the count includes 5 or 6 models that are not the dragon's 26 pieces",
+]
+
+[[confirms]]
+entry = "Model::draw"
+observed = "the first and tenth draw of each of a body's pieces"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/creature_race_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until crp: player in the world",
+    "until body_define dragon -> 0",
+    "console creature_race_proto:time start",
+    "until crp: time: hooked",
+    "console draconix:dragon tp 0 60",
+    "until draconix: player moved by",
+    "console creature_race_proto:time mark",
+    "until crp: time: marked",
+    "console draconix:dragon spawn red 20",
+    "until body on dragon",
+    "shot 01-dragon",
+    "console creature_race_proto:read drawn",
+    "until crp: drawn done",
+    "console creature_race_proto:time report",
+    "until crp: time done",
+]
+log_expect = { latest = ["crp: time done", "creature body: draw 1 of creature"] }
+log_reject = { latest = ["FAILED", "ERROR"] }
+script = """
+log creature-body-first-draw-0720: start
+expect - hooks == 0
+"""

@@ -25,17 +25,17 @@ Function and global names are what `resolve_symbol`, `kyubu.symbol` and the hook
 
 | Subsystem | Types | Functions | Globals |
 |---|---|---|---|
-| [core](core.md) | 4 | 22 | 1 |
+| [core](core.md) | 4 | 24 | 1 |
 | [world](world.md) | 11 | 68 | 0 |
-| [creatures](creatures.md) | 4 | 39 | 0 |
+| [creatures](creatures.md) | 4 | 40 | 0 |
 | [combat](combat.md) | 3 | 94 | 0 |
 | [items](items.md) | 0 | 59 | 0 |
 | [ai](ai.md) | 9 | 20 | 0 |
-| [ui](ui.md) | 82 | 81 | 4 |
-| [rendering](rendering.md) | 3 | 20 | 5 |
+| [ui](ui.md) | 82 | 82 | 4 |
+| [rendering](rendering.md) | 3 | 27 | 5 |
 | [audio](audio.md) | 5 | 10 | 0 |
-| [input](input.md) | 1 | 16 | 0 |
-| [network](network.md) | 2 | 29 | 0 |
+| [input](input.md) | 1 | 17 | 0 |
+| [network](network.md) | 2 | 30 | 0 |
 | [saves](saves.md) | 0 | 19 | 0 |
 | [travel](travel.md) | 1 | 3 | 0 |
 | [library](library.md) | 91 | 166 | 0 |
@@ -207,4 +207,4 @@ Every type with a page. Types without a subsystem are listed only here.
 
 ## Probes
 
-[probes.md](probes.md): the 384 recorded probe(s) and what each one confirms.
+[probes.md](probes.md): the 403 recorded probe(s) and what each one confirms.

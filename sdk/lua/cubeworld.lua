@@ -285,6 +285,7 @@ function cubeworld.check() end
 
 ---cube::GameController (0x1001018 bytes, verified, from kyubu). Get one with cubeworld.cast("cube_GameController", address).
 ---@class cube_GameController
+---@field inputs integer[] uint8_t[21] at 0x4 (verified)
 ---@field window_width integer int32_t at 0x11C (candidate)
 ---@field window_height integer int32_t at 0x120 (candidate)
 ---@field camera_position cube_LongVector3 cube::LongVector3 at 0x140 (verified)
@@ -293,11 +294,20 @@ function cubeworld.check() end
 ---@field music_volume integer int32_t at 0x188 (verified)
 ---@field quit_requested integer uint8_t at 0x1A0 (verified)
 ---@field camera_rotation number[] float[3] at 0x1A4 (verified)
+---@field camera_rotation_target number[] float[3] at 0x1B0 (candidate)
+---@field camera_distance_blended number float at 0x1BC (candidate)
+---@field camera_distance number float at 0x1C0 (candidate)
+---@field camera_distance_actual number float at 0x1CC (candidate)
+---@field mesh_radius number float at 0x1D4 (verified)
 ---@field render_origin ffi.cdata*[] int64_t[2] at 0x1D8 (candidate)
+---@field camera_matrix number[] float[16] at 0x1EC (candidate)
+---@field world_view_matrix number[] float[16] at 0x22C (candidate)
+---@field view_matrix number[] float[16] at 0x26C (candidate)
 ---@field chunk_origin integer[] int32_t[2] at 0x2AC (candidate)
 ---@field view_distance integer int32_t at 0x2DC (candidate)
 ---@field chunks ffi.cdata* void* at 0x2E0 (candidate)
 ---@field world cube_World cube::World at 0x2E4 (verified)
+---@field shader ffi.cdata* void* at 0x800580 (verified)
 ---@field socket integer uint32_t at 0x8006CC (verified)
 ---@field player cube_Creature cube::Creature* at 0x8006D0 (verified)
 ---@field map_open integer uint8_t at 0x8006E4 (verified)

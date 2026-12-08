@@ -78,6 +78,9 @@ public:
     // Returns false if the mod is not active or the callback faulted.
     bool invoke(Mod* mod, KyubuSide side, const char* what, const std::function<void()>& fn);
     void mark_faulted(Mod* mod, const std::string& why, KyubuSide side = KY_SIDE_NONE);
+    // A loaded mod found unfit before the game runs (a creature kind that cannot load): not loaded, its hooks gone,
+    // none of its callbacks run again.
+    void refuse(Mod* mod, const std::string& why);
 
     void frame_stats_roll();   // called once per frame: ms_frame -> ms_last_frame
     std::vector<std::string> summary_lines();

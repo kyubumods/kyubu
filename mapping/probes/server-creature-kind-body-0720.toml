@@ -1,0 +1,40 @@
+# A creature kind's body.
+id = "server-creature-kind-body-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.7"
+date = "2026-12-08"
+steps = [
+    "native replay: Server.exe and a fast-joined client with creature_kind_proto (option greet): the server puts a creature of a kind in front of the player while the client is still loading",
+    "the client's log gives the binding at world enter, the one draw of the kind's models out of sight, the body on at the creature's first draw, and the time of its first and tenth draws",
+]
+observations = [
+    "2026-12-08, passed: the client bound the bodies of 2 kinds on connecting (0.43 ms); the server spawned the creature 1.9 s before the client first drew it; its body was on at that draw, which was in the same millisecond as the warm-up, the first creature drawn in the world",
+    "the warm-up drew 20 models once out of sight in 1.61 ms; the creature's first draw took 0.039 ms and its tenth 0.024 ms (probe creature-body, same day, with no warm-up: 26 pieces took 4.4 ms on the first draw and 0.025 ms on the tenth)",
+    "01-in-view.png: the 20 models stand where the creature is, under its plate, with nothing of the game's",
+]
+
+[[confirms]]
+entry = "creature_appearance_for_type"
+observed = "a creature spawned with a type above 155 reached the client with no part of the game's: only the loader's body and the plate were drawn"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 150
+mods = ["mods-dev/creature_kind_proto"]
+options = { creature_kind_proto = { greet = true } }
+input = [
+    "until ckps: greet: spawned",
+    "until client creature body: draw 10 of creature",
+    "shot 01-in-view",
+    "console creature_kind_proto:read seen",
+    "until client ckp: seen done",
+]
+log_expect = { latest = ["ckps: greet: spawned"], client = ["creature body: bound the bodies of 2 kinds", "creature body: drew 20 models", "its body is on", "creature body: draw 10 of creature"] }
+log_reject = { latest = ["FAILED", "ERROR"], client = ["FAILED", "ERROR"] }
+script = """
+log server-creature-kind-body-0720: start
+expect - hooks == 0
+"""

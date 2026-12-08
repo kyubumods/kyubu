@@ -1,0 +1,83 @@
+# A creature type number above the game's own.
+id = "creature-race-above-155-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-12-07"
+steps = [
+    "native replay, single player: creatures of type 156, 200 and 255 (written before the appearance switch), one with the monster behaviour and one a dungeon quest target",
+    "read, plate, hit, kill, a slime and a Dragon killed by the same blow, then a pet item of sub type 200 equipped",
+]
+observations = [
+    "2026-12-07, passed (evidence/creature-kinds-2026-12-07): 156, 200 and 255 spawned with part models -1, box 2x2x2.5 as written and the name as written; 03b-slime-control shows a slime's model at the crosshair where 02-plate shows only the name tag of the 156",
+    "the monster-behaviour 200 attacked the player; each took a hit and a kill (the 255 as a dungeon quest target), gave 1 xp as the slime did (the Dragon: 20) and left drops; no ERROR, no fault",
+    "a pet item of sub type 200 was equipped: the game built a companion of type 200 with no part models and box 0.96x0.96x2.16; its bar shows the level and no race name",
+    "00-before shows the loading screen: the pair for the empty look is 02-plate and 03b-slime-control",
+]
+
+[[confirms]]
+entry = "creature_appearance_for_type"
+observed = "types 156, 200 and 255 leave the appearance as the constructor made it"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/creature_race_proto"]
+input = [
+    "until crp: player in the world",
+    "shot 00-before",
+    "console creature_race_proto:spawn a 156 still",
+    "until crps: a: spawned",
+    "console creature_race_proto:spawn b 200 monster",
+    "until crps: b: spawned",
+    "console creature_race_proto:spawn c 255 still quest",
+    "until crps: c: spawned",
+    "console creature_race_proto:read first",
+    "until crp: first done",
+    "shot 01-spawned",
+    "console creature_race_proto:hold a",
+    "until crps: a: held",
+    "console creature_race_proto:read held",
+    "until crp: held done",
+    "shot 02-plate",
+    "console creature_race_proto:release",
+    "console creature_race_proto:hit b 1",
+    "until crps: b: hit for 1 ",
+    "console creature_race_proto:hit b 1000000",
+    "until crps: b: hit for 1000000",
+    "console creature_race_proto:hit c 1000000",
+    "until crps: c: hit for 1000000",
+    "console creature_race_proto:hit a 1000000",
+    "until crps: a: hit for 1000000",
+    "shot 03-killed",
+    "console creature_race_proto:spawn s 37 still",
+    "until crps: s: spawned",
+    "console creature_race_proto:hold s",
+    "until crps: s: held",
+    "console creature_race_proto:read slime",
+    "until crp: slime done",
+    "shot 03b-slime-control",
+    "console creature_race_proto:release",
+    "console creature_race_proto:hit s 1000000",
+    "until crps: s: hit for 1000000",
+    "console creature_race_proto:spawn d 101 still",
+    "until crps: d: spawned",
+    "console creature_race_proto:hit d 1000000",
+    "until crps: d: hit for 1000000",
+    "console creature_race_proto:pet 200",
+    "until crp: pet 200 -> ",
+    "console creature_race_proto:read pet",
+    "until crp: pet done",
+    "console creature_race_proto:petread equipped",
+    "until crp: equipped done",
+    "shot 04-pet",
+    "console creature_race_proto:read end",
+    "until crp: end done",
+    "shot 05-end",
+]
+log_expect = { latest = ["crp: equipped done", "crp: end done"] }
+log_reject = { latest = ["FAILED", "ERROR"] }
+script = """
+log creature-race-above-155-0720: start
+expect - hooks == 0
+"""

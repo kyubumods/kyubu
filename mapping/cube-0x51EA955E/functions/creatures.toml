@@ -420,11 +420,11 @@ address = 0x446950
 convention = "cdecl"
 prototype = "cube::FloatVector3* __cdecl rider_offset(cube::FloatVector3* out, int32_t race)"
 subsystem = "creatures"
-status = "candidate"
+status = "verified"
 evidence = ["manual:writes a vector by race through its first argument and returns it", "xref:draw_creature"]
 source = "kyubu"
 aliases = ["riderOffset"]
-notes = "the rider seat correction by mount race; only caller 0x413CA8. Zero for a race it does not list, so for the Dragon (101). Static only."
+notes = "the rider seat correction by mount race; only caller 0x413CA8. A table over 26..151 behind a bound check; zero for a race it does not list, so for the Dragon (101) and a number above 155. Static only."
 
 [[function]]
 name = "cube::Creature::isGliding"
@@ -447,3 +447,15 @@ status = "candidate"
 evidence = ["xref:draw_creature", "manual:the ride pose case, reads the mount height at +0x88"]
 source = "kyubu"
 notes = "the ride pose with a mount: ESI the mount (not null). Seat height = mount height (+0x88) x 0.75 + foot lift x 0.3, 0.25 back, plus rider_offset(race); races 22 and 23 sit 0.75 lower. The height is the mount box, which the Dragon pet sets from its tier. Static only."
+
+[[function]]
+name = "cube::World::creatureKey"
+address = 0x59AA60
+convention = "thiscall"
+prototype = "std::wstring* __thiscall cube::World::creatureKey(cube::World* this, std::wstring* out, int32_t race)"
+subsystem = "creatures"
+status = "verified"
+evidence = ["manual:a std::map find by race at World+0x800104, an empty string when absent", "probe:creature-race-pet-saved-0720"]
+source = "kyubu"
+aliases = ["creatureKey"]
+notes = "builds the name key of a race (\"Dragon\"): the companion bar, the \"Pet: \" item name, a nameless plate and quest text read it. Safe for a race it has no key for (a number above 155): empty"

@@ -1,0 +1,9 @@
+id = "biome_flyover"
+name = "Biome flyover (trailer prototype)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+description = "F7 flies the camera forward over each biome in turn, 16 seconds in all, with hard cuts. biome_flyover:go, biome_flyover:set, biome_flyover:stop."
+
+[native]
+client = "bin/biome_flyover.dll"

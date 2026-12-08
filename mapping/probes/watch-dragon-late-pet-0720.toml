@@ -33,7 +33,7 @@ input = [
     "console draconix:dragon tp 0 60",
     "until client player moved by 0.0 60.0",
     "console pet_build_proto:owner 60",
-    "console pet_build_proto:equip 101 50 0 1",
+    "console pet_build_proto:equip draconix:black_dragon_pet 50 0 1",
     "until client level 50, tier 5, scale",
     "until level 50: tier 5",
     "join watcher",

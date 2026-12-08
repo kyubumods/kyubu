@@ -163,6 +163,17 @@ KyubuResult KYUBU_CALL k_creature_set_flags(KyubuModHandle self, KyubuCreature c
     if (!cr) return g.result();
     const uint32_t old = creature_flags_of(cr->id);
     if (owner_of(g.world(), cr) != g.side()) {
+        // The client side's copy of a creature the server side runs: the damage number is made on this side, so the client side may hold its own
+        // copy invulnerable (the server side holds the real one). Only that bit moves; any other bit asked for must be as it is, or it is refused.
+        if (!server_side) {
+            constexpr uint32_t kCopyBit = KY_CREATURE_INVULNERABLE;
+            if ((flags & ~kCopyBit) != (old & ~kCopyBit)) {
+                g.owns(cr);
+                return g.result();
+            }
+            creature_flags_set(cr->id, (old & ~kCopyBit) | (flags & kCopyBit));
+            return KY_OK;
+        }
         // A creature of the other side (in single-player, the local player seen from the server side): only the server side's own bit may be
         // set or cleared on it, which is how a mod's server side hides a rider the client side owns.
         if (!server_side || (flags & ~kServerBits) || (!(flags & kServerBits) && !(old & kServerBits))) {

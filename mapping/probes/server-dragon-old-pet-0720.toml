@@ -1,0 +1,54 @@
+# A pet item of the game's Dragon type (101), as Draconix saved it before it had
+# kinds, stays the game's own Dragon pet: it loads, is drawn by the game and nothing faults.
+id = "server-dragon-old-pet-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.7"
+date = "2026-12-08"
+steps = ["native replay: a client and a watcher; the watcher gets a Dragon pet item of type 101, quits and joins again"]
+observations = ["2026-12-08, passed: a pet item of type 101 stayed in the slot across quit and join, and the other client drew the game Dragon pet after it; nothing drawn empty, no ERROR. The rejoin shot shows only the loading screen"]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "the client, the watcher, and the watcher again"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+seconds = 300
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-old-pet-0720: in",
+    "until watcher draconix: player in the world",
+    "console watcher pet_build_proto:equip 101 5",
+    "console watcher pet_build_proto:state first",
+    "until watcher pbp: first done",
+    "until server-dragon-old-pet-0720: built",
+    "shot watcher 01-equipped",
+    "quit watcher",
+    "join watcher",
+    "until watcher draconix: player in the world",
+    "console watcher pet_build_proto:state again",
+    "until watcher pbp: again done",
+    "shot watcher 02-rejoined",
+    "shot 03-client",
+]
+log_expect = { watcher = ["pbp: again done"] }
+log_reject = { latest = ["ERROR"], client = ["ERROR", "is drawn empty"], watcher = ["ERROR", "is drawn empty"] }
+script = """
+log server-dragon-old-pet-0720: an old Dragon pet
+trace add @0x4257BC
+trace add @0x5227FF
+trace start
+wait 200 until calls @0x4257BC >= 2
+log server-dragon-old-pet-0720: in
+wait 120 until calls @0x5227FF >= 1
+log server-dragon-old-pet-0720: built
+wait 150 until calls @0x4257BC >= 3
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 3
+"""

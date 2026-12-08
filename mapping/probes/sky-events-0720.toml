@@ -1,0 +1,42 @@
+# The sky events through the public API. Replay it with
+# kyubu-mapping/tmp/fast_replay.sh sky-events-0720 <out> (the save of character Tester and world testworld).
+id = "sky-events-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.7"
+date = "2026-12-07"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "render.lighting writes 0.4, 0 and 2 into daylight, with a picture of each and one before and after",
+    "render.cloud cancels the nearest cloud by its place, then those within 400 blocks of it",
+    "then the clouds the fog leaves visible, then those it hides",
+]
+observations = [
+    "2026-12-07, passed (evidence/fortress-cloud-2026-12-07, run events-run1)",
+    "the daylight handed to the handler equalled the formula in all 11 phases, near 0.98",
+    "written 0.4: land and player at 44 % of their brightness; written 0: black; written 2: as with nothing written",
+    "65 clouds a frame; cancelled by place: 1 removed the aimed cloud alone, 6 removed those within 400 blocks of it",
+    "cancelling the 26 the fog leaves visible left a clear sky; cancelling the 39 past it left the picture as it was",
+    "render distance 40; not seen: night, a render distance of 100, a joined game, a Lua mod",
+]
+
+[[confirms]]
+entry = "cube::GameController::renderDaylightSite"
+observed = "a daylight written through render.lighting dimmed land and the player"
+
+[[confirms]]
+entry = "cube::GameController::renderCloudSite"
+observed = "a cloud cancelled through render.cloud was the only one missing"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 180
+mods = ["mods-dev/auto_enter", "mods-dev/sky_events_proto"]
+input = ["until sky: shot day-base", "shot day-base", "until sky: shot day-40", "shot day-40", "until sky: shot day-0", "shot day-0", "until sky: shot day-bad", "shot day-bad", "until sky: shot day-after", "shot day-after", "until sky: shot cloud-base", "shot cloud-base", "until sky: shot cloud-one", "shot cloud-one", "until sky: shot cloud-radius", "shot cloud-radius", "until sky: shot cloud-near", "shot cloud-near", "until sky: shot cloud-far", "shot cloud-far", "until sky: shot cloud-after", "shot cloud-after", "until sky: done"]
+log_expect = { latest = ["sky: done", "render.cloud installed"] }
+log_reject = { latest = ["no cloud was drawn", "render.cloud is off", "has no daylight"] }
+script = """
+log sky-events-0720: script up
+wait world
+expect - hooks == 0
+"""

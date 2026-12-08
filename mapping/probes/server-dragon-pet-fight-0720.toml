@@ -34,7 +34,7 @@ input = [
     "console draconix:dragon tp 0 60",
     "until client player moved by 0.0 60.0",
     "console pet_build_proto:owner 40",
-    "console pet_build_proto:equip 101 29 0 1",
+    "console pet_build_proto:equip draconix:black_dragon_pet 29 0 1",
     "until built for",
     "until client black pet body on dragon pet",
     "console pet_build_proto:slime 38 1 1",
@@ -42,7 +42,7 @@ input = [
     "shot 01-bite",
     "until hit pet bite",
     "until pbps: fight over (batch 1)",
-    "console pet_build_proto:equip 101 30 0 1",
+    "console pet_build_proto:equip draconix:black_dragon_pet 30 0 1",
     "until item level 30",
     "console pet_build_proto:slime 38 1 1",
     "until starts a flame",
@@ -61,6 +61,7 @@ input = [
 ]
 log_expect = { latest = [
     "built for",
+    "(damage stat 30.3)",
     "starts a bite",
     "hit pet bite",
     "starts a flame",

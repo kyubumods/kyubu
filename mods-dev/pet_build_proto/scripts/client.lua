@@ -153,10 +153,19 @@ local pending = {}
 local fight = { on = false, step = 0 }
 local watch = { id = 0, alive = nil, time = nil }
 
+-- A pet's sub_type from a number, or from a creature kind's id ("draconix:dragon_pet"): its type number in this world.
+local function sub_of(text)
+  if tonumber(text) then return tonumber(text) end
+  for _, k in ipairs(kyubu.game.creature_kind_list and kyubu.game.creature_kind_list() or {}) do
+    if k.id == text and k.number ~= 0 then return k.number end
+  end
+end
+
 kyubu.command("pet_build_proto:equip", "equip <sub_type> <level> [xp] [material]: write that pet item into the pet slot", function(args, print)
-  local sub, level, xp, mat = args:match("^%s*(%d+)%s+(%d+)%s*(%d*)%s*(%d*)")
-  if not sub then print("usage: equip <sub_type> <level> [xp] [material]") return end
-  pending[#pending + 1] = { what = "equip", sub = tonumber(sub), level = tonumber(level), xp = tonumber(xp) or 0, mat = tonumber(mat) or 0 }
+  local sub, level, xp, mat = args:match("^%s*([%w_:]+)%s+(%d+)%s*(%d*)%s*(%d*)")
+  sub = sub and sub_of(sub)
+  if not sub then print("usage: equip <sub_type|kind id> <level> [xp] [material]") return end
+  pending[#pending + 1] = { what = "equip", sub = sub, level = tonumber(level), xp = tonumber(xp) or 0, mat = tonumber(mat) or 0 }
   print("queued")
 end)
 kyubu.command("pet_build_proto:unequip", "unequip: clear the pet slot", function(_, print)
@@ -172,9 +181,10 @@ kyubu.command("pet_build_proto:fillbag", "fillbag: fill every empty slot of the 
   print("queued")
 end)
 kyubu.command("pet_build_proto:swap", "swap <sub_type> <level> <xp> <material> <label>: creature_pet_item_equip on the player", function(args, print)
-  local sub, level, xp, mat, label = args:match("^%s*(%d+)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%S+)")
-  if not sub then print("usage: swap <sub_type> <level> <xp> <material> <label>") return end
-  pending[#pending + 1] = { what = "swap", sub = tonumber(sub), level = tonumber(level), xp = tonumber(xp), mat = tonumber(mat), label = label }
+  local sub, level, xp, mat, label = args:match("^%s*([%w_:]+)%s+(%d+)%s+(%d+)%s+(%d+)%s+(%S+)")
+  sub = sub and sub_of(sub)
+  if not sub then print("usage: swap <sub_type|kind id> <level> <xp> <material> <label>") return end
+  pending[#pending + 1] = { what = "swap", sub = sub, level = tonumber(level), xp = tonumber(xp), mat = tonumber(mat), label = label }
   print("queued")
 end)
 kyubu.command("pet_build_proto:kill", "kill: set the companion's hp to 0", function(_, print)

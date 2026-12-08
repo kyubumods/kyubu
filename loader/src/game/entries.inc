@@ -479,6 +479,30 @@ GAME_BUILDS(particle_events, CLIENT)
 GAME_ENTRY(particle_events, "step_output_push_particle", detour, CLIENT)
 GAME_ENTRY(particle_events, "cube::ParticleData", type, BOTH)
 
+/* draw_events.cpp: render.lighting's daylight, written into render's locals after the lighting call; render.cloud from the site
+   before a cloud's draw, whose call is pointed at the loader. Each by itself (primitives.md, Daylight, Cloud events). */
+GAME_PRIMITIVE(daylight, "Daylight")
+GAME_BUILDS(daylight, CLIENT)
+GAME_ENTRY(daylight, "cube::GameController::renderDaylightSite", site, CLIENT)
+GAME_ENTRY(daylight, "cube::World.time", field, BOTH)
+
+GAME_PRIMITIVE(haze, "Haze")
+GAME_BUILDS(haze, CLIENT)
+GAME_ENTRY(haze, "cube::CubeShader::apply", call, CLIENT)
+GAME_ENTRY(haze, "cube::GameController.shader", field, CLIENT)
+
+GAME_PRIMITIVE(sun_and_stars, "Sun and stars")
+GAME_BUILDS(sun_and_stars, CLIENT)
+GAME_ENTRY(sun_and_stars, "cube::GameController::renderNightSkySite", site, CLIENT)
+GAME_ENTRY(sun_and_stars, "cube::GameController::renderSunEndSite", site, CLIENT)
+GAME_ENTRY(sun_and_stars, "cube::GameController.shader", field, CLIENT)
+
+GAME_PRIMITIVE(cloud_events, "Cloud events")
+GAME_BUILDS(cloud_events, CLIENT)
+GAME_ENTRY(cloud_events, "cube::GameController::renderCloudSite", site, CLIENT)
+GAME_ENTRY(cloud_events, "Model::draw", call, CLIENT)
+GAME_ENTRY(cloud_events, "cube::GameController.mesh_radius", field, CLIENT)
+
 GAME_PRIMITIVE(creature_tint, "Creature tint")
 GAME_BUILDS(creature_tint, CLIENT)
 GAME_ENTRY(creature_tint, "creature_draw_site", site, CLIENT)
@@ -716,6 +740,17 @@ GAME_ENTRY(worldgen_objects, "cube::Plant.rotation", field, BOTH)
 GAME_ENTRY(worldgen_objects, "cube::Plant.color", field, BOTH)
 GAME_ENTRY(worldgen_objects, "cube::Plant.flags", field, BOTH)
 
+/* Chest loot: items from the game's own generator pair (as a new creature's loot) put into a zone object's inventory, which
+   starts 0x48 into it (its constructor builds it there). Cube.exe only: Server.exe's inventory_add is not verified. */
+GAME_PRIMITIVE(worldgen_loot, "World generation")
+GAME_BUILDS(worldgen_loot, CLIENT)
+GAME_ENTRY(worldgen_loot, "cube::Zone.objects", field, BOTH)
+GAME_ENTRY(worldgen_loot, "cube::ZoneObject.type", field, BOTH)
+GAME_ENTRY(worldgen_loot, "cube::ZoneObject.state", field, BOTH)
+GAME_ENTRY(worldgen_loot, "item_generate", call, CLIENT)
+GAME_ENTRY(worldgen_loot, "item_generate_alt", call, CLIENT)
+GAME_ENTRY(worldgen_loot, "inventory_add", call, CLIENT)
+
 /* Spawns: a cube::Spawn from the game's allocator and constructor, dressed and equipped as generateZone's last spawn loop
    does, put into the zone's spawn vector at base_spawn_count (before the mission population refreshZonePopulation adds), and the
    count raised by one, so a later refresh keeps it. */
@@ -905,6 +940,7 @@ GAME_API(worldgen_stamp, worldgen)
 GAME_API(worldgen_object_add, worldgen_objects)
 GAME_API(worldgen_light_add, worldgen_objects)
 GAME_API(worldgen_plants_remove, worldgen_objects)
+GAME_API(worldgen_chest_stock, worldgen_loot)
 GAME_API(render_draw_register, render_draw)
 GAME_API(render_draw_unregister, render_draw)
 GAME_API(render_model_draw, render_draw)
@@ -1089,6 +1125,25 @@ GAME_BUILDS(player_update, SERVER)
 GAME_ENTRY(player_update, "creature_update_level_site", site, SERVER)
 GAME_ENTRY(player_update, "cube::CreatureData.level", field, BOTH)
 GAME_API(net_disconnect, player_update)
+
+/* Creature kinds: type numbers of the mods' own above the game's 0..155 (primitives.md, Creature kinds). creature_spawn builds
+   one with Spawn's recipe; the detours answer for the traits a kind takes from a vanilla race. */
+GAME_PRIMITIVE(creature_kinds, "Creature kinds")
+GAME_ENTRY(creature_kinds, "creature_appearance_for_type", call, BOTH)
+GAME_ENTRY(creature_kinds, "cube::CreatureData.entity_type", field, BOTH)
+GAME_ENTRY(creature_kinds, "cube::CreatureData.appearance", field, BOTH)
+GAME_ENTRY(creature_kinds, "cube::AppearanceData.scale", field, BOTH)
+GAME_ENTRY(creature_kinds, "cube::AppearanceData.flags", field, BOTH)
+GAME_ENTRY(creature_kinds, "cube::CreatureData.name", field, BOTH)
+GAME_ENTRY(creature_kinds, "is_giant_creature", detour, BOTH)
+GAME_ENTRY(creature_kinds, "is_pet_race", detour, BOTH)
+GAME_ENTRY(creature_kinds, "cube::World::initCompanionEndSite", site, BOTH)
+GAME_ENTRY(creature_kinds, "rider_offset", detour, CLIENT)
+GAME_ENTRY(creature_kinds, "cube::World::creatureKey", detour, CLIENT)
+GAME_ENTRY(creature_kinds, "operator_new", call, CLIENT)
+GAME_ENTRY(creature_kinds, "std::wstring", type, BOTH)
+GAME_API(creature_kind_of, creature_kinds)
+GAME_API(creature_kind_list, creature_kinds)
 
 #undef GAME_PRIMITIVE
 #undef GAME_BUILDS

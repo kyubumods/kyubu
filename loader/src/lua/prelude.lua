@@ -300,7 +300,9 @@ local function make_api(handle, mod_id, side, trust)
       creature_get = function(c) return K.creature_get(handle, c) end,     -- (c) -> { id, type, hostile, level, hp, pos, yaw }
       creature_player = function() return K.creature_player(handle) end,  -- () -> the client side's own creature
       creature_find = function(id) return K.creature_find(handle, id) end, -- (id) -> the creature with that game id
-      creature_spawn = function(t) return K.creature_spawn(handle, t) end, -- {type, hostile, level, pos, yaw} -> a new creature
+      creature_spawn = function(t) return K.creature_spawn(handle, t) end, -- {type or kind, hostile, level, pos, yaw} -> a new creature
+      creature_kind_of = function(c) return K.creature_kind_of(handle, c) end, -- (c) -> its kind id, or nil for a type of the game's
+      creature_kind_list = function() return K.creature_kind_list(handle) end, -- () -> {{id, name, number, like, box}, ...}
       creature_teleport = function(c, x, y, z) return K.creature_teleport(handle, c, x, y, z) end, -- (c, x, y, z) -> true; whole units
       creature_set_yaw = function(c, yaw) return K.creature_set_yaw(handle, c, yaw) end, -- (c, degrees) -> true; counter-clockwise from north
       creature_set_flags = function(c, flags) return K.creature_set_flags(handle, c, flags) end, -- (c, {unstoppable =, invulnerable =, rooted =}) -> true; a missing key is false
@@ -309,7 +311,7 @@ local function make_api(handle, mod_id, side, trust)
       shot_take = function() return K.shot_take(handle) end,                            -- the same as shots
       shots = function() return K.shot_take(handle) end,                                -- () -> {{connection =, data = 0x70 bytes}, ...}; Server.exe
       projectile_push = function(d) return K.projectile_push(handle, d) end,            -- (0x70-byte cube::Projectile) -> true; Server.exe, in a step
-      body_define = function(t) return K.body_define(handle, t) end, -- ({name, rig, pieces = {node = slot}, clips = {name = text}}) -> a body id, or nil and why
+      body_define = function(t) return K.body_define(handle, t) end, -- ({name, rig, pieces = {node = slot or model id}, clips = {name = text}}) -> a body id, or nil and why
       body_name = function(b) return K.body_name(handle, b) end, -- (body) -> {pieces = {...}, clips = {...}}
       creature_body_attach = function(c, b, scale) return K.creature_body_attach(handle, c, b, scale) end, -- (c, body or nil, blocks a voxel) -> true
       creature_body_play = function(c, clip, o) return K.creature_body_play(handle, c, clip, o) end, -- (c, clip, {start =, loop =, fade =}) -> true

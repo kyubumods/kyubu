@@ -15,6 +15,7 @@
 #include "modmanager.h"
 #include "overlay.h"
 #include "runtime.h"
+#include "server_console.h"
 #include "symbols.h"
 #include "world.h"
 
@@ -142,9 +143,6 @@ void register_builtin_commands() {
         std::lock_guard<std::recursive_mutex> g(c.mu_);
         for (auto& [n, cmd] : c.cmds_)
             print(fmt("  %-22s %s%s", n.c_str(), cmd.help.c_str(), cmd.dev_only ? " (dev mode)" : ""));
-    });
-    con.reg_builtin("mods", "list mods with version, sides and state", false, [](const std::string&, auto& print) {
-        for (auto& l : ModManager::get().summary_lines()) print(l);
     });
     con.reg_builtin("log", "log [n]: show the last n log lines (default 20)", false, [](const std::string& a, auto& print) {
         int n = a.empty() ? 20 : atoi(a.c_str());
@@ -306,7 +304,8 @@ void register_builtin_commands() {
                 OptValue now;
                 config_get(m, w[1], std::nullopt, &now, nullptr);
                 print(m->id + ": " + w[1] + " = " + (stored ? format_value(*stored) : value) +
-                      " stored for this world; it applies at the next load (now " + format_value(now) + ")");
+                      " stored for this world; it applies at the next load (now " + format_value(now) + ")" +
+                      (L().host.host == KY_HOST_SERVER ? "; type restart to load it now" : ""));
                 return;
             }
             OptValue v;
@@ -322,6 +321,7 @@ void register_builtin_commands() {
         if (side != "client" && side != "server") { print("usage: lua <client|server> <code>"); return; }
         print(runtime_lua_eval(side == "client" ? KY_SIDE_CLIENT : KY_SIDE_SERVER, code));
     });
+    register_server_commands();   // kyubu, mods, stop, restart
 }
 
 // `.cmd` keeps clear of the anim_capture mod's `<name>.txt` requests in the same folder. A writer should write under

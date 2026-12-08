@@ -1,0 +1,48 @@
+# A creature type number above the game's own.
+id = "creature-race-pet-saved-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-12-07"
+steps = [
+    "native replay from the kept save of creature-race-above-155-0720 (FROM=creature-race-above-155-0720): the pet item and the companion read after the reload",
+]
+observations = [
+    "2026-12-07, passed: after the reload the pet slot read type 19 sub type 200 and the companion type 200 with no part models",
+    "cube::World::creatureKey (0x59AA60) was detoured: 218 calls, the last 32 with the type 200, from the controller's update (0x491453, 0x49AE09)",
+]
+
+[[confirms]]
+entry = "creature_appearance_for_type"
+observed = "the saved pet of type 200 is built again with an empty appearance"
+
+[[confirms]]
+entry = "cube::World::creatureKey"
+observed = "called each frame with the companion's type 200; the companion bar shows no race name"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/creature_race_proto"]
+input = [
+    "until crp: player in the world",
+    "console creature_race_proto:read loaded",
+    "until crp: loaded done",
+    "console creature_race_proto:petread reloaded",
+    "until crp: reloaded done",
+    "shot 01-reloaded",
+]
+log_expect = { latest = ["crp: reloaded: pet item type 19 sub 200", "crp: reloaded: companion type 200"] }
+log_reject = { latest = ["FAILED", "ERROR"] }
+script = """
+log creature-race-pet-saved-0720: start
+wait world
+# 0x59AA60 is cube::World::creatureKey (thiscall, two stack arguments: the string to build and the race): the companion's bar asks it each frame
+trace detour 2 @0x59AA60
+trace start
+wait 90 until calls @0x59AA60 >= 200
+trace stop
+trace report
+expect cube::World::creatureKey calls @0x59AA60 >= 200
+expect cube::World::creatureKey arg @0x59AA60 2 == 200
+"""

@@ -33,7 +33,7 @@ options = { draconix = { dev_commands = true } }
 input = [
     "until pride: ready",
     "console pet_build_proto:owner 60",
-    "console pet_build_proto:equip 101 50 0 1",
+    "console pet_build_proto:equip draconix:black_dragon_pet 50 0 1",
     "console pet_build_proto:ride skill 1",
     "until black pet body on dragon pet",
     "console pet_build_proto:state s1",

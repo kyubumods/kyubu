@@ -104,6 +104,7 @@ DefineResult define(const std::string& name, const std::string& rig_text, const 
                 p.name = nd.name;
                 p.slot = ps.slot;
                 for (int k = 0; k < 3; ++k) p.size[k] = ps.size[k];
+                p.model = ps.model;
                 def->pieces.push_back(p);
             }
     }

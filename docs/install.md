@@ -160,7 +160,19 @@ Errors in `config.toml` are logged with the line and column; the defaults are us
 
 ## Dedicated server
 
-Install into the folder that holds `Server.exe` the same way. The proxy loads into `Server.exe`, identifies it, and loads the server side of mods. In this release the server symbol map has only a few verified symbols, so most server events are unavailable; the server runs as vanilla and vanilla clients can join it. See [sides-and-networking.md](sides-and-networking.md).
+A server has its own mods, settings and worlds, apart from the game you play. Do not start `Server.exe` from the game folder: it would load your game's mods and read your game's settings.
+
+1. Install Kyubu into the game as above. The installer puts **`Server_setup.cmd`** next to `Server.exe` (it is also in `install\` of the download).
+2. Double-click `Server_setup.cmd`. It asks one question, where the server should live (Enter takes `Cube World Server` beside the game folder), and makes the folder: `Server.exe`, the data files the server needs (about 21 MB; not the client's `data2.db`), the Kyubu proxy, an empty `mods\`, `Save\`, and `Start Server.cmd` and `README-SERVER.txt`. Nothing is taken from the game's `mods\`, `kyubu\` or `Save\`.
+   - With the folder given: `Server_setup.cmd "D:\My Server"`. Without the `.cmd`: `python kyubu\install\kyubu_install.py server "<game folder>" "<server folder>"` (or `-Action server -GameDir ... -ServerDir ...` with `kyubu_install.ps1`).
+3. Put the server's mods in the server folder's `mods\`. A mod that changes the rules, such as Ascent, must be installed in the game as well, in the same version (it carries a join gate).
+4. Run `Start Server.cmd` in the server folder. Type `stop` (or `q`) to end it.
+
+Run `Server_setup.cmd` again and give it an existing server folder to update the proxy and symbols after a Kyubu update. Its mods, settings and worlds are not touched.
+
+If `Server.exe` is started from a folder that is not a server folder, Kyubu shows a message that names `Server_setup.cmd` and asks whether to start anyway (the default answer is No). The message is skipped, with a warning in the log, with `--kyubu-shared-server` on the command line, `KYUBU_SHARED_SERVER=1`, `allow_shared = true` under `[server]` in `kyubu\config.toml`, in dev mode, and when there is no desktop to show it on. Answering Yes also stops it for a restart of that server.
+
+The server's window takes commands (`config`, `kyubu`, `mods`, `restart`, `stop`): see [the server console](sides-and-networking.md#the-server-console). In this release the server symbol map has only a few verified symbols, so most server events are unavailable; vanilla clients can join a server that has no gate mod. See [sides-and-networking.md](sides-and-networking.md).
 
 ## Uninstall
 

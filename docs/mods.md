@@ -57,6 +57,15 @@ common = "bin/hello_native.dll"       # loaded once, kyubu_mod_init called for e
 common = "scripts/common.lua"         # runs on every declared side (twice in single-player)
 client = "scripts/client.lua"         # runs after common, client side only
 server = "scripts/server.lua"
+
+[[creature_kind]]                     # a creature type of the mod's own (needs gate = true; see "Creature kinds")
+id = "serpent"                        # "<mod id>:serpent" outside the mod
+name = "Great Serpent"                # the name plate, 15 characters at most
+body = "serpent"                      # a body the mod defines with body_define, by model ids
+size = [3.0, 3.0, 2.0]                # the hit box, blocks
+scale = 0.2                           # the body's blocks a voxel
+clip = "idle"                         # optional: the clip it plays until the mod plays one
+like = "dragon"                       # optional: a creature type of the game's whose traits it takes
 ```
 
 Errors are reported with the file and key, for example `mods/bad/mod.toml: key 'version': '1.0' is not a semantic version (e.g. 1.0.0)`. A mod with manifest errors is listed as `failed` and not loaded.
@@ -72,6 +81,25 @@ Versions follow [semantic versioning](https://semver.org) (`1.2.3`, `1.0.0-beta.
 | `>=1.0, <1.5` | comma = and |
 | `=1.4.2` | exactly |
 | `*` | any version |
+
+### Creature kinds
+
+Each `[[creature_kind]]` table (loader API 1.7, so the manifest says `kyubu = "^1.7"`) registers a creature type of the mod's own, which `creature_spawn` takes by its id
+([game-api.md](game-api.md), "Creature kinds"). Such a mod must set `gate = true`, so that a client without it cannot join.
+
+| Key | Meaning |
+|---|---|
+| `id` | required: 1 to 64 of `a-z`, `0-9`, `_`, `-`; unique in the mod |
+| `name` | required: 1 to 15 printable ASCII characters |
+| `body` | required: the `name` of a body the mod defines, with a model id for every piece, by `lifecycle.post_register`, on every host it runs on |
+| `size` | required: three numbers from 0.05 to 64, the hit box in blocks |
+| `scale` | required: 0.001 to 8, the blocks a voxel of the body is drawn at |
+| `clip` | optional: a clip of the body, looped until the mod plays one; without it `idle`, else the first clip, else the rest pose |
+| `like` | optional: a `cube::EntityType` name in any case (`dragon`, `green_slime`) |
+
+A mod is not loaded (state `failed`, with the reason in the log, and out of the join gate), and neither is a mod that depends on it, when one of
+its kinds cannot load: no type number is free, it has no body of that name (a refused `body_define` gives its reason), a model id of the body
+is not registered, or the body has no clip of the name in `clip`.
 
 ## Resolution and load order
 

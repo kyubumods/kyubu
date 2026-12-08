@@ -1,0 +1,71 @@
+# What a Draconix creature looks like before its first state message. The server side
+# holds its states back (`dragon state hold`), so the joined client has only the creature the game sends: a red dragon must be drawn
+# in its body, asleep (the kind's default clip), and a pet in its body, standing (idle). Then the states are sent again and the clips
+# follow them.
+id = "server-dragon-default-clip-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.7"
+date = "2026-12-08"
+steps = [
+    "native replay: Server.exe and a fast-joined client, both with emtweaks and draconix",
+    "the client: `dragon state hold`, `dragon spawn red 20`, `dragon tp 0 60`, equip a red pet, `dragon pets held`; then `dragon state send` and `dragon walk 0 -20`",
+]
+observations = [
+    "2026-12-08 (evidence/creature-kinds-draconix-2026-12-08/final/server-dragon-default-clip-0720), passed: with the states held back the client took the dragon asleep in its body (`clip sleep, state not told yet`) and the level 1 red pet stood in its body (`clip idle`, the companion bar reads Red Dragon); once sent again, the dragon played the walk clip",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before it asked for the dragon"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-default-clip-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon state hold",
+    "until states held back",
+    "console draconix:dragon spawn red 20",
+    "until client body on dragon",
+    "console draconix:dragon tp 0 60",
+    "until client draconix: player moved by",
+    "shot 01-asleep-no-state",
+    "console pet_build_proto:equip draconix:dragon_pet 1 0 0",
+    "until client pet body on dragon pet",
+    "console draconix:dragon pets held",
+    "until client dragon pet(s)",
+    "shot 02-pet-no-state",
+    "console draconix:dragon state send",
+    "until states sent",
+    "console draconix:dragon walk 0 -20",
+    "until client plays walk",
+    "shot 03-walking",
+]
+log_expect = { latest = [
+    "states held back",
+    "draconix: spawn red level 20 (wake",
+    "states sent",
+], client = [
+    "clip sleep, state not told yet",
+    "is a draconix:dragon: its body is on",
+    "is a draconix:dragon_pet: its body is on",
+    ", clip idle",
+    "plays walk",
+] }
+log_reject = { latest = ["ERROR", "did not spawn the dragon"], client = ["ERROR", "did not spawn the dragon", "waiting for it in this World", "is drawn empty", "(no body)"] }
+script = """
+log server-dragon-default-clip-0720: 5.4 of add-creature-kinds
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-default-clip-0720: joined
+"""

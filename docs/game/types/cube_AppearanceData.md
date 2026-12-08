@@ -20,7 +20,7 @@ cuwo class AppearanceData; serialisation layout, not yet confirmed in memory
 | 0x2 | `hair_red` | `uint8_t` | candidate |  |  |
 | 0x3 | `hair_green` | `uint8_t` | candidate |  |  |
 | 0x4 | `hair_blue` | `uint8_t` | candidate |  |  |
-| 0x6 | `flags` | `uint16_t` | verified |  | 0x200 elite, 0x1000 a dungeon monster (no elite roll); generateZone's spawn loop reads it, worldgen_spawn_add ORs into it (raised 2026-11-15) |
+| 0x6 | `flags` | `uint16_t` | verified |  | 0x08 hand, 0x10 bite, 0x20 unarmored: set by type, read by armor, resistance and the unarmed damage (replay server-dragon-pet-fight-0720). 0x200 elite, 0x1000 a dungeon monster (no elite roll); generateZone's spawn loop reads it, worldgen_spawn_add ORs into it (raised 2026-11-15) |
 | 0x8 | `scale` | [`cube::FloatVector3`](cube_FloatVector3.md) | verified | [appearance-size-hit](../probes.md#appearance-size-hit) | the creature's size and hit box (Creature+0x80): full x, y, z in blocks, centred on the position. Melee reads x as a circle (0.7 x size + reach) and z for height; projectiles use half the size. A pink slime is 0.8 cubed. Details in notes.md of add-dragon-boss |
 | 0x14 | `head_model` | `int16_t` | candidate |  |  |
 | 0x16 | `hair_model` | `int16_t` | candidate |  |  |

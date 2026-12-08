@@ -24,6 +24,8 @@ struct Registry {
     uint32_t first_mod_number = 0;           // numbers below are vanilla
     uint32_t max_number = 0xFFFFFFFFu;       // mod entries that would pass it are dropped at the freeze
     bool define_only = false;                // entries come from the registry's own definition call; add and remap refuse
+    bool by_owner_order = false;             // numbered by mod id then entry id, whatever the load order
+    bool bounded = false;                    // numbers stay in first_mod_number..max_number; an entry with none has 0
     std::vector<RegEntry> entries;
     std::map<std::string, size_t> by_id;
     std::map<std::string, std::string> aliases;   // alternate id -> canonical id
@@ -62,6 +64,20 @@ public:
     // Per-save id maps. apply() renumbers mod entries to match the map; returns missing mod ids.
     std::string idmap_json();
     std::vector<std::string> apply_idmap(const std::string& json_text, std::vector<std::pair<std::string, std::string>>* moved);
+
+    // For a bounded registry. reset_numbers: the numbers of a world that has no id map (placeholders dropped).
+    // assign_numbers: exactly `numbers`, as a server sends them; an entry it does not name gets none.
+    // remove_owner: a refused mod's entries.
+    void reset_numbers(const std::string& reg);
+    void assign_numbers(const std::string& reg, const std::map<std::string, uint32_t>& numbers);
+    void remove_owner(const std::string& reg, const std::string& owner);
+
+    // Tests only: puts `other`'s registries in place of these and hands these back.
+    struct State {
+        std::map<std::string, Registry> regs;
+        bool frozen = false;
+    };
+    State swap_for_tests(State other);
 
     std::vector<std::string> names();
     Registry* get_registry(const std::string& name);

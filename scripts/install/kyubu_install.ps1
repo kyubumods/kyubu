@@ -6,6 +6,7 @@
   powershell -ExecutionPolicy Bypass -File kyubu_install.ps1 -Action install -GameDir "C:\Games\Cube World"
   powershell -ExecutionPolicy Bypass -File kyubu_install.ps1 -Action uninstall -GameDir "C:\Games\Cube World" [-Purge]
   powershell -ExecutionPolicy Bypass -File kyubu_install.ps1 -Action status -GameDir "C:\Games\Cube World"
+  powershell -ExecutionPolicy Bypass -File kyubu_install.ps1 -Action server -GameDir "C:\Games\Cube World" [-ServerDir "D:\My Server"]
 
 .DESCRIPTION
   install   renames zlib1.dll to zlib1_vanilla.dll, copies the Kyubu proxy in as zlib1.dll, adds kyubu\
@@ -21,11 +22,17 @@
             -NoLargeAddress answer without asking; with neither and no console to ask on, they are left alone.
   uninstall deletes the proxy and renames zlib1_vanilla.dll back. -Purge also deletes kyubu\ (mods\ is kept).
             Executables the 4 GB option changed are put back.
+  server    makes a separate folder for the dedicated server (Server_setup.cmd runs this): Server.exe, the data files it
+            needs and the Kyubu proxy, with its own mods\, kyubu\ and Save\. Nothing is copied from the game folder's
+            mods\, kyubu\ or Save\, so the server and the game keep different mods, options and worlds. Without
+            -ServerDir it asks, and Enter takes the default (beside the game folder). Running it again on a server
+            folder updates the proxy and symbols only.
   No other game file is written, renamed or deleted (the executables only by the 4 GB option).
 #>
 param(
-    [Parameter(Mandatory = $true)][ValidateSet('install', 'uninstall', 'status')][string]$Action,
+    [Parameter(Mandatory = $true)][ValidateSet('install', 'uninstall', 'status', 'server')][string]$Action,
     [string]$GameDir,
+    [string]$ServerDir,
     [switch]$Force,
     [switch]$Purge,
     [switch]$NoModManager,
@@ -39,13 +46,19 @@ $ErrorActionPreference = 'Stop'
 # folder) and KYUBU_INSTALL_CATALOG_KEY (hex) replace the two for tests.
 $CatalogUrl = 'https://kyubumods.github.io/catalog/'
 $CatalogKey = 'e58fd9207ab9e11b754c87850bdb5f239138a485c7b9805444a7fb821572047e'
-$LoaderApi = @(1, 6)
+$LoaderApi = @(1, 7)
 
 $KnownHosts = @{
     'Cube.exe'   = '84a7a132a84d4282338e7ea45a1940d32066d64e39cbafed8f2418d5a6dc30bf'   # the 2013-07-20 build
     'Server.exe' = '1ffbcbce251e1506a63c9ce18ab0009d5553fcbb9e6202be2bc3a7d870d34fb1'
 }
 $VanillaZlib = 'e96b397b499d9eaa3f52eaf496ca8941e80c0ad1544879ccadf02bf2c6a1ecfc'
+
+# What a server folder takes from the game folder (as in kyubu_install.py).
+$ServerFiles = @('msvcp110.dll', 'msvcr110.dll')
+$ServerData = @('data1.db', 'data3.db', 'data4.db', 'db.dat', 'resource1.dat', 'resource2.dat')   # not data2.db (39 MB, the client's)
+$ServerPayload = @('symbols', 'lua', 'config.default.toml')   # of the release's kyubu\: nothing of a player's own
+$ServerDefaultName = 'Cube World Server'
 
 function Get-Sha256([string]$Path) { (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant() }
 
@@ -157,7 +170,7 @@ function Test-KyubuProxy([string]$Path) {
 }
 
 function Get-PayloadDir {
-    foreach ($d in @($PSScriptRoot, (Split-Path -Parent $PSScriptRoot))) {
+    foreach ($d in @($PSScriptRoot, (Split-Path -Parent $PSScriptRoot), (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)))) {
         if ((Test-Path -LiteralPath (Join-Path $d 'zlib1.dll') -PathType Leaf) -and
             (Test-Path -LiteralPath (Join-Path $d 'kyubu') -PathType Container)) { return $d }
     }
@@ -186,10 +199,11 @@ function Get-InstallState([string]$Game) {
     return $s
 }
 
-function Copy-Tree([string]$Src, [string]$Dst, [scriptblock]$Overwrite) {
+function Copy-Tree([string]$Src, [string]$Dst, [scriptblock]$Overwrite, [string[]]$Only = $null) {
     $count = 0
     Get-ChildItem -LiteralPath $Src -Recurse -File | ForEach-Object {
         $rel = $_.FullName.Substring($Src.Length).TrimStart('\', '/')
+        if ($null -ne $Only -and (($rel -split '[\\/]')[0] -notin $Only)) { return }
         $target = Join-Path $Dst $rel
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
         if ((Test-Path -LiteralPath $target) -and -not (& $Overwrite $rel)) { return }
@@ -354,7 +368,24 @@ function Install-ModManager([string]$Game) {
     Write-Host "installed ModManager $($best.version) into mods\mod_manager\$was"
 }
 
-function Install-Kyubu([string]$Game) {
+# Puts the installer scripts in <game>\kyubu\install\ and Server_setup.cmd beside Server.exe, so a player who finds
+# Server.exe also finds the way to make a separate server folder.
+function Install-Helpers([string]$Game) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Game 'Server.exe') -PathType Leaf)) { return }
+    $keep = Join-Path $Game 'kyubu\install'
+    New-Item -ItemType Directory -Force -Path $keep | Out-Null
+    foreach ($name in @('kyubu_install.py', 'kyubu_install.ps1')) {
+        $from = Join-Path $PSScriptRoot $name
+        if ((Test-Path -LiteralPath $from) -and ($PSScriptRoot.TrimEnd('\') -ne $keep.TrimEnd('\'))) { Copy-Item -LiteralPath $from -Destination (Join-Path $keep $name) -Force }
+    }
+    $setup = Join-Path $PSScriptRoot 'Server_setup.cmd'
+    if (Test-Path -LiteralPath $setup) {
+        Copy-Item -LiteralPath $setup -Destination (Join-Path $Game 'Server_setup.cmd') -Force
+        Write-Host 'added Server_setup.cmd: run it to make a separate folder for a dedicated server'
+    }
+}
+
+function Install-Kyubu([string]$Game, [switch]$ServerFolder) {
     $src = Get-PayloadDir
     $s = Get-InstallState $Game
     if ($s.hosts.Count -eq 0) { throw "$Game contains neither Cube.exe nor Server.exe" }
@@ -380,7 +411,7 @@ function Install-Kyubu([string]$Game) {
     }
     Copy-Item -LiteralPath (Join-Path $src 'zlib1.dll') -Destination $zlib -Force
     Write-Host 'installed the Kyubu proxy as zlib1.dll'
-    $n = Copy-Tree (Join-Path $src 'kyubu') (Join-Path $Game 'kyubu') { param($rel) ($rel -split '[\\/]')[0] -in @('symbols', 'lua') }
+    $n = Copy-Tree (Join-Path $src 'kyubu') (Join-Path $Game 'kyubu') { param($rel) ($rel -split '[\\/]')[0] -in @('symbols', 'lua') } $(if ($ServerFolder) { $ServerPayload } else { $null })
     $cfg = Join-Path $Game 'kyubu\config.toml'
     $def = Join-Path $Game 'kyubu\config.default.toml'
     if (-not (Test-Path -LiteralPath $cfg) -and (Test-Path -LiteralPath $def)) { Copy-Item -LiteralPath $def -Destination $cfg }
@@ -391,7 +422,7 @@ function Install-Kyubu([string]$Game) {
         try { Install-ModManager $Game } catch { $missing = $_.Exception.Message }
     }
 
-    Unlock-4GB $Game
+    if (-not $ServerFolder) { Unlock-4GB $Game }
 
     $after = Get-InstallState $Game
     if ($after.state -ne 'installed') { throw "verification failed after install: $($after | ConvertTo-Json -Compress)" }
@@ -401,10 +432,124 @@ function Install-Kyubu([string]$Game) {
         zlib1_vanilla_sha256 = $after.zlib1_vanilla
         hosts                = $after.hosts
     } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Game 'kyubu\install.json') -Encoding UTF8
-    Write-Host 'Kyubu installed. Start Cube.exe as usual; hold Shift while it starts for safe mode.'
+    if ($ServerFolder) {
+        Write-Host 'Kyubu installed in the server folder.'
+    } else {
+        Install-Helpers $Game
+        Write-Host 'Kyubu installed. Start Cube.exe as usual; hold Shift while it starts for safe mode.'
+        if (Test-Path -LiteralPath (Join-Path $Game 'Server.exe') -PathType Leaf) {
+            Write-Host 'To host a server, do not start Server.exe from this folder: run Server_setup.cmd, which makes a separate server folder with its own mods and settings.'
+        }
+    }
     if ($missing) {
         Write-Warning "ModManager was not installed: $missing. Kyubu works without it; run the installer again when online to add it."
     }
+}
+
+$StartServerCmd = "@echo off`r`ncd /d `"%~dp0`"`r`nServer.exe`r`npause`r`n"
+
+$ServerReadme = @'
+Your Kyubu server folder
+========================
+
+This folder is a separate copy of the Cube World server. Its mods, settings and worlds are its own: nothing here is
+shared with the game you play.
+
+Start the server:  double-click "Start Server.cmd".
+Stop the server:   type stop (or q) and press Enter in its window. Closing the window stops it too.
+Commands:          type them in the server window and press Enter. help lists them. The useful ones:
+                     config <mod> <key> <value>   a mod's option or a world option, e.g. config ascent difficulty hard
+                                                  (a world option applies when the world next loads: type restart)
+                     kyubu <key> <value>          Kyubu's own settings, e.g. kyubu log_level debug
+                     mods enable <id>             turn a mod on or off (disable <id>); applies after restart
+                     restart                      stop the server and start it again
+
+Mods:      put the mods the server should run in the "mods" folder (zip files or folders), then start the server.
+           A mod that changes the rules (such as Ascent) must be installed in your game as well, in the same version.
+Settings:  kyubu\config.toml is the loader's file; kyubu\config\<mod>.toml holds each mod's options.
+World:     the world's seed is the number in server.cfg. The world is kept in Save\.
+Log:       kyubu\logs\latest.log
+
+Update Kyubu here: run Server_setup.cmd in your game folder again and give it this folder. Your mods, settings and
+worlds are not touched.
+'@
+
+function Test-ServerFolder([string]$Folder) { Test-Path -LiteralPath (Join-Path $Folder 'kyubu\server-folder.json') -PathType Leaf }
+
+function Get-DefaultServerDir([string]$Game) { Join-Path (Split-Path -Parent $Game) $ServerDefaultName }
+
+# The player's folder for the server, or $null when there is nobody to ask. Enter takes the default.
+function Read-ServerDir([string]$Game) {
+    $default = Get-DefaultServerDir $Game
+    if ([Console]::IsInputRedirected) { return $null }
+    Write-Host ''
+    Write-Host 'Where should the server live? Enter a folder, or press Enter for:' -ForegroundColor Cyan
+    Write-Host "  $default"
+    try { $answer = Read-Host '>' } catch { return $null }
+    if ($null -eq $answer) { return $null }
+    $answer = $answer.Trim().Trim('"')
+    if ($answer) { return [System.IO.Path]::GetFullPath($answer) }
+    return $default
+}
+
+# The vanilla zlib1.dll of a game folder, whether or not Kyubu is installed there.
+function Get-SourceZlib([string]$Game) {
+    $s = Get-InstallState $Game
+    if ($s.state -eq 'vanilla') { return (Join-Path $Game 'zlib1.dll') }
+    if ($s.state -eq 'installed') { return (Join-Path $Game 'zlib1_vanilla.dll') }
+    throw 'zlib1.dll in the game folder is neither the original file nor a Kyubu proxy; restore it first'
+}
+
+function Install-Server([string]$Game, [string]$Dest) {
+    if (-not $Dest) { $Dest = Read-ServerDir $Game }
+    if (-not $Dest) { $Dest = Get-DefaultServerDir $Game }
+    $Dest = [System.IO.Path]::GetFullPath($Dest).TrimEnd('\')
+    if ($Dest -ieq $Game.TrimEnd('\')) { throw 'the server folder must be another folder than the game folder' }
+    $exe = Join-Path $Game 'Server.exe'
+    $zipped = Join-Path $Game 'Server.zip'
+    if (-not (Test-Path -LiteralPath $exe -PathType Leaf) -and -not (Test-Path -LiteralPath $zipped -PathType Leaf)) {
+        throw "$Game has no Server.exe; this is not a Cube World Alpha folder with the dedicated server"
+    }
+    $updating = Test-ServerFolder $Dest
+    if ((Test-Path -LiteralPath $Dest) -and -not $updating -and (Get-ChildItem -LiteralPath $Dest -Force | Measure-Object).Count -gt 0) {
+        throw "$Dest already holds files and is not a Kyubu server folder; choose an empty or new folder"
+    }
+    New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+    if ($updating) {
+        Write-Host "$Dest is a server folder: updating the Kyubu proxy and symbols; mods, settings and worlds stay"
+    } else {
+        Write-Host "making the server folder $Dest"
+        if (Test-Path -LiteralPath $exe -PathType Leaf) {
+            Copy-Item -LiteralPath $exe -Destination (Join-Path $Dest 'Server.exe') -Force
+        } else {
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $z = [System.IO.Compression.ZipFile]::OpenRead($zipped)
+            try {
+                $entry = $z.Entries | Where-Object { $_.Name -eq 'Server.exe' } | Select-Object -First 1
+                if (-not $entry) { throw 'Server.zip has no Server.exe' }
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $Dest 'Server.exe'), $true)
+            } finally { $z.Dispose() }
+        }
+        foreach ($name in ($ServerFiles + $ServerData)) {
+            $from = Join-Path $Game $name
+            if (Test-Path -LiteralPath $from -PathType Leaf) { Copy-Item -LiteralPath $from -Destination (Join-Path $Dest $name) -Force }
+            elseif ($ServerFiles -contains $name) { throw "$name is missing from $Game" }
+        }
+        Copy-Item -LiteralPath (Get-SourceZlib $Game) -Destination (Join-Path $Dest 'zlib1.dll') -Force
+        New-Item -ItemType Directory -Force -Path (Join-Path $Dest 'Save') | Out-Null
+    }
+    $script:NoModManager = $true
+    $script:NoLargeAddress = $true
+    Install-Kyubu $Dest -ServerFolder
+    [ordered]@{ role = 'server'; made_by = 'Server_setup'; from = $Game } | ConvertTo-Json |
+        Set-Content -LiteralPath (Join-Path $Dest 'kyubu\server-folder.json') -Encoding UTF8
+    if (-not $updating) {
+        [System.IO.File]::WriteAllText((Join-Path $Dest 'Start Server.cmd'), $StartServerCmd, [System.Text.Encoding]::ASCII)
+        [System.IO.File]::WriteAllText((Join-Path $Dest 'README-SERVER.txt'), ($ServerReadme -replace "`r?`n", "`r`n"), [System.Text.Encoding]::ASCII)
+    }
+    Write-Host ''
+    Write-Host "Your server folder is ready: $Dest"
+    Write-Host 'Put the server''s mods in its "mods" folder, then run "Start Server.cmd". README-SERVER.txt there explains the rest.'
 }
 
 function Uninstall-Kyubu([string]$Game) {
@@ -444,6 +589,7 @@ try {
     switch ($Action) {
         'install' { Install-Kyubu $GameDir }
         'uninstall' { Uninstall-Kyubu $GameDir }
+        'server' { Install-Server $GameDir $ServerDir }
         'status' { Get-InstallState $GameDir | ConvertTo-Json -Depth 3 }
     }
     exit 0

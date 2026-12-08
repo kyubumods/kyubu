@@ -26,7 +26,7 @@ options = { draconix = { dev_commands = true } }
 input = [
     "until dpb: A",
     "console pet_build_proto:owner 100",
-    "console pet_build_proto:equip 101 100 0 1",
+    "console pet_build_proto:equip draconix:black_dragon_pet 100 0 1",
     "until black detailed body on dragon pet",
     "console pet_build_proto:state st0",
     "until pbp: st0 done",

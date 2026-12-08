@@ -1,0 +1,63 @@
+# A Dragon pet dies with its owner, as the game's own pets do. On Server.exe with a joined client:
+# a high-level pet beside the owner, a red dragon woken and fought until it kills the owner. The pet's walker must see the owner dead
+# (a player in the World with no hp) and write the pet's hp to 0; the game brings it back with the owner.
+id = "server-dragon-pet-owner-dies-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-12-06"
+steps = [
+    "native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto",
+    "the client: `dragon tp 0 60`, `equip 101 100 0 1`, `dragon spawn red 1 wake 1`, `dragon tp to 15`, `dragon only all`: the dragon kills the owner",
+]
+observations = [
+    "2026-12-06: written with the fixes for the play report; the run is in the change's notes",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before its pet met the dragon"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 420
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-pet-owner-dies-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console pet_build_proto:owner 40",
+    "console pet_build_proto:equip draconix:black_dragon_pet 100 0 1",
+    "until built for",
+    "until client body on dragon pet",
+    "console draconix:dragon spawn red 1 wake 1",
+    "until client red body on dragon",
+    "console draconix:dragon tp to 15",
+    "until -> engaged",
+    "console draconix:dragon only all",
+    "until client -> 0.0, stun",
+    "until died, so does the pet",
+    "shot 01-owner-dead",
+]
+log_expect = { latest = [
+    "built for",
+    "-> engaged",
+    "its owner 1 died, so does the pet -> 0",
+], client = [
+    "red body on dragon",
+] }
+log_reject = { latest = ["ERROR"], client = ["ERROR"] }
+script = """
+log server-dragon-pet-owner-dies-0720: a pet and the owner it dies with
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-pet-owner-dies-0720: joined
+"""

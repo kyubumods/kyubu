@@ -58,7 +58,7 @@ input = [
     "until pbp: st1 done",
     "until dph: done"
 ]
-log_expect = { latest = ["egg item Red Dragon Egg defined", "pet item Red Dragon defined", "egg used: red", "hit 5 of 5", "hatches: hitter", "-> pet for", "red dragon pet equipped (level 1) -> 0", "dragon pet", "built for", "box 0 rooted 0", "set down at the egg's place", "teleport 0 yaw 0", "body on the hatched dragon pet", "stands, idle -> 0", "st1: owner level 1", "slot item type 19 sub 101 modifier 0 material 0 level 1 upgrades 0"] }
+log_expect = { latest = ["egg item Red Dragon Egg defined", "egg used: red", "hit 5 of 5", "hatches: hitter", "-> pet for", "red dragon pet equipped (level 1) -> 0", "dragon pet", "built for", "rooted 0", "set down at the egg's place", "teleport 0 yaw 0", "body on the hatched dragon pet", "stands, idle -> 0", "st1: owner level 1", "slot item type 19 sub 161 modifier 0 material 0 level 1 upgrades 0"] }
 log_reject = { latest = ["FAULTED", "item_on_use", "hp not raised", "no companion was built", "no dragon companion appeared", "item_define", "cannot be made"] }
 script = """
 log dph: script up

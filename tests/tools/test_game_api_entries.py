@@ -224,14 +224,14 @@ def test_parser_ignores_the_lists_own_documentation():
         'ability_stun', 'ability_step', 'ability_bar', 'ability_stats', 'ability_icons', 'ability_ranks',
         'ability_use', 'ability_iconfile', 'ability_skilltree', 'animation_pose', 'ui_write', 'ui_widgets',
         'ui_title', 'ui', 'particles', 'particle_steer', 'sound', 'game_options', 'camera', 'lighting',
-        'particle_events', 'creature_tint', 'creature_marker', 'creature_pose_freeze', 'creature_copy',
+        'particle_events', 'daylight', 'haze', 'sun_and_stars', 'cloud_events', 'creature_tint', 'creature_marker', 'creature_pose_freeze', 'creature_copy',
         'creature_parts', 'world_time', 'lights', 'render_draw', 'creature_flags', 'terrain', 'world_step',
         'hit_defense', 'hit_events', 'hit_received', 'creature_root', 'creature_state', 'net_transport',
-        'creature_body', 'player_shots', 'server_hits', 'worldgen', 'worldgen_objects', 'worldgen_spawns',
+        'creature_body', 'player_shots', 'server_hits', 'worldgen', 'worldgen_objects', 'worldgen_loot', 'worldgen_spawns',
         'worldgen_terrain', 'worldgen_site', 'structures', 'structure_titles', 'structure_areas',
         'structure_scenery', 'creature_detail', 'creature_threat', 'creature_name', 'creature_stats',
         'creature_enemy', 'creature_xp', 'creature_max_hp', 'creature_name_tag', 'character_events', 'xp_rewards',
-        'xp_payout', 'item_generate_events', 'worldgen_levels', 'item_rules', 'recipes', 'player_update']
+        'xp_payout', 'item_generate_events', 'worldgen_levels', 'item_rules', 'recipes', 'player_update', 'creature_kinds']
     assert prims['world'] == 'Foundation'
     assert {p for p in prims if p.startswith('ability_')} == {p for p, s in prims.items() if s == 'Abilities'}
     assert prims['behavior_companion'] == prims['behavior_path'] == prims['behavior'] == 'Behavior'   # 8.3
@@ -240,10 +240,10 @@ def test_parser_ignores_the_lists_own_documentation():
         'spawn_quest', 'behavior_path', 'items', 'mod_items', 'pet_ride', 'creature_stamina', 'creature_disarmed',
         'pet_equip', 'item_use', 'ability_bar', 'ability_icons', 'ability_ranks', 'ability_use', 'ability_iconfile',
         'ability_skilltree', 'animation_pose', 'ui_write', 'ui_widgets', 'ui_title', 'ui', 'particles',
-        'particle_steer', 'sound', 'game_options', 'camera', 'lighting', 'particle_events', 'creature_tint',
+        'particle_steer', 'sound', 'game_options', 'camera', 'lighting', 'particle_events', 'daylight', 'haze', 'sun_and_stars', 'cloud_events', 'creature_tint',
         'creature_marker', 'creature_pose_freeze', 'creature_copy', 'creature_parts', 'lights', 'render_draw',
         'hit_received', 'creature_body', 'structure_titles', 'structure_scenery', 'creature_name_tag',
-        'character_events', 'xp_payout', 'item_rules', 'recipes']
+        'character_events', 'xp_payout', 'item_rules', 'recipes', 'worldgen_loot']
     server = [
         'player_shots', 'server_hits', 'player_update']
     assert {p: v[0] for p, v in limits.items()} == {**{p: 'CLIENT' for p in client}, **{p: 'SERVER' for p in server}}

@@ -1017,8 +1017,8 @@ name = "rider_offset"
 address = 0x446950
 signature = "55 8B EC 8B 45 0C 83 C0 E6 83 F8 7D 0F 87 8B 00 00 00 0F B6"
 convention = "cdecl"
-status = "candidate"
-notes = "the rider seat correction by mount race; only caller 0x413CA8. Zero for a race it does not list, so for the Dragon (101). Static only."
+status = "verified"
+notes = "the rider seat correction by mount race; only caller 0x413CA8. A table over 26..151 behind a bound check; zero for a race it does not list, so for the Dragon (101) and a number above 155. Static only."
 prototype = "cube::FloatVector3* __cdecl rider_offset(cube::FloatVector3* out, int32_t race)"
 subsystem = "creatures"
 evidence = ["manual:writes a vector by race through its first argument and returns it", "xref:draw_creature"]
@@ -1029,7 +1029,7 @@ name = "riderOffset"
 address = 0x446950
 signature = "55 8B EC 8B 45 0C 83 C0 E6 83 F8 7D 0F 87 8B 00 00 00 0F B6"
 convention = "cdecl"
-status = "candidate"
+status = "verified"
 notes = "deprecated alias of rider_offset"
 
 [[symbol]]
@@ -1202,6 +1202,18 @@ convention = "thiscall"
 status = "candidate"
 subsystem = "rendering"
 evidence = ["rtti:cube::CubeShader", "manual:only caller is vtable slot 0 (the deleting destructor)", "correlated:cube-0x51D2CE9C:cube::CubeShader::~CubeShader"]
+source = "kyubu"
+
+[[symbol]]
+name = "cube::CubeShader::apply"
+address = 0x447D10
+signature = "56 8B F1 8B 46 1C FF 76 20 8B 10 50 FF 92 5C 01 00 00 8B 46 1C FF 76 04 8B 08 50 FF 91 70 01 00 00 8B 46 1C FF 76 08"
+convention = "thiscall"
+status = "verified"
+notes = "The world's vertex and pixel shader. That pixel shader's code holds the haze's 0.75: land goes at most that far to the fog colour with distance (shader listing)."
+prototype = "void __thiscall cube::CubeShader::apply(cube::CubeShader* this)"
+subsystem = "rendering"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-12-07: SetPixelShader(this+0x8) on device this+0x1C"]
 source = "kyubu"
 
 [[symbol]]
@@ -1946,6 +1958,18 @@ evidence = ["vtable:cube::GameController:6", "manual:WinMain calls slot 6 with t
 source = "kyubu"
 
 [[symbol]]
+name = "cube::GameController::isCursorVisible"
+address = 0x47F1D0
+signature = "8B D1 8B 82 14 0A 80 00 85 C0 74 0D 80 B8 80 01 00 00 00 0F"
+convention = "thiscall"
+status = "verified"
+notes = "true while the chat line, the map or a menu is open; vtable slot 1, which WinMain asks before it recentres the cursor. Returning true frees the mouse for a mod's window"
+prototype = "bool __thiscall cube::GameController::isCursorVisible(cube::GameController* this)"
+subsystem = "input"
+evidence = ["probe:freecam-sites-0720", "vtable:cube::GameController:1", "manual:tests map_open, the menu bytes and each panel's visibility"]
+source = "kyubu"
+
+[[symbol]]
 name = "item_tab"
 address = 0x47FA30
 signature = "55 8B EC 8B 45 08 0F B6 00 83 C0 FD 83 F8 15 77 26 0F B6 80"
@@ -2382,6 +2406,18 @@ evidence = ["xref:play_sound", "manual:queued-sound loop, before it loads pitch 
 source = "kyubu"
 
 [[symbol]]
+name = "cube::GameController::cameraRotationBlendSite"
+address = 0x4965D5
+signature = "8D 87 B0 01 00 00 56 50 8D 87 A4 01 00 00 50 E8 77 0E FC FF"
+convention = "cdecl"
+status = "verified"
+notes = "before update blends camera_rotation toward camera_rotation_target; EDI the controller. Once a frame, before movement reads the rotation: the place to put back a rotation written at cameraViewMatrixSite"
+kind = "site"
+subsystem = "core"
+evidence = ["probe:freecam-sites-0720", "xref:cube::GameController::update", "manual:the lea of camera_rotation_target, argument of the rotation blend"]
+source = "kyubu"
+
+[[symbol]]
 name = "cube::GameController::cameraZoomBlendSite"
 address = 0x4965FA
 signature = "8D 8F BC 01 00 00 50 51 89 8C 24 B8 00 00 00 E8 12 54 01 00"
@@ -2526,6 +2562,18 @@ evidence = ["xref:cube::GameController::update", "manual:the call that blends th
 source = "kyubu"
 
 [[symbol]]
+name = "cube::GameController::cameraViewMatrixSite"
+address = 0x49CC59
+signature = "8D 8F 2C 02 00 00 E8 0C 72 F8 FF 8B 44 24 60 51 F3 0F 10 00"
+convention = "cdecl"
+status = "verified"
+notes = "after the camera's collision and camera_matrix, before the two view matrices, render_origin and the chunk window; EDI the controller. camera_position and camera_rotation written here are what the frame draws"
+kind = "site"
+subsystem = "core"
+evidence = ["probe:freecam-sites-0720", "xref:cube::GameController::update", "manual:the first instruction after camera_matrix is complete"]
+source = "kyubu"
+
+[[symbol]]
 name = "update_formula_list"
 address = 0x4A14C0
 signature = "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 81 EC 7C"
@@ -2602,6 +2650,66 @@ signature = "55 8B EC 83 E4 F8 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 51 B8 1
 convention = "thiscall"
 status = "verified"
 notes = "deprecated alias of cube::GameController::render"
+
+[[symbol]]
+name = "cube::GameController::renderDaylightSite"
+address = 0x4AD7A6
+signature = "66 0F 6E 87 40 04 80 00 0F 5B C0 F3 0F 59 05 ?? ?? ?? ?? 0F"
+convention = "cdecl"
+status = "verified"
+notes = "after World::lighting returns; EDI GameController. ESP+0xC4 float daylight, made once from World.time; ESP+0x73C float[4] frame colour, alpha copied from it. Land and creatures take the frame colour's alpha; clouds, stars, sun, lamps and block-lit objects read the local. Write both to dim"
+kind = "site"
+subsystem = "rendering"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-12-07", "probe:sky-light-0720", "probe:sky-events-0720"]
+source = "kyubu"
+
+[[symbol]]
+name = "cube::GameController::hudVisibleSite"
+address = 0x4AE354
+signature = "89 14 88 8B 87 A0 08 80 00 8B 40 3C 8B 48 68 8B 80 94 00 00"
+convention = "cdecl"
+status = "verified"
+notes = "in render, the store of the HUD root's (templates) visibility: EDX the value, EDI the controller. EDX 0 hides the nodes under it, the minimap and the portraits for that frame"
+kind = "site"
+subsystem = "ui"
+evidence = ["probe:freecam-sites-0720", "xref:cube::GameController::render", "manual:render sets the HUD root visible unless a start screen shows"]
+source = "kyubu"
+
+[[symbol]]
+name = "cube::GameController::renderNightSkySite"
+address = 0x4AE649
+signature = "0F 2F 84 24 C4 00 00 00 0F 86 2C 04 00 00 80 BC 24 9F 00 00"
+convention = "cdecl"
+status = "verified"
+notes = "EDI GameController. Before the stars (drawn when the daylight is under 0.5) and the sun, fixed function with no shaders. The compare of the daylight is here; both paths reach renderSunEndSite"
+kind = "site"
+subsystem = "rendering"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-12-08"]
+source = "kyubu"
+
+[[symbol]]
+name = "cube::GameController::renderSunStartSite"
+address = 0x4AEA83
+signature = "8B 87 34 01 00 00 68 42 01 00 00 8B 08 50 8B 81 64 01 00 00 FF D0 8B 87 34 01 00 00 FF"
+convention = "cdecl"
+status = "verified"
+notes = "EDI GameController. Where the stars' loop ends and their skips land: the sun's FVF, texture and sampler states follow. The stars before it are drawn with no texture"
+kind = "site"
+subsystem = "rendering"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-12-08"]
+source = "kyubu"
+
+[[symbol]]
+name = "cube::GameController::renderSunEndSite"
+address = 0x4AED63
+signature = "8B 8F 80 05 80 00 E8 A2 8F F9 FF 8B 8F 80 05 80 00 8D 84 24"
+convention = "cdecl"
+status = "verified"
+notes = "EDI GameController. Just after the sun's DrawPrimitiveUP, before the world's shader is applied again"
+kind = "site"
+subsystem = "rendering"
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-12-08"]
+source = "kyubu"
 
 [[symbol]]
 name = "lamp_light_test_site"
@@ -2688,6 +2796,18 @@ evidence = ["manual:read from the disassembly", "manual:record layout read from 
 source = "kyubu"
 
 [[symbol]]
+name = "cube::GameController::renderCloudSite"
+address = 0x4B1A3B
+signature = "8B 8C 24 94 00 00 00 E8 A9 53 03 00 8B 44 24 14 40 89 44 24"
+convention = "cdecl"
+status = "verified"
+notes = "before one cloud is drawn (call at 0x4B1A42). EDI GameController; ESP+0xCBC int64[3] its place, +0x94 the Model* (size ints at +0x44), +0x14A4 its matrix (scale 5 to 9). The cloud shader makes a vertex the sky colour from 1.5 * float[GameController+0x1D4] blocks, but it still writes depth"
+kind = "site"
+subsystem = "rendering"
+evidence = ["xref:cube::GameController::render", "xref:Model::draw", "manual:disassembly and shader code 2026-12-07", "probe:sky-light-0720", "probe:sky-events-0720"]
+source = "kyubu"
+
+[[symbol]]
 name = "cube::GameController::plantPassEndSite"
 address = 0x4B21C7
 signature = "80 BF E6 06 80 00 00 0F 85 06 11 00 00 8B 4C 24 28 3B 8C 24"
@@ -2697,6 +2817,18 @@ notes = "In render, once a frame, after the per-chunk terrain and near-plant loo
 kind = "site"
 subsystem = "rendering"
 evidence = ["xref:cube::GameController::render", "probe:plant-draw-site"]
+source = "kyubu"
+
+[[symbol]]
+name = "cube::GameController::groundItemModelSite"
+address = 0x4B229B
+signature = "8B C8 89 44 24 14 E8 6A 25 F7 FF 66 0F 6E C0 0F 5B C0 8D 86"
+convention = "cdecl"
+status = "verified"
+notes = "In render's loop over the zone's ground items, just after itemModel: EAX the model (null for a kind the game has no model for), ESI the item, EDI the GameController."
+kind = "site"
+subsystem = "rendering"
+evidence = ["xref:ModelLoader::itemModel", "manual:3 crash dumps of 2026-12-07 fault just after, model null"]
 source = "kyubu"
 
 [[symbol]]
@@ -5401,6 +5533,26 @@ evidence = ["xref:cube::World::generateZone", "manual:called at 0x5EDE84 with th
 source = "kyubu"
 
 [[symbol]]
+name = "cube::World::creatureKey"
+address = 0x59AA60
+signature = "55 8B EC 51 8B 55 0C 56 8B B1 04 01 80 00 C7 45 FC 00 00 00"
+convention = "thiscall"
+status = "verified"
+notes = "builds the name key of a race (\"Dragon\"): the companion bar, the \"Pet: \" item name, a nameless plate and quest text read it. Safe for a race it has no key for (a number above 155): empty"
+prototype = "std::wstring* __thiscall cube::World::creatureKey(cube::World* this, std::wstring* out, int32_t race)"
+subsystem = "creatures"
+evidence = ["manual:a std::map find by race at World+0x800104, an empty string when absent", "probe:creature-race-pet-saved-0720"]
+source = "kyubu"
+
+[[symbol]]
+name = "creatureKey"
+address = 0x59AA60
+signature = "55 8B EC 51 8B 55 0C 56 8B B1 04 01 80 00 C7 45 FC 00 00 00"
+convention = "thiscall"
+status = "verified"
+notes = "deprecated alias of cube::World::creatureKey"
+
+[[symbol]]
 name = "cube::World::dropItem"
 address = 0x59AEB0
 signature = "55 8B EC 81 EC 60 01 00 00 A1 ?? ?? ?? ?? 33 C5 89 45 FC 8B 45"
@@ -5501,10 +5653,10 @@ address = 0x59D640
 signature = "55 8B EC 81 EC F0 00 00 00 A1 ?? ?? ?? ?? 33 C5 89 45 FC 56"
 convention = "thiscall"
 status = "verified"
-notes = "sky colours and fog (RGBA 0..1; front_light and back_light are never written) from time (World+0x80015C) and climate. Writes change sky and fog, not stars or sun. One caller, render (0x4AD7A1): passes the camera position, then reads World.time (0x4AD7A6) for them"
-prototype = "void __thiscall cube::World::lighting(cube::World* this, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* fog_color)"
+notes = "sky_color0 the low sky, 1 overhead, 2 fog and horizon; ambient_color is the land's ambient light, not a fog (shader constant names). front_light and back_light never written. From World.time and climate; writes leave daylight, sun and stars. One caller, render (0x4AD7A1)"
+prototype = "void __thiscall cube::World::lighting(cube::World* this, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* ambient_color)"
 subsystem = "world"
-evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-11-26: day time / 86400000, ret 0x1c"]
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-11-26: day time / 86400000, ret 0x1c", "probe:sky-light-0720"]
 source = "kyubu"
 
 [[symbol]]

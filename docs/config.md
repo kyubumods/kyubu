@@ -179,7 +179,8 @@ warning.
 applies at the **next load** of the world, so nothing changes under living creatures. `config <mod>` shows the value
 in use and the stored one. Both are refused in the menu and in a joined game.
 
-**Servers.** Start the server once, edit `Save\world_<name>.kyubu-options\<mod id>.toml` and restart it. In dev mode
+**Servers.** Type `config <mod> <key> <value>` in the server's window ([the server console](sides-and-networking.md#the-server-console)),
+then `restart`; or edit `Save\world_<name>.kyubu-options\<mod id>.toml` and restart it. In dev mode
 `config` also works through `kyubu\inbox`. Every joined player reads the server world's values; their own games store
 nothing. The player's Kyubu asks the server over a reserved channel, which needs a join gate (`gate = true` in a mod
 the player and the server share); without one the options stay at their defaults, and the log says so. The server needs

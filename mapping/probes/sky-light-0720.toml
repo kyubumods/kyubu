@@ -1,0 +1,50 @@
+# Where the frame's daylight and the game's cloud places are. Replay it with
+# kyubu-mapping/tmp/fast_replay.sh sky-light-0720 <out> (the save of character Tester and world testworld).
+id = "sky-light-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-12-07"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "right after World::lighting returns, render's daylight local and the alpha of its frame colour are scaled",
+    "render.lighting writes one of its four colours at a time, and a picture is taken of each",
+    "a mid hook reads each cloud's place, and the cloud draw call skips one cloud, then the seen ones, then the unseen ones",
+]
+observations = [
+    "2026-12-07, passed (evidence/fortress-cloud-2026-12-07, run light-run3): daylight at the site equalled the formula",
+    "both scaled to 0.4 and to 0 dimmed land and the player; the local alone left them lit, the frame colour alone did not",
+    "sky[0] recoloured the low sky, sky[1] overhead, sky[2] the far haze, the fog member the land, trees and player",
+    "the chosen cloud projected to the screen's middle and skipping it removed only it",
+    "skipping the 39 clouds past the fog changed 68 of 786432 pixels; skipping the other 26 left no cloud",
+    "render distance 40; not seen: night, a render distance of 100, a joined game",
+]
+
+[[confirms]]
+entry = "cube::GameController::renderDaylightSite"
+observed = "its daylight and frame colour, scaled, dimmed land and the player"
+
+[[confirms]]
+entry = "cube::GameController::renderCloudSite"
+observed = "each cloud's place and model matrix; the call after it skipped just the chosen clouds"
+
+[[confirms]]
+entry = "cube::World::lighting"
+observed = "which of the four colours is the low sky, the sky overhead, the far haze and the ambient light"
+
+[[confirms]]
+entry = "cube::GameController.mesh_radius"
+observed = "clouds farther than 1.5 times it plus their own radius changed 68 of 786432 pixels when skipped"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 220
+mods = ["mods-dev/auto_enter", "mods-dev/sky_light_proto"]
+input = ["until sky: shot day-base", "shot day-base", "until sky: shot day-40", "shot day-40", "until sky: shot day-0", "shot day-0", "until sky: shot day-0-local", "shot day-0-local", "until sky: shot day-0-colour", "shot day-0-colour", "until sky: shot col-base", "shot col-base", "until sky: shot col-sky0", "shot col-sky0", "until sky: shot col-sky1", "shot col-sky1", "until sky: shot col-sky2", "shot col-sky2", "until sky: shot col-fog", "shot col-fog", "until sky: shot cloud-base", "shot cloud-base", "until sky: shot cloud-one", "shot cloud-one", "until sky: shot cloud-near", "shot cloud-near", "until sky: shot cloud-far", "shot cloud-far", "until sky: done"]
+log_expect = { latest = ["sky: done"] }
+log_reject = { latest = ["not where it was expected", "no cloud was drawn"] }
+script = """
+log sky-light-0720: script up
+wait world
+expect - hooks == 0
+"""

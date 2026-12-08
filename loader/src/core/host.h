@@ -48,6 +48,10 @@ bool is_executable_address(uintptr_t addr);   // inside an executable section of
 // anything. A second call while a restart is under way returns KY_OK and does nothing.
 KyubuResult restart_game(std::string* why = nullptr);
 
+// Server.exe only: starts the same executable with the same command line and folder (and the real console input), then tells the
+// server to quit through the game's own Q. KY_E_SIDE on Cube.exe, KY_E_UNAVAILABLE when the server console is off.
+KyubuResult restart_server(std::string* why = nullptr);
+
 // What a restarted process found at boot.
 struct RestartWait {
     bool restarted = false;     // KYUBU_RESTART_PARENT was set

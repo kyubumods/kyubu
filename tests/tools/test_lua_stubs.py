@@ -28,7 +28,7 @@ def read(path):
 
 
 # Members for native mods only: they take C callbacks or draw from native code, so Lua has no binding for them.
-NATIVE_ONLY = {'worldgen_plants_remove', 'render_draw_register', 'render_draw_register_at', 'render_draw_unregister',
+NATIVE_ONLY = {'worldgen_plants_remove', 'worldgen_chest_stock', 'structure_builder_ground', 'render_draw_register', 'render_draw_register_at', 'render_draw_unregister',
                'render_model_draw', 'render_model_draw_look', 'creature_body_fill', 'creature_max_hp_rule'}
 
 

@@ -90,6 +90,9 @@ All candidate, Cube.exe:
 
 ## Open questions
 
+- Read from `WinMain()`: the held states are `cube::GameController.inputs`, filled after the DirectInput
+  poll and before `Game::frame`, so a mod that clears them in `frame.begin` takes them from the frame's update (probe
+  freecam-sites-0720 in [probes](../probes/freecam-sites-0720.toml)). `cube::GameController::isCursorVisible()` is slot 1.
 - Measured, not open any more (add-native-replay 2.3, 2026-11-06, `kyubu_probe` field finder on `[cube::game_controller]+0x4`, 07-20 build, synthetic keys held one by one; evidence `evidence/native-replay-2026-10-27/headless-2.3/headless23.log`): the 256-entry key array at +0x19 is indexed by virtual-key codes (`W` at index 0x57, `4` 0x34, `1` 0x31, Space 0x20, Shift 0x10). The bools at +0x4 are filled from the DirectInput keyboard state: `1` is +0x6, `4` +0x9, `W` +0xB, Space +0x12, Shift +0x14 and +0x15. Still unmapped: the other bools.
 
 - The plasma engine's side of [window_proc](../../docs/game/input.md): which message goes to which controller slot,

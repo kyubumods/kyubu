@@ -294,7 +294,7 @@ type = "uint16_t"
 status = "verified"
 evidence = ["cuwo:cuwo/entity.pyx", "manual:spawn loop reads +0x7A for 0x200; 0x1000 dungeon"]
 source = "cuwo"
-notes = "0x200 elite, 0x1000 a dungeon monster (no elite roll); generateZone's spawn loop reads it, worldgen_spawn_add ORs into it (raised 2026-11-15)"
+notes = "0x08 hand, 0x10 bite, 0x20 unarmored: set by type, read by armor, resistance and the unarmed damage (replay server-dragon-pet-fight-0720). 0x200 elite, 0x1000 a dungeon monster (no elite roll); generateZone's spawn loop reads it, worldgen_spawn_add ORs into it (raised 2026-11-15)"
 
 [[type.field]]
 offset = 0x8

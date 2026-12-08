@@ -15,6 +15,8 @@
 // and tests for its dungeon generators (kind 3, and 5 for the palace); the scenery record is cube::Region.records[(zone_x / 8 % 8)
 // * 8 + zone_y / 8 % 8], whose kind 1 or 5 makes generateZone call generateHouse. A dungeon cell a mod structure claimed
 // (structures.h, vanilla_dungeon) is reported by worldgen_site as KY_SITE_STRUCTURE with the structure's name, not KY_SITE_DUNGEON.
+#include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -39,6 +41,7 @@ constexpr int32_t kZonesPerRecord = 8;       // zones per axis of a scenery reco
 constexpr int32_t kRecordsPerRegion = kZonesPerRegion / kZonesPerRecord;
 constexpr int32_t kLimit = kRegions * kZonesPerRegion * kZoneSide;   // block columns per axis
 constexpr uint8_t kKindMask = KY_BLOCK_KIND_MASK;
+constexpr uint8_t kKindTrunk = 7, kKindLeaves = 8;   // the game's tree blocks
 constexpr uint8_t kCellDungeon = 3, kCellPalace = 5;
 constexpr uint32_t kRecordSettlement = 1, kRecordRuins = 5;
 constexpr size_t kClimateHeight = 0x18;   // int32 in a climate record (cube::World::generateRegionRecord)
@@ -60,7 +63,9 @@ KyubuResult KYUBU_CALL k_worldgen_ground_height(KyubuModHandle self, int32_t x, 
     GameCall g(self, Prim::worldgen_terrain, "worldgen_ground_height");
     if (!g) return g.result();
     if (!z) return g.refuse(KY_E_INVALID_ARG, "z is NULL");
-    if (flags & ~KY_GROUND_TERRAIN) return g.refuse(KY_E_INVALID_ARG, "unknown flag");
+    if (flags & ~(KY_GROUND_TERRAIN | KY_GROUND_BELOW | KY_GROUND_NO_TREES)) return g.refuse(KY_E_INVALID_ARG, "unknown flag");
+    if ((flags & KY_GROUND_TERRAIN) && flags != KY_GROUND_TERRAIN)
+        return g.refuse(KY_E_INVALID_ARG, "KY_GROUND_TERRAIN takes no other flag");
     const WorldgenZone* zn = worldgen_zone();
     if (flags & KY_GROUND_TERRAIN) {
         std::string why;
@@ -71,14 +76,19 @@ KyubuResult KYUBU_CALL k_worldgen_ground_height(KyubuModHandle self, int32_t x, 
     const int64_t x0 = int64_t(zn->zone_x) * kZoneSide, y0 = int64_t(zn->zone_y) * kZoneSide;
     if (x < x0 || x >= x0 + kZoneSide || y < y0 || y >= y0 + kZoneSide || !zn->zone->fields) return KY_E_NOT_FOUND;
     const cube_Field& f = zn->zone->fields[(y % kZoneSide) * kZoneSide + x % kZoneSide];
-    int32_t top = f.base_z - 1;   // under the column the game answers solid rock
+    const bool below = flags & KY_GROUND_BELOW, no_trees = flags & KY_GROUND_NO_TREES;
+    const int64_t from = below ? *z : int64_t(INT32_MAX);
+    int64_t top = int64_t(f.base_z) - 1;   // under the column the game answers solid rock
     if (f.blocks)
-        for (int32_t i = f.size - 1; i >= 0; --i)
-            if (solid(f.blocks[i])) {
+        for (int64_t i = std::min<int64_t>(f.size - 1, from - f.base_z); i >= 0; --i) {
+            const cube_Block& b = f.blocks[i];
+            const uint8_t kind = b.type & kKindMask;
+            if (solid(b) && !(no_trees && (kind == kKindTrunk || kind == kKindLeaves))) {
                 top = f.base_z + i;
                 break;
             }
-    *z = top;
+        }
+    *z = int32_t(std::min(top, from));   // a search starting under the column answers where it started
     return KY_OK;
 }
 

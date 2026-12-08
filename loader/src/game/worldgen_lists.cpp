@@ -11,6 +11,8 @@
 // the population after it. The game gives a spawn the id ((zone_y << 16) + zone_x) << 8 + index; the population's ids are already
 // given from their indices, so a mod spawn takes its index from the top (255, 254, ...) and never meets one of the game's. Then it is
 // dressed and equipped as generateZone's last spawn loop does for the game's spawns (that loop has run before the site).
+#include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 
@@ -35,6 +37,11 @@ constexpr float kColorMax = 4.0f;
 constexpr uint32_t kLightFlags = KY_WG_LIGHT_LIT | KY_WG_LIGHT_SUPPORT | KY_WG_LIGHT_SWAY;
 constexpr int32_t kIdIndexes = 256;   // the game's ids keep 8 bits for the index in the zone
 constexpr float kDefaultRadius = 200.0f;
+constexpr int32_t kChestType = 10;
+constexpr uint8_t kStocked = 2;             // a chest that spills its inventory on first use
+constexpr size_t kObjectInventory = 0x48;   // cube::ZoneObject's cube::Inventory, up to its linked index
+constexpr uint32_t kStockMax = 8;
+static_assert(offsetof(cube_ZoneObject, linked_index) - kObjectInventory == 0x130, "the inventory fills the gap");
 
 static_assert(sizeof(cube_ZoneObject) == 0x188 && sizeof(cube_Plant) == 0x40 && sizeof(cube_Spawn) == 0x10F0, "the game's sizes");
 
@@ -98,6 +105,45 @@ KyubuResult KYUBU_CALL k_worldgen_object_add(KyubuModHandle self, const KyubuWor
     else push(v, nullptr, obj);
     // The inventory is empty, so the local copy owns nothing and needs no destructor.
     if (index) *index = uint32_t(((const char*)v->last - (const char*)v->first) / sizeof(cube_ZoneObject)) - 1;
+    return KY_OK;
+}
+
+KyubuResult KYUBU_CALL k_worldgen_chest_stock(KyubuModHandle self, uint32_t index, int32_t level, int32_t rarity, uint32_t count) {
+    GameCall g(self, Prim::worldgen_loot, "worldgen_chest_stock");
+    if (!g) return g.result();
+    if (level < 1 || level > 32767) return g.refuse(KY_E_INVALID_ARG, "level is outside 1 to 32767");
+    if (rarity < 0 || rarity > 4) return g.refuse(KY_E_INVALID_ARG, "rarity is outside 0 to 4");
+    if (count < 1 || count > kStockMax) return g.refuse(KY_E_INVALID_ARG, "count is outside 1 to 8");
+    const WorldgenZone* z = worldgen_zone();
+    std_vector* v = &z->zone->objects;
+    const size_t objects = size_t((const char*)v->last - (const char*)v->first) / sizeof(cube_ZoneObject);
+    if (index >= objects) return g.refuse(KY_E_NOT_FOUND, "no object of that index in this zone");
+    cube_ZoneObject* chest = reinterpret_cast<cube_ZoneObject*>(v->first) + index;
+    if (chest->type != kChestType) return g.refuse(KY_E_INVALID_ARG, "the object is not a chest");
+    cw_item_generate_fn first = nullptr;
+    cw_item_generate_alt_fn second = nullptr;
+    cw_inventory_add_fn add = nullptr;
+    if (!g_test) {
+        first = game_fn<cw_item_generate_fn>(g, CW_SYM_item_generate);
+        second = game_fn<cw_item_generate_alt_fn>(g, CW_SYM_item_generate_alt);
+        add = game_fn<cw_inventory_add_fn>(g, CW_SYM_inventory_add);
+        if (!first || !second || !add) return g.result();
+    }
+    void* inventory = reinterpret_cast<uint8_t*>(chest) + kObjectInventory;
+    for (uint32_t i = 0; i < count; ++i) {
+        cube_ItemData item;
+        std::memset(&item, 0, sizeof item);
+        if (g_test) {
+            g_test->generate(z->world, &item, int16_t(level), uint8_t(rarity));
+            g_test->stock(inventory, &item);
+            continue;
+        }
+        // The game flips a coin between its two generators; any category (-1). Tab -1: the item's own bag.
+        if (std::rand() & 1) first(z->world, nullptr, &item, int16_t(level), uint8_t(rarity), -1);
+        else second(z->world, nullptr, &item, int16_t(level), uint8_t(rarity), -1);
+        add(reinterpret_cast<cube_Inventory*>(inventory), nullptr, &item, -1);
+    }
+    chest->state = kStocked;
     return KY_OK;
 }
 
@@ -252,6 +298,7 @@ void fill_worldgen_lists(KyubuApi& a) {
     a.worldgen_object_add = k_worldgen_object_add;
     a.worldgen_light_add = k_worldgen_light_add;
     a.worldgen_plants_remove = k_worldgen_plants_remove;
+    a.worldgen_chest_stock = k_worldgen_chest_stock;
     a.worldgen_spawn_add = k_worldgen_spawn_add;
 }
 

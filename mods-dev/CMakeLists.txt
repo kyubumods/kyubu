@@ -13,6 +13,9 @@ kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} structure_check_proto stru
 target_include_directories(structure_check_proto PRIVATE ${CMAKE_SOURCE_DIR}/loader/src ${CMAKE_SOURCE_DIR}/loader/src/core ${CMAKE_SOURCE_DIR}/third_party/toml)
 target_link_libraries(structure_check_proto PRIVATE miniz)
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} give_item give_item/src/main.cpp)
+# Biome flyover: the trailer prototype, F7 flies the camera over each biome.
+kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} biome_flyover biome_flyover/src/main.cpp)
+target_link_libraries(biome_flyover PRIVATE d3d9)
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} auto_enter auto_enter/src/main.cpp)
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} start_menu_row start_menu_row/src/main.cpp)
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} world_card_proto world_card_proto/src/main.cpp)
@@ -22,6 +25,8 @@ kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} worldgen_fast worldgen_fas
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} model_draw_proto model_draw_proto/src/main.cpp)
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} plant_draw_proto plant_draw_proto/src/main.cpp)
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} draw_calls_proto draw_calls_proto/src/main.cpp)
+kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} sky_far_proto sky_far_proto/src/main.cpp)
+kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} sky_light_proto sky_light_proto/src/main.cpp)
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} death_burst_proto death_burst_proto/src/main.cpp)
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} hit_skip_proto hit_skip_proto/src/main.cpp)
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} creature_flags_proto creature_flags_proto/src/main.cpp)
@@ -30,3 +35,4 @@ kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} ground_height_proto ground
 kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} anim_capture anim_capture/src/main.cpp)
 # the sheet is written as a PNG with miniz
 target_link_libraries(anim_capture PRIVATE miniz)
+kyubu_native_mod(dev-mods ${CMAKE_CURRENT_SOURCE_DIR} sky_events_proto sky_events_proto/src/main.cpp)

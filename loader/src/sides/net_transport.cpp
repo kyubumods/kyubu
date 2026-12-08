@@ -5,6 +5,7 @@
 #include <cstddef>
 
 #include "channels.h"
+#include "creature_kinds.h"
 #include "cubeworld/functions.h"
 #include "cubeworld/types.h"
 #include "game.h"
@@ -103,6 +104,11 @@ void NetTransport::pass(uint32_t conn, uintptr_t s, const Writer& write) {
             if (p.socket) p.out.clear();
             p.socket = s;
             p.bytes = 0;
+            // a player's first pass: the creature kinds' numbers go before anything a mod sends
+            if (can_send(KY_SIDE_SERVER) && L().host.host == KY_HOST_SERVER) {
+                const std::vector<uint8_t> table = game::creature_kinds_table();
+                if (!table.empty()) p.out.push_front(encode_frame(game::kKindChannel, table.data(), (uint32_t)table.size()));
+            }
         }
         batch.swap(p.out);
         p.bytes = 0;

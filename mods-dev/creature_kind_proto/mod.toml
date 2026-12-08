@@ -1,0 +1,28 @@
+id = "creature_kind_proto"
+name = "Creature kind prototype (dev)"
+version = "0.1.0"
+kyubu = "^1.7"
+sides = ["client", "server"]
+trust = "full"
+gate = true
+description = "Development only (probes server-creature-kinds-0720 and server-creature-kind-body-0720): two creature kinds, spawned, read on both ends, drawn, killed and held as a pet."
+
+[scripts]
+common = "scripts/common.lua"
+client = "scripts/client.lua"
+server = "scripts/server.lua"
+
+[[creature_kind]]
+id = "beast"
+name = "Probe Serpent"        # longer than 7 characters: the name key takes the game's allocator
+like = "dragon"
+body = "stub"
+size = [2.0, 2.0, 2.5]
+scale = 0.1
+
+[[creature_kind]]
+id = "plain"
+name = "Plain"
+body = "stub"
+size = [1.0, 1.0, 1.5]
+scale = 0.05

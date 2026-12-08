@@ -27,7 +27,9 @@ Typing helps:
 | Command | Does |
 |---|---|
 | `help` | Lists every command, built-in and from mods. |
-| `mods` | Every discovered mod: version, sides, state and the reason when not loaded. |
+| `mods` \| `mods enable <id>` \| `mods disable <id>` | Every discovered mod: version, sides, state and the reason when not loaded; or turns one on or off in `kyubu/config.toml` (at the next start). |
+| `kyubu [<key> [<value>]]` | The loader's own `kyubu/config.toml`: list the keys you can change, show one, or set it (`kyubu log_level debug`). Only that key's line changes; the comments stay. See [the server console](sides-and-networking.md#the-server-console). |
+| `stop` \| `restart` | `Server.exe` only: end the server through the game's own quit, or end it and start it again. |
 | `log [n]` | The last `n` log lines (default 20). |
 | `sym [name]` | Resolves a symbol: address, status, convention. Without a name: every symbol and whether it is available. |
 | `assets <key>` | Which layer serves an asset key (`assets iron-sword1.cub`). |
@@ -612,6 +614,9 @@ What it changes:
 
 - **Window.** The game window is a no-activate tool window with a 1024x768 client, placed right of the virtual screen so no monitor
   shows it. It has no taskbar button and never takes the foreground.
+- **Screen.** The Direct3D device is always windowed: with `fullscreen 1` in `options.cfg`, device creation and every reset are
+  changed to windowed and one warning is logged. The game still believes it is fullscreen and reads the cursor as a screen point,
+  so `move` and clicks miss: set `fullscreen 0` for a run that uses the mouse.
 - **Input.** Real keyboard and mouse messages and focus loss are dropped, so typing in another window does nothing to the game.
   `GetFocus` returns the game window, `GetCursorPos` returns a virtual cursor, `SetCursorPos` moves only that cursor, and DirectInput
   `Acquire` and `GetDeviceState` answer `DI_OK` with a synthetic state. Input comes only from the files below.

@@ -17,6 +17,8 @@
 #include "loader.h"
 #include "log.h"
 #include "pet.h"
+
+#include "creature_kinds.h"
 #include "symbols.h"
 #include "world.h"
 
@@ -39,6 +41,7 @@ PetCallers g_callers = kCubeCallers;
 template <class T> T rd(uintptr_t a) { T v{}; std::memcpy(&v, reinterpret_cast<const void*>(a), sizeof v); return v; }
 
 uintptr_t g_site_hook = 0;
+uintptr_t g_range_hook = 0;
 uintptr_t g_site = 0;
 
 }  // namespace
@@ -135,6 +138,8 @@ void pet_on_end_site(KyubuCpuContext* ctx) {
     if (g_site && ret != g_site - g_callers.end_site + g_callers.rebuild && ret != g_site - g_callers.end_site + g_callers.made) return;   // the taming feed
     cube_World* w = rd<cube_World*>(ebp - kFrameWorld);
     const uint64_t owner = (uint64_t)rd<uint32_t>(ebp + kFrameOwnerLo) | ((uint64_t)rd<uint32_t>(ebp + kFrameOwnerHi) << 32);
+    creature_kind_fit((cw_creature_appearance_for_type_fn)verified_symbol(CW_SYM_creature_appearance_for_type),
+                      reinterpret_cast<cube_Creature*>(ctx->edi));   // before the event: a mod's writes stand
     pet_raise_built(w, reinterpret_cast<cube_Creature*>(ctx->edi), owner);
 }
 
@@ -158,7 +163,33 @@ void install_pet_hooks() {
     KINFO("pet: installed at %s", CW_SYM_cube_World_initCompanionEndSite);
 }
 
+// The game's server sends a player only the creatures within 200 blocks (players always), and the client drops every other: a
+// companion left farther off, or fallen where its owner no longer is, leaves the owner's HUD, which single-player never does. At the
+// site XMM1 is the creature's squared distance, ESI its node of the creature map and [EBP-0xB4] the creature of the player sent to.
+void pet_on_range_site(KyubuCpuContext* ctx) {
+    constexpr uintptr_t kNodeCreature = 0x18, kPlayerBelowEbp = 0xB4;
+    constexpr uint8_t kHostilePet = 5;
+    const cube_Creature* c = *reinterpret_cast<cube_Creature* const*>(uintptr_t(ctx->esi) + kNodeCreature);
+    const cube_Creature* player = *reinterpret_cast<cube_Creature* const*>(uintptr_t(ctx->ebp) - kPlayerBelowEbp);
+    if (!c || !player || c->data.hostile_type != kHostilePet || c->data.parent_owner != player->id) return;
+    ctx->xmm[1].f32[0] = 0.0f;
+}
+
+void install_pet_range_hook() {
+    if (g_range_hook || L().host.host != KY_HOST_SERVER) return;
+    std::string why;
+    const uintptr_t site = verified_symbol(CW_SYM_connection_visibility_range_site, &why);
+    if (!site || Hooks::get().hook_mid("kyubu", site, KY_SIDE_SERVER, pet_on_range_site, &g_range_hook, &why) != KY_OK) {
+        g_range_hook = 0;
+        KERROR("companions: a player is not sent their own beyond 200 blocks, as in the game: %s", why.c_str());
+        return;
+    }
+    KINFO("companions: a player is sent their own at any distance");
+}
+
 void remove_pet_hooks() {
+    if (g_range_hook) Hooks::get().remove("kyubu", g_range_hook);
+    g_range_hook = 0;
     if (g_site_hook) Hooks::get().remove("kyubu", g_site_hook);
     g_site_hook = 0;
     g_site = 0;

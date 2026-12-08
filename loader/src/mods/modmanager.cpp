@@ -267,6 +267,13 @@ void ModManager::mark_faulted(Mod* mod, const std::string& why, KyubuSide side) 
     Hooks::get().remove_all(mod->id);   // stop the game from calling into it
 }
 
+void ModManager::refuse(Mod* mod, const std::string& why) {
+    mod->state = ModState::Failed;
+    mod->reason = why;
+    Log::get().write(KY_LOG_ERROR, mod->id, KY_SIDE_NONE, "not loaded: " + why);
+    Hooks::get().remove_all(mod->id);
+}
+
 void ModManager::frame_stats_roll() {
     for (auto& m : mods_) { m->ms_last_frame = m->ms_frame; m->ms_frame = 0; }
 }

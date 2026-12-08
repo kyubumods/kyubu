@@ -877,3 +877,14 @@ status = "verified"
 evidence = ["xref:plasma::Widget::getSizeWidth", "manual:ret 4", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "writes the widget's width and height in the same frame; getSizeWidth and getSizeHeight return one each"
+
+[[function]]
+name = "cube::GameController::hudVisibleSite"
+address = 0x4AE354
+convention = "cdecl"
+kind = "site"
+subsystem = "ui"
+status = "verified"
+evidence = ["probe:freecam-sites-0720", "xref:cube::GameController::render", "manual:render sets the HUD root visible unless a start screen shows"]
+source = "kyubu"
+notes = "in render, the store of the HUD root's (templates) visibility: EDX the value, EDI the controller. EDX 0 hides the nodes under it, the minimap and the portraits for that frame"

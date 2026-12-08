@@ -311,6 +311,15 @@ source = "kyubu"
 notes = "one per process, built by WinMain and kept in cube::game_controller"
 
 [[type.field]]
+offset = 0x4
+name = "inputs"
+type = "uint8_t[21]"
+status = "verified"
+evidence = ["probe:freecam-sites-0720", "xref:WinMain", "manual:disassembly: each GetDeviceState byte is stored at its offset"]
+source = "kyubu"
+notes = "held states WinMain copies from DirectInput before Game::frame: +0 left, +1 right mouse, +2..+5 keys 1-4, +6 middle mouse, +7 W, +8 S, +9 A, +10 D, +11 R, +12 T, +13 E, +14 Space, +15 LCtrl, +16 and +17 LShift, +19 Q; +18, +20 not written"
+
+[[type.field]]
 offset = 0x11C
 name = "window_width"
 type = "int32_t"
@@ -383,6 +392,51 @@ source = "kyubu"
 notes = "degrees: x pitch (90 level, more looks down), y roll, z yaw. camera_position = camera_focus - distance * (0, 0, 1) turned by x then y then z"
 
 [[type.field]]
+offset = 0x1B0
+name = "camera_rotation_target"
+type = "float[3]"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:disassembly: the target argument of the blend into camera_rotation"]
+source = "kyubu"
+notes = "degrees; the mouse turns it and update blends camera_rotation toward it early in the frame"
+
+[[type.field]]
+offset = 0x1BC
+name = "camera_distance_blended"
+type = "float"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:disassembly: blend target 0x1C0; the collision loop writes it"]
+source = "kyubu"
+notes = "the distance update places the camera at, blended toward camera_distance and shortened when blocks are in the way"
+
+[[type.field]]
+offset = 0x1C0
+name = "camera_distance"
+type = "float"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:the argument of cube::GameController::cameraZoomBlendSite's blend"]
+source = "kyubu"
+notes = "the distance the mouse wheel sets"
+
+[[type.field]]
+offset = 0x1CC
+name = "camera_distance_actual"
+type = "float"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:0x4C0ED0 compares it with 0; render calls it twice"]
+source = "kyubu"
+notes = "camera_distance_blended after collision; render hides the player's head while it is 0 (function 0x4C0ED0)"
+
+[[type.field]]
+offset = 0x1D4
+name = "mesh_radius"
+type = "float"
+status = "verified"
+evidence = ["xref:cube::GameController::render", "manual:disassembly and shader code 2026-12-07", "probe:sky-light-0720"]
+source = "kyubu"
+notes = "blocks: how far the terrain's meshes reach. The cloud shader gives a vertex the sky's colour from 1.5 times this"
+
+[[type.field]]
 offset = 0x1D8
 name = "render_origin"
 type = "int64_t[2]"
@@ -390,6 +444,33 @@ status = "candidate"
 evidence = ["probe:shockwave-ring", "xref:cube::GameController::render", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
 source = "kyubu"
 notes = "x and y, world units, minus the camera's focus, so it changes as the player moves (-8396928 blocks only at the world's middle): world position + this = the render space, z unmoved"
+
+[[type.field]]
+offset = 0x1EC
+name = "camera_matrix"
+type = "float[16]"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:disassembly: built between the two freecam sites"]
+source = "kyubu"
+notes = "translate(camera_position) then rotate z, y, x by camera_rotation; movement reads it for swimming directions"
+
+[[type.field]]
+offset = 0x22C
+name = "world_view_matrix"
+type = "float[16]"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:disassembly: built after camera_matrix with the negated angles"]
+source = "kyubu"
+notes = "the inverse turn then translate(-camera_position)"
+
+[[type.field]]
+offset = 0x26C
+name = "view_matrix"
+type = "float[16]"
+status = "candidate"
+evidence = ["xref:cube::GameController::update", "manual:disassembly: built after render_origin is written"]
+source = "kyubu"
+notes = "the view relative to render_origin, with the screen shake"
 
 [[type.field]]
 offset = 0x2AC
@@ -426,6 +507,15 @@ status = "verified"
 evidence = ["probe:game-access-client", "manual:8 bytes later than in 07-02 (07-20 has one more member at 0x198)"]
 source = "kyubu"
 notes = "embedded, not a pointer: the constructor runs cube::World::World on this+0x2E4. Single-player simulates this world; there is no in-process server"
+
+[[type.field]]
+offset = 0x800580
+name = "shader"
+type = "void*"
+status = "verified"
+evidence = ["xref:cube::GameController::render", "manual:render calls CubeShader on it; probe-tested offset in render_draw"]
+source = "kyubu"
+notes = "the cube::CubeShader the world is drawn with: its apply puts the world's pixel shader (+0x8) on its device (+0x1C)"
 
 [[type.field]]
 offset = 0x8006CC

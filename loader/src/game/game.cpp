@@ -11,6 +11,7 @@
 #include "cubeworld/layout.h"
 #include "handles.h"
 #include "creature_body.h"
+#include "creature_kinds.h"
 #include "creature_calls.h"
 #include "combat_events.h"
 #include "creature_flags.h"
@@ -270,10 +271,12 @@ void boot() {
     install_creature_visual_hooks();  // after animation_pose: a frozen pose is written over a clip's
     install_creature_flag_hooks();    // only when creature_flags is available; says why in the log when not
     install_render_draw_hook();       // only when render_draw is available; says why in the log when not
-    install_draw_event_hooks();       // render.lighting and particle.push, each when its primitive is available
+    install_ground_item_guard();      // client only; off with a log line when its site is not mapped
+    install_draw_event_hooks();       // render.lighting, render.cloud and particle.push, each when its primitive is available
     install_light_hook();             // only when lights is available; says why in the log when not
     install_net_transport_hooks();    // the channel transport of a joined game; says why in the log when off
     install_pet_hooks();              // only when pet_combat is available; says why in the log when not
+    install_pet_range_hook();         // Server.exe: a player is sent their own companion at any distance
     install_riding_hooks();           // the ride rule and the riding bar, each only when its primitive is available
     install_creature_call_hooks();    // creature_max_hp_rule and creature_name_tag_rule
     install_world_step_hooks();       // only when world_step is available; says why in the log when not
@@ -339,6 +342,7 @@ void fill_table(KyubuApi& a) {
     fill_creature_visuals(a);
     fill_creature_flags(a);
     fill_creature_body(a);
+    fill_creature_kinds(a);
     fill_terrain(a);
     fill_worldgen(a);
     fill_worldgen_lists(a);

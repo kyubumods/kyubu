@@ -21,6 +21,7 @@ Config Config::load(const std::string& path) {
     c.asset_trace = t["loader"]["asset_trace"].value_or(false);
     c.log_level = t["loader"]["log_level"].value_or(std::string("info"));
     c.console_key = t["loader"]["console_key"].value_or(std::string("grave"));
+    c.allow_shared_server = t["server"]["allow_shared"].value_or(false);
     c.ability_placeholder = t["abilities"]["placeholder"].value_or(true);
     c.ability_skill_tree = t["abilities"]["skill_tree"].value_or(true);
     c.on_mod_crash = t["crash"]["on_mod_crash"].value_or(std::string("ask"));

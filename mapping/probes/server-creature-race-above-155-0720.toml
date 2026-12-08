@@ -1,0 +1,83 @@
+# A creature type number above the game's own.
+id = "server-creature-race-above-155-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-12-07"
+steps = [
+    "native replay: Server.exe and a fast-joined client, both with creature_race_proto; the same spawns, hits, kills and pet as creature-race-above-155-0720, made by the server side",
+    "the client reads type, name, box and part models from its own copy of each creature",
+]
+observations = [
+    "2026-12-07, passed: Server.exe spawned, hit and killed 156, 200 and 255 and a slime and a Dragon; the joined client read each type, name and box from its own copy, part models -1, and equipped and read a pet of 200",
+    "no quest target here (spawn_quest is not mapped for Server.exe); the server's copy of the player showed no xp change within the hit's step, the client's HUD showed the gains",
+]
+
+[[confirms]]
+entry = "creature_appearance_for_type"
+observed = "on Server.exe types 156, 200 and 255 leave the appearance empty, and a joined client receives the type, the name and the box"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 300
+mods = ["mods-dev/creature_race_proto"]
+input = [
+    "until client crp: player in the world",
+    "shot 00-before",
+    "console creature_race_proto:spawn a 156 still",
+    "until crps: a: spawned",
+    "console creature_race_proto:spawn b 200 monster",
+    "until crps: b: spawned",
+    "console creature_race_proto:spawn c 255 still",
+    "until crps: c: spawned",
+    "console creature_race_proto:read first",
+    "until client crp: first done",
+    "shot 01-spawned",
+    "console creature_race_proto:hold a",
+    "until crps: a: held",
+    "console creature_race_proto:read held",
+    "until client crp: held done",
+    "shot 02-plate",
+    "console creature_race_proto:release",
+    "console creature_race_proto:hit b 1",
+    "until crps: b: hit for 1 ",
+    "console creature_race_proto:hit b 1000000",
+    "until crps: b: hit for 1000000",
+    "console creature_race_proto:hit c 1000000",
+    "until crps: c: hit for 1000000",
+    "console creature_race_proto:hit a 1000000",
+    "until crps: a: hit for 1000000",
+    "shot 03-killed",
+    "console creature_race_proto:spawn s 37 still",
+    "until crps: s: spawned",
+    "console creature_race_proto:hold s",
+    "until crps: s: held",
+    "console creature_race_proto:read slime",
+    "until client crp: slime done",
+    "shot 03b-slime-control",
+    "console creature_race_proto:release",
+    "console creature_race_proto:hit s 1000000",
+    "until crps: s: hit for 1000000",
+    "console creature_race_proto:spawn d 101 still",
+    "until crps: d: spawned",
+    "console creature_race_proto:hit d 1000000",
+    "until crps: d: hit for 1000000",
+    "console creature_race_proto:pet 200",
+    "until client crp: pet 200 -> ",
+    "console creature_race_proto:read pet",
+    "until client crp: pet done",
+    "console creature_race_proto:petread equipped",
+    "until client crp: equipped done",
+    "shot 04-pet",
+    "console creature_race_proto:read end",
+    "until client crp: end done",
+    "shot 05-end",
+]
+log_expect = { latest = ["crps: d: hit for 1000000"], client = ["crp: equipped done", "crp: end done"] }
+log_reject = { latest = ["FAILED", "ERROR"], client = ["FAILED", "ERROR"] }
+script = """
+log server-creature-race-above-155-0720: start
+expect - hooks == 0
+"""

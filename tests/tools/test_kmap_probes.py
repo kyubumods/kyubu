@@ -177,6 +177,38 @@ def test_replay_mods_on_rules(kmap_repo):
     assert code == 1 and 'probe walk: [replay] mods_on says where the mods go, but the record has no mods' in out, out
 
 
+def test_replay_mods_zip_rules(kmap_repo):
+    # [replay] mods_zip: mods of the record that are installed as a package (mods/<name>.zip), not as a folder
+    mapped(kmap_repo)
+    kmap_repo.write('mods-examples/hello_lua/mod.toml', 'id = "hello_lua"\n')
+    record = RECORD.format(pid='walk', replay=REPLAY) + 'mods = ["mods-examples/hello_lua"]\n'
+    kmap_repo.write('mapping/probes/walk.toml', record + 'mods_zip = ["mods-examples/hello_lua"]\n')
+    code, out, err = kmap_repo.check()
+    assert code == 0, out
+    for extra in ('mods_zip = "mods-examples/hello_lua"', 'mods_zip = []', 'mods_zip = [1]',
+                  'mods_zip = ["mods-examples/hello_lua", "mods-examples/hello_lua"]'):
+        kmap_repo.write('mapping/probes/walk.toml', record + extra + '\n')
+        code, out, err = kmap_repo.check()
+        assert code == 1 and 'probe walk: [replay] mods_zip must be a list of mods of the record' in out, (extra, out)
+    kmap_repo.write('mapping/probes/walk.toml', record + 'mods_zip = ["mods-examples/other"]\n')
+    code, out, err = kmap_repo.check()
+    assert code == 1 and "mods_zip: mods-examples/other is not one of the record's mods" in out, out
+
+
+def test_zip_mod_packs_what_kcat_packs(tmp_path):
+    # a zip package holds mod.toml, config.toml, scripts, assets, data, symbols and bin: not the sources or the model sources
+    from kmap import probes
+    import zipfile
+    mod = tmp_path / 'm'
+    for rel in ('mod.toml', 'config.toml', 'data/a.toml', 'assets/models/x.cub', 'bin/m.dll', 'src/main.cpp', 'models-src/x.vox'):
+        f = mod / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b'x')
+    probes.zip_mod(mod, tmp_path / 'm.zip')
+    assert sorted(zipfile.ZipFile(tmp_path / 'm.zip').namelist()) == [
+        'assets/models/x.cub', 'bin/m.dll', 'config.toml', 'data/a.toml', 'mod.toml']
+
+
 # --- replay ---------------------------------------------------------------------------------------------------
 
 LOG = '''\

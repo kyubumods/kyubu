@@ -12,7 +12,7 @@ Kyubu is a mod loader for Cube World Alpha v0.1.1. It loads mods made of assets,
 
 | Page | Covers |
 |---|---|
-| [mods.md](mods.md) | Mod packages, `mod.toml`, dependencies, load order, lifecycle phases. |
+| [mods.md](mods.md) | Mod packages, `mod.toml`, creature kinds, dependencies, load order, lifecycle phases. |
 | [assets.md](assets.md) | Replacing and adding models, sounds, icons and text; providers; hot reload. |
 | [config.md](config.md) | Mod options: `config.toml`, the player's `kyubu\config\<id>.toml`, validation, reading and setting options. |
 | [lua.md](lua.md) | Lua mods: sides, the `kyubu` API, trust levels, FFI hooks, hot reload, editor stubs. |
@@ -22,7 +22,7 @@ Kyubu is a mod loader for Cube World Alpha v0.1.1. It loads mods made of assets,
 | [abilities.md](abilities.md) | The fourth ability slot: defining an ability, claims, the placeholder, callbacks, ranks, limits. |
 | [animations.md](animations.md) | Ability animation clips: the `.anim.toml` format, binding a clip to an ability, borrowing a vanilla pose, tracks (the frame and the order of a pose), tools, limits. |
 | [structures.md](structures.md) | Structures in the world: pieces and structure files, placement, what a zone builds, props, custom generators in C and Lua, finding instances. |
-| [game-api.md](game-api.md) | The game API: primitives and their availability, result codes, sides, owners, creature handles, threads; adding a function. |
+| [game-api.md](game-api.md) | The game API: primitives and their availability, result codes, sides, owners, creature handles, threads, creature bodies and kinds (with the traits a kind takes from a game type); adding a function. |
 | [hooks.md](hooks.md) | Symbol maps and hooking game code; the `hook_sample` walk-through. |
 | [game/README.md](game/README.md) | Game reference: every mapped type, function and probe, generated from `mapping/`. |
 | [sides-and-networking.md](sides-and-networking.md) | Client and server sides, side rules, channels, session manifest, vanilla servers. |

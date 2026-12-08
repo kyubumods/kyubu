@@ -1,5 +1,6 @@
 // Boot orchestration after the host build is verified: symbols, hooks, mods, lifecycle phases.
 #include "runtime.h"
+#include "server_console.h"
 
 #include "abilities.h"
 #include "animations.h"
@@ -7,6 +8,7 @@
 #include "channels.h"
 #include "console.h"
 #include "crash.h"
+#include "creature_kinds.h"
 #include "events.h"
 #include "game.h"
 #include "game_hooks.h"
@@ -33,6 +35,14 @@ namespace {
 uint32_t g_frame = 0;
 bool g_game_ready = false;
 LARGE_INTEGER g_last_frame{};
+
+// The join gate: the gate mods that loaded on this host decide the protocol value.
+void set_join_gate() {
+    std::vector<game::GateMod> gate;
+    for (Mod* m : ModManager::get().ordered())
+        if (m->active() && m->manifest.gate) gate.push_back({m->id, m->manifest.version.str()});
+    game::join_gate_set(gate);
+}
 
 void set_phase(KyubuPhase p, const char* event) {
     L().phase = p;
@@ -85,12 +95,7 @@ void runtime_boot() {
     game::structures_scan_begin();
     ModManager::get().load_native([](Mod* m) { game::structures_scan_mod(m); });
     game::structures_scan_end();
-    {   // the join gate: the gate mods that loaded on this host decide the protocol value
-        std::vector<game::GateMod> gate;
-        for (Mod* m : ModManager::get().ordered())
-            if (m->active() && m->manifest.gate) gate.push_back({m->id, m->manifest.version.str()});
-        game::join_gate_set(gate);
-    }
+    set_join_gate();
     LuaRuntime::get().load_all();
     Assets::get().build_index();
     Animations::get().scan();
@@ -98,10 +103,13 @@ void runtime_boot() {
 
     set_phase(KY_PHASE_REGISTER, "register");
 
+    game::creature_kinds_declare();
     Registries::get().freeze([](const std::string& owner) { return ModManager::get().order_of(owner); });
     ability_slots_resolve(l.config.ability_placeholder);
     if (l.host.host == KY_HOST_CLIENT) ability_set_notice([](const std::string& text, double s) { Ui::get().notice(text, s); });
     set_phase(KY_PHASE_POSTREGISTER, "post_register");
+    // after every phase a mod loads in: its kinds' bodies are defined and every model id is numbered
+    if (game::creature_kinds_resolve()) set_join_gate();   // a refused mod leaves the gate
 
     int loaded = 0;
     for (Mod* m : ModManager::get().ordered()) if (m->active()) ++loaded;
@@ -168,6 +176,7 @@ void runtime_on_server_tick(double dt_ms) {
     if (L().host.host == KY_HOST_SERVER) config_pump();   // Cube.exe pumps in frame.begin
     if (L().host.host == KY_HOST_SERVER) Channels::get().pump(KY_SIDE_SERVER);   // joined clients' messages
     if (L().host.host == KY_HOST_SERVER && L().dev_mode) console_inbox_poll();
+    if (L().host.host == KY_HOST_SERVER) server_console_drain();   // lines typed in the server window
     KyubuFrameData f{++tick, dt_ms};
     Events::get().emit("sim.tick", KY_SIDE_SERVER, &f, sizeof f);
 }

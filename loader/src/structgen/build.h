@@ -32,6 +32,10 @@ public:
     Builder(const Structure& s, uint64_t seed, Vec3i anchor, GrowLog* log = nullptr);
 
     const Structure& structure() const { return s_; }
+    // The ground the layout is laid on (terrain.h's GroundFn): the z of a column's highest solid block. False when the builder has
+    // none. A generator that reads it keeps to columns whose region is held, or the layout is dropped.
+    bool ground(int32_t x, int32_t y, int32_t* z) const;
+    void set_ground(const std::function<int32_t(int32_t, int32_t)>* ground) { ground_ = ground; }
     Vec3i anchor() const { return anchor_; }
     Rng& rng() { return rng_; }
     const Layout& layout() const { return layout_; }
@@ -72,6 +76,7 @@ private:
     Rng props_rng_;
     Vec3i anchor_;
     GrowLog* log_;
+    const std::function<int32_t(int32_t, int32_t)>* ground_ = nullptr;
     Layout layout_;
     std::vector<Prop> added_;
 };
@@ -80,10 +85,11 @@ private:
 using Generator = std::function<void(Builder&)>;
 
 // One attempt from one seed, not validated (as grow_once).
-Layout build_once(const Structure& s, const Generator& gen, uint64_t seed, Vec3i anchor, GrowLog* log = nullptr);
+Layout build_once(const Structure& s, const Generator& gen, uint64_t seed, Vec3i anchor, GrowLog* log = nullptr,
+                  const std::function<int32_t(int32_t, int32_t)>* ground = nullptr);
 
 // The layout of one instance laid by `gen`, with the retries of grow(). `attempts_used` gets the number of attempts made.
 Layout build(const Structure& s, const Generator& gen, uint64_t world_seed, Vec3i anchor, GrowLog* log = nullptr,
-             uint32_t* attempts_used = nullptr);
+             uint32_t* attempts_used = nullptr, const std::function<int32_t(int32_t, int32_t)>* ground = nullptr);
 
 }  // namespace kyubu::structgen

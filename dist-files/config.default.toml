@@ -19,6 +19,11 @@ asset_trace = false
 #   "ignore"  - only log the crash report path
 on_mod_crash = "ask"
 
+[server]
+# A dedicated server should run from its own folder, made by Server_setup.cmd. Server.exe started from any other folder, such as
+# the game's own, would share the game's mods, settings and worlds, so it asks first. true: start without asking.
+allow_shared = false
+
 # Per-mod switches. Mods not listed here are enabled.
 # [mods.example_mod]
 # enabled = false

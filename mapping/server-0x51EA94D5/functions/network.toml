@@ -84,6 +84,18 @@ aliases = ["Server::tickSite"]
 notes = "resolved in 7.5, formerly sim_loop_tick_site: once per pass of one client's send loop, not a server tick (that is main's loop). lea ecx,[ebp-0xA0]; mov [0x583DCC],esi"
 
 [[function]]
+name = "connection_visibility_range_site"
+address = 0x424023
+convention = "cdecl"
+kind = "site"
+sig_len = 12
+subsystem = "network"
+status = "verified"
+evidence = ["xref:connection_send_loop", "manual:comiss of a creature's squared distance with 40000, ja leaves it out"]
+source = "kyubu"
+notes = "a player is sent the non-players within 200 blocks. XMM1 the squared distance, ESI the creature map node (the creature at +0x18), [EBP-0xB4] the player's creature. Players skip the test at the +0x60 compare before it"
+
+[[function]]
 name = "creature_update_read"
 address = 0x415DD0
 convention = "cdecl"

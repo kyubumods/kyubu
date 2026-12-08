@@ -43,6 +43,7 @@ game API: handles is unavailable on this build: cube::Creature::~Creature: candi
 | `pet_item` | Items | yes | yes (fields only) | A creature's pet item: equipment slot 12 as the side's copy holds it | `creature_pet_item_get`, `creature_equipment_get` |
 | `pet_equip` | Items | yes | not yet (the insert is mapped on `Cube.exe` only) | The pet slot write the game's click does: the old item into the bags with the game's insert, the new item into equipment slot 12 | `creature_pet_item_equip` |
 | `pet_combat` | Items | yes | yes (verified 2026-11-27, probe `server-pet-twins-0720`) | The combat AI's target for a creature, read from its `threat` and its owner's `hit_counts` (a pet's owner is `parent_owner`), and the `creature.pet_built` event from `cube::World::initCompanionEndSite` (probes `pet-build-0720`, `pet-built`) | `creature_combat_target` |
+| `creature_kinds` | Creature kinds | yes | yes | Creature type numbers 156 to 255 for the mods' own kinds, and the detours that give a kind the traits of a vanilla type | `creature_kind_of`, `creature_kind_list`, `creature_spawn` (with a `kind`) |
 | `spawn` | Spawn | yes | yes (verified 2026-11-26) | Building a creature with the game's own recipe: its id rule, allocator, constructor, max hp, look from type and creature-map insert | `creature_spawn` |
 | `spawn_quest` | Spawn | yes | not yet (with `creature_spawn`) | A spawned creature made the target of a dungeon quest (`KyubuSpawn.quest`, 1.5), as the game makes a vanilla dungeon's guards: its home zone (`start_chunk`) and the target byte. Its death by a player's hit completes the dungeon quest of the area holding that zone | `creature_spawn` (the quest fields) |
 | `behavior` | Behavior | yes | yes (verified 2026-11-26) | The creature's behaviour pointer and the constructors of the zone default's sequence, combat, look-at-player and random-walk behaviours; checked only when a spawn asks for a behaviour | `creature_spawn` with a behaviour other than `KY_SPAWN_STILL` |
@@ -78,6 +79,10 @@ game API: handles is unavailable on this build: cube::Creature::~Creature: candi
 | `render_draw` | Render-loop drawing | yes | no (Server.exe draws nothing) | A callback once a frame at the end of the plant pass (`cube::GameController::plantPassEndSite`), where a model drawn through the game's shader takes the frame's lights and fog | `render_draw_register`, `render_draw_unregister`, `render_model_draw` |
 | `lighting` | Drawing | yes | no (Server.exe draws nothing) | The detours of `cube::World::lighting` and `cube::GameController::render`, and `World.time` | none (the event `render.lighting`) |
 | `particle_events` | Particles | yes | no | A detour of the game's particle push, above every other hook of it | none (the event `particle.push`) |
+| `daylight` | Drawing | yes | no (Server.exe draws nothing) | A hook in `cube::GameController::render` just after the lighting call, where its daylight and the alpha of its frame colour are written (probe `sky-light-0720`) | none (the member `daylight` of `render.lighting`) |
+| `haze` | Haze | yes | no (Server.exe draws nothing) | The world's pixel shader in the controller's `cube::CubeShader`: a copy of it with another haze number is put in its place for one draw, when a `render.lighting` handler writes `haze` | `render.lighting` (`haze`) |
+| `sun_and_stars` | Sun and stars | yes | no (Server.exe draws nothing) | Three hooks round render's drawing of the stars and the sun: a `render.lighting` handler's share of their opacity is taken by the first texture stage for the stars (they have no texture) and by a second one for the sun | `render.lighting` (`sun_and_stars`) |
+| `cloud_events` | Drawing | yes | no (Server.exe draws nothing) | A hook before each cloud's draw in `cube::GameController::render`, and that one call of `Model::draw` pointed at the loader (probe `sky-light-0720`) | none (the event `render.cloud`) |
 | `creature_tint` | Creature visuals | yes | no | The colour argument at render's creature draw sites | `creature_set_tint` |
 | `creature_marker` | Creature visuals | yes | no | The sites where render draws the stun's mark | `creature_marker_set` |
 | `creature_pose_freeze` | Creature visuals | yes | no | The join site of `draw_creature` and the creature's draw record | `creature_pose_freeze` |
@@ -113,6 +118,7 @@ game API: handles is unavailable on this build: cube::Creature::~Creature: candi
 | `player_shots` | Player shots | no (Server.exe only) | yes | The projectile packets joined clients send, copied at the receive thread before the game queues them for the relay, and a projectile pushed into the server World's list, which its projectile step flies | `shot_take`, `projectile_push` |
 | `worldgen` | World generation | yes | yes | The `worldgen.zone` event at `cube::World::zoneGeneratedSite`, on the zone thread of each generated zone, after the game's generators and before the saved state; every other game call is refused inside it; the block calls read and write the zone being generated | `worldgen_block_get`, `worldgen_block_set`, `worldgen_fill`, `worldgen_stamp` |
 | `worldgen_objects` | World generation: objects and lights | yes | yes | Objects (the game's zone objects: doors, chests, furniture, traps) and lights (the game's plants, as its wall torches are) added from `worldgen.zone` to the zone being generated, before its saved state; plants removed in a box | `worldgen_object_add`, `worldgen_light_add`, `worldgen_plants_remove` |
+| `worldgen_loot` | World generation: chest loot | yes | no | Random items of the game's own generators put into a chest added from `worldgen.zone`, which drops them when first opened | `worldgen_chest_stock` |
 | `worldgen_spawns` | World generation: spawns | yes | yes | Creature spawns added from `worldgen.zone`, dressed and equipped the game's way, put before the mission population so a population refresh keeps them | `worldgen_spawn_add` |
 | `worldgen_terrain` | World generation: the ground | yes | yes | The ground of a column inside `worldgen.zone`: from the zone's columns, or from the game's terrain function for any column of a loaded region | `worldgen_ground_height` |
 | `worldgen_site` | World generation: the site | yes | yes | What the game put in the zone being generated: its map cell (dungeon, palace) and its scenery record (settlement, ruins) | `worldgen_site` |
@@ -352,13 +358,16 @@ ignores damage:
   the next hit. Threat and damage are untouched, so a taunt still works. Mods that apply a status of their own (snare, freeze,
   launch, pull) must read `flags` in `creature_get` and do nothing to an unstoppable creature.
 - `KY_CREATURE_INVULNERABLE` (2): a hit's damage is cut to 0 (no hp loss, no damage number); the hit still counts as a hit (sound,
-  the attacker's combo). A negative damage (a heal) is not cut.
+  the attacker's combo). A negative damage (a heal) is not cut. On a joined client the damage number is made on the client side, so a
+  mod there may hold its own copy of a creature the server side runs invulnerable: `creature_set_flags(copy, (flags_now & ~2) | 2)`
+  (or with the bit clear) is allowed from the client side on a server-owned creature when only this bit changes (every other bit given must
+  be what `creature_get` reports); anything else stays `KY_E_SIDE`. The flag lives in this process only: it is not sent to the server.
 - `KY_CREATURE_ROOTED` (4, add-skills-unleashed-multiplayer 10.3): the creature does not walk, is not knocked back and does not
   act. At the World's AI tick its behaviour is not run and its mode is held at none (the behaviour stays in place); at its move step
   the step is cut to a fall and its walk push, x and y velocity and knockback are zeroed. It may still turn. A player skips the AI
   tick, so a rooted player is only held in place.
 
-The rider flags (add-dragon-pet 7.3), each with its own primitive, so a mapping gap blocks only its flag:
+The rider flags, each with its own primitive, so a mapping gap blocks only its flag:
 
 - `KY_CREATURE_FLYING` (8): no gravity and no fall. The loader saves the creature's vertical velocity before the step's gravity and writes it back
   after, so the velocity is the one the mod wrote (a mod writes it every step, in `sim.world_step` or `frame.begin`; it does not fall by itself when
@@ -411,15 +420,19 @@ its last matrix, once, and stops drawing the body. `Cube.exe` only for now. The 
 
 ### `body_define`
 
-Defines a body from a rig text, one model slot per rig node that has a model, and clips; returns its id.
+Defines a body from a rig text, one model slot or model id per rig node that has a model, and clips; returns its id.
+Since 1.7 `desc->piece_models` may name each piece's model by its `kyubu:models` id (`"my_mod:head"`) in place of a slot. The rig and clips are
+parsed at once; the slots are those of the world, looked up at world enter for a creature kind's body and when the body is put on otherwise. With an
+id for every piece the call needs no loaded model, so it works as the mod loads and on `Server.exe`, which is how a creature kind's body is defined.
 
 - **C:** `KyubuResult body_define(KyubuModHandle self, const KyubuBodyDesc* desc, KyubuBody* out, char* why, uint32_t why_cap)`.
 - **C++:** `kyubu::Mod::body_define(desc, &body, why, cap)`.
-- **Lua:** `kyubu.game.body_define{name =, rig = "<rig text>", pieces = {node = slot, ...}, clips = {name = "<clip text>", ...}}` returns the body
-  id, or `nil` and the reason.
+- **Lua:** `kyubu.game.body_define{name =, rig = "<rig text>", pieces = {node = slot or "model id", ...}, clips = {name = "<clip text>", ...}}`
+  returns the body id, or `nil` and the reason.
 - **Side:** both; no world is needed.
 - **Errors:** `KY_E_INVALID_ARG` (refused: the reason is in `why`: a rig the Animator's check refuses, a piece with no model slot, named by its node,
-  a clip that fails the clip check or writes a pose value that no rig node reads), `KY_E_UNAVAILABLE`; and the guard's ([Result codes](#result-codes)).
+  a clip that fails the clip check or writes a pose value that no rig node reads, after the registries froze a model id that is not registered),
+  `KY_E_UNAVAILABLE` (a piece given by slot on a build without bodies); and the guard's ([Result codes](#result-codes)).
 
 ### `body_name`
 
@@ -433,7 +446,8 @@ The name of piece number `index` (`kind` 0) or clip number `index` (`kind` 1) of
 ### `creature_body_attach`
 
 Attaches a body to a creature with a scale in blocks a voxel; body 0 detaches. The creature's own parts are not drawn; the body ends with the
-creature or the world.
+creature or the world. A creature of a [kind](#creature-kinds) needs no such call: this one replaces the kind's body (another body or another
+scale), and detaching puts the kind's own back.
 
 - **C:** `KyubuResult creature_body_attach(KyubuModHandle self, KyubuCreature c, KyubuBody body, float scale)`.
 - **Lua:** `kyubu.game.creature_body_attach(c, body, scale)`; a `nil` body detaches.
@@ -598,6 +612,60 @@ rider's pet (the owner in the ride-pet ability), which the game gives no target.
 - **Lua:** `kyubu.game.creature_combat_target(c)` or `c:combat_target()`: the id (0 for none), or nil and the reason.
 - **Side:** server (the side that runs the combat AI).
 - **Errors:** `KY_E_SIDE`, `KY_E_UNAVAILABLE`, `KY_E_INVALID_ARG` (a NULL `out`), `KY_E_NOT_FOUND` (the creature is gone).
+
+### Creature kinds
+
+A creature kind is a creature type of a mod's own, declared by `[[creature_kind]]` in its manifest ([mods.md](mods.md), "Creature kinds").
+The loader gives each kind a type number from 156 to 255, above the game's own types, which the game stores, saves and replicates as any type:
+a client knows what a creature is from the first update it gets, with no message from the mod.
+
+- **Numbers.** By mod id, then kind id. A world keeps them in its id map (`Save/world_<name>.kyubu-idmap.json`): a kind added later takes a free
+  number, and a removed kind's number stays reserved. `Server.exe` sends its numbers to each player who connects. A pet item holds a type in one
+  byte, so 100 numbers serve all mods together; in a world whose map has none left a new kind has none and `creature_spawn` refuses it.
+- **Look.** The game's appearance switch knows no number above 155, so the creature has no part models and the game draws nothing of its own. Its
+  hit box is the kind's `size`, written at the spawn and again when the game rebuilds it as a companion. The creature has no name of its own:
+  its name plate shows the kind's `name` where a creature of the game's shows its type, with the same colour, rank and name tag rules.
+- **Body.** The loader puts the kind's `body` on the creature at its first draw, at the kind's `scale`, looping its `clip`; the mod attaches
+  nothing. The [`creature_body_*`](#creature-bodies) calls work on such a creature at once, drawn yet or not. The models are bound at world enter,
+  and each is drawn once out of sight in the first frame. A companion that comes back after its death gets its body again, and a creature whose
+  type changes loses it. A type number that no mod of this game has is drawn empty and logged once.
+- **Traits.** The game reads an unknown number as its default. With `like`, a kind answers as that type in these places only:
+
+  | Trait | `like` gives |
+  |---|---|
+  | The boss rule: 20 times the kill experience, the stun chance, the walk speed, the boss fight, no dodging | yes, when the type is a boss (`dragon`) |
+  | Riding, and the "Ridable" line of the pet item | yes, when the type can be ridden; [`pet_ride_rule`](#pet_ride_rule) takes a kind's number too |
+  | The rider's seat | yes |
+  | Combat stats the type's look gives: the damage of its bite or fists, and the extra armor and resistance of an unarmored creature | yes |
+
+  The name in the companion bar and in "Pet: " is the kind's `name`. Not taken from `like`: the level range (the world generators never pick a
+  kind), sounds and drops (the default), and the code that compares with one type number itself, such as the vanilla Dragon's flying and breathing
+  attacks.
+
+### `creature_kind_of`
+
+The kind id of a creature.
+
+- **C:** `KyubuResult creature_kind_of(KyubuModHandle self, KyubuCreature creature, char* buf, uint32_t cap)`.
+- **C++:** `kyubu::Mod::creature_kind_of(c, buf, cap)`.
+- **Lua:** `kyubu.game.creature_kind_of(c)`: the id; `nil` alone for a creature of a type of the game's; `nil` and the reason when the call fails.
+- **Side:** both.
+- **Primitive:** `creature_kinds` (and `handles`).
+- **Errors:** `KY_E_NOT_FOUND` (a type of the game's, or of a kind no mod registers any more), `KY_E_BUFFER`, `KY_E_INVALID_ARG`, and the guard's
+  ([Result codes](#result-codes)).
+- **Since:** 1.7.
+
+### `creature_kind_list`
+
+The registered kinds, by id: call with `index` 0 and up until `KY_E_NOT_FOUND`.
+
+- **C:** `KyubuResult creature_kind_list(KyubuModHandle self, uint32_t index, KyubuCreatureKind* out)`; set `out->size`. `number` is the kind's type
+  in this world (0 when it has none), `like` a `cube::EntityType` value or -1, `box` in blocks.
+- **C++:** `kyubu::Mod::creature_kind_list(index, kind)`.
+- **Lua:** `kyubu.game.creature_kind_list()`: `{{id =, name =, number =, like =, box = {x, y, z}}, ...}`.
+- **Side:** both.
+- **Errors:** `KY_E_NOT_FOUND` (past the last), `KY_E_INVALID_ARG`.
+- **Since:** 1.7.
 
 ### `creature_box_set`
 
@@ -889,7 +957,7 @@ player and does no harm.
 
   | Field | Type | Unit |
   |---|---|---|
-  | `entity_type` | `uint32_t` | a `cube::EntityType` value: exactly the values [`game_enum`](#game_enum) lists |
+  | `entity_type` | `uint32_t` | a `cube::EntityType` value: exactly the values [`game_enum`](#game_enum) lists; 0 with a `kind` |
   | `hostile_type` | `uint8_t` | a `cube::HostileType` value other than 0 (a player): 1 hostile, 2 friendly, 3 named friendly (it has a name and a talk prompt), 5 pet (accepted, but the game removes a spawned one: see `KY_SPAWN_COMPANION`), 6 target |
   | `behavior` | `uint8_t` | `KY_SPAWN_STILL` (0), `KY_SPAWN_MONSTER` (1), `KY_SPAWN_FRIENDLY` (2), `KY_SPAWN_COMPANION` (3), `KY_SPAWN_GUARD` (4) or `KY_SPAWN_DEFAULT` (5), as above |
   | `reserved` | `uint16_t` | 0 |
@@ -901,6 +969,8 @@ player and does no harm.
   | `path` | `const int64_t (*)[3]` | `KY_SPAWN_GUARD`: `path_count` waypoints in world units (x east, y north, z up); ignored for the other kinds |
   | `quest` | `uint32_t` | 1.5: `KY_SPAWN_QUEST_NONE` (0) or `KY_SPAWN_QUEST_DUNGEON` (1): the creature is the target of a dungeon quest, as a vanilla dungeon's guards are. Its death by a player's hit completes the dungeon quest of the area holding `quest_zone`, with the game's rewards, while that area has one (the game gives two areas of a region a quest each day). Read only when `size` covers it: a 1.1 caller's 64-byte struct leaves it out |
   | `quest_zone[2]` | `int32_t` | 1.5, `KY_SPAWN_QUEST_DUNGEON`: the zone (x, y; 256 blocks a side, 0 to 65535) of the dungeon, e.g. the zone of a site a `vanilla_dungeon` structure claims |
+  | `kind` | `const char*` | 1.7: a [creature kind](#creature-kinds) (`"my_mod:serpent"`), or NULL. The creature gets the kind's type number and box, and its plate the kind's name. Read only when `size` covers it and `reserved2` |
+  | `reserved2` | `uint32_t` | 1.7: 0 |
 
 - **C++:** `KyubuResult kyubu::Mod::creature_spawn(KyubuSpawn spawn, KyubuCreature& out)`: sets `spawn.size` itself.
 - **When:** outside a World step the creature is in the creature map when the call returns. Inside a step (code the
@@ -911,16 +981,17 @@ player and does no harm.
   fraction of a unit is dropped); `yaw` is 0 when left out; `behavior`, when given, is `"still"` (the default),
   `"monster"`, `"friendly"`, `"companion"`, `"guard"` or `"default"`; `owner` is a creature object (a `"companion"`
   follows it) and `path` a list of points `{x, y, z}` or `{x =, y =, z =}` (a `"guard"` walks it); `quest_zone = {x, y}`
-  makes it a dungeon quest's target (`KY_SPAWN_QUEST_DUNGEON`). A field of the wrong type raises.
+  makes it a dungeon quest's target (`KY_SPAWN_QUEST_DUNGEON`); `kind = "my_mod:serpent"` takes the place of `type`. A field of the wrong type raises.
 - **Primitive:** `spawn` (and `entity_state`, `handles`; `behavior` too for any behaviour, `behavior_companion` for
-  `KY_SPAWN_COMPANION` and `behavior_path` for `KY_SPAWN_GUARD`; `spawn_quest` for a quest, refused whole with
+  `KY_SPAWN_COMPANION` and `behavior_path` for `KY_SPAWN_GUARD`; `creature_kinds` for a kind; `spawn_quest` for a quest, refused whole with
   `KY_E_UNAVAILABLE` without it).
 - **Side:** server only (`KY_E_SIDE` from the client side: a new creature belongs to the server side, and its handle
   is a server-side handle). A client-side script sends a channel message to its server side, and the server sends
   back the game id, not the handle.
 - **Errors:** `KY_E_INVALID_ARG` (`spawn` or `out` NULL, or a field out of range: the reason names it, for example
   `entity_type is 999, not a value of cube::EntityType`; a companion without an `owner` fails with `owner required`
-  and a guard without `path` with `path required`; nothing is built), `KY_E_GONE` (the `owner` no longer exists),
+  and a guard without `path` with `path required`; nothing is built), `KY_E_NOT_FOUND` (no such `kind`, or this world has no number
+  for it; nothing is built), `KY_E_GONE` (the `owner` no longer exists),
   `KY_E_UNAVAILABLE` (a kind whose primitive is, for example on `Server.exe` `behavior_path is unavailable: not
   mapped for Server.exe yet`; nothing is built), and the guard's
   ([Result codes](#result-codes)).
@@ -1118,8 +1189,8 @@ with no file written. A clip of that id that a file gives is replaced for as lon
 ### `animation_preview`
 
 The preview clock: the local player is drawn in the pose of a clip at a time, whatever its real mode, until
-`animation_preview_clear`. No ability starts, so no mp, cooldown or cast happens. A second call moves the clock. The pose provider
-that reads the clock is task 4.2's; until it exists the call only sets the state.
+`animation_preview_clear`. No ability starts, so no mp, cooldown or cast happens. A second call moves the clock. The loader's pose
+provider reads the clock.
 
 - **C:** `KyubuResult animation_preview(KyubuModHandle self, const char* clip_id, double t_ms)`; `t_ms` is 0 or more.
 - **C++:** `kyubu::Mod::animation_preview(clip_id, t_ms)`.
@@ -2164,6 +2235,25 @@ wall torches are.
   outside 0 to 4, an unknown flag; `KY_E_REFUSED`; `KY_E_PHASE`; `KY_E_SIDE`; `KY_E_UNAVAILABLE`.
 - **Since:** 1.4 (`add-structure-generation` 5.3).
 
+### `worldgen_chest_stock`
+
+Puts random loot into a chest that `worldgen_object_add` added, so that it drops items when first opened.
+
+- **C:** `KyubuResult worldgen_chest_stock(KyubuModHandle self, uint32_t index, int32_t level, int32_t rarity, uint32_t count)`.
+- **C++:** `KyubuResult kyubu::Mod::worldgen_chest_stock(uint32_t index, int32_t level, int32_t rarity, uint32_t count)`.
+- **Lua:** none yet.
+- **Units:** `index` is the one `worldgen_object_add` gave in this event; the object must be a chest (type 10). `level` is the
+  item level (the zone's is `worldgen_site`'s `cell_level`), `rarity` 0 to 4, `count` 1 to 8 items. The items come from the
+  game's own random generators, as a new creature's loot does. The chest's state becomes 2.
+- **Saved state:** as `worldgen_object_add`: an opened chest stays open. The items are not saved, so a chest not yet opened is
+  stocked again, with new items, when its zone is generated again.
+- **When:** only inside a `worldgen.zone` handler (or `structure.built`), after the chest was added.
+- **Primitive:** `worldgen_loot`. **Side:** the side `worldgen.zone` runs on. Cube.exe only (`KY_E_UNAVAILABLE` on
+  Server.exe).
+- **Errors:** `KY_E_NOT_FOUND` for an index with no object; `KY_E_INVALID_ARG` for an object that is no chest or a number out
+  of range; `KY_E_PHASE`; `KY_E_SIDE`; `KY_E_UNAVAILABLE`.
+- **Since:** after 1.6; not in a release yet.
+
 ### `worldgen_plants_remove`
 
 Removes the plants of the zone being generated whose position lies in a block box. Grass, flowers and reeds are not blocks but
@@ -2229,6 +2319,10 @@ solid and the one above it is not.
   whose region is loaded, so a structure can ask about columns of zones not generated yet; the height comes from the seed and the
   loaded regions' records, so a column near a region not made yet may get another answer once it is.
 - **When:** only inside a `worldgen.zone` handler. **Side:** the side `worldgen.zone` runs on.
+- **Flags of the zone's blocks (1.7):** `KY_GROUND_BELOW` searches down from the z that `*z` holds on the way in, and the answer
+  is never above it (under a column it is that z: the game's rock). `KY_GROUND_NO_TREES` passes trunks and leaves (block kinds 7
+  and 8), so the answer is the ground under a tree. Neither goes with `KY_GROUND_TERRAIN`. A loader before 1.7 answers
+  `KY_E_INVALID_ARG`.
 - **Primitive:** `worldgen_terrain`.
 - **Errors:** `KY_E_NOT_FOUND` for a column outside the zone (no flags) or in no loaded region (`KY_GROUND_TERRAIN`);
   `KY_E_INVALID_ARG` for a NULL `z` or an unknown flag; `KY_E_PHASE`; `KY_E_SIDE`; `KY_E_UNAVAILABLE`.
@@ -2426,6 +2520,22 @@ Marks the attempt failed; `reason` (may be NULL) goes to the log. The next attem
 - **Side:** either.
 - **Errors:** `KY_E_PHASE`.
 - **Since:** 1.4 (`add-structure-generation` 5.5).
+
+### `structure_builder_ground`
+
+For a custom generator: the ground at a block column from the game's terrain function, as `worldgen_ground_height` with
+`KY_GROUND_TERRAIN` gives it. For a layout that depends on the land round its anchor (a building that stands higher among hills).
+
+- **C:** `KyubuResult structure_builder_ground(KyubuModHandle self, KyubuStructureBuilder* b, int32_t x, int32_t y, int32_t* z)`.
+- **Lua:** none (native mods only).
+- **Units:** x, y, z in blocks.
+- **What the loader does:** calls the ground the layout is laid on. Keep to columns of the anchor's region (64 zones, 16,384
+  blocks a side), which is held whenever the instance is laid: a column of a region that is not held gives 0, and the layout is
+  dropped for that zone. The terrain function gives the land before vegetation hills, cliffs and rivers: the zone's blocks can
+  stand well above it (read them from `structure.built`).
+- **Side:** either.
+- **Errors:** `KY_E_PHASE`; `KY_E_INVALID_ARG` for a NULL `z`; `KY_E_UNAVAILABLE`.
+- **Since:** 1.7.
 
 ### `structure_find`
 

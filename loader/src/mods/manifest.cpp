@@ -1,5 +1,9 @@
 #include "manifest.h"
 
+#include <cmath>
+
+#include "game.h"
+#include "registry.h"
 #include "toml_config.h"
 
 namespace kyubu {
@@ -59,6 +63,67 @@ static bool parse_deps(toml::table* t, const char* key, std::vector<Dependency>&
     return ok;
 }
 
+// The cube::EntityType value of a race name written in any case ("dragon" is DRAGON); -1 for none.
+static int32_t race_by_name(const std::string& name) {
+    const std::string want = lower(name);
+    for (int32_t v = 0; v < 256; ++v)
+        if (const char* n = game::enum_value_name("cube::EntityType", v))
+            if (lower(n) == want) return v;
+    return -1;
+}
+
+static void parse_kinds(toml::table& t, Manifest& m, std::vector<std::string>& errors, const std::string& src) {
+    auto node = t["creature_kind"];
+    if (!node) return;
+    auto list = node.as_array();
+    if (!list || !list->is_array_of_tables()) {
+        errors.push_back(src + ": key 'creature_kind': expected [[creature_kind]] tables");
+        return;
+    }
+    for (auto& item : *list) {
+        toml::table& k = *item.as_table();
+        CreatureKindDecl d;
+        d.id = k["id"].value_or(std::string());
+        const std::string at = src + ": creature_kind '" + d.id + "'";
+        if (!valid_entry_name(d.id) || d.id.find_first_of("/.#") != std::string::npos)
+            errors.push_back(at + ": key 'id': expected 1 to 64 of a-z, 0-9, '_' and '-'");
+        for (const CreatureKindDecl& o : m.creature_kinds)
+            if (o.id == d.id) errors.push_back(at + ": the id is declared twice");
+        d.name = k["name"].value_or(std::string());
+        if (d.name.empty() || d.name.size() > 15) errors.push_back(at + ": key 'name': expected 1 to 15 characters");
+        for (unsigned char c : d.name)
+            if (c < 0x20 || c > 0x7E) {
+                errors.push_back(at + ": key 'name': only printable ASCII characters");
+                break;
+            }
+        d.body = k["body"].value_or(std::string());
+        if (d.body.empty()) errors.push_back(at + ": key 'body' is required: the name of a body the mod defines");
+        if (auto like = k["like"]) {
+            const std::string name = like.value_or(std::string());
+            d.like = race_by_name(name);
+            if (d.like < 0) errors.push_back(at + ": key 'like': '" + name + "' is not a creature type of the game");
+        }
+        auto size = k["size"].as_array();
+        bool ok = size && size->size() == 3;
+        for (size_t i = 0; ok && i < 3; ++i) {
+            const double v = (*size)[i].value_or(0.0);
+            ok = v >= 0.05 && v <= 64.0;
+            d.size[i] = float(v);
+        }
+        if (!ok) errors.push_back(at + ": key 'size': expected three numbers from 0.05 to 64 (blocks)");
+        const double scale = k["scale"].value_or(0.0);
+        if (!(scale >= 0.001 && scale <= 8.0)) errors.push_back(at + ": key 'scale': expected a number from 0.001 to 8 (blocks a voxel of the body)");
+        d.scale = float(scale);
+        if (auto clip = k["clip"]) {
+            d.clip = clip.value_or(std::string());
+            if (d.clip.empty()) errors.push_back(at + ": key 'clip': expected the name of a clip of the body");
+        }
+        m.creature_kinds.push_back(std::move(d));
+    }
+    if (!m.creature_kinds.empty() && !m.gate)
+        errors.push_back(src + ": key 'gate': a mod with a [[creature_kind]] must set gate = true");
+}
+
 std::optional<Manifest> Manifest::parse(const std::string& text, const std::string& src,
                                         std::vector<std::string>& errors) {
     auto res = toml::parse(text, src);
@@ -101,6 +166,7 @@ std::optional<Manifest> Manifest::parse(const std::string& text, const std::stri
     if (m.trust != "full" && m.trust != "restricted") errors.push_back(src + ": key 'trust': must be \"full\" or \"restricted\"");
     m.gate = t["gate"].value_or(false);
     m.manage_mods = t["manage_mods"].value_or(false);   // 1.2: an optional bool, false by default
+    parse_kinds(t, m, errors, src);
 
     parse_deps(t["dependencies"].as_table(), "dependencies", m.dependencies, errors, src);
     parse_deps(t["incompatible"].as_table(), "incompatible", m.incompatible, errors, src);

@@ -8,6 +8,7 @@
 #include <dinput.h>
 
 #include "channels.h"
+#include "creature_kinds.h"
 #include "cubeworld/types.h"
 #include "gametypes.h"
 #include "guard.h"
@@ -57,6 +58,7 @@ void on_world_enter(const std::string& world, bool new_world) {
     g_world = world;
     KINFO("world entered: %s", world.c_str());
     std::string path = idmap_path(world);
+    game::creature_kinds_reset_numbers();   // a world starts from the unsaved numbering, not from the last world's
     if (auto text = read_file(path)) {
         std::vector<std::pair<std::string, std::string>> moved;
         auto missing = Registries::get().apply_idmap(std::string(text->begin(), text->end()), &moved);
@@ -70,6 +72,7 @@ void on_world_enter(const std::string& world, bool new_world) {
         }
         if (!moved.empty()) Events::get().emit_active("registry.remapped");
     }
+    game::creature_kinds_renumbered();
     write_text(path, Registries::get().idmap_json());
     world_options_enter(world, new_world);   // before the event: its handlers read this world's values
     KINFO("session manifest: %s", session_manifest_json().c_str());
@@ -197,15 +200,14 @@ void headless_present(IDirect3DDevice9* dev) {
         g_pending_shots.clear();
     }
     if (s_present % 4 == 0) {
-        static IDirect3DSurface9* small = nullptr;
-        static IDirect3DDevice9* small_dev = nullptr;
         D3DSURFACE_DESC d{};
         bb->GetDesc(&d);
-        if (small && small_dev != dev) { small->Release(); small = nullptr; }   // device was reset: the old target is gone
-        if (!small && SUCCEEDED(dev->CreateRenderTarget(64, 48, d.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &small, nullptr))) small_dev = dev;
-        if (small && SUCCEEDED(dev->StretchRect(bb, nullptr, small, nullptr, D3DTEXF_LINEAR))) {
+        // Made and released inside this call: a default-pool surface that outlives it makes the next Reset fail.
+        IDirect3DSurface9* small = nullptr;
+        if (SUCCEEDED(dev->CreateRenderTarget(64, 48, d.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &small, nullptr)) && small) {
             unsigned hash = 0;
-            if (with_pixels(dev, small, [&](const unsigned char* px, int w, int h, int pitch) { hash = headless::frame_hash(px, w, h, pitch); })) {
+            if (SUCCEEDED(dev->StretchRect(bb, nullptr, small, nullptr, D3DTEXF_LINEAR)) &&
+                with_pixels(dev, small, [&](const unsigned char* px, int w, int h, int pitch) { hash = headless::frame_hash(px, w, h, pitch); })) {
                 char line[64];
                 const int n = snprintf(line, sizeof line, "%u %08x\n", s_present, hash);
                 const std::string dir = join_path(L().kyubu_dir, "headless");
@@ -213,6 +215,7 @@ void headless_present(IDirect3DDevice9* dev) {
                 const std::string tmp = join_path(dir, "frame.tmp");
                 if (write_file(tmp, line, (size_t)n)) MoveFileExW(widen(tmp).c_str(), widen(join_path(dir, "frame")).c_str(), MOVEFILE_REPLACE_EXISTING);
             }
+            small->Release();
         }
     }
     bb->Release();
@@ -233,11 +236,22 @@ HRESULT WINAPI present_hook(IDirect3DDevice9* dev, const RECT* a, const RECT* b,
     return g_present_next(dev, a, b, w, r);
 }
 
+// Headless: a fullscreen request is made windowed before Direct3D sees it (headless::force_windowed).
+void headless_force_windowed(D3DPRESENT_PARAMETERS* pp) {
+    if (!headless::enabled() || !pp || !headless::force_windowed(*pp)) return;
+    static bool warned = false;
+    if (!warned) KWARN("headless: the game asked for fullscreen (options.cfg); kept windowed. Mouse input is off target: use fullscreen 0");
+    warned = true;
+}
+
 HRESULT WINAPI reset_hook(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS* pp) {
+    headless_force_windowed(pp);
     KyubuRenderData rd{dev, pp ? pp->BackBufferWidth : 0, pp ? pp->BackBufferHeight : 0};
     Events::get().emit("render.device_lost", KY_SIDE_CLIENT, &rd, sizeof rd);
     Ui::get().before_reset();
     HRESULT hr = g_reset_next(dev, pp);
+    // Headless: Reset() removes this hook, and the game resets again (or retries) before the next frame would put it back.
+    if (headless::enabled()) Hooks::get().repair_vtables();
     if (SUCCEEDED(hr)) {
         Ui::get().after_reset();
         Events::get().emit("render.device_reset", KY_SIDE_CLIENT, &rd, sizeof rd);
@@ -247,6 +261,7 @@ HRESULT WINAPI reset_hook(IDirect3DDevice9* dev, D3DPRESENT_PARAMETERS* pp) {
 
 HRESULT WINAPI create_device_hook(IDirect3D9* d3d, UINT ad, D3DDEVTYPE t, HWND focus, DWORD flags,
                                   D3DPRESENT_PARAMETERS* pp, IDirect3DDevice9** out) {
+    headless_force_windowed(pp);
     HRESULT hr = g_create_device_next(d3d, ad, t, focus, flags, pp, out);
     if (SUCCEEDED(hr) && out && *out) {
         IDirect3DDevice9* dev = *out;
@@ -425,6 +440,7 @@ bool g_headless_placed = false;
 BOOL WINAPI showwindow_hook(HWND w, int cmd) {
     if (headless::enabled() && w == g_hwnd && !g_headless_placed) {
         g_headless_placed = true;
+        Hooks::get().repair_vtables();   // SetWindowPos below resets the device: reset_hook must be in place
         const LONG st = GetWindowLongW(w, GWL_STYLE);
         const DWORD ex = (DWORD)GetWindowLongW(w, GWL_EXSTYLE);
         RECT r{0, 0, headless::kClientWidth, headless::kClientHeight};
@@ -573,6 +589,7 @@ int WSAAPI connect_hook(SOCKET s, const sockaddr* a, int len) {
         NetTransport::get().reset();   // a new server: nothing queued for the old one
         if (!g_world.empty()) on_world_exit();
         L().mode = KY_MODE_REMOTE_CLIENT;
+        game::creature_kinds_reset_numbers();   // until the server's table arrives
         uint16_t port = 0;
         std::string at = addr_text(a, &port);
         KINFO("connected to %s:%u (multiplayer: client side only)", at.c_str(), port);

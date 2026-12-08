@@ -4,6 +4,7 @@
     python kyubu_install.py install   <game_dir> [--force] [--no-mod-manager] [--4gb | --no-4gb]
     python kyubu_install.py uninstall <game_dir> [--purge] [--force]
     python kyubu_install.py status    <game_dir>
+    python kyubu_install.py server    <game_dir> [<server_dir>]
 
 install   renames zlib1.dll to zlib1_vanilla.dll, copies the Kyubu proxy in as zlib1.dll, adds kyubu/
           (symbol maps, default config) and mods/, then downloads ModManager from the mod catalog into
@@ -20,6 +21,12 @@ install   renames zlib1.dll to zlib1_vanilla.dll, copies the Kyubu proxy in as z
 uninstall deletes the proxy and renames zlib1_vanilla.dll back to zlib1.dll. kyubu/ and mods/ are
           left in place (they do nothing without the proxy); --purge also deletes kyubu/. Executables the 4 GB
           option changed are put back.
+
+server    makes a separate folder for the dedicated server (Server_setup.cmd runs this): Server.exe, the data files it
+          needs and the Kyubu proxy, with its own mods/, kyubu/ and Save/. Nothing is copied from the game folder's
+          mods/, kyubu/ or Save/, so the server and the game keep different mods, options and worlds. Without
+          <server_dir> it asks, and Enter takes the default (beside the game folder). Running it again on a server
+          folder updates the proxy and symbols only.
 
 No other game file is written, renamed or deleted (the executables only by the 4 GB option). The script needs only the Python standard library.
 """
@@ -50,8 +57,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # KYUBU_INSTALL_CATALOG (a URL or a folder) and KYUBU_INSTALL_CATALOG_KEY (hex) replace the two for tests.
 CATALOG_URL = 'https://kyubumods.github.io/catalog/'
 CATALOG_KEY = 'e58fd9207ab9e11b754c87850bdb5f239138a485c7b9805444a7fb821572047e'
-LOADER_API = (1, 6)
+LOADER_API = (1, 7)
 MOD_MANAGER = 'mod_manager'
+
+
+# What a server folder takes from the game folder. The runtime DLLs and the game's data files are copied as they are;
+# zlib1.dll comes from the vanilla file (the installer then puts the proxy in front of it).
+SERVER_FILES = ('Server.exe', 'msvcp110.dll', 'msvcr110.dll')
+SERVER_DATA = ('data1.db', 'data3.db', 'data4.db', 'db.dat', 'resource1.dat', 'resource2.dat')   # not data2.db (39 MB, the client's)
+SERVER_PAYLOAD = ('symbols', 'lua', 'config.default.toml')   # of the release's kyubu/: nothing of a player's own
+SERVER_MARKER = os.path.join('kyubu', 'server-folder.json')
+SERVER_DEFAULT_NAME = 'Cube World Server'
 
 
 class InstallError(Exception):
@@ -186,7 +202,7 @@ def is_kyubu_proxy(path):
 
 def payload_dir():
     """The folder holding zlib1.dll and kyubu/ to install: the release root (this script's folder)."""
-    for d in (HERE, os.path.dirname(HERE)):
+    for d in (HERE, os.path.dirname(HERE), os.path.dirname(os.path.dirname(HERE))):
         if os.path.isfile(os.path.join(d, 'zlib1.dll')) and os.path.isdir(os.path.join(d, 'kyubu')):
             return d
     raise InstallError('cannot find the Kyubu files (zlib1.dll and kyubu/) next to this script')
@@ -218,14 +234,19 @@ def data_hashes(game):
             if n.startswith('data') and n.endswith('.db')}
 
 
-def copy_tree(src, dst, overwrite):
-    """Copies src into dst. Existing files are replaced only if overwrite(rel_path) is true."""
+def copy_tree(src, dst, overwrite, only=None):
+    """Copies src into dst. Existing files are replaced only if overwrite(rel_path) is true. With `only`, just the
+    entries of src whose first path part is in it are copied."""
     copied = 0
     for root, _, files in os.walk(src):
         rel_root = os.path.relpath(root, src)
+        if only is not None and rel_root != '.' and rel_root.split(os.sep)[0] not in only:
+            continue
         os.makedirs(os.path.join(dst, rel_root), exist_ok=True)
         for f in files:
             rel = os.path.normpath(os.path.join(rel_root, f))
+            if only is not None and rel.split(os.sep)[0] not in only:
+                continue
             target = os.path.join(dst, rel)
             if os.path.exists(target) and not overwrite(rel):
                 continue
@@ -384,7 +405,23 @@ def install_mod_manager(game, log=print, catalog=None, key=None):
     return best['version']
 
 
-def install(game, force=False, log=print, mod_manager=True, large_address=None):
+def install_helpers(game, log=print):
+    """Puts the installer scripts in <game>/kyubu/install/ and Server_setup.cmd beside Server.exe, so a player who
+    finds Server.exe also finds the way to make a separate server folder. Skipped for what a release folder lacks."""
+    if not os.path.isfile(os.path.join(game, 'Server.exe')):
+        return
+    keep = os.path.join(game, 'kyubu', 'install')
+    os.makedirs(keep, exist_ok=True)
+    for name in ('kyubu_install.py', 'kyubu_install.ps1'):
+        if os.path.isfile(os.path.join(HERE, name)) and os.path.abspath(HERE) != os.path.abspath(keep):
+            shutil.copy2(os.path.join(HERE, name), os.path.join(keep, name))
+    setup = os.path.join(HERE, 'Server_setup.cmd')
+    if os.path.isfile(setup):
+        shutil.copy2(setup, os.path.join(game, 'Server_setup.cmd'))
+        log('added Server_setup.cmd: run it to make a separate folder for a dedicated server')
+
+
+def install(game, force=False, log=print, mod_manager=True, large_address=None, server_folder=False):
     src = payload_dir()
     s = state(game)
     if not s['hosts']:
@@ -414,7 +451,8 @@ def install(game, force=False, log=print, mod_manager=True, large_address=None):
     log('installed the Kyubu proxy as zlib1.dll')
     # Symbol maps and Lua modules shipped by the release always win; user files (config, logs, mod data) are kept.
     n = copy_tree(os.path.join(src, 'kyubu'), os.path.join(game, 'kyubu'),
-                  overwrite=lambda rel: rel.split(os.sep)[0] in ('symbols', 'lua'))
+                  overwrite=lambda rel: rel.split(os.sep)[0] in ('symbols', 'lua'),
+                  only=SERVER_PAYLOAD if server_folder else None)
     cfg = os.path.join(game, 'kyubu', 'config.toml')
     if not os.path.exists(cfg) and os.path.exists(os.path.join(game, 'kyubu', 'config.default.toml')):
         shutil.copy2(os.path.join(game, 'kyubu', 'config.default.toml'), cfg)
@@ -427,7 +465,8 @@ def install(game, force=False, log=print, mod_manager=True, large_address=None):
         except InstallError as e:
             missing = str(e)
 
-    unlock_4gb(game, large_address, log)
+    if not server_folder:
+        unlock_4gb(game, large_address, log)
 
     after = state(game)
     if after['state'] != 'installed':
@@ -436,10 +475,126 @@ def install(game, force=False, log=print, mod_manager=True, large_address=None):
         json.dump({'installed_at': datetime.datetime.now().isoformat(timespec='seconds'),
                    'proxy_sha256': after['zlib1'], 'zlib1_vanilla_sha256': after['zlib1_vanilla'],
                    'hosts': after['hosts']}, f, indent=2)
-    log('Kyubu installed. Start Cube.exe as usual; hold Shift while it starts for safe mode.')
+    if server_folder:
+        log('Kyubu installed in the server folder.')
+    else:
+        install_helpers(game, log)
+        log('Kyubu installed. Start Cube.exe as usual; hold Shift while it starts for safe mode.')
+        if os.path.isfile(os.path.join(game, 'Server.exe')):
+            log('To host a server, do not start Server.exe from this folder: run Server_setup.cmd, which makes a '
+                'separate server folder with its own mods and settings.')
     if missing:
         log(f'warning: ModManager was not installed: {missing}. Kyubu works without it; run the installer again '
             'when online to add it.')
+
+
+START_SERVER_CMD = '@echo off\r\ncd /d "%~dp0"\r\nServer.exe\r\npause\r\n'
+
+SERVER_README = """Your Kyubu server folder
+========================
+
+This folder is a separate copy of the Cube World server. Its mods, settings and worlds are its own: nothing here is
+shared with the game you play.
+
+Start the server:  double-click "Start Server.cmd".
+Stop the server:   type stop (or q) and press Enter in its window. Closing the window stops it too.
+Commands:          type them in the server window and press Enter. help lists them. The useful ones:
+                     config <mod> <key> <value>   a mod's option or a world option, e.g. config ascent difficulty hard
+                                                  (a world option applies when the world next loads: type restart)
+                     kyubu <key> <value>          Kyubu's own settings, e.g. kyubu log_level debug
+                     mods enable <id>             turn a mod on or off (disable <id>); applies after restart
+                     restart                      stop the server and start it again
+
+Mods:      put the mods the server should run in the "mods" folder (zip files or folders), then start the server.
+           A mod that changes the rules (such as Ascent) must be installed in your game as well, in the same version.
+Settings:  kyubu\\config.toml is the loader's file; kyubu\\config\\<mod>.toml holds each mod's options.
+World:     the world's seed is the number in server.cfg. The world is kept in Save\\.
+Log:       kyubu\\logs\\latest.log
+
+Update Kyubu here: run Server_setup.cmd in your game folder again and give it this folder. Your mods, settings and
+worlds are not touched.
+"""
+
+
+def is_server_folder(folder):
+    return os.path.isfile(os.path.join(folder, SERVER_MARKER))
+
+
+def default_server_dir(game):
+    return os.path.join(os.path.dirname(os.path.abspath(game)), SERVER_DEFAULT_NAME)
+
+
+def ask_server_dir(game):
+    """The player's folder for the server, or None when there is nobody to ask. Enter takes the default."""
+    default = default_server_dir(game)
+    if not (sys.stdin and sys.stdin.isatty()):
+        return None
+    print()
+    print('Where should the server live? Enter a folder, or press Enter for:')
+    print('  ' + default)
+    try:
+        answer = input('> ').strip().strip('"')
+    except (EOFError, KeyboardInterrupt):
+        return None
+    return os.path.abspath(answer) if answer else default
+
+
+def source_zlib(game):
+    """The vanilla zlib1.dll of a game folder, whether or not Kyubu is installed there."""
+    s = state(game)
+    if s['state'] == 'vanilla':
+        return os.path.join(game, 'zlib1.dll')
+    if s['state'] == 'installed':
+        return os.path.join(game, 'zlib1_vanilla.dll')
+    raise InstallError('zlib1.dll in the game folder is neither the original file nor a Kyubu proxy; restore it first')
+
+
+def install_server(game, dest=None, force=False, log=print):
+    """Makes (or updates) a server folder `dest` from the game folder `game`. Returns dest."""
+    game = os.path.abspath(game)
+    dest = os.path.abspath(dest) if dest else (ask_server_dir(game) or default_server_dir(game))
+    if os.path.normcase(dest) == os.path.normcase(game):
+        raise InstallError('the server folder must be another folder than the game folder')
+    exe = os.path.join(game, 'Server.exe')
+    zipped = os.path.join(game, 'Server.zip')
+    if not os.path.isfile(exe) and not os.path.isfile(zipped):
+        raise InstallError(f'{game} has no Server.exe; this is not a Cube World Alpha folder with the dedicated server')
+    updating = is_server_folder(dest)
+    if os.path.exists(dest) and not updating and os.listdir(dest):
+        raise InstallError(f'{dest} already holds files and is not a Kyubu server folder; choose an empty or new folder')
+    os.makedirs(dest, exist_ok=True)
+    if updating:
+        log(f'{dest} is a server folder: updating the Kyubu proxy and symbols; mods, settings and worlds stay')
+    else:
+        log(f'making the server folder {dest}')
+        if os.path.isfile(exe):
+            shutil.copy2(exe, os.path.join(dest, 'Server.exe'))
+        else:
+            with zipfile.ZipFile(zipped) as z:
+                name = next((n for n in z.namelist() if n.replace('\\', '/').split('/')[-1] == 'Server.exe'), None)
+                if name is None:
+                    raise InstallError('Server.zip has no Server.exe')
+                with open(os.path.join(dest, 'Server.exe'), 'wb') as f:
+                    f.write(z.read(name))
+        for name in SERVER_FILES[1:] + SERVER_DATA:
+            if os.path.isfile(os.path.join(game, name)):
+                shutil.copy2(os.path.join(game, name), os.path.join(dest, name))
+            elif name in SERVER_FILES:
+                raise InstallError(f'{name} is missing from {game}')
+        shutil.copy2(source_zlib(game), os.path.join(dest, 'zlib1.dll'))
+        os.makedirs(os.path.join(dest, 'Save'), exist_ok=True)
+    install(dest, force=force, log=log, mod_manager=False, large_address=False, server_folder=True)
+    with open(os.path.join(dest, 'kyubu', 'server-folder.json'), 'w', encoding='utf-8') as f:
+        json.dump({'role': 'server', 'made_by': 'Server_setup', 'from': game}, f, indent=2)
+    if not updating:
+        with open(os.path.join(dest, 'Start Server.cmd'), 'w', encoding='ascii', newline='') as f:
+            f.write(START_SERVER_CMD)
+        with open(os.path.join(dest, 'README-SERVER.txt'), 'w', encoding='ascii', newline='') as f:
+            f.write(SERVER_README.replace('\n', '\r\n'))
+    log('')
+    log(f'Your server folder is ready: {dest}')
+    log('Put the server\'s mods in its "mods" folder, then run "Start Server.cmd". README-SERVER.txt there explains the rest.')
+    return dest
 
 
 def uninstall(game, purge=False, force=False, log=print):
@@ -471,9 +626,11 @@ def uninstall(game, purge=False, force=False, log=print):
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest='cmd', required=True)
-    for name in ('install', 'uninstall', 'status'):
+    for name in ('install', 'uninstall', 'status', 'server'):
         sp = sub.add_parser(name)
         sp.add_argument('game_dir')
+        if name == 'server':
+            sp.add_argument('server_dir', nargs='?', help='the new server folder (asked for when left out)')
         if name != 'status':
             sp.add_argument('--force', action='store_true')
         if name == 'install':
@@ -490,6 +647,8 @@ def main(argv=None):
     try:
         if a.cmd == 'install':
             install(game, a.force, mod_manager=not a.no_mod_manager, large_address=a.large_address)
+        elif a.cmd == 'server':
+            install_server(game, a.server_dir, a.force)
         elif a.cmd == 'uninstall':
             uninstall(game, a.purge, a.force)
         else:

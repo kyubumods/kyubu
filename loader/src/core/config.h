@@ -20,6 +20,7 @@ struct Config {
     std::string log_level = "info";
     std::string console_key = "grave";
     std::string on_mod_crash = "ask";
+    bool allow_shared_server = false;          // [server] allow_shared: Server.exe may start from a folder that is not a server folder, unasked
     bool ability_placeholder = true;
     bool ability_skill_tree = true;
     std::map<std::string, bool> mod_enabled;   // explicit entries only

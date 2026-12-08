@@ -1,0 +1,5 @@
+[options.greet]
+type = "bool"
+default = false
+label = "Greet"
+description = "The server puts a creature of a kind in front of the first player as soon as it has one."

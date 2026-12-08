@@ -6,6 +6,8 @@ namespace kyubu::game {
 
 // Puts the mid hook at plantPassEndSite when the `render_draw` primitive is available; says why in the log when it is not. boot() calls it.
 void install_render_draw_hook();
+// Mid hook that gives an item on the ground a stand-in model when the game has none for its kind. boot() calls it.
+void install_ground_item_guard();
 void remove_render_draw_hook();
 
 // One frame of the hook: calls the registered callbacks (dropping those whose mod is no longer loaded) with a frame made of

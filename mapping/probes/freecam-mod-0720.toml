@@ -1,0 +1,63 @@
+# The freecam mod in game (mods-gameplay/freecam): the F4 panel, each camera mode and the F3 HUD. Replay it with
+# kyubu-mapping/tmp/fast_replay.sh freecam-mod-0720 <out> (build freecam and auto_enter first).
+id = "freecam-mod-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-30"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "F4 opens the panel, its rows are clicked; the movement keys are held in each mode; freecam_check logs the places on F9",
+    "F3 hides the HUD",
+]
+observations = [
+    "run 3, 2026-11-30 (evidence/freecam-2026-11-30/mod-run3): passed; pictures of run 2 and 3, 1024x768",
+    "Freecam: s and space flew the camera (offset 0 -12 9.3 from the focus), the player did not move; ctrl took it 17 blocks down",
+    "Freecam: camera_rotation_target written 40 degrees on turned the view, and Default gave the player's angles back",
+    "Locked: the player walked 15.7 blocks, the camera stayed; Follow: the flown offset kept; Scenery: it turned, 140 blocks at most",
+    "F3 hid the HUD and floating banner; with the inventory open the HUD showed again; the panel stayed over a hidden HUD",
+    "run 1 failed to show the player in Scenery (pitch 95, the ground between); the pitch now rises with the distance",
+    "not tried: real mouse motion (a headless game gets none), name tags over creatures with the HUD hidden, the G key, a joined client",
+]
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-gameplay/freecam", "mods-dev/freecam_check"]
+# the holds and the wait for the camera to settle are times: walking and flying are what is measured
+input = [
+    "until fcm: ready", "shot 01-base", "key F9",
+    "key F4", "until freecam: panel in", "move 879 340", "wait 1", "shot 02-panel",
+    "click 879 340", "until mode Freecam", "shot 03-freecam-picked", "key F4", "until panel closed",
+    "hold s 0.6", "hold space 0.8", "move 700 500", "move 760 540", "move 820 580", "wait 1", "key F9", "shot 04-flown",
+    "key F4", "until panel open", "click 879 374", "until mode Locked", "key F4", "hold w 1.2", "wait 1", "key F9", "shot 05-locked",
+    "key F4", "click 879 408", "until mode Follow", "key F4", "hold s 1.2", "wait 1.5", "key F9", "shot 06-follow",
+    "key F4", "click 879 442", "until mode Scenery", "click 956 240", "until speed 10", "click 775 240", "until speed 9", "key F4",
+    "wheel down 6", "wait 1", "key F9", "shot 07-scenery-mid", "wheel down 20", "until distance 140", "wait 1.5", "key F9", "shot 08-scenery-far",
+    "key F4", "click 879 306", "until mode Default", "key Escape", "wait 1.5", "key F9", "shot 09-default",
+    "key F4", "wait 1", "click 879 340", "wait 0.5", "key F4", "wait 0.5", "key F10", "wait 1.5", "key F9",
+    "hold ctrl 0.4", "wait 1", "key F9", "key F4", "wait 1", "click 879 306", "wait 0.5", "key F4", "wait 1.5", "key F9",
+    "key F3", "until HUD hidden", "wait 0.5", "shot 10-nohud", "key F4", "until panel in", "shot 11-nohud-panel", "key F4",
+    "key i", "wait 1", "shot 12-nohud-inventory", "key Escape", "wait 1", "shot 13-inventory-closed",
+    "key F3", "until HUD shown", "wait 0.5", "shot 14-hud-back",
+    "console quit",
+]
+log_expect = { latest = ["freecam: loaded"] }
+log_reject = { latest = ["Lua error", "faulted"] }
+script = """
+log freecam-mod-0720: script up
+wait world
+expect - hooks == 0
+"""
+
+[[confirms]]
+entry = "cube::GameController::cameraViewMatrixSite"
+observed = "the mod's free, locked, following and turning camera were the frame's, in run 3's pictures and F9 states"
+
+[[confirms]]
+entry = "cube::GameController::hudVisibleSite"
+observed = "F3 hid the HUD, and it came back with the inventory open"
+
+[[confirms]]
+entry = "cube::GameController.camera_rotation_target"
+observed = "written 40 degrees on in yaw, the camera turned from 180 to 220"

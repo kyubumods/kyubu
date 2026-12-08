@@ -1,0 +1,37 @@
+# Can a mod draw a large thing far off in the sky? Replay it with
+# kyubu-mapping/tmp/fast_replay.sh sky-far-0720 <out> (the save of character Tester and world testworld).
+id = "sky-far-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-12-07"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "sky_far_proto draws a 550-block square 350 blocks up, a smaller one 8 blocks under it, after the world",
+    "one distance after another (150, 600, 1200, 1500, 1900, 2300 blocks), the camera aimed at it, a picture of each",
+    "at each distance the cloud loop's draw call is then replaced by NOPs and a second picture is taken",
+]
+observations = [
+    "2026-12-07, passed (evidence/fortress-cloud-2026-12-07): near 0.100, far 2002, 50.0 degrees up to down",
+    "the square showed at 150, 600, 1200, 1500 and 1900 blocks and not at 2300; trees in front hid it",
+    "the game's clouds, also where the fog had made them the sky's colour, hid parts of it",
+    "with the call at 0x4B1A42 replaced by NOPs no game cloud was drawn and those parts showed",
+    "render distance 40; not seen: a render distance of 100, a joined game",
+]
+
+[[confirms]]
+entry = "cube::GameController::render"
+observed = "its world projection reaches 2000 blocks; the cloud loop's Model::draw call at 0x4B1A42 draws the game's clouds"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 200
+mods = ["mods-dev/auto_enter", "mods-dev/sky_far_proto"]
+input = ["until far: shot 150", "shot d0150", "until far: bare 150", "shot d0150-noclouds", "until far: shot 600", "shot d0600", "until far: bare 600", "shot d0600-noclouds", "until far: shot 1200", "shot d1200", "until far: bare 1200", "shot d1200-noclouds", "until far: shot 1500", "shot d1500", "until far: bare 1500", "shot d1500-noclouds", "until far: shot 1900", "shot d1900", "until far: bare 1900", "shot d1900-noclouds", "until far: shot 2300", "shot d2300", "until far: bare 2300", "shot d2300-noclouds", "until far: done"]
+log_expect = { latest = ["far: done"] }
+log_reject = { latest = ["not where it was expected"] }
+script = """
+log sky-far-0720: script up
+wait world
+expect - hooks == 0
+"""

@@ -358,7 +358,9 @@ struct cube_World {
 
 /* cube::GameController (from kyubu) */
 struct cube_GameController {
-    uint8_t _unk_0[0x11C];
+    uint8_t _unk_0[0x4];
+    uint8_t inputs[21];                      /* 0x4 */
+    uint8_t _unk_19[0x103];
     int32_t window_width;                    /* 0x11C CUBEWORLD_CANDIDATE */
     int32_t window_height;                   /* 0x120 CUBEWORLD_CANDIDATE */
     uint8_t _unk_124[0x1C];
@@ -371,15 +373,25 @@ struct cube_GameController {
     uint8_t quit_requested;                  /* 0x1A0 */
     uint8_t _unk_1a1[0x3];
     float camera_rotation[3];                /* 0x1A4 */
-    uint8_t _unk_1b0[0x28];
+    float camera_rotation_target[3];         /* 0x1B0 CUBEWORLD_CANDIDATE */
+    float camera_distance_blended;           /* 0x1BC CUBEWORLD_CANDIDATE */
+    float camera_distance;                   /* 0x1C0 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_1c4[0x8];
+    float camera_distance_actual;            /* 0x1CC CUBEWORLD_CANDIDATE */
+    uint8_t _unk_1d0[0x4];
+    float mesh_radius;                       /* 0x1D4 */
     int64_t render_origin[2];                /* 0x1D8 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_1e8[0xC4];
+    uint8_t _unk_1e8[0x4];
+    float camera_matrix[16];                 /* 0x1EC CUBEWORLD_CANDIDATE */
+    float world_view_matrix[16];             /* 0x22C CUBEWORLD_CANDIDATE */
+    float view_matrix[16];                   /* 0x26C CUBEWORLD_CANDIDATE */
     int32_t chunk_origin[2];                 /* 0x2AC CUBEWORLD_CANDIDATE */
     uint8_t _unk_2b4[0x28];
     int32_t view_distance;                   /* 0x2DC CUBEWORLD_CANDIDATE */
     void* chunks;                            /* 0x2E0 CUBEWORLD_CANDIDATE */
     cube_World world;                        /* 0x2E4 */
-    uint8_t _unk_800580[0x14C];
+    void* shader;                            /* 0x800580 */
+    uint8_t _unk_800584[0x148];
     uint32_t socket;                         /* 0x8006CC */
     cube_Creature* player;                   /* 0x8006D0 */
     uint8_t _unk_8006d4[0x10];
@@ -934,10 +946,12 @@ typedef void (__fastcall *cw_cube_Creature_reset_fn)(cube_Creature* self, void* 
 typedef void (__fastcall *cw_cube_Creature_dtor_fn)(cube_Creature* self, void* edx);
 typedef void (__fastcall *cw_cube_CreatureData_setFlag_fn)(cube_CreatureData* self, void* edx, uint32_t mask, bool on);
 typedef cube_Spawn* (__fastcall *cw_cube_Spawn_ctor_fn)(cube_Spawn* self, void* edx);
+typedef std_wstring* (__fastcall *cw_cube_World_creatureKey_fn)(cube_World* self, void* edx, std_wstring* out, int32_t race);
 typedef void (__fastcall *cw_draw_creature_fn)(void* self, void* edx, void* arg1, void* arg2, void* arg3, void* models, uint32_t frame_ms, void* arg6, void* arg7, void* arg8, uint32_t hide_mask, void* arg10);
 typedef bool (__cdecl *cw_is_pet_race_fn)(int32_t race);
 typedef cube_FloatVector3* (__cdecl *cw_rider_offset_fn)(cube_FloatVector3* out, int32_t race);
 typedef float (__cdecl *cw_riding_speed_fn)(int32_t points);
+typedef bool (__fastcall *cw_cube_GameController_isCursorVisible_fn)(cube_GameController* self, void* edx);
 typedef void* (__fastcall *cw_ModelLoader_itemModel_fn)(void* self, void* edx, const cube_ItemData* item);
 typedef int32_t (__fastcall *cw_adaption_price_fn)(void* self, void* edx);
 typedef bool (__fastcall *cw_can_equip_item_fn)(cube_Creature* self, void* edx, cube_ItemData* item);
@@ -987,6 +1001,7 @@ typedef void (__fastcall *cw_Model_draw_fn)(void* self, void* edx);
 typedef bool (__fastcall *cw_Model_load_fn)(void* self, void* edx, const std_string* key, cube_Database* db, bool flag);
 typedef void* (__fastcall *cw_ModelLoader_get_fn)(void* self, void* edx, int32_t slot);
 typedef void (__fastcall *cw_ModelLoader_loadAll_fn)(void* self, void* edx, const std_string* base_path);
+typedef void (__fastcall *cw_cube_CubeShader_apply_fn)(cube_CubeShader* self, void* edx);
 typedef void (__fastcall *cw_cube_CubeShader_setColour_fn)(cube_CubeShader* self, void* edx, const float* colour);
 typedef void (__fastcall *cw_cube_CubeShader_setMatrices_fn)(cube_CubeShader* self, void* edx, const float* world, const float* view, const float* projection);
 typedef void (__fastcall *cw_cube_CubeShader_setOpacity_fn)(cube_CubeShader* self, void* edx, float opacity);
@@ -1053,7 +1068,7 @@ typedef const uint8_t* (__fastcall *cw_cube_World_getBlock_fn)(cube_World* self,
 typedef cube_Field* (__fastcall *cw_cube_World_getField_fn)(cube_World* self, void* edx, int32_t x, int32_t y, cube_Zone* zone);
 typedef cube_Region* (__fastcall *cw_cube_World_getRegion_fn)(cube_World* self, void* edx, int32_t region_x, int32_t region_y);
 typedef cube_Zone* (__fastcall *cw_cube_World_getZone_fn)(cube_World* self, void* edx, int32_t zone_x, int32_t zone_y);
-typedef void (__fastcall *cw_cube_World_lighting_fn)(cube_World* self, void* edx, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* fog_color);
+typedef void (__fastcall *cw_cube_World_lighting_fn)(cube_World* self, void* edx, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* ambient_color);
 typedef void* (__fastcall *cw_cube_World_nearestRegionRecord_fn)(cube_World* self, void* edx, int32_t x, int32_t y);
 typedef void (__fastcall *cw_cube_World_placeSprite_fn)(cube_World* self, void* edx, void* sprite, const cube_IntVector3* position, int32_t rotation, int32_t block_type, int32_t style, cube_Zone* zone, bool foundation, const int32_t* margins, void* updates);
 typedef cube_FloatVector3* (__fastcall *cw_cube_World_positionNoiseForce_fn)(cube_World* self, void* edx, cube_FloatVector3* out, const cube_LongVector3* position, const cube_FloatVector3* velocity);
@@ -1075,6 +1090,7 @@ typedef cw_cube_Database_open_fn cw_Database_open_fn;
 typedef cw_cube_Database_dtor_fn cw_Database_dtor_fn;
 typedef cw_cube_GameController_render_fn cw_GameController_render_fn;
 typedef cw_cube_GameController_update_fn cw_GameController_update_fn;
+typedef cw_cube_World_creatureKey_fn cw_creatureKey_fn;
 typedef cw_cube_World_generateDungeon_fn cw_dungeon_generate_fn;
 typedef cw_cube_World_generateHouse_fn cw_site_generate_fn;
 typedef cw_cube_World_generateZone_fn cw_ModelResolverC_fn;
@@ -1231,6 +1247,7 @@ M.types = {
         {name = "z", offset = 0x8, type = "float", status = "candidate"},
     }},
     ["cube::GameController"] = {cname = "cube_GameController", size = 0x1001018, status = "verified", fields = {
+        {name = "inputs", offset = 0x4, type = "uint8_t[21]", status = "verified"},
         {name = "window_width", offset = 0x11C, type = "int32_t", status = "candidate"},
         {name = "window_height", offset = 0x120, type = "int32_t", status = "candidate"},
         {name = "camera_position", offset = 0x140, type = "cube::LongVector3", status = "verified"},
@@ -1239,11 +1256,20 @@ M.types = {
         {name = "music_volume", offset = 0x188, type = "int32_t", status = "verified"},
         {name = "quit_requested", offset = 0x1A0, type = "uint8_t", status = "verified"},
         {name = "camera_rotation", offset = 0x1A4, type = "float[3]", status = "verified"},
+        {name = "camera_rotation_target", offset = 0x1B0, type = "float[3]", status = "candidate"},
+        {name = "camera_distance_blended", offset = 0x1BC, type = "float", status = "candidate"},
+        {name = "camera_distance", offset = 0x1C0, type = "float", status = "candidate"},
+        {name = "camera_distance_actual", offset = 0x1CC, type = "float", status = "candidate"},
+        {name = "mesh_radius", offset = 0x1D4, type = "float", status = "verified"},
         {name = "render_origin", offset = 0x1D8, type = "int64_t[2]", status = "candidate"},
+        {name = "camera_matrix", offset = 0x1EC, type = "float[16]", status = "candidate"},
+        {name = "world_view_matrix", offset = 0x22C, type = "float[16]", status = "candidate"},
+        {name = "view_matrix", offset = 0x26C, type = "float[16]", status = "candidate"},
         {name = "chunk_origin", offset = 0x2AC, type = "int32_t[2]", status = "candidate"},
         {name = "view_distance", offset = 0x2DC, type = "int32_t", status = "candidate"},
         {name = "chunks", offset = 0x2E0, type = "void*", status = "candidate"},
         {name = "world", offset = 0x2E4, type = "cube::World", status = "verified"},
+        {name = "shader", offset = 0x800580, type = "void*", status = "verified"},
         {name = "socket", offset = 0x8006CC, type = "uint32_t", status = "verified"},
         {name = "player", offset = 0x8006D0, type = "cube::Creature*", status = "verified"},
         {name = "map_open", offset = 0x8006E4, type = "uint8_t", status = "verified"},
@@ -1679,10 +1705,12 @@ M.functions = {
     ["cube::Creature::~Creature"] = "cw_cube_Creature_dtor_fn",
     ["cube::CreatureData::setFlag"] = "cw_cube_CreatureData_setFlag_fn",
     ["cube::Spawn::Spawn"] = "cw_cube_Spawn_ctor_fn",
+    ["cube::World::creatureKey"] = "cw_cube_World_creatureKey_fn",
     ["draw_creature"] = "cw_draw_creature_fn",
     ["is_pet_race"] = "cw_is_pet_race_fn",
     ["rider_offset"] = "cw_rider_offset_fn",
     ["riding_speed"] = "cw_riding_speed_fn",
+    ["cube::GameController::isCursorVisible"] = "cw_cube_GameController_isCursorVisible_fn",
     ["ModelLoader::itemModel"] = "cw_ModelLoader_itemModel_fn",
     ["adaption_price"] = "cw_adaption_price_fn",
     ["can_equip_item"] = "cw_can_equip_item_fn",
@@ -1732,6 +1760,7 @@ M.functions = {
     ["Model::load"] = "cw_Model_load_fn",
     ["ModelLoader::get"] = "cw_ModelLoader_get_fn",
     ["ModelLoader::loadAll"] = "cw_ModelLoader_loadAll_fn",
+    ["cube::CubeShader::apply"] = "cw_cube_CubeShader_apply_fn",
     ["cube::CubeShader::setColour"] = "cw_cube_CubeShader_setColour_fn",
     ["cube::CubeShader::setMatrices"] = "cw_cube_CubeShader_setMatrices_fn",
     ["cube::CubeShader::setOpacity"] = "cw_cube_CubeShader_setOpacity_fn",
@@ -1820,6 +1849,7 @@ M.functions = {
     ["Database::~Database"] = "cw_cube_Database_dtor_fn",  -- old name of cube::Database::~Database
     ["GameController::render"] = "cw_cube_GameController_render_fn",  -- old name of cube::GameController::render
     ["GameController::update"] = "cw_cube_GameController_update_fn",  -- old name of cube::GameController::update
+    ["creatureKey"] = "cw_cube_World_creatureKey_fn",  -- old name of cube::World::creatureKey
     ["dungeon_generate"] = "cw_cube_World_generateDungeon_fn",  -- old name of cube::World::generateDungeon
     ["site_generate"] = "cw_cube_World_generateHouse_fn",  -- old name of cube::World::generateHouse
     ["ModelResolverC"] = "cw_cube_World_generateZone_fn",  -- old name of cube::World::generateZone

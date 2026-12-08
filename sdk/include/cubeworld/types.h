@@ -1024,7 +1024,9 @@ CW_STATIC_ASSERT(sizeof(cube_World) == 0x80029C, cube_World_sizeof, "cube::World
 
 /* cube::GameController (from kyubu) */
 struct cube_GameController {
-    uint8_t _unk_0[0x11C];
+    uint8_t _unk_0[0x4];
+    uint8_t inputs[21];                      /* 0x4 */
+    uint8_t _unk_19[0x103];
     int32_t window_width;                    /* 0x11C CUBEWORLD_CANDIDATE */
     int32_t window_height;                   /* 0x120 CUBEWORLD_CANDIDATE */
     uint8_t _unk_124[0x1C];
@@ -1037,15 +1039,25 @@ struct cube_GameController {
     uint8_t quit_requested;                  /* 0x1A0 */
     uint8_t _unk_1a1[0x3];
     float camera_rotation[3];                /* 0x1A4 */
-    uint8_t _unk_1b0[0x28];
+    float camera_rotation_target[3];         /* 0x1B0 CUBEWORLD_CANDIDATE */
+    float camera_distance_blended;           /* 0x1BC CUBEWORLD_CANDIDATE */
+    float camera_distance;                   /* 0x1C0 CUBEWORLD_CANDIDATE */
+    uint8_t _unk_1c4[0x8];
+    float camera_distance_actual;            /* 0x1CC CUBEWORLD_CANDIDATE */
+    uint8_t _unk_1d0[0x4];
+    float mesh_radius;                       /* 0x1D4 */
     int64_t render_origin[2];                /* 0x1D8 CUBEWORLD_CANDIDATE */
-    uint8_t _unk_1e8[0xC4];
+    uint8_t _unk_1e8[0x4];
+    float camera_matrix[16];                 /* 0x1EC CUBEWORLD_CANDIDATE */
+    float world_view_matrix[16];             /* 0x22C CUBEWORLD_CANDIDATE */
+    float view_matrix[16];                   /* 0x26C CUBEWORLD_CANDIDATE */
     int32_t chunk_origin[2];                 /* 0x2AC CUBEWORLD_CANDIDATE */
     uint8_t _unk_2b4[0x28];
     int32_t view_distance;                   /* 0x2DC CUBEWORLD_CANDIDATE */
     void* chunks;                            /* 0x2E0 CUBEWORLD_CANDIDATE */
     cube_World world;                        /* 0x2E4 */
-    uint8_t _unk_800580[0x14C];
+    void* shader;                            /* 0x800580 */
+    uint8_t _unk_800584[0x148];
     uint32_t socket;                         /* 0x8006CC */
     cube_Creature* player;                   /* 0x8006D0 */
     uint8_t _unk_8006d4[0x10];
@@ -1127,13 +1139,16 @@ struct cube_GameController {
     int32_t selected_world;                  /* 0x800A10 */
     uint8_t _unk_800a14[0x800604];
 };
+CW_STATIC_ASSERT(offsetof(cube_GameController, inputs) == 0x4, cube_GameController_inputs, "cube::GameController.inputs is at 0x4");
 CW_STATIC_ASSERT(offsetof(cube_GameController, camera_position) == 0x140, cube_GameController_camera_position, "cube::GameController.camera_position is at 0x140");
 CW_STATIC_ASSERT(offsetof(cube_GameController, camera_focus) == 0x158, cube_GameController_camera_focus, "cube::GameController.camera_focus is at 0x158");
 CW_STATIC_ASSERT(offsetof(cube_GameController, sound_volume) == 0x184, cube_GameController_sound_volume, "cube::GameController.sound_volume is at 0x184");
 CW_STATIC_ASSERT(offsetof(cube_GameController, music_volume) == 0x188, cube_GameController_music_volume, "cube::GameController.music_volume is at 0x188");
 CW_STATIC_ASSERT(offsetof(cube_GameController, quit_requested) == 0x1A0, cube_GameController_quit_requested, "cube::GameController.quit_requested is at 0x1A0");
 CW_STATIC_ASSERT(offsetof(cube_GameController, camera_rotation) == 0x1A4, cube_GameController_camera_rotation, "cube::GameController.camera_rotation is at 0x1A4");
+CW_STATIC_ASSERT(offsetof(cube_GameController, mesh_radius) == 0x1D4, cube_GameController_mesh_radius, "cube::GameController.mesh_radius is at 0x1D4");
 CW_STATIC_ASSERT(offsetof(cube_GameController, world) == 0x2E4, cube_GameController_world, "cube::GameController.world is at 0x2E4");
+CW_STATIC_ASSERT(offsetof(cube_GameController, shader) == 0x800580, cube_GameController_shader, "cube::GameController.shader is at 0x800580");
 CW_STATIC_ASSERT(offsetof(cube_GameController, socket) == 0x8006CC, cube_GameController_socket, "cube::GameController.socket is at 0x8006CC");
 CW_STATIC_ASSERT(offsetof(cube_GameController, player) == 0x8006D0, cube_GameController_player, "cube::GameController.player is at 0x8006D0");
 CW_STATIC_ASSERT(offsetof(cube_GameController, map_open) == 0x8006E4, cube_GameController_map_open, "cube::GameController.map_open is at 0x8006E4");

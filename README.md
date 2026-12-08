@@ -9,7 +9,7 @@ A mod loader for **Cube World Alpha**. It replaces the game's `zlib1.dll` with a
 - **Game calls and events:** creatures, combat, abilities, items, progression, world generation, structures, interface and drawing.
 - **Hooks:** game functions, imports, virtual methods and single instructions through verified symbol maps, with conflict detection.
 - **Content:** mod content keeps its ids in each save, and mods can add their own world settings.
-- **Multiplayer:** mods run on `Server.exe` too and talk between client and server, and a server can require the same mods of every player.
+- **Multiplayer:** mods run on `Server.exe` too, in a server folder of its own with a console, and a server can require the same mods of every player.
 - **Safety:** a faulting mod is disabled while the game keeps running, a crash names the mod responsible, and safe mode starts without mods.
 - **For development:** console commands, Dear ImGui windows, hot reload and a diagnostics panel.
 

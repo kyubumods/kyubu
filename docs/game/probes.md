@@ -2332,6 +2332,25 @@ Observations:
 | [`cube::World::hitDefenseSite`](types/cube_World.md) | on Server.exe, 2 taken off a level 1 slime; written to 0 the whole 200 reached the hp |
 | [`Net::acceptJoinSite`](network.md) | one call for the joined client |
 
+## creature-body-first-draw-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-07
+
+Steps:
+
+1. native replay, single player, with draconix: Model::draw timed per model; a dragon spawned after the mark, its pieces' first and tenth draws compared
+
+Observations:
+
+- 2026-12-07, passed, three runs: 32, 32 and 31 models first drawn after the dragon's spawn; their first draws took 4.9, 9.1 and 5.3 ms together (worst 0.66, 1.6, 0.47) and their tenth draws 0.06 ms together
+- the count includes 5 or 6 models that are not the dragon's 26 pieces
+
+| Confirms | Observed |
+|---|---|
+| [`Model::draw`](rendering.md) | the first and tenth draw of each of a body's pieces |
+
 ## creature-calls-client-0720
 
 - **Build:** Cube.exe (`cube-0x51EA955E`)
@@ -2679,6 +2698,48 @@ Observations:
 |---|---|
 | [`cube::World::update`](types/cube_World.md) | called by main once a pass with the elapsed ms, about 50 times a second; this is a cube::World |
 
+## creature-race-above-155-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-07
+
+Steps:
+
+1. native replay, single player: creatures of type 156, 200 and 255 (written before the appearance switch), one with the monster behaviour and one a dungeon quest target
+2. read, plate, hit, kill, a slime and a Dragon killed by the same blow, then a pet item of sub type 200 equipped
+
+Observations:
+
+- 2026-12-07, passed (evidence/creature-kinds-2026-12-07): 156, 200 and 255 spawned with part models -1, box 2x2x2.5 as written and the name as written; 03b-slime-control shows a slime's model at the crosshair where 02-plate shows only the name tag of the 156
+- the monster-behaviour 200 attacked the player; each took a hit and a kill (the 255 as a dungeon quest target), gave 1 xp as the slime did (the Dragon: 20) and left drops; no ERROR, no fault
+- a pet item of sub type 200 was equipped: the game built a companion of type 200 with no part models and box 0.96x0.96x2.16; its bar shows the level and no race name
+- 00-before shows the loading screen: the pair for the empty look is 02-plate and 03b-slime-control
+
+| Confirms | Observed |
+|---|---|
+| [`creature_appearance_for_type`](creatures.md) | types 156, 200 and 255 leave the appearance as the constructor made it |
+
+## creature-race-pet-saved-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-07
+
+Steps:
+
+1. native replay from the kept save of creature-race-above-155-0720 (FROM=creature-race-above-155-0720): the pet item and the companion read after the reload
+
+Observations:
+
+- 2026-12-07, passed: after the reload the pet slot read type 19 sub type 200 and the companion type 200 with no part models
+- cube::World::creatureKey (0x59AA60) was detoured: 218 calls, the last 32 with the type 200, from the controller's update (0x491453, 0x49AE09)
+
+| Confirms | Observed |
+|---|---|
+| [`creature_appearance_for_type`](creatures.md) | the saved pet of type 200 is built again with an empty appearance |
+| [`cube::World::creatureKey`](types/cube_World.md) | called each frame with the companion's type 200; the companion bar shows no race name |
+
 ## creature-recipe
 
 - **Build:** Cube.exe (`cube-0x51D2CE9C`)
@@ -2924,6 +2985,31 @@ Observations:
 | Confirms | Observed |
 |---|---|
 | [`cube::World::zoneGeneratedSite`](types/cube_World.md) | run 1: zone generations traced after the world was entered (9 by the time the script stopped tracing) |
+
+## draconix-mount-attack
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-01
+
+Steps:
+
+1. native replay with mods-dev/auto_enter: Tester enters testworld at level 60 with a level 50 collie in the pet slot and 1 point of Pet Riding
+2. mode 106 is written (the crosshair cannot be aimed headless), then the left button is held 0.6 s: the game's attack ends the ride
+3. the collie is ridden a second time and the left button held again: the attack ends the ride again
+4. a level 50 Dragon pet is equipped and ridden, and the left button held 0.6 s: the ride ends the same way, and the mod notes that the player got off
+
+Observations:
+
+- run 3 (2026-12-01) passed, about 110 s (evidence/draconix-mount-attack-2026-12-01/run3): with Draconix loaded, a level 50 collie's ride ended on the left button held 0.6 s (`the player rides the game's pet`, then `ride vanilla1: mode 106 -> 57`, after 1.2 s), and again on a second mount (`ride vanilla2: mode 106 -> 57`)
+- a level 50 Dragon pet (tier 5, scale 0.0421, box 3.20 x 3.01) ridden: the mod logged `the player rides the Dragon pet`, and the left button held 0.6 s ended that ride too (`ride dragon: mode 106 -> 57` after 1.37 s, `the player got off the pet`, `ride dragon-after: mode 57 not riding`), the same as on the collie
+- runs 1 and 2 (same day, earlier build) held the Dragon's ride on the left button, which was the mod's rule then; the owner asked for the game's own rule on the Dragon too, so run 3 re-probes it. Run 1 also failed on the wait for the pet body (`equip 101 50` builds the red one); runs 2 and 3 wait for `pet body on dragon pet`
+- not probed: the crosshair prompt (the mode was written), the attack's hit on an enemy, R without an attack, the Pet Riding skill at 0, a joined client, Server.exe, another player's pet
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::attackInputSite`](types/cube_GameController.md) | with Draconix installed, the left button ends a ride on a collie and on the Dragon alike (mode 106 -> 57) |
+| [`cube::Creature::primaryAttack`](types/cube_Creature.md) | the left button that ends a ride shows attack mode 57 |
 
 ## dragon-attacks
 
@@ -3459,14 +3545,14 @@ Steps:
 1. native replay with mods-dev/auto_enter: Tester enters testworld at level 60 with one point of Pet Riding and a level 49 black Dragon pet
 2. the riding mode is written: the game's riding step asks the mod's rule, which says no for level 49, and clears it
 3. a level 50 pet is equipped and the mode written again: it holds; the pet's server side notes its owner rides it
-4. W is held for 2 s: the pet shows a walking gait for the rider's speed; the left button is held 0.6 s: the ride is still on (the rider is disarmed)
+4. W is held for 2 s: the pet shows a walking gait for the rider's speed
 5. R is pressed: the client sets the mode to 0 and the pet notes that its owner got off
 
 Observations:
 
 - run 4 (2026-11-23) passed, about 75 s (evidence/dragon-pet-ride-2026-11-23/run4): the mod's ride rule (`ride rule for the Dragon pet (from level 50) -> 0`) refused a level 49 pet (the written mode 106 was cleared at the next step: `ride lvl49: mode 106 -> 0`) and kept a level 50 pet ridden (`ride held: mode 106 riding`); the pet's server side noted `its owner rides it (level 50, scale 0.0421, box height 3.01)` and the client `the player rides the Dragon pet`
 - W held 2 s: the pet showed `ridden: gait walk at 0.45 blocks a second`, then gallop at 2.5 (the clip choice follows the owner's speed with the walk-to-gallop rule), back to walk, and stand when the owner stopped; the clients played `pet_gallop` and `walk` from the speed the game shows (13 blocks a second seen at the peak); shot 02 shows the rider on the black dragon
-- left button held 0.6 s: still riding (`ride attack: mode 106 riding`; without the disarmed flag the attack block ends the ride, as `pet-ride-0720` showed)
+- left button held 0.6 s: this step is gone (2026-12-01): the mod no longer sets the disarmed flag, so an attack ends the ride as on a vanilla mount; `draconix-mount-attack` probed it. Run 4 (0.2.x) had `ride attack: mode 106 riding`
 - R (key down and up one frame apart): the client got off after 0.12 s (`the rider gets off -> 0`), the pet noted `its owner got off after 6.8 s`, and the mode stayed 0. Two earlier runs got off at the press (run 2) and at the release (run 3) and the game's own R handler mounted again within 15 ms, so the mod waits 0.12 s after the release
 - not probed: the crosshair prompt (not aimed headless), the Pet Riding skill at 0, the pet dying under the rider, a stun, the seat's height against the body's `seat` point (the game seats the rider at its own formula from the box), another player's pet, a joined client, Server.exe
 
@@ -4013,6 +4099,64 @@ Observations:
 |---|---|
 | [`cube::World::gravityStartSite`](types/cube_World.md) | runs before the step's gravity with the creature at [EBP-0x2B14]: the velocity saved here holds the player in the air |
 | [`cube::World::gravityEndSite`](types/cube_World.md) | the saved velocity and the fall start written here: no fall in the air and no landing damage; without them both return |
+
+## freecam-mod-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-30
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. F4 opens the panel, its rows are clicked; the movement keys are held in each mode; freecam_check logs the places on F9
+3. F3 hides the HUD
+
+Observations:
+
+- run 3, 2026-11-30 (evidence/freecam-2026-11-30/mod-run3): passed; pictures of run 2 and 3, 1024x768
+- Freecam: s and space flew the camera (offset 0 -12 9.3 from the focus), the player did not move; ctrl took it 17 blocks down
+- Freecam: camera_rotation_target written 40 degrees on turned the view, and Default gave the player's angles back
+- Locked: the player walked 15.7 blocks, the camera stayed; Follow: the flown offset kept; Scenery: it turned, 140 blocks at most
+- F3 hid the HUD and floating banner; with the inventory open the HUD showed again; the panel stayed over a hidden HUD
+- run 1 failed to show the player in Scenery (pitch 95, the ground between); the pitch now rises with the distance
+- not tried: real mouse motion (a headless game gets none), name tags over creatures with the HUD hidden, the G key, a joined client
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::cameraViewMatrixSite`](types/cube_GameController.md) | the mod's free, locked, following and turning camera were the frame's, in run 3's pictures and F9 states |
+| [`cube::GameController::hudVisibleSite`](types/cube_GameController.md) | F3 hid the HUD, and it came back with the inventory open |
+| [`cube::GameController.camera_rotation_target`](types/cube_GameController.md) | written 40 degrees on in yaw, the camera turned from 180 to 220 |
+
+## freecam-sites-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-11-30
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. freecam_proto puts the camera 40 blocks above the focus looking down, then lets the game have it back
+3. W is held twice: once with the held-input bytes cleared each frame, once untouched
+4. the HUD root is stored invisible for 600 frames, then the cursor test answers true for 300
+
+Observations:
+
+- client-run2, 2026-11-30 (evidence/freecam-2026-11-30), passed: 9 checks, view and restore sites 3150 calls each
+- free.png: the world from 40 blocks above looking down, the player drawn in the middle with the head
+- W held 150 frames moved the player 0.00 blocks with the bytes cleared in frame.begin, 18.9 untouched
+- nohud.png: no bars, minimap, compass, portrait or crosshair
+- the cursor test is asked about 10 times a frame; what true does to the mouse was not observed (headless)
+- not tried: a camera far from every player, and a hooked answer with a window of a mod open
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::cameraViewMatrixSite`](types/cube_GameController.md) | eye and angles written here were the frame's: 0.000 blocks off, picture from above |
+| [`cube::GameController::cameraRotationBlendSite`](types/cube_GameController.md) | the angles put back here were the player's 90, 0, 180; once a frame, as the view site |
+| [`cube::GameController::hudVisibleSite`](types/cube_GameController.md) | EDX 0 hid the HUD, the minimap and the portrait; 601 calls in 600 frames |
+| [`cube::GameController::isCursorVisible`](types/cube_GameController.md) | the hooked function ran, 3010 calls in 300 frames |
+| [`cube::GameController.inputs`](types/cube_GameController.md) | the W byte (+7) was set for 150 frames of a hold; cleared, the player did not move |
 
 ## game-access-client
 
@@ -6563,6 +6707,88 @@ Observations:
 | [`cube::Creature::maxHp`](types/cube_Creature.md) | called from the creature build before the hp store (returns to 0x53617F) |
 | [`creature_map_slot`](creatures.md) | called from the creature build for the new creature's slot (returns to 0x535DC5) |
 
+## server-creature-kind-body-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.7
+- **Date:** 2026-12-08
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with creature_kind_proto (option greet): the server puts a creature of a kind in front of the player while the client is still loading
+2. the client's log gives the binding at world enter, the one draw of the kind's models out of sight, the body on at the creature's first draw, and the time of its first and tenth draws
+
+Observations:
+
+- 2026-12-08, passed: the client bound the bodies of 2 kinds on connecting (0.43 ms); the server spawned the creature 1.9 s before the client first drew it; its body was on at that draw, which was in the same millisecond as the warm-up, the first creature drawn in the world
+- the warm-up drew 20 models once out of sight in 1.61 ms; the creature's first draw took 0.039 ms and its tenth 0.024 ms (probe creature-body, same day, with no warm-up: 26 pieces took 4.4 ms on the first draw and 0.025 ms on the tenth)
+- 01-in-view.png: the 20 models stand where the creature is, under its plate, with nothing of the game's
+
+| Confirms | Observed |
+|---|---|
+| [`creature_appearance_for_type`](creatures.md) | a creature spawned with a type above 155 reached the client with no part of the game's: only the loader's body and the plate were drawn |
+
+## server-creature-kinds-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.7
+- **Date:** 2026-12-07
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with creature_kind_proto, which declares two creature kinds (one like the Dragon) and defines their body by a model id
+2. the server spawns a creature of each kind and a slime, the client reads its own copies, the player kills each and the client reads the xp after each, then equips a pet of the first kind
+
+Observations:
+
+- 2026-12-07, passed: Server.exe spawned 156 and 157 by kind, the joined client got the server's numbers and read each kind, name and box from its own copy; the kind with no `like` gave 1 xp, the one like the Dragon 20; an unknown kind was refused
+- the pet of 156 was built with the kind's box and name, and the companion bar showed the name (a 13-character name, so the game freed the loader's block); the plates showed with nothing of the game's drawn under them
+- not covered: riding and the rider's seat; a single-player world's id map; the client's first run was in safe mode (Shift held) and a second made no Direct3D device, as the runs of another session did at that time
+- 2026-12-08, passed again with the loader drawing the kinds' bodies: both creatures and the pet wore theirs from the first draw and burst at death, 1 and 20 xp; after the server quit the client drew the pet a moment longer and the loader bound its body again
+
+| Confirms | Observed |
+|---|---|
+| [`is_giant_creature`](combat.md) | a creature of a kind like the Dragon gives a Dragon's kill xp through the loader's detour |
+
+## server-creature-kinds-order-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.7
+- **Date:** 2026-12-07
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with creature_kind_proto, which declares two creature kinds (one like the Dragon) and defines their body by a model id
+2. the server spawns a creature of each kind and a slime, the client reads its own copies, the player kills each and the client reads the xp after each, then equips a pet of the first kind
+
+Observations:
+
+- 2026-12-08, passed: with the server World numbering beast 201 and plain 200, the client (156 and 157 of its own) took the server numbers; spawn, kills and pet as in server-creature-kinds-0720
+
+| Confirms | Observed |
+|---|---|
+| [`is_giant_creature`](combat.md) | a creature of a kind like the Dragon gives a Dragon's kill xp through the loader's detour |
+
+## server-creature-race-above-155-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-07
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client, both with creature_race_proto; the same spawns, hits, kills and pet as creature-race-above-155-0720, made by the server side
+2. the client reads type, name, box and part models from its own copy of each creature
+
+Observations:
+
+- 2026-12-07, passed: Server.exe spawned, hit and killed 156, 200 and 255 and a slime and a Dragon; the joined client read each type, name and box from its own copy, part models -1, and equipped and read a pet of 200
+- no quest target here (spawn_quest is not mapped for Server.exe); the server's copy of the player showed no xp change within the hit's step, the client's HUD showed the gains
+
+| Confirms | Observed |
+|---|---|
+| [`creature_appearance_for_type`](creatures.md) | on Server.exe types 156, 200 and 255 leave the appearance empty, and a joined client receives the type, the name and the box |
+
 ## server-dragon-black-0720
 
 - **Build:** Server.exe (`server-0x51EA94D5`)
@@ -6579,6 +6805,25 @@ Observations:
 - native run 1, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-black-0720-run1), failed on the record: the server named it Black Dragon and gave it 6000 hp (x60), but the client's new name line read the server side's World (world_ptr needs getBlock), found no creature and never logged, so the input stopped there
 - run 2 (the line now logs after 5 s whatever it reads): `(none) ... no creature in the World's map`, the same mistake; the client read now takes its own World from the game controller. Its slam circle was sent and shown
 - native run 3, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-black-0720-run3), passed: the client reads `Black Dragon, hp 6000.0` off its own copy of the creature (the game sends both in its entity updates), puts the black body on, the dragon wakes for one player (wake 1), leaps, and its slam circle shows on the client; despawned when the player went 450 blocks off
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before it asked for the dragon |
+
+## server-dragon-default-clip-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.7
+- **Date:** 2026-12-08
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client, both with emtweaks and draconix
+2. the client: `dragon state hold`, `dragon spawn red 20`, `dragon tp 0 60`, equip a red pet, `dragon pets held`; then `dragon state send` and `dragon walk 0 -20`
+
+Observations:
+
+- 2026-12-08 (evidence/creature-kinds-draconix-2026-12-08/final/server-dragon-default-clip-0720), passed: with the states held back the client took the dragon asleep in its body (`clip sleep, state not told yet`) and the level 1 red pet stood in its body (`clip idle`, the companion bar reads Red Dragon); once sent again, the dragon played the walk clip
 
 | Confirms | Observed |
 |---|---|
@@ -6708,6 +6953,24 @@ Observations:
 | [`Net::acceptJoinSite`](network.md) | 0 calls: a client without draconix does not get past the version compare |
 | [`Net::acceptWrongVersionReplySite`](network.md) | at least 1 call: the refusal of the client without the mod |
 
+## server-dragon-old-pet-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.7
+- **Date:** 2026-12-08
+
+Steps:
+
+1. native replay: a client and a watcher; the watcher gets a Dragon pet item of type 101, quits and joins again
+
+Observations:
+
+- 2026-12-08, passed: a pet item of type 101 stayed in the slot across quit and join, and the other client drew the game Dragon pet after it; nothing drawn empty, no ERROR. The rejoin shot shows only the loading screen
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | the client, the watcher, and the watcher again |
+
 ## server-dragon-pet-0720
 
 - **Build:** Server.exe (`server-0x51EA94D5`)
@@ -6748,6 +7011,44 @@ Observations:
 | Confirms | Observed |
 |---|---|
 | [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before its pet fought |
+
+## server-dragon-pet-owner-dies-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-06
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto
+2. the client: `dragon tp 0 60`, `equip 101 100 0 1`, `dragon spawn red 1 wake 1`, `dragon tp to 15`, `dragon only all`: the dragon kills the owner
+
+Observations:
+
+- 2026-12-06: written with the fixes for the play report; the run is in the change's notes
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before its pet met the dragon |
+
+## server-dragon-pet-sleeper-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-06
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto
+2. the client: `dragon tp 0 60`, `equip 101 29 0 1`, `dragon spawn red 1 wake 5` (it sleeps), `hitboss -2`: the owner's hits on the sleeper
+
+Observations:
+
+- 2026-12-06: written with the fixes for the play report; the run is in the change's notes
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before its pet met the dragon |
 
 ## server-dragon-pet-water-0720
 
@@ -6810,6 +7111,25 @@ Observations:
 - runs 4 to 6 (2026-11-26/27) are not about the record: Shift held at startup (safe mode), then the PC stopped presenting frames (a control, watch-join-quit-0720, failed the same way)
 - native run 7, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-spawn-0720-run7), passed, after two mod fixes (the server side keeps the World of sim.world_step; the client logs `player in the world`, which the record now waits for): spawn at z 84.1 -> 0, box 10 x 10 x 9, hp 275.4 -> 4131 (x15), lift -4.91 to ground 89.33; it woke (1 player within 24), walked, and the client played sleep, walk, idle from draconix:state. The shots face south and the dragon is 30 blocks north: no body in frame
 - native run 8, 2026-11-27 (evidence/dragon-mp-2026-11-25/server-dragon-spawn-0720-run8), passed after 6.2 (state, circles and the spawn's announcement go to every client): spawn at z 73.2 -> 0, hp 4131, the client put the body on and played sleep, walk_left, walk, idle. The record now moves the player 60 blocks north (`dragon tp 0 60`) before the shots, so the south-facing camera has the dragon 30 blocks ahead, and walks it to `0 -20` (between the player and the spot it slept on): it shows far off in the fog in 02-walking; the sleeping body lies too low to see in 01
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | at least 1 call: the client joined before it asked for the dragon |
+
+## server-dragon-zip-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-06
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client, emtweaks and draconix both installed as zip packages (mods_zip)
+2. the client: `dragon spawn red 1`, `dragon only bite`, `dragon tp 0 40`: the dragon wakes, bites, and the client's hp falls
+
+Observations:
+
+- 2026-12-06: written with task 1.3 of add-creature-kinds; the run is in the task's notes
 
 | Confirms | Observed |
 |---|---|
@@ -7103,7 +7423,7 @@ Observations:
 ## server-pack-0720
 
 - **Build:** Server.exe (`server-0x51EA94D5`)
-- **Kyubu:** 1.6
+- **Kyubu:** 1.7
 - **Date:** 2026-11-27
 
 Steps:
@@ -7525,6 +7845,87 @@ Observations:
 | [`cube::CreatureData.level`](types/cube_CreatureData.md) | 9 -> 10 by a kill under the mod's level-up |
 | [`cube::CreatureData.current_xp`](types/cube_CreatureData.md) | 90 + 3 - 92 = 1 after the kill at level 9 (mod table) |
 | [`cube::World.joined`](types/cube_World.md) | 0 in single-player |
+
+## sky-events-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.7
+- **Date:** 2026-12-07
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. render.lighting writes 0.4, 0 and 2 into daylight, with a picture of each and one before and after
+3. render.cloud cancels the nearest cloud by its place, then those within 400 blocks of it
+4. then the clouds the fog leaves visible, then those it hides
+
+Observations:
+
+- 2026-12-07, passed (evidence/fortress-cloud-2026-12-07, run events-run1)
+- the daylight handed to the handler equalled the formula in all 11 phases, near 0.98
+- written 0.4: land and player at 44 % of their brightness; written 0: black; written 2: as with nothing written
+- 65 clouds a frame; cancelled by place: 1 removed the aimed cloud alone, 6 removed those within 400 blocks of it
+- cancelling the 26 the fog leaves visible left a clear sky; cancelling the 39 past it left the picture as it was
+- render distance 40; not seen: night, a render distance of 100, a joined game, a Lua mod
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::renderDaylightSite`](types/cube_GameController.md) | a daylight written through render.lighting dimmed land and the player |
+| [`cube::GameController::renderCloudSite`](types/cube_GameController.md) | a cloud cancelled through render.cloud was the only one missing |
+
+## sky-far-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-07
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. sky_far_proto draws a 550-block square 350 blocks up, a smaller one 8 blocks under it, after the world
+3. one distance after another (150, 600, 1200, 1500, 1900, 2300 blocks), the camera aimed at it, a picture of each
+4. at each distance the cloud loop's draw call is then replaced by NOPs and a second picture is taken
+
+Observations:
+
+- 2026-12-07, passed (evidence/fortress-cloud-2026-12-07): near 0.100, far 2002, 50.0 degrees up to down
+- the square showed at 150, 600, 1200, 1500 and 1900 blocks and not at 2300; trees in front hid it
+- the game's clouds, also where the fog had made them the sky's colour, hid parts of it
+- with the call at 0x4B1A42 replaced by NOPs no game cloud was drawn and those parts showed
+- render distance 40; not seen: a render distance of 100, a joined game
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::render`](types/cube_GameController.md) | its world projection reaches 2000 blocks; the cloud loop's Model::draw call at 0x4B1A42 draws the game's clouds |
+
+## sky-light-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-07
+
+Steps:
+
+1. native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself
+2. right after World::lighting returns, render's daylight local and the alpha of its frame colour are scaled
+3. render.lighting writes one of its four colours at a time, and a picture is taken of each
+4. a mid hook reads each cloud's place, and the cloud draw call skips one cloud, then the seen ones, then the unseen ones
+
+Observations:
+
+- 2026-12-07, passed (evidence/fortress-cloud-2026-12-07, run light-run3): daylight at the site equalled the formula
+- both scaled to 0.4 and to 0 dimmed land and the player; the local alone left them lit, the frame colour alone did not
+- sky[0] recoloured the low sky, sky[1] overhead, sky[2] the far haze, the fog member the land, trees and player
+- the chosen cloud projected to the screen's middle and skipping it removed only it
+- skipping the 39 clouds past the fog changed 68 of 786432 pixels; skipping the other 26 left no cloud
+- render distance 40; not seen: night, a render distance of 100, a joined game
+
+| Confirms | Observed |
+|---|---|
+| [`cube::GameController::renderDaylightSite`](types/cube_GameController.md) | its daylight and frame colour, scaled, dimmed land and the player |
+| [`cube::GameController::renderCloudSite`](types/cube_GameController.md) | each cloud's place and model matrix; the call after it skipped just the chosen clouds |
+| [`cube::World::lighting`](types/cube_World.md) | which of the four colours is the low sky, the sky overhead, the far haze and the ambient light |
+| [`cube::GameController.mesh_radius`](types/cube_GameController.md) | clouds farther than 1.5 times it plus their own radius changed 68 of 786432 pixels when skipped |
 
 ## snare-all
 
@@ -8663,6 +9064,25 @@ Observations:
 | Confirms | Observed |
 |---|---|
 | [`Net::acceptJoinSite`](network.md) | 2 calls: the client and the watcher |
+
+## watch-dragon-late-sleeper-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.7
+- **Date:** 2026-12-08
+
+Steps:
+
+1. native replay: Server.exe and a fast-joined client, both with emtweaks and draconix; the client spawns a sleeping dragon
+2. then a watcher joins at the same spot
+
+Observations:
+
+- 2026-12-08, passed: the watcher joined beside a sleeping dragon, bound the bodies of 6 kinds and the dragon wore its body 0.5 s later, before the player was on the ground; the shot (taken while falling) does not show it
+
+| Confirms | Observed |
+|---|---|
+| [`Net::acceptJoinSite`](network.md) | 2 calls: the client, then the watcher with the dragon already asleep |
 
 ## watch-dragon-leave-0720
 

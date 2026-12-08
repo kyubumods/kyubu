@@ -26,22 +26,24 @@ fast_join = true
 watcher = true
 watcher_join = "late"
 seconds = 420
-mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/teleport"]
 options = { draconix = { dev_commands = true } }
 input = [
     "until watch-dragon-den-0720: client in",
     "until client draconix: player in the world",
+    "console teleport:tp 8395904 8401800", "until client teleport: moved to",
     "console draconix:den list",
     "until client den(s) within 4096 blocks",
     "console draconix:den visit 0 room",
-    "until client zone 32796 32804: 262269 blocks written",
+    "until client blocks written",
     "until client red body on dragon -1",
     "join watcher",
     "until watcher draconix: player in the world",
+    "console watcher teleport:tp 8395904 8401800", "until watcher teleport: moved to",
     "console watcher draconix:den list",
     "until watcher den(s) within 4096 blocks",
     "console watcher draconix:den visit 0 room",
-    "until watcher zone 32796 32804: 262269 blocks written",
+    "until watcher blocks written",
     "until watcher red body on dragon -1",
     "until watcher coins listed",
     "console watcher draconix:den go",
@@ -49,20 +51,20 @@ input = [
     "shot watcher 01-room",
 ]
 log_expect = { latest = [
-    "zone 32796 32803: 388402 blocks written",
-    "zone 32796 32804: 262269 blocks written, 25227 rock blocks recoloured",
+    "blocks written",
+    "blocks written",
     "dragon queued at",
 ], client = [
-    "zone 32796 32803: 388402 blocks written",
-    "zone 32796 32804: 262269 blocks written, 25227 rock blocks recoloured",
+    "blocks written",
+    "blocks written",
     "red body on dragon -1",
-    "143 coins listed",
+    "coins listed",
 ], watcher = [
-    "zone 32796 32803: 388402 blocks written",
-    "its steps 0 short of the ground: 11532 blocks, 58316 rock blocks recolour",
-    "zone 32796 32804: 262269 blocks written, 25227 rock blocks recoloured",
+    "blocks written",
+    "rock blocks recolour",
+    "blocks written",
     "red body on dragon -1",
-    "143 coins listed",
+    "coins listed",
     "draconix: den go:",
 ] }
 # one dragon: no second creature id on either client

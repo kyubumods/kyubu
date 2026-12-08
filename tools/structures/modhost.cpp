@@ -343,7 +343,8 @@ KyubuResult KYUBU_CALL k_ground_height(KyubuModHandle, int32_t x, int32_t y, uin
     KS_COUNT(worldgen_ground_height);
     if (!zone_ready()) return KY_E_PHASE;
     if (!z) return KY_E_INVALID_ARG;
-    if (flags & ~KY_GROUND_TERRAIN) return KY_E_INVALID_ARG;
+    if (flags & ~(KY_GROUND_TERRAIN | KY_GROUND_BELOW | KY_GROUND_NO_TREES)) return KY_E_INVALID_ARG;
+    if ((flags & KY_GROUND_TERRAIN) && flags != KY_GROUND_TERRAIN) return KY_E_INVALID_ARG;
     if (flags & KY_GROUND_TERRAIN) {
         float h = 0;
         if (!g->world->terrain(x, y, &h)) return KY_E_NOT_FOUND;
@@ -351,7 +352,48 @@ KyubuResult KYUBU_CALL k_ground_height(KyubuModHandle, int32_t x, int32_t y, uin
         return KY_OK;
     }
     if (!in_zone(x, y)) return KY_E_NOT_FOUND;
-    return g->world->top(x, y, z) ? KY_OK : KY_E_NOT_FOUND;
+    const ZoneCapture* zc = g->world->zone_of(x, y);
+    if (!zc || zc->columns.size() != size_t(sg::kCaptureColumns)) return KY_E_NOT_FOUND;
+    // the loader's rule (worldgen_terrain.cpp): from *z down with KY_GROUND_BELOW, past trees with KY_GROUND_NO_TREES
+    const sg::CapturedColumn& c = zc->columns[size_t((y & 255) * 256 + (x & 255))];
+    const int64_t from = (flags & KY_GROUND_BELOW) ? *z : int64_t(INT32_MAX);
+    int64_t top = int64_t(c.base_z) - 1;
+    for (int64_t i = std::min<int64_t>(int64_t(c.blocks.size()) - 1, from - c.base_z); i >= 0; --i) {
+        const CapturedBlock& b = c.blocks[size_t(i)];
+        const uint8_t kind = b.type & kKindMask;
+        if (solid_kind(b) && !((flags & KY_GROUND_NO_TREES) && (kind == kKindTree || kind == kKindLeaves))) {
+            top = c.base_z + i;
+            break;
+        }
+    }
+    *z = int32_t(std::min(top, from));
+    return KY_OK;
+}
+
+KyubuResult KYUBU_CALL k_builder_ground(KyubuModHandle, KyubuStructureBuilder* b, int32_t x, int32_t y, int32_t* z) {
+    KS_COUNT(structure_builder_ground);
+    sg::Builder* p = builder_of(b);
+    if (!p) return KY_E_PHASE;
+    if (!z) return KY_E_INVALID_ARG;
+    return p->ground(x, y, z) ? KY_OK : KY_E_UNAVAILABLE;
+}
+
+KyubuResult KYUBU_CALL k_plants_remove(KyubuModHandle, const int32_t min[3], const int32_t max[3], uint32_t* removed) {
+    KS_COUNT(worldgen_plants_remove);
+    if (!zone_ready()) return KY_E_PHASE;
+    if (removed) *removed = 0;
+    if (!min || !max) return KY_E_INVALID_ARG;
+    const auto it = g->world->zones.find({g->zone_x, g->zone_y});
+    if (it == g->world->zones.end()) return KY_E_NOT_FOUND;
+    auto& plants = it->second.plants;
+    const auto before = plants.size();
+    std::erase_if(plants, [&](const sg::CapturedPlant& pl) {
+        for (int a = 0; a < 3; ++a)
+            if (pl.pos[a] < int64_t(min[a]) * 65536 || pl.pos[a] >= (int64_t(max[a]) + 1) * 65536) return false;
+        return true;
+    });
+    if (removed) *removed = uint32_t(before - plants.size());
+    return KY_OK;
 }
 
 KyubuResult KYUBU_CALL k_site(KyubuModHandle, KyubuWorldgenSite* out) {
@@ -436,6 +478,8 @@ void make_table(KyubuApi& api) {
     KS_SET(worldgen_block_set, k_block_set);
     KS_SET(worldgen_fill, k_fill);
     KS_SET(worldgen_ground_height, k_ground_height);
+    KS_SET(structure_builder_ground, k_builder_ground);
+    KS_SET(worldgen_plants_remove, k_plants_remove);
     KS_SET(worldgen_site, k_site);
     KS_NAME(resolve_symbol);
     KS_NAME(channel_register);
@@ -565,7 +609,8 @@ std::vector<std::string> ModHost::refused() const {
     std::vector<std::string> out;
     // the served slots are counted too; list only those the table refuses or answers with 0
     static const char* const kServed[] = {"subscribe", "structure_register", "worldgen_block_get", "worldgen_block_set", "worldgen_fill",
-                                          "worldgen_ground_height", "worldgen_site"};
+                                          "worldgen_ground_height", "worldgen_site", "structure_builder_ground",
+                                          "worldgen_plants_remove"};
     for (size_t i = 0; i < kSlots; ++i) {
         if (!st_->calls[i]) continue;
         const auto it = slot_names().find(i);

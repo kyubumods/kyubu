@@ -35,7 +35,7 @@ input = [
     "console watcher draconix:dragon tp 0 60",
     "until watcher player moved by 0.0 60.0",
     "console watcher pet_build_proto:owner 60",
-    "console watcher pet_build_proto:equip 101 50 0 1",
+    "console watcher pet_build_proto:equip draconix:black_dragon_pet 50 0 1",
     "console watcher pet_build_proto:ride skill 1",
     "until watcher black pet body on dragon pet -1 (#1",
     "until client black pet body on dragon pet -1 (#1",

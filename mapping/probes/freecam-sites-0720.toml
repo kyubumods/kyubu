@@ -1,0 +1,55 @@
+# The camera, input, HUD and cursor sites a freecam needs. Replay it with
+# kyubu-mapping/tmp/fast_replay.sh freecam-sites-0720 <out> (the save of character Tester and world testworld).
+id = "freecam-sites-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-11-30"
+steps = [
+    "native replay with KEEP=1 and mods-dev/auto_enter: Tester enters testworld by itself",
+    "freecam_proto puts the camera 40 blocks above the focus looking down, then lets the game have it back",
+    "W is held twice: once with the held-input bytes cleared each frame, once untouched",
+    "the HUD root is stored invisible for 600 frames, then the cursor test answers true for 300",
+]
+
+observations = [
+    "client-run2, 2026-11-30 (evidence/freecam-2026-11-30), passed: 9 checks, view and restore sites 3150 calls each",
+    "free.png: the world from 40 blocks above looking down, the player drawn in the middle with the head",
+    "W held 150 frames moved the player 0.00 blocks with the bytes cleared in frame.begin, 18.9 untouched",
+    "nohud.png: no bars, minimap, compass, portrait or crosshair",
+    "the cursor test is asked about 10 times a frame; what true does to the mouse was not observed (headless)",
+    "not tried: a camera far from every player, and a hooked answer with a window of a mod open",
+]
+
+[[confirms]]
+entry = "cube::GameController::cameraViewMatrixSite"
+observed = "eye and angles written here were the frame's: 0.000 blocks off, picture from above"
+
+[[confirms]]
+entry = "cube::GameController::cameraRotationBlendSite"
+observed = "the angles put back here were the player's 90, 0, 180; once a frame, as the view site"
+
+[[confirms]]
+entry = "cube::GameController::hudVisibleSite"
+observed = "EDX 0 hid the HUD, the minimap and the portrait; 601 calls in 600 frames"
+
+[[confirms]]
+entry = "cube::GameController::isCursorVisible"
+observed = "the hooked function ran, 3010 calls in 300 frames"
+
+[[confirms]]
+entry = "cube::GameController.inputs"
+observed = "the W byte (+7) was set for 150 frames of a hold; cleared, the player did not move"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 240
+mods = ["mods-dev/auto_enter", "mods-dev/freecam_proto"]
+input = ["until fc: ready", "shot base", "until fc: free", "shot free", "until fc: freeze", "hold w 1.5", "until fc: move", "hold w 1.5", "until fc: hud", "shot nohud", "until fc: client done"]
+log_expect = { latest = ["fc: client done: 9 passed, 0 failed"] }
+log_reject = { latest = ["FAIL", "Lua error"] }
+script = """
+log freecam-sites-0720: script up
+wait world
+expect - hooks == 0
+"""

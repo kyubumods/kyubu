@@ -25,7 +25,7 @@ mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtwea
 input = [
     "until dpc: A",
     "console pet_build_proto:owner 100",
-    "console pet_build_proto:equip 101 1 0 1",
+    "console pet_build_proto:equip draconix:black_dragon_pet 1 0 1",
     "until walks from",
     "hold ctrl+space+w 40",
     "shot 01-after-run",

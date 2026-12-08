@@ -24,7 +24,7 @@ mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtwea
 input = [
     "until pclimb: ready",
     "console pet_build_proto:owner 60",
-    "console pet_build_proto:equip 101 20 0 1",
+    "console pet_build_proto:equip draconix:black_dragon_pet 20 0 1",
     "console pet_build_proto:state s1",
     "until pbp: s1 done",
     "until black pet body on dragon pet",

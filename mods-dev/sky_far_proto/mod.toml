@@ -1,0 +1,10 @@
+id = "sky_far_proto"
+name = "far sky drawing probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe sky-far-0720): draws large flat squares high up at several distances after the world, and logs the projection's near and far."
+
+[native]
+common = "bin/sky_far_proto.dll"

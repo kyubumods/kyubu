@@ -224,3 +224,25 @@ status = "candidate"
 evidence = ["xref:cube::GameController::update", "manual:the call that blends the camera's distance toward the wheel's"]
 source = "kyubu"
 notes = "EAX is the address of the blend's float target (the camera distance), EDI the controller; another address in EAX gives the blend another target"
+
+[[function]]
+name = "cube::GameController::cameraRotationBlendSite"
+address = 0x4965D5
+convention = "cdecl"
+kind = "site"
+subsystem = "core"
+status = "verified"
+evidence = ["probe:freecam-sites-0720", "xref:cube::GameController::update", "manual:the lea of camera_rotation_target, argument of the rotation blend"]
+source = "kyubu"
+notes = "before update blends camera_rotation toward camera_rotation_target; EDI the controller. Once a frame, before movement reads the rotation: the place to put back a rotation written at cameraViewMatrixSite"
+
+[[function]]
+name = "cube::GameController::cameraViewMatrixSite"
+address = 0x49CC59
+convention = "cdecl"
+kind = "site"
+subsystem = "core"
+status = "verified"
+evidence = ["probe:freecam-sites-0720", "xref:cube::GameController::update", "manual:the first instruction after camera_matrix is complete"]
+source = "kyubu"
+notes = "after the camera's collision and camera_matrix, before the two view matrices, render_origin and the chunk window; EDI the controller. camera_position and camera_rotation written here are what the frame draws"

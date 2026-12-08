@@ -604,6 +604,45 @@ Pages: [world](world.md). Serves the `particle_events` primitive, `Cube.exe`: th
 | `step_output_push_particle` | verified | the one push of every effect |
 | `cube::ParticleData` | verified | the record pushed |
 
+## Daylight
+
+Pages: [rendering](rendering.md). Serves the `daylight` primitive, `Cube.exe`: the member `daylight` of `render.lighting`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::GameController::renderDaylightSite` | verified | render's daylight and the alpha of its frame colour are written there |
+| `cube::World.time` | verified | the daylight a handler reads is computed from it, as render computed its own |
+
+## Haze
+
+Pages: [rendering](rendering.md). Serves the `haze` primitive, `Cube.exe`: the member `haze` of `render.lighting`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::CubeShader::apply` | verified | shows where the world's pixel shader is held, whose code has the haze's number |
+| `cube::GameController.shader` | verified | the object that holds it |
+
+## Sun and stars
+
+Pages: [rendering](rendering.md). Serves the `sun_and_stars` primitive, `Cube.exe`: the member `sun_and_stars` of
+`render.lighting`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::GameController::renderNightSkySite` | verified | from here the drawing's opacity is multiplied |
+| `cube::GameController::renderSunEndSite` | verified | and here it stops |
+| `cube::GameController.shader` | verified | the shader object, for its device |
+
+## Cloud events
+
+Pages: [rendering](rendering.md). Serves the `cloud_events` primitive, `Cube.exe`: the event `render.cloud`.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::GameController::renderCloudSite` | verified | each cloud's place, model and matrix; the draw call follows it |
+| `Model::draw` | verified | the call that is pointed at the loader, which skips a cancelled cloud |
+| `cube::GameController.mesh_radius` | verified | the distance at which the fog has hidden a cloud |
+
 ## Creature tint
 
 Pages: [creatures](creatures.md), "Posing". Serves the `creature_tint` primitive, `Cube.exe`: `creature_set_tint`.
@@ -735,6 +774,31 @@ three bits of `creature_set_flags`). Cube.exe only for now (`targetScanSite` and
 | `cube::Creature.threat` | verified | the threat map walked for the node of each unseen id |
 
 Gaps: the four flag primitives stay unavailable until the table is raised (7.3 handoff); `useItem`, the dodge and the glider key are not covered by `disarmed`.
+
+## Creature kinds
+
+Page: [creatures](creatures.md), "Type numbers above 155". The `creature_kinds` primitive: a
+mod's `[[creature_kind]]` gets a type number from 156 to 255, which the game stores, saves and replicates as any type and reads as its
+default. `creature_spawn` builds one with Spawn's recipe; the detours below answer for the traits a kind takes from a vanilla race
+(`like`) and for its name. They are installed only when a mod registers a kind.
+
+| Entry | Status | Use |
+|---|---|---|
+| `creature_appearance_for_type` | verified | a number above 155 falls through the switch: no part models (probe `creature-race-above-155-0720`) |
+| `cube::CreatureData.entity_type` | verified | the kind's number |
+| `cube::CreatureData.appearance` | verified | left as the constructor made it |
+| `cube::AppearanceData.scale` | verified | the hit box, from the kind's `size` |
+| `cube::AppearanceData.flags` | verified | with `like`, that type's combat bits (0x38), read from a look built aside with `creature_appearance_for_type` |
+| `cube::CreatureData.name` | verified | the plate, from the kind's `name` |
+| `is_giant_creature` | verified | the boss rule: asked for a blank creature of the `like` type |
+| `is_pet_race` | verified | ridable as the `like` type is (the detour of Riding, which Server.exe gets for this) |
+| `cube::World::initCompanionEndSite` | verified | a companion the game rebuilt from its item: the box and a missing name written again (the hook is the pets') |
+| `rider_offset` | verified | the rider's seat as on the `like` type |
+| `cube::World::creatureKey` | verified | the name in the companion bar and "Pet: ": a `std::wstring` returned through its first argument |
+| `operator_new` | verified | the block of a name too long for the string's own 7 characters; the game frees it |
+| `std::wstring` | verified | its layout |
+
+The server sends its numbers to each player as the loader's own channel message `kyubu:creature_kinds`, on the connection's first send pass.
 
 ## Creature bodies
 
@@ -1112,6 +1176,19 @@ the index counted down from 255.
 | `cube::Spawn.power_base` | verified | the "+N" |
 | `cube::Spawn.appearance` | verified | the appearance the creature gets |
 | `cube::AppearanceData.flags` | verified | elite, dungeon monster |
+
+Chest loot: the primitive `worldgen_loot` (`worldgen_chest_stock`), Cube.exe only. It fills the
+`cube::Inventory` that `cube::ZoneObject::ZoneObject` builds 0x48 into the object (Cube.exe 0x58EAA0: `lea ecx,[esi+0x48]`
+before the inventory's constructor) and sets the state to 2. Not yet checked in the game.
+
+| Entry | Needed state | Used for |
+|---|---|---|
+| `cube::Zone.objects` | verified | the zone's objects, to find the chest by its index |
+| `cube::ZoneObject.type` | verified | 10 is a chest |
+| `cube::ZoneObject.state` | verified | 2: stocked |
+| `item_generate` | verified | one random item at a level and rarity |
+| `item_generate_alt` | verified | its twin; the game picks one of the two by a coin flip |
+| `inventory_add` | verified | puts the item into the chest's bags (verified on Cube.exe) |
 
 Terrain queries (5.4): two more primitives, `worldgen_terrain` (`worldgen_ground_height`) and `worldgen_site` (`worldgen_site`).
 The ground is read from the zone's columns (the `worldgen` entries, listed again under `worldgen_terrain`), or with

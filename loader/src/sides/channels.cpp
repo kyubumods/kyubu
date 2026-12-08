@@ -1,6 +1,7 @@
 #include "channels.h"
 
 #include "animations.h"
+#include "creature_kinds.h"
 #include "events.h"
 #include "json.hpp"
 #include "loader.h"
@@ -76,6 +77,10 @@ void Channels::pump(KyubuSide side) {
     for (auto& m : batch) {
         if (m.name == kWorldOptionsChannel) {   // the loader's, no mod behind it
             world_options_message(side, m.from_conn, m.data);
+            continue;
+        }
+        if (m.name == game::kKindChannel) {   // the loader's too: the server's creature kind numbers
+            if (side == KY_SIDE_CLIENT && m.from_conn == KY_CONN_SERVER) game::creature_kinds_apply_table(m.data);
             continue;
         }
         Handler h;

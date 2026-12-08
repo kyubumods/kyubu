@@ -15,6 +15,8 @@ struct TerrainSource {
     Ground ground = Ground::Flat;
     bool use_mod = true;             // run the mod's generator and structure.built handler (from `mod_dll`, or the one beside the file)
     std::string mod_dll;
+    bool forced = false;             // one instance at the column below, whatever the placement would say
+    int32_t anchor_x = 0, anchor_y = 0;
 };
 
 struct TerrainRun {

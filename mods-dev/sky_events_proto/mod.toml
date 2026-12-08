@@ -1,0 +1,10 @@
+id = "sky_events_proto"
+name = "sky events probe (dev)"
+version = "0.1.0"
+kyubu = "^1.7"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe sky-events-0720): turns down the daylight through render.lighting and cancels chosen game clouds through render.cloud."
+
+[native]
+common = "bin/sky_events_proto.dll"

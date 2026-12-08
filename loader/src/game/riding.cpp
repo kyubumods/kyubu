@@ -13,6 +13,7 @@
 
 #include "api.h"
 #include "call.h"
+#include "creature_kinds.h"
 #include "cubeworld/functions.h"
 #include "cubeworld/types.h"
 #include "game.h"
@@ -63,10 +64,7 @@ cube_Creature* local_companion(cube_World* w, int32_t race) {
 
 cw_is_pet_race_fn g_is_pet_next = nullptr;
 
-bool CW_CDECL is_pet_race_detour(int32_t race) {
-    if (g_is_pet_next && g_is_pet_next(race)) return true;
-    return ride_allows(race);
-}
+bool CW_CDECL is_pet_race_detour(int32_t race) { return ride_test(g_is_pet_next, race); }
 
 KyubuResult KYUBU_CALL k_pet_ride_rule(KyubuModHandle self, int32_t entity_type, KyubuRideRuleFn fn, void* user) {
     clear_refusal();
@@ -109,6 +107,13 @@ bool ride_allows(int32_t race) {
     return rule.fn(&q, rule.user) != 0;
 }
 
+bool ride_test(cw_is_pet_race_fn next, int32_t race) {
+    if (next && next(race)) return true;
+    const int32_t like = creature_kind_like(race);
+    if (like >= 0 && next && next(like)) return true;
+    return ride_allows(race);
+}
+
 bool ride_rule_exists(int32_t race) {
     Rule r;
     return find_rule(race, &r);
@@ -119,17 +124,23 @@ void riding_drop_mod(const std::string& mod_id) {
     for (auto it = g_rules.begin(); it != g_rules.end();) it = it->second.mod == mod_id ? g_rules.erase(it) : std::next(it);
 }
 
+void riding_ensure_detour() {
+    if (g_hook) return;
+    std::string why;
+    const uintptr_t at = verified_symbol(CW_SYM_is_pet_race, &why);
+    if (!at || Hooks::get().hook_function("kyubu", at, (void*)&is_pet_race_detour, kLoaderPriority, (void**)&g_is_pet_next, &g_hook, &why) != KY_OK) {
+        KERROR("riding: cannot detour %s: %s", CW_SYM_is_pet_race, why.c_str());
+        g_hook = 0;
+        return;
+    }
+    KINFO("riding: the ride rule is installed (%s)", CW_SYM_is_pet_race);
+}
+
 void install_riding_hooks() {
     if (g_installed) return;
     std::string why;
     if (available(Prim::pet_ride, &why)) {
-        const uintptr_t at = verified_symbol(CW_SYM_is_pet_race, &why);
-        if (!at || Hooks::get().hook_function("kyubu", at, (void*)&is_pet_race_detour, kLoaderPriority, (void**)&g_is_pet_next, &g_hook, &why) != KY_OK) {
-            KERROR("riding: cannot detour %s: %s", CW_SYM_is_pet_race, why.c_str());
-            g_hook = 0;
-        } else {
-            KINFO("riding: the ride rule is installed (%s)", CW_SYM_is_pet_race);
-        }
+        riding_ensure_detour();
     } else {
         KINFO("riding: pet_ride_rule is off: %s", why.c_str());
     }

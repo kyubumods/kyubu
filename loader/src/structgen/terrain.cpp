@@ -68,7 +68,7 @@ void apply_terrain(const Structure& s, Layout& l, const GroundFn& ground) {
 Layout generate(const Structure& s, uint64_t world_seed, int32_t x, int32_t y, const GroundFn& ground, const Generator* gen,
                 GrowLog* log, uint32_t* attempts_used) {
     const Vec3i anchor = terrain_anchor(s, ground, x, y);
-    Layout l = gen ? build(s, *gen, world_seed, anchor, log, attempts_used) : grow(s, world_seed, anchor, log, attempts_used);
+    Layout l = gen ? build(s, *gen, world_seed, anchor, log, attempts_used, &ground) : grow(s, world_seed, anchor, log, attempts_used);
     apply_terrain(s, l, ground);
     return l;
 }

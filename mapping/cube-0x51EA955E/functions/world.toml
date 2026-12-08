@@ -535,12 +535,12 @@ notes = "a region's climate record, made once and cached (World+0x4000BC, index 
 name = "cube::World::lighting"
 address = 0x59D640
 convention = "thiscall"
-prototype = "void __thiscall cube::World::lighting(cube::World* this, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* fog_color)"
+prototype = "void __thiscall cube::World::lighting(cube::World* this, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* ambient_color)"
 subsystem = "world"
 status = "verified"
-evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-11-26: day time / 86400000, ret 0x1c"]
+evidence = ["xref:cube::GameController::render", "manual:disassembly 2026-11-26: day time / 86400000, ret 0x1c", "probe:sky-light-0720"]
 source = "kyubu"
-notes = "sky colours and fog (RGBA 0..1; front_light and back_light are never written) from time (World+0x80015C) and climate. Writes change sky and fog, not stars or sun. One caller, render (0x4AD7A1): passes the camera position, then reads World.time (0x4AD7A6) for them"
+notes = "sky_color0 the low sky, 1 overhead, 2 fog and horizon; ambient_color is the land's ambient light, not a fog (shader constant names). front_light and back_light never written. From World.time and climate; writes leave daylight, sun and stars. One caller, render (0x4AD7A1)"
 
 [[function]]
 name = "cube::Chunk::reset"

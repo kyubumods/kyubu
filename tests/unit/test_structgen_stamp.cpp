@@ -268,14 +268,15 @@ void game_set(RunColumn& c, int32_t z, const RunCell& b) {
     for (int32_t f = z + 1; f < old_base; ++f) game_field_set(c, f - c.base, RunCell{9, 9, 9, 6});
 }
 
-void run_set(RunColumn& c, int32_t z0, int32_t z1, const RunCell& b) {
-    for (int32_t z = z0; z < z1;) {
-        z = run_in_column(c.cells.empty() ? nullptr : c.cells.data(), c.base, int32_t(c.cells.size()), z, z1, b);
-        if (z >= z1) break;
-        if (b.type == 0 && z >= c.base + int32_t(c.cells.size())) break;
-        game_set(c, z, b);
-        ++z;
-    }
+// The loader's run, with game_set as the game's setBlock. `grows` counts the calls that made the column longer.
+void run_set(RunColumn& c, int32_t z0, int32_t z1, const RunCell& b, int* grows = nullptr) {
+    write_column_run(
+        [&] { return ColumnView<RunCell>{c.cells.empty() ? nullptr : c.cells.data(), c.base, int32_t(c.cells.size())}; }, z0, z1, b,
+        [&](int32_t z) {
+            const size_t before = c.cells.size();
+            game_set(c, z, b);
+            if (grows && c.cells.size() != before) ++*grows;
+        });
 }
 
 }  // namespace
@@ -302,4 +303,15 @@ TEST_CASE("structgen column run: the same column as the game's setBlock, block b
             REQUIRE(a.cells == b.cells);
         }
     }
+}
+
+TEST_CASE("structgen column run: a run above the column grows it once") {
+    RunColumn c;
+    c.base = 10;
+    c.cells.resize(5);
+    int grows = 0;
+    run_set(c, 15, 90, RunCell{1, 2, 3, 6}, &grows);
+    CHECK(grows == 1);
+    CHECK(c.cells.size() == 80);
+    CHECK(c.cells.back() == RunCell{1, 2, 3, 6});
 }

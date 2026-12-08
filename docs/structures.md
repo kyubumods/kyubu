@@ -245,7 +245,7 @@ end)
 - [`structure_layout`](game-api.md#structure_layout) (`kyubu.game.structure_layout(id, x, y)`): an instance's layout: its box,
   its pieces with their places and turns, and its prop and fill counts. A failed layout is marked `failed`.
 - The event [`structure.built`](events.md) (in Lua `ev.id`, `ev.anchor`, `ev.zone_x`, `ev.zone_y`, `ev.pieces`, `ev.props`,
-  `ev.blocks`): an instance's part was stamped into a zone. It is raised on the zone thread, before `worldgen.zone`. The
+  `ev.blocks`, `ev.level`): an instance's part was stamped into a zone. It is raised on the zone thread, before `worldgen.zone`. The
   worldgen calls ([game-api.md](game-api.md#worldgen_block_get)) work in it, so a mod can add to its own structure there.
 
 These are game API calls, so in Lua they need `full` trust. `structure_register` and the builder do not.

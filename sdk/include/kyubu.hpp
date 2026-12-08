@@ -316,6 +316,16 @@ public:
         if (!has_member(offsetof(KyubuApi, creature_box_set))) return KY_E_UNAVAILABLE;
         return api_->creature_box_set(self_, c, box);
     }
+    // Creature kinds (1.7, docs/game-api.md "Creature kinds"). creature_spawn takes one in KyubuSpawn.kind.
+    KyubuResult creature_kind_of(KyubuCreature c, char* buf, uint32_t cap) const {
+        if (!has_member(offsetof(KyubuApi, creature_kind_of))) return KY_E_UNAVAILABLE;
+        return api_->creature_kind_of(self_, c, buf, cap);
+    }
+    KyubuResult creature_kind_list(uint32_t index, KyubuCreatureKind& out) const {
+        if (!has_member(offsetof(KyubuApi, creature_kind_list))) return KY_E_UNAVAILABLE;
+        out.size = sizeof out;
+        return api_->creature_kind_list(self_, index, &out);
+    }
     KyubuResult creature_body_fill(KyubuCreature c, float fill) const {
         if (!has_member(offsetof(KyubuApi, creature_body_fill))) return KY_E_UNAVAILABLE;
         return api_->creature_body_fill(self_, c, fill);
@@ -607,6 +617,11 @@ public:
     KyubuResult worldgen_plants_remove(const int32_t min[3], const int32_t max[3], uint32_t* removed = nullptr) const {
         if (!has_member(offsetof(KyubuApi, worldgen_plants_remove))) return KY_E_UNAVAILABLE;
         return api_->worldgen_plants_remove(self_, min, max, removed);
+    }
+    // Random loot into a chest worldgen_object_add added in this event (docs/game-api.md, worldgen_chest_stock).
+    KyubuResult worldgen_chest_stock(uint32_t index, int32_t level, int32_t rarity, uint32_t count) const {
+        if (!has_member(offsetof(KyubuApi, worldgen_chest_stock))) return KY_E_UNAVAILABLE;
+        return api_->worldgen_chest_stock(self_, index, level, rarity, count);
     }
     // The render-loop draw hook (client side; docs/game-api.md, render_draw_register). `fn(frame, user)` runs once a frame at the end of
     // the plant pass; draw with render_model_draw inside it.

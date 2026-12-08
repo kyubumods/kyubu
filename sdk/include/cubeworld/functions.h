@@ -391,6 +391,8 @@ typedef float* (CW_FASTCALL *cw_cube_FloatVector3_at_fn)(cube_FloatVector3* self
 #define CW_SYM_GameController_ctor "GameController::GameController" /* old name: use CW_SYM_cube_GameController_ctor */
 
 #define CW_SYM_cube_GameController_cameraFocusBlendSite "cube::GameController::cameraFocusBlendSite" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
+#define CW_SYM_cube_GameController_cameraRotationBlendSite "cube::GameController::cameraRotationBlendSite" /* Cube.exe; no prototype yet */
+#define CW_SYM_cube_GameController_cameraViewMatrixSite "cube::GameController::cameraViewMatrixSite" /* Cube.exe; no prototype yet */
 #define CW_SYM_cube_GameController_cameraZoomBlendSite "cube::GameController::cameraZoomBlendSite" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 
 /* void __thiscall cube::GameController::render(cube::GameController* this)
@@ -504,6 +506,13 @@ typedef cube_Spawn* (CW_FASTCALL *cw_cube_Spawn_ctor_fn)(cube_Spawn* self, void*
 
 #define CW_SYM_cube_Spawn_dtor "cube::Spawn::~Spawn" /* Cube.exe, Server.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 
+/* std::wstring* __thiscall cube::World::creatureKey(cube::World* this, std::wstring* out, int32_t race)
+   Cube.exe */
+#define CW_SYM_cube_World_creatureKey "cube::World::creatureKey"
+typedef std_wstring* (CW_FASTCALL *cw_cube_World_creatureKey_fn)(cube_World* self, void* edx, std_wstring* out, int32_t race);
+#define CW_SYM_creatureKey "creatureKey" /* old name: use CW_SYM_cube_World_creatureKey */
+CW_DEPRECATED("use cw_cube_World_creatureKey_fn") typedef cw_cube_World_creatureKey_fn cw_creatureKey_fn;
+
 /* void __thiscall draw_creature(void* this, void* arg1, void* arg2, void* arg3, ModelLoader* models, uint32_t frame_ms, void* arg6, void* arg7, void* arg8, uint32_t hide_mask, void* arg10)
    Cube.exe */
 #define CW_SYM_draw_creature "draw_creature"
@@ -517,7 +526,7 @@ typedef void (CW_FASTCALL *cw_draw_creature_fn)(void* self, void* edx, void* arg
 #define CW_SYM_draw_creature_ride_seat_site "draw_creature_ride_seat_site" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 
 /* bool __cdecl is_pet_race(int32_t race)
-   Cube.exe verified, Server.exe CUBEWORLD_CANDIDATE */
+   Cube.exe, Server.exe */
 #define CW_SYM_is_pet_race "is_pet_race"
 typedef bool (CW_CDECL *cw_is_pet_race_fn)(int32_t race);
 #define CW_SYM_isPet "isPet" /* old name: use CW_SYM_is_pet_race */
@@ -533,7 +542,7 @@ CW_DEPRECATED("use cw_is_pet_race_fn") typedef cw_is_pet_race_fn cw_isPet_fn;
 #define CW_SYM_light_sort_site "light_sort_site" /* Cube.exe; no prototype yet */
 
 /* cube::FloatVector3* __cdecl rider_offset(cube::FloatVector3* out, int32_t race)
-   Cube.exe; CUBEWORLD_CANDIDATE */
+   Cube.exe */
 #define CW_SYM_rider_offset "rider_offset"
 typedef cube_FloatVector3* (CW_CDECL *cw_rider_offset_fn)(cube_FloatVector3* out, int32_t race);
 #define CW_SYM_riderOffset "riderOffset" /* old name: use CW_SYM_rider_offset */
@@ -559,6 +568,12 @@ CW_DEPRECATED("use cw_riding_speed_fn") typedef cw_riding_speed_fn cw_ridingSpee
 #define CW_SYM_cube_Controller_onMouseUp "cube::Controller::onMouseUp" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 #define CW_SYM_cube_GameController_attackBlockEndSite "cube::GameController::attackBlockEndSite" /* Cube.exe; no prototype yet */
 #define CW_SYM_cube_GameController_attackInputSite "cube::GameController::attackInputSite" /* Cube.exe; no prototype yet */
+
+/* bool __thiscall cube::GameController::isCursorVisible(cube::GameController* this)
+   Cube.exe */
+#define CW_SYM_cube_GameController_isCursorVisible "cube::GameController::isCursorVisible"
+typedef bool (CW_FASTCALL *cw_cube_GameController_isCursorVisible_fn)(cube_GameController* self, void* edx);
+
 #define CW_SYM_cube_GameController_onKeyDown "cube::GameController::onKeyDown" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 #define CW_SYM_cube_GameController_onKeyUp "cube::GameController::onKeyUp" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 #define CW_SYM_cube_GameController_onMouseDown "cube::GameController::onMouseDown" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
@@ -1001,6 +1016,7 @@ typedef void (CW_FASTCALL *cw_std_list_push_back_fn)(void* list, void* edx, void
 #define CW_SYM_connection_send_pass_site "connection_send_pass_site" /* Server.exe; no prototype yet */
 #define CW_SYM_Server_tickSite "Server::tickSite" /* old name: use CW_SYM_connection_send_pass_site */
 
+#define CW_SYM_connection_visibility_range_site "connection_visibility_range_site" /* Server.exe; no prototype yet */
 #define CW_SYM_creature_update_level_site "creature_update_level_site" /* Server.exe; no prototype yet */
 
 /* int32_t __cdecl creature_update_read(void* buffer, cube::CreatureData* data)
@@ -1059,6 +1075,12 @@ typedef void (CW_FASTCALL *cw_ModelLoader_loadAll_fn)(void* self, void* edx, con
 
 #define CW_SYM_ModelLoader_resizeSite "ModelLoader::resizeSite" /* Cube.exe; no prototype yet */
 #define CW_SYM_cube_CubeShader_ctor "cube::CubeShader::CubeShader" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
+
+/* void __thiscall cube::CubeShader::apply(cube::CubeShader* this)
+   Cube.exe */
+#define CW_SYM_cube_CubeShader_apply "cube::CubeShader::apply"
+typedef void (CW_FASTCALL *cw_cube_CubeShader_apply_fn)(cube_CubeShader* self, void* edx);
+
 #define CW_SYM_cube_CubeShader_init "cube::CubeShader::init" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 
 /* void __thiscall cube::CubeShader::setColour(cube::CubeShader* this, const float* colour)
@@ -1082,7 +1104,11 @@ typedef void (CW_FASTCALL *cw_cube_CubeShader_setOpacity_fn)(cube_CubeShader* se
    Cube.exe; takes int by value */
 #define CW_SYM_cube_GameController_createParticles "cube::GameController::createParticles"
 
+#define CW_SYM_cube_GameController_groundItemModelSite "cube::GameController::groundItemModelSite" /* Cube.exe; no prototype yet */
 #define CW_SYM_cube_GameController_plantPassEndSite "cube::GameController::plantPassEndSite" /* Cube.exe; no prototype yet */
+#define CW_SYM_cube_GameController_renderCloudSite "cube::GameController::renderCloudSite" /* Cube.exe; no prototype yet */
+#define CW_SYM_cube_GameController_renderDaylightSite "cube::GameController::renderDaylightSite" /* Cube.exe; no prototype yet */
+#define CW_SYM_cube_GameController_renderNightSkySite "cube::GameController::renderNightSkySite" /* Cube.exe; no prototype yet */
 
 /* void __thiscall cube::GameController::renderPlant(cube::GameController* this, const cube::Plant* plant, float distance_squared, float fade_end, float fade_start, int32_t index, const float* view, const float* projection, const float* tint)
    Cube.exe */
@@ -1090,6 +1116,8 @@ typedef void (CW_FASTCALL *cw_cube_CubeShader_setOpacity_fn)(cube_CubeShader* se
 typedef void (CW_FASTCALL *cw_cube_GameController_renderPlant_fn)(cube_GameController* self, void* edx, const cube_Plant* plant, float distance_squared, float fade_end, float fade_start, int32_t index, const float* view, const float* projection, const float* tint);
 
 #define CW_SYM_cube_GameController_renderPlantDrawSite "cube::GameController::renderPlantDrawSite" /* Cube.exe; no prototype yet */
+#define CW_SYM_cube_GameController_renderSunEndSite "cube::GameController::renderSunEndSite" /* Cube.exe; no prototype yet */
+#define CW_SYM_cube_GameController_renderSunStartSite "cube::GameController::renderSunStartSite" /* Cube.exe; no prototype yet */
 
 /* void __thiscall light_vector_push(void* vector, const cube::Light* light)
    Cube.exe */
@@ -1196,6 +1224,7 @@ typedef void (CW_FASTCALL *cw_zone_serialize_fn)(void* writer, void* edx, void* 
 #define CW_SYM_cube_CharacterWidget_ctor "cube::CharacterWidget::CharacterWidget" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 #define CW_SYM_cube_ChatWidget_ctor "cube::ChatWidget::ChatWidget" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 #define CW_SYM_cube_EnchantWidget_ctor "cube::EnchantWidget::EnchantWidget" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
+#define CW_SYM_cube_GameController_hudVisibleSite "cube::GameController::hudVisibleSite" /* Cube.exe; no prototype yet */
 
 /* void* __thiscall cube::GameController::loadIcon(cube::GameController* this, const std::string* key, cube::Database* db)
    Cube.exe */
@@ -1527,10 +1556,10 @@ typedef cube_Zone* (CW_FASTCALL *cw_cube_World_getZone_fn)(cube_World* self, voi
 #define CW_SYM_cube_World_gravityEndSite "cube::World::gravityEndSite" /* Cube.exe, Server.exe; no prototype yet */
 #define CW_SYM_cube_World_gravityStartSite "cube::World::gravityStartSite" /* Cube.exe, Server.exe; no prototype yet */
 
-/* void __thiscall cube::World::lighting(cube::World* this, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* fog_color)
+/* void __thiscall cube::World::lighting(cube::World* this, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* ambient_color)
    Cube.exe */
 #define CW_SYM_cube_World_lighting "cube::World::lighting"
-typedef void (CW_FASTCALL *cw_cube_World_lighting_fn)(cube_World* self, void* edx, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* fog_color);
+typedef void (CW_FASTCALL *cw_cube_World_lighting_fn)(cube_World* self, void* edx, const void* position, float* sky_color0, float* sky_color1, float* sky_color2, float* front_light, float* back_light, float* ambient_color);
 
 #define CW_SYM_cube_World_moveStepSite "cube::World::moveStepSite" /* Cube.exe, Server.exe; no prototype yet */
 

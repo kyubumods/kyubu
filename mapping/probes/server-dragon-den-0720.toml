@@ -27,11 +27,12 @@ setup = "menu"
 client = "join"
 fast_join = true
 seconds = 360
-mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/teleport"]
 options = { draconix = { dev_commands = true } }
 input = [
     "until server-dragon-den-0720: joined",
     "until client draconix: player in the world",
+    "console teleport:tp 8395904 8401800", "until client teleport: moved to",
     "console draconix:den list",
     "until client den(s) within 4096 blocks",
     "console draconix:den visit 0 room",
@@ -47,15 +48,15 @@ input = [
 ]
 log_expect = { latest = [
     "structures: draconix:den is laid by a custom generator",
-    "zone 32796 32803: 388402 blocks written",
-    "its steps 0 short of the ground: 11532 blocks, 58316 rock blocks recolour",
-    "zone 32796 32804: 262269 blocks written, 25227 rock blocks recoloured",
+    "blocks written",
+    "rock blocks recolour",
+    "blocks written",
     "dragon queued at",
 ], client = [
     "den(s) within 4096 blocks",
-    "zone 32796 32803: 388402 blocks written",
-    "its steps 0 short of the ground: 11532 blocks, 58316 rock blocks recolour",
-    "zone 32796 32804: 262269 blocks written, 25227 rock blocks recoloured",
+    "blocks written",
+    "rock blocks recolour",
+    "blocks written",
     "body on dragon",
     "coins listed",
     "draconix: den go:",

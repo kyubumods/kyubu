@@ -5,6 +5,7 @@
 
 
 #include <windows.h>
+#include <d3d9.h>
 
 #include <string>
 #include <string_view>
@@ -30,6 +31,12 @@ DWORD window_ex_style(DWORD ex);
 POINT window_origin(int virtual_left, int virtual_top, int virtual_width);
 constexpr int kClientWidth = 1024;
 constexpr int kClientHeight = 768;
+
+// A headless game never takes the screen. Applied to the present parameters of device creation and of every reset: a
+// fullscreen request becomes a windowed one (the back buffer keeps its size). True when `pp` asked for fullscreen.
+// Needed with `fullscreen 1` in options.cfg: the headless window is never focused, and the game retries a failing
+// fullscreen Reset forever without pumping messages, holding the real mouse.
+bool force_windowed(D3DPRESENT_PARAMETERS& pp);
 
 // Synthetic DirectInput state. Keyboard: 256 bytes indexed by DIK_ scan code. Mouse: buttons and relative motion.
 void keyboard_state(unsigned char out[256]);

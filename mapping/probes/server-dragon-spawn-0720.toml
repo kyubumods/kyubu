@@ -1,6 +1,6 @@
 # S2 of openspec/changes/add-dragon-pet/mp-test-plan.md (task 6.2 of add-dragon-boss): on Server.exe, `dragon spawn` from a joined
-# client asks the server side for a sleeping dragon over draconix:spawn; the server spawns it (creature_spawn, behaviour still),
-# replies on draconix:spawned, and the client puts the 26-piece body and the sleep clip on it by the reply's id. Then `dragon walk`
+# client asks the server side for a sleeping dragon over draconix:spawn; the server spawns the kind draconix:dragon (creature_spawn,
+# behaviour still), and the client takes the creature by its type: the loader draws the kind's body, asleep. Then `dragon walk`
 # (draconix:walk) has the server side walk it over the ground and tell the client the walk clip on draconix:state.
 # The single-player twins: dragon-sleep-spawn, dragon-walk-ground, dragon-gait-walk.
 id = "server-dragon-spawn-0720"
@@ -51,17 +51,18 @@ input = [
 # the walk clip the server told it.
 log_expect = { latest = [
     "draconix: server side ready",
+    "creature kind draconix:dragon: type 159, 'Dragon', like",
     "draconix: spawn red level 20 (wake",
     "in the map, lift",
     "draconix: state ",
 ], client = [
     "draconix: client side ready",
     "asked the server side for a sleeping dragon",
-    "spawned, waiting for it in this World",
+    "creature kind draconix:dragon: type 159, 'Dragon', like",
     "draconix: red body on dragon",
     "plays walk",
 ] }
-log_reject = { latest = ["ERROR", "did not spawn the dragon", ") -> -"], client = ["ERROR", "did not spawn the dragon", "cannot reach the server side"] }
+log_reject = { latest = ["ERROR", "did not spawn the dragon", ") -> -"], client = ["ERROR", "did not spawn the dragon", "cannot reach the server side", "waiting for it in this World", "is drawn empty"] }
 script = """
 log server-dragon-spawn-0720: S2 of the dragon multiplayer test plan
 trace add @0x4257BC

@@ -50,6 +50,16 @@ DWORD window_ex_style(DWORD ex) { return ex | WS_EX_NOACTIVATE | WS_EX_TOOLWINDO
 
 POINT window_origin(int vl, int vt, int vw) { return POINT{vl + vw + 200, vt}; }
 
+bool force_windowed(D3DPRESENT_PARAMETERS& pp) {
+    if (pp.Windowed) return false;
+    pp.Windowed = TRUE;
+    pp.FullScreen_RefreshRateInHz = 0;   // must be 0 in a window
+    if (pp.PresentationInterval != D3DPRESENT_INTERVAL_DEFAULT && pp.PresentationInterval != D3DPRESENT_INTERVAL_ONE &&
+        pp.PresentationInterval != D3DPRESENT_INTERVAL_IMMEDIATE)
+        pp.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;   // two, three and four are fullscreen only
+    return true;
+}
+
 void keyboard_state(unsigned char out[256]) { std::memcpy(out, g_keys, 256); }
 
 void fill_mouse(void* data, unsigned cb) {

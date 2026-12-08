@@ -52,12 +52,12 @@ input = [
 # The client: the black body, the name and hp it reads off its creature, a circle shown.
 log_expect = { latest = [
     "draconix: spawn black level 1 (wake 1)",
-    "named Black Dragon",
     "(x60,",
     "it wakes when 1 are within",
     "-> engaged",
     "slam circle of",
 ], client = [
+    "plate name on this client: Black Dragon",
     "draconix: black body on dragon",
     "plate name on this client: Black Dragon, hp 6000.0",
     "plays leap_jump",

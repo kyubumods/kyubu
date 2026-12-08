@@ -29,7 +29,9 @@ MAX_FILES, MAX_BYTES = 2000, 64 * 1024 * 1024
 SOURCE_EXT = ('.c', '.cc', '.cpp', '.cxx', '.h', '.hh', '.hpp', '.hxx', '.inc', '.inl', '.ipp', '.tpp')
 UNIT_EXT = ('.c', '.cc', '.cpp', '.cxx')
 ASSET_EXT = ('.png', '.jpg', '.jpeg', '.bmp', '.tga', '.dds', '.wav', '.ogg', '.cub', '.toml', '.json', '.txt', '.md',
-             '.csv', '.ttf', '.otf', '.lua', '.kbin')
+             '.csv', '.ttf', '.otf', '.lua', '.kbin',
+             # data of a mod's own formats (AdventureMod); a program is refused by its first bytes whatever its name
+             '.mob', '.biom', '.item', '.haendler', '.rez', '.zmod', '.cfg', '.skill', '.pak', '.alt')
 PLACEHOLDER_AUTHORS = {'', 'you', 'me', 'author', 'your name'}
 LICENCE_RE = re.compile(r'^(licen[sc]e|copying|unlicense)([.-].*)?$', re.I)
 NORMAL_DLLS = {'kernel32.dll', 'msvcrt.dll', 'user32.dll', 'gdi32.dll'}
@@ -314,6 +316,7 @@ class Toolchain:
         f = ['-O2', '-DNDEBUG', '-msse2', '-mfpmath=sse', '-I', self.sdk, '-I', src_root]
         for d in self.extra:
             f += ['-I', d]
+        f += ['-I', os.path.join(src_root, 'src')]     # headers written relative to src/; searched last
         return f + (['-masm=intel'] if masm_intel else [])
 
     def builtin_dirs(self):

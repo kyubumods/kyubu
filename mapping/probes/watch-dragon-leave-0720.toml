@@ -43,7 +43,7 @@ input = [
     "console pet_build_proto:ride heal c1",
     "until client ride heal c1:",
     "console watcher pet_build_proto:owner 40",
-    "console watcher pet_build_proto:equip 101 30 0 0",
+    "console watcher pet_build_proto:equip draconix:dragon_pet 30 0 0",
     "until watcher red pet body on dragon pet -1 (#1",
     "until client red pet body on dragon pet -1 (#1",
     "console draconix:dragon only bite",

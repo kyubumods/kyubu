@@ -367,6 +367,7 @@ void push_event(lua_State* L, KyubuEvent* ev, KyubuModHandle mod) {
         set_num(L, "pieces", b->pieces);
         set_num(L, "props", b->props);
         set_num(L, "blocks", b->blocks);
+        set_num(L, "level", b->level);
         set_num(L, "world", (double)(uintptr_t)b->world);
         set_num(L, "zone", (double)(uintptr_t)b->zone);
     } else if (n == "render.lighting") {
@@ -382,6 +383,15 @@ void push_event(lua_State* L, KyubuEvent* ev, KyubuModHandle mod) {
         lua_setfield(L, -2, "sky");
         push_floats(L, l->fog, 4);
         lua_setfield(L, -2, "fog");
+        if (l->size >= offsetof(KyubuLightingData, daylight) + sizeof l->daylight) set_num(L, "daylight", l->daylight);
+        if (l->size >= offsetof(KyubuLightingData, haze) + sizeof l->haze && l->haze > 0) set_num(L, "haze", l->haze);
+        if (l->size >= offsetof(KyubuLightingData, sun_and_stars) + sizeof l->sun_and_stars && l->sun_and_stars > 0)
+            set_num(L, "sun_and_stars", l->sun_and_stars);
+    } else if (n == "render.cloud") {
+        auto c = (KyubuCloudData*)d;
+        const double pos[3] = {(double)c->pos[0], (double)c->pos[1], (double)c->pos[2]};
+        set_array(L, "pos", pos, 3);
+        set_num(L, "hidden_distance", c->hidden_distance);
     } else if (n == "particle.push") {
         auto p = (KyubuParticlePushData*)d;
         set_bool(L, "from_game", p->from_game != 0);
@@ -528,6 +538,11 @@ void read_event_writes(lua_State* L, int t, KyubuEvent* ev) {
             }
         lua_pop(L, 1);
         array("fog", l->fog, 4);
+        // only a changed one: a double handed back as a float is the same number, so the loader sees it as unchanged
+        if (l->size >= offsetof(KyubuLightingData, daylight) + sizeof l->daylight && number("daylight", &v)) l->daylight = (float)v;
+        if (l->size >= offsetof(KyubuLightingData, haze) + sizeof l->haze && number("haze", &v)) l->haze = (float)v;
+        if (l->size >= offsetof(KyubuLightingData, sun_and_stars) + sizeof l->sun_and_stars && number("sun_and_stars", &v))
+            l->sun_and_stars = (float)v;
         return;
     }
     if (std::strcmp(ev->name, "particle.push") == 0) {
@@ -2830,7 +2845,7 @@ int body_part_arg(lua_State* L, int idx, const char* fn) {
     return luaL_error(L, "%s: part must be root, body, head, hand_r, hand_l or tail, got '%s'", fn, s);
 }
 
-// kyubu.game.body_define{name =, rig = "<text>", pieces = {node = slot, ...}, clips = {name = "<text>", ...}}: the body id, or nil and the reason.
+// kyubu.game.body_define{name =, rig = "<text>", pieces = {node = slot or "model id", ...}, clips = {name = "<text>", ...}}: the body id, or nil and the reason.
 int k_body_define(lua_State* L) {
     KyubuModHandle mod = check_handle(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -2845,12 +2860,20 @@ int k_body_define(lua_State* L) {
     keep.reserve(256);
     std::vector<KyubuBodyPiece> pieces;
     std::vector<KyubuBodyClip> clips;
+    std::vector<size_t> model_of;   // per piece: where its model id is in `keep`, or 0 for a slot
     lua_getfield(L, 2, "pieces");
     if (lua_istable(L, -1)) {
         for (lua_pushnil(L); lua_next(L, -2);) {
-            if (lua_type(L, -2) != LUA_TSTRING || !lua_isnumber(L, -1)) return luaL_error(L, "body_define: pieces is {node name = model slot}");
+            const bool by_id = lua_type(L, -1) == LUA_TSTRING;
+            if (lua_type(L, -2) != LUA_TSTRING || !(by_id || lua_isnumber(L, -1)))
+                return luaL_error(L, "body_define: pieces is {node name = model slot or model id}");
             keep.push_back(lua_tostring(L, -2));
-            pieces.push_back({nullptr, (uint32_t)lua_tonumber(L, -1)});
+            pieces.push_back({nullptr, by_id ? 0u : (uint32_t)lua_tonumber(L, -1)});
+            model_of.push_back(0);
+            if (by_id) {
+                keep.push_back(lua_tostring(L, -1));
+                model_of.back() = keep.size() - 1;
+            }
             lua_pop(L, 1);
         }
     }
@@ -2867,7 +2890,12 @@ int k_body_define(lua_State* L) {
     }
     lua_pop(L, 1);
     if (keep.size() > 250) return luaL_error(L, "body_define: too many pieces and clips");
-    for (size_t i = 0; i < pieces.size(); ++i) pieces[i].node = keep[i].c_str();
+    std::vector<const char*> models(pieces.size(), nullptr);
+    for (size_t i = 0, at = 0; i < pieces.size(); ++i) {
+        pieces[i].node = keep[at].c_str();
+        if (model_of[i]) models[i] = keep[model_of[i]].c_str();
+        at += model_of[i] ? 2 : 1;
+    }
     for (size_t i = first_clip; i + 1 < keep.size(); i += 2) clips.push_back({keep[i].c_str(), keep[i + 1].c_str()});
     KyubuBodyDesc d = {};
     d.size = sizeof d;
@@ -2877,6 +2905,7 @@ int k_body_define(lua_State* L) {
     d.pieces = pieces.data();
     d.clip_count = (uint32_t)clips.size();
     d.clips = clips.data();
+    d.piece_models = models.empty() ? nullptr : models.data();
     KyubuBody b = 0;
     char why[512] = {};
     const KyubuResult r = A()->body_define(mod, &d, &b, why, sizeof why);
@@ -3332,7 +3361,16 @@ int k_creature_spawn(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
     KyubuSpawn s = {};
     s.size = sizeof s;
-    s.entity_type = (uint32_t)spawn_integer(L, 2, "type", 0, 4294967295.0);
+    lua_getfield(L, 2, "kind");   // 1.7: the table keeps the string alive for the call
+    if (!lua_isnil(L, -1)) {
+        if (lua_type(L, -1) != LUA_TSTRING) spawn_field_error(L, -1, "'kind' must be a creature kind id");
+        s.kind = lua_tostring(L, -1);
+    }
+    lua_pop(L, 1);
+    lua_getfield(L, 2, "type");
+    const bool has_type = !lua_isnil(L, -1);
+    lua_pop(L, 1);
+    if (!s.kind || has_type) s.entity_type = (uint32_t)spawn_integer(L, 2, "type", 0, 4294967295.0);
     s.hostile_type = (uint8_t)spawn_integer(L, 2, "hostile", 0, 255);
     s.level = (int32_t)spawn_integer(L, 2, "level", -2147483648.0, 2147483647.0);
     lua_getfield(L, 2, "pos");
@@ -3399,6 +3437,53 @@ int k_creature_spawn(lua_State* L) {
     if (r != KY_OK) return push_game_error(L, r);
     push_creature(L, mod, h);
     return 1;
+}
+
+// kyubu.game.creature_kind_of(creature): the creature's kind id; nil alone for a creature of the game's own types; nil and the
+// reason when the call fails.
+int k_creature_kind_of(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    LuaCreature* c = check_creature(L, 2, "kyubu.game.creature_kind_of");
+    char id[128] = {};
+    const KyubuResult r = A()->creature_kind_of(mod, c->h, id, sizeof id);
+    if (r == KY_E_NOT_FOUND && !game::last_refusal().size()) {
+        lua_pushnil(L);
+        return 1;
+    }
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushstring(L, id);
+    return 1;
+}
+
+// kyubu.game.creature_kind_list(): {{id =, name =, number =, like =, box = {x, y, z}}, ...}, by id; `like` is absent for none.
+int k_creature_kind_list(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    lua_newtable(L);
+    for (uint32_t i = 0;; ++i) {
+        KyubuCreatureKind k = {};
+        k.size = sizeof k;
+        const KyubuResult r = A()->creature_kind_list(mod, i, &k);
+        if (r == KY_E_NOT_FOUND) return 1;
+        if (r != KY_OK) return push_game_error(L, r);
+        lua_newtable(L);
+        lua_pushstring(L, k.id);
+        lua_setfield(L, -2, "id");
+        lua_pushstring(L, k.name);
+        lua_setfield(L, -2, "name");
+        lua_pushnumber(L, k.number);
+        lua_setfield(L, -2, "number");
+        if (k.like >= 0) {
+            lua_pushnumber(L, k.like);
+            lua_setfield(L, -2, "like");
+        }
+        lua_newtable(L);
+        for (int a = 0; a < 3; ++a) {
+            lua_pushnumber(L, k.box[a]);
+            lua_rawseti(L, -2, a + 1);
+        }
+        lua_setfield(L, -2, "box");
+        lua_rawseti(L, -2, (int)i + 1);
+    }
 }
 
 // The tables of worldgen_object_add, worldgen_light_add and worldgen_spawn_add. A field outside its
@@ -4706,7 +4791,8 @@ void push_k_table(lua_State* L) {
         {"publish_interface", k_publish_interface}, {"get_interface", k_get_interface},
         {"register_command", k_register_command}, {"game_available", k_game_available},
         {"game_enum", k_game_enum}, {"creature_get", k_creature_get}, {"creature_player", k_creature_player},
-        {"creature_spawn", k_creature_spawn}, {"creature_find", k_creature_find}, {"creature_teleport", k_creature_teleport}, {"creature_set_yaw", k_creature_set_yaw}, {"creature_set_flags", k_creature_set_flags},
+        {"creature_spawn", k_creature_spawn}, {"creature_kind_of", k_creature_kind_of}, {"creature_kind_list", k_creature_kind_list},
+        {"creature_find", k_creature_find}, {"creature_teleport", k_creature_teleport}, {"creature_set_yaw", k_creature_set_yaw}, {"creature_set_flags", k_creature_set_flags},
         {"body_define", k_body_define}, {"body_name", k_body_name}, {"creature_body_attach", k_creature_body_attach}, {"creature_body_play", k_creature_body_play},
         {"creature_body_offset", k_creature_body_offset}, {"creature_body_weight", k_creature_body_weight}, {"creature_body_rate", k_creature_body_rate}, {"creature_body_read", k_creature_body_read}, {"creature_body_point", k_creature_body_point}, {"creature_give_item", k_creature_give_item}, {"item_define", k_item_define}, {"item_on_use", k_item_on_use}, {"world_drop_item", k_world_drop_item}, {"creature_pet_item_get", k_creature_pet_item_get}, {"creature_combat_target", k_creature_combat_target}, {"creature_box_set", k_creature_box_set}, {"creature_pet_item_equip", k_creature_pet_item_equip}, {"pet_ride_rule", k_pet_ride_rule}, {"creature_stamina_get", k_creature_stamina_get}, {"creature_stamina_set", k_creature_stamina_set}, {"creature_list", k_creature_list}, {"creature_threat_list", k_creature_threat_list}, {"creature_threats_on", k_creature_threats_on}, {"creature_threat_set", k_creature_threat_set}, {"creature_threat_erase", k_creature_threat_erase}, {"creature_hp_multiplier_set", k_creature_hp_multiplier_set}, {"creature_name_get", k_creature_name_get}, {"creature_name_set", k_creature_name_set}, {"creature_equipment_get", k_creature_equipment_get}, {"creature_stats_get", k_creature_stats_get}, {"creature_is_enemy", k_creature_is_enemy}, {"creature_xp_add", k_creature_xp_add}, {"creature_name_tag_rule", k_creature_name_tag_rule},
         {"area_plus_levels_set", k_area_plus_levels_set}, {"item_use_rule", k_item_use_rule}, {"item_equip_rule", k_item_equip_rule},

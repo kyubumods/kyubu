@@ -1,0 +1,53 @@
+# A client that joins while a dragon sleeps in view draws its body from the first
+# draw, with no message about what the creature is. The client spawns the dragon; the watcher joins after it, beside it.
+id = "watch-dragon-late-sleeper-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.7"
+date = "2026-12-08"
+steps = [
+    "native replay: Server.exe and a fast-joined client, both with emtweaks and draconix; the client spawns a sleeping dragon",
+    "then a watcher joins at the same spot",
+]
+observations = ["2026-12-08, passed: the watcher joined beside a sleeping dragon, bound the bodies of 6 kinds and the dragon wore its body 0.5 s later, before the player was on the ground; the shot (taken while falling) does not show it"]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "2 calls: the client, then the watcher with the dragon already asleep"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+watcher_join = "late"
+seconds = 300
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until watch-dragon-late-sleeper-0720: client in",
+    "until client draconix: player in the world",
+    "console draconix:dragon spawn red 20",
+    "until client body on dragon",
+    "join watcher",
+    "until watcher red body on dragon",
+    "until watcher draconix: player in the world",
+    "shot watcher 01-joined-beside-the-sleeper",
+]
+log_expect = { latest = ["draconix: spawn red level 20"], client = ["red body on dragon"], watcher = [
+    "creature body: bound the bodies of 6 kinds",
+    "red body on dragon",
+] }
+log_reject = { latest = ["ERROR"], client = ["ERROR", "is drawn empty"], watcher = ["ERROR", "is drawn empty", "waiting for it in this World"] }
+script = """
+log watch-dragon-late-sleeper-0720: a late join beside a sleeping dragon
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+log watch-dragon-late-sleeper-0720: client in
+wait 250 until calls @0x4257BC >= 2
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 2
+log watch-dragon-late-sleeper-0720: watcher in
+"""

@@ -67,6 +67,15 @@ public:
             fn_(z_->world, nullptr, int32_t(x), int32_t(y), int32_t(z), &cb, z_->zone);
         ++written_;
     }
+    // Cells z0 to z1 - 1 of a column already clipped to the zone and the z range.
+    void run(int64_t x, int64_t y, int64_t z0, int64_t z1, const KyubuBlock& b) {
+        if (g_test_set) {
+            for (int64_t z = z0; z < z1; ++z) put(x, y, z, b);
+            return;
+        }
+        worldgen_write_run(int32_t(x), int32_t(y), int32_t(z0), int32_t(z1), b);
+        written_ += uint32_t(z1 - z0);
+    }
     void count_clipped(uint64_t n) { clipped_ += uint32_t(n > 0xFFFFFFFFu ? 0xFFFFFFFFu : n); }
     uint32_t written() const { return written_; }
     uint32_t clipped() const { return clipped_; }
@@ -148,9 +157,9 @@ KyubuResult KYUBU_CALL k_worldgen_fill(KyubuModHandle self, int32_t x0, int32_t 
     uint64_t inner = 0;
     if (cx0 < cx1 && cy0 < cy1 && cz0 < cz1) {
         inner = uint64_t(cx1 - cx0) * uint64_t(cy1 - cy0) * uint64_t(cz1 - cz0);
+        if (!worldgen_write_ready(nullptr)) return g.refuse(KY_E_UNAVAILABLE, "cube::World::setBlock is not usable");
         for (int64_t x = cx0; x < cx1; ++x)
-            for (int64_t y = cy0; y < cy1; ++y)
-                for (int64_t z = cz0; z < cz1; ++z) w.put(x, y, z, *block);
+            for (int64_t y = cy0; y < cy1; ++y) w.run(x, y, cz0, cz1, *block);
     }
     w.count_clipped(cells - inner);
     report(w, written, clipped);
@@ -227,13 +236,9 @@ void worldgen_write_run(int32_t x, int32_t y, int32_t z0, int32_t z1, const Kyub
     }
     if (!g_own_set || x < 0 || y < 0) return;
     cube_Field& f = zn->zone->fields[(y % kZoneSide) * kZoneSide + x % kZoneSide];
-    for (int32_t z = z0; z < z1;) {
-        z = structgen::run_in_column(f.blocks, f.base_z, f.size, z, z1, cb);
-        if (z >= z1) break;
-        if (cb.type == 0 && z >= f.base_z + f.size) break;   // the game stores no air above a column
-        g_own_set(zn->world, nullptr, x, y, z, &cb, zn->zone);
-        ++z;
-    }
+    structgen::write_column_run(
+        [&f] { return structgen::ColumnView<cube_Block>{f.blocks, f.base_z, f.size}; }, z0, z1, cb,
+        [&](int32_t z) { g_own_set(zn->world, nullptr, x, y, z, &cb, zn->zone); });
 }
 
 void fill_worldgen(KyubuApi& a) {

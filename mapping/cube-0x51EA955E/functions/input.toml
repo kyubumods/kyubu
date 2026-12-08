@@ -161,3 +161,14 @@ status = "verified"
 evidence = ["xref:cube::GameController::update", "manual:the jump target of attackInputSite and the block's exits", "probe:rider-flags-raw-0720"]
 source = "kyubu"
 notes = "the first instruction after the attacks and skills block, EDI the controller; every path out of the block, and the jump of attackInputSite, arrives here. KY_CREATURE_DISARMED sets the build-mode byte at attackInputSite so the block is skipped, and puts it back here."
+
+[[function]]
+name = "cube::GameController::isCursorVisible"
+address = 0x47F1D0
+convention = "thiscall"
+prototype = "bool __thiscall cube::GameController::isCursorVisible(cube::GameController* this)"
+subsystem = "input"
+status = "verified"
+evidence = ["probe:freecam-sites-0720", "vtable:cube::GameController:1", "manual:tests map_open, the menu bytes and each panel's visibility"]
+source = "kyubu"
+notes = "true while the chat line, the map or a menu is open; vtable slot 1, which WinMain asks before it recentres the cursor. Returning true frees the mouse for a mod's window"

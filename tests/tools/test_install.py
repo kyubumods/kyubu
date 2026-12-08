@@ -36,7 +36,15 @@ def env(tmp_path):
     game = tmp_path / 'game'
     game.mkdir()
     for f in GAME_FILES:
+        if f == 'Server.exe' and not os.path.isfile(os.path.join(GAME, f)):     # the game ships it zipped
+            with zipfile.ZipFile(os.path.join(GAME, 'Server.zip')) as z:
+                name = next(n for n in z.namelist() if os.path.basename(n.replace(chr(92), '/')) == 'Server.exe')
+                (game / f).write_bytes(z.read(name))
+            continue
         shutil.copy2(os.path.join(GAME, f), game / f)
+    for f in ('msvcp110.dll', 'msvcr110.dll', 'server.cfg', 'db.dat', 'resource1.dat', 'resource2.dat'):
+        if os.path.isfile(os.path.join(GAME, f)):
+            shutil.copy2(os.path.join(GAME, f), game / f)
     # a release folder: proxy + kyubu/ + install scripts
     rel = tmp_path / 'kyubu-release'
     (rel / 'kyubu' / 'symbols').mkdir(parents=True)
@@ -49,7 +57,7 @@ def env(tmp_path):
     for f in [f for f in os.listdir(os.path.join(ROOT, 'symbols')) if f.endswith('.toml')]:
         shutil.copy2(os.path.join(ROOT, 'symbols', f), rel / 'kyubu' / 'symbols' / f)
     shutil.copy2(os.path.join(ROOT, 'dist-files', 'config.default.toml'), rel / 'kyubu' / 'config.default.toml')
-    for f in ('kyubu_install.py', 'kyubu_install.ps1'):
+    for f in ('kyubu_install.py', 'kyubu_install.ps1', 'Server_setup.cmd'):
         shutil.copy2(os.path.join(ROOT, 'scripts', 'install', f), rel / 'install' / f)
     cat = Catalog(tmp_path / 'catalog')
     cat.publish('0.1.0', b'MZ v1')
@@ -294,3 +302,92 @@ def test_refuses_foreign_zlib(env, kind):
     assert r.returncode != 0
     assert 'neither the original' in r.stdout + r.stderr
     assert not (game / 'zlib1_vanilla.dll').exists()
+
+
+# ---- Server_setup: a separate folder for the dedicated server ---------------------------------------------------------
+
+def run_server(kind, rel, game, dest, env=None):
+    if kind == 'py':
+        return run_py(rel, 'server', game, dest, env=env)
+    return run_ps(rel, 'server', game, '-ServerDir', str(dest), env=env)
+
+
+@needs_game
+@pytest.mark.parametrize('kind', RUNNERS)
+def test_server_folder_is_separate_from_the_game(env, kind, tmp_path):
+    game, rel, cat = env
+    r = do(kind, rel, 'install', game, '--no-mod-manager', env=cat.env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (game / 'Server_setup.cmd').is_file()                         # beside Server.exe
+    assert (game / 'kyubu' / 'install' / 'kyubu_install.py').is_file()   # what it runs
+    (game / 'mods' / 'player_mod').mkdir()
+    (game / 'kyubu' / 'config').mkdir(exist_ok=True)
+    (game / 'kyubu' / 'config' / 'ascent.toml').write_text('difficulty = "hard"\n')
+    (game / 'Save').mkdir(exist_ok=True)
+    (game / 'Save' / 'world_x.db').write_text('save')
+    before = {p.name: sha(p) for p in game.iterdir() if p.is_file()}
+
+    dest = tmp_path / 'My Server'
+    r = run_server(kind, rel, game, dest, env=cat.env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert {p.name: sha(p) for p in game.iterdir() if p.is_file()} == before          # the game folder is untouched
+    assert (dest / 'Server.exe').is_file() and not (dest / 'Cube.exe').exists()
+    assert sha(dest / 'zlib1_vanilla.dll') == ki.VANILLA_ZLIB and ki.is_kyubu_proxy(str(dest / 'zlib1.dll'))
+    for f in ki.SERVER_FILES[1:] + ki.SERVER_DATA:
+        assert (dest / f).is_file()
+    assert not (dest / 'data2.db').exists()
+    assert (dest / 'kyubu' / 'symbols').is_dir() and (dest / 'kyubu' / 'config.toml').is_file()
+    assert json.loads((dest / 'kyubu' / 'server-folder.json').read_text(encoding='utf-8-sig'))['role'] == 'server'
+    assert (dest / 'Start Server.cmd').read_bytes() == ki.START_SERVER_CMD.encode('ascii')
+    assert (dest / 'README-SERVER.txt').is_file()
+    # nothing of the player's own went across
+    assert not os.listdir(dest / 'mods') and not os.listdir(dest / 'Save')
+    assert not (dest / 'kyubu' / 'config').exists() and not (dest / 'kyubu' / 'install').exists()
+    assert not (dest / 'Server_setup.cmd').exists()
+
+    # running it again updates the proxy and keeps the operator's own files
+    (dest / 'mods' / 'server_mod').mkdir()
+    (dest / 'kyubu' / 'config.toml').write_text('[loader]\nlog_level = "debug"\n')
+    (dest / 'Save' / 'world_y.db').write_text('server save')
+    r = run_server(kind, rel, game, dest, env=cat.env)
+    assert r.returncode == 0 and 'updating' in r.stdout, r.stdout + r.stderr
+    assert (dest / 'mods' / 'server_mod').is_dir() and (dest / 'Save' / 'world_y.db').read_text() == 'server save'
+    assert 'debug' in (dest / 'kyubu' / 'config.toml').read_text()
+
+
+@needs_game
+@pytest.mark.parametrize('kind', RUNNERS)
+def test_server_folder_refuses_a_folder_that_is_not_empty_or_the_game(env, kind, tmp_path):
+    game, rel, cat = env
+    other = tmp_path / 'other'
+    other.mkdir()
+    (other / 'notes.txt').write_text('mine')
+    r = run_server(kind, rel, game, other, env=cat.env)
+    assert r.returncode != 0 and 'not a Kyubu server folder' in r.stdout + r.stderr
+    assert sorted(os.listdir(other)) == ['notes.txt']
+    r = run_server(kind, rel, game, game, env=cat.env)
+    assert r.returncode != 0 and 'another folder than the game folder' in r.stdout + r.stderr
+
+
+@needs_game
+def test_server_folder_from_the_installed_game_folder_alone(env, tmp_path):
+    # a player may delete the download: the scripts the installer left in the game folder are enough
+    game, rel, cat = env
+    assert do('py', rel, 'install', game, '--no-mod-manager', env=cat.env).returncode == 0
+    shutil.rmtree(rel)
+    dest = tmp_path / 'srv'
+    r = subprocess.run([sys.executable, str(game / 'kyubu' / 'install' / 'kyubu_install.py'), 'server', str(game), str(dest)],
+                       capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert ki.is_kyubu_proxy(str(dest / 'zlib1.dll')) and not (dest / 'kyubu' / 'logs').exists()
+
+
+@needs_game
+@pytest.mark.skipif(sys.platform != 'win32', reason='Server_setup.cmd is a Windows batch file')
+def test_server_setup_cmd_makes_the_folder(env, tmp_path):
+    game, rel, cat = env
+    assert do('py', rel, 'install', game, '--no-mod-manager', env=cat.env).returncode == 0
+    dest = tmp_path / 'by cmd'
+    r = subprocess.run(['cmd', '/c', str(game / 'Server_setup.cmd'), str(dest)], capture_output=True, text=True,
+                       stdin=subprocess.DEVNULL, env=cat.env, input=None)
+    assert (dest / 'kyubu' / 'server-folder.json').is_file(), r.stdout + r.stderr

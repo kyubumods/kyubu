@@ -27,6 +27,7 @@ struct PieceSpec {
     std::string node;          // the rig node that carries the model
     uint32_t slot = 0;         // the model slot the piece is drawn with
     int size[3] = {0, 0, 0};   // the model's declared size in voxels (the game puts a matrix at the model's corner)
+    std::string model;         // the model id, when the slot and size are bound later; empty for a piece given by slot
 };
 struct ClipSpec {
     std::string name;   // 1 to 64 of a-z, 0-9, '_', '-', '.'
@@ -50,6 +51,7 @@ struct BodyDef {
         std::string name;
         uint32_t slot = 0;
         int size[3] = {0, 0, 0};
+        std::string model;   // PieceSpec.model
     };
     std::string name;
     kanimator::Rig rig;

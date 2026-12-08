@@ -906,6 +906,7 @@ void structures_build_zone() {
         d.blocks = written;
         d.world = zn->world;
         d.zone = zn->zone;
+        d.level = pz.level;
         KINFO("structures: zone %d %d: %s%s at %d %d: %u piece(s), %u block(s), %u of %u prop(s) added%s", zn->zone_x, zn->zone_y,
               e->id.c_str(), what, ax, ay, n.pieces, d.blocks, added, n.props,
               clipped ? fmt(", %u block(s) outside the z range", clipped).c_str() : "");
@@ -1113,6 +1114,13 @@ KyubuResult KYUBU_CALL k_builder_fail(KyubuModHandle, KyubuStructureBuilder* b, 
     return KY_OK;
 }
 
+KyubuResult KYUBU_CALL k_builder_ground(KyubuModHandle, KyubuStructureBuilder* b, int32_t x, int32_t y, int32_t* z) {
+    sg::Builder* p = builder_of(b);
+    if (!p) return KY_E_PHASE;
+    if (!z) return KY_E_INVALID_ARG;
+    return p->ground(x, y, z) ? KY_OK : KY_E_UNAVAILABLE;
+}
+
 void copy_id(char* dst, const std::string& id) {
     std::memset(dst, 0, KY_STRUCTURE_ID_MAX);
     std::memcpy(dst, id.data(), std::min<size_t>(id.size(), KY_STRUCTURE_ID_MAX - 1));
@@ -1306,6 +1314,7 @@ void fill_structures(KyubuApi& a) {
     a.structure_builder_fill = k_builder_fill;
     a.structure_builder_prop = k_builder_prop;
     a.structure_builder_fail = k_builder_fail;
+    a.structure_builder_ground = k_builder_ground;
     a.structure_find = k_structure_find;
     a.structure_layout = k_structure_layout;
 }

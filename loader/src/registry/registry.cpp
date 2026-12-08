@@ -115,6 +115,68 @@ void Registries::init_builtin() {
     };
     for (auto& v : kVanillaAbilities) add_fixed(std::string("cubeworld:") + v.name, "cubeworld", v.number);
     add_fixed("kyubu:placeholder", "kyubu", kPlaceholderAbility);
+
+    // Creature kinds ([[creature_kind]]): the type numbers above the game's 0..155. A pet item keeps the type in one byte.
+    Registry& kinds = make("kyubu:creature_kinds");
+    kinds.define_only = true;
+    kinds.by_owner_order = true;
+    kinds.bounded = true;
+    kinds.first_mod_number = 156;
+    kinds.max_number = 255;
+}
+
+namespace {
+
+void reindex(Registry& r) {
+    r.by_id.clear();
+    for (size_t i = 0; i < r.entries.size(); ++i) r.by_id[r.entries[i].id] = i;
+}
+
+void drop_placeholders(Registry& r) {
+    r.entries.erase(std::remove_if(r.entries.begin(), r.entries.end(), [](const RegEntry& e) { return e.placeholder; }),
+                    r.entries.end());
+    reindex(r);
+}
+
+}  // namespace
+
+void Registries::reset_numbers(const std::string& reg) {
+    std::lock_guard<std::recursive_mutex> g(mu_);
+    auto it = regs_.find(reg);
+    if (it == regs_.end() || !it->second.bounded) return;
+    Registry& r = it->second;
+    drop_placeholders(r);
+    std::vector<RegEntry*> mods;
+    for (auto& e : r.entries) if (!e.vanilla) mods.push_back(&e);
+    std::sort(mods.begin(), mods.end(), [](const RegEntry* a, const RegEntry* b) {
+        return a->owner != b->owner ? a->owner < b->owner : a->id < b->id;
+    });
+    uint32_t next = r.first_mod_number;
+    for (RegEntry* e : mods) e->number = next <= r.max_number ? next++ : 0;
+}
+
+void Registries::assign_numbers(const std::string& reg, const std::map<std::string, uint32_t>& numbers) {
+    std::lock_guard<std::recursive_mutex> g(mu_);
+    auto it = regs_.find(reg);
+    if (it == regs_.end() || !it->second.bounded) return;
+    Registry& r = it->second;
+    drop_placeholders(r);
+    for (auto& e : r.entries) {
+        if (e.vanilla) continue;
+        auto n = numbers.find(e.id);
+        e.number = n != numbers.end() && n->second >= r.first_mod_number && n->second <= r.max_number ? n->second : 0;
+    }
+}
+
+void Registries::remove_owner(const std::string& reg, const std::string& owner) {
+    std::lock_guard<std::recursive_mutex> g(mu_);
+    auto it = regs_.find(reg);
+    if (it == regs_.end()) return;
+    Registry& r = it->second;
+    r.entries.erase(std::remove_if(r.entries.begin(), r.entries.end(),
+                                   [&](const RegEntry& e) { return !e.vanilla && e.owner == owner; }),
+                    r.entries.end());
+    reindex(r);
 }
 
 KyubuResult Registries::create(const std::string& owner, const std::string& name, uint32_t schema, bool persistent) {
@@ -153,8 +215,9 @@ KyubuResult Registries::add_impl(const std::string& owner, const std::string& re
     auto it = regs_.find(reg);
     if (it == regs_.end()) return KY_E_NOT_FOUND;
     if (it->second.define_only && !defining) {
+        const char* by = reg == "kyubu:creature_kinds" ? "[[creature_kind]] in mod.toml" : "ability_define";
         Log::get().write(KY_LOG_ERROR, owner, KY_SIDE_NONE,
-                         "registry " + reg + " takes entries only from its definition call (ability_define); add of " + id + " refused");
+                         "registry " + reg + " takes entries only from its definition call (" + by + "); add of " + id + " refused");
         return KY_E_INVALID_ARG;
     }
     auto colon = id.find(':');
@@ -209,8 +272,12 @@ void Registries::freeze(const std::function<int(const std::string&)>& order_of) 
         std::vector<size_t> mod_entries;
         for (size_t i = 0; i < r.entries.size(); ++i) if (!r.entries[i].vanilla) mod_entries.push_back(i);
         std::sort(mod_entries.begin(), mod_entries.end(), [&](size_t a, size_t b) {
-            int oa = order_of(r.entries[a].owner), ob = order_of(r.entries[b].owner);
-            if (oa != ob) return oa < ob;
+            if (r.by_owner_order) {
+                if (r.entries[a].owner != r.entries[b].owner) return r.entries[a].owner < r.entries[b].owner;
+            } else {
+                int oa = order_of(r.entries[a].owner), ob = order_of(r.entries[b].owner);
+                if (oa != ob) return oa < ob;
+            }
             return r.entries[a].id < r.entries[b].id;
         });
         uint32_t next = r.first_mod_number;
@@ -312,6 +379,13 @@ KyubuResult Registries::hash(const std::string& reg, std::string* hex) {
     return KY_OK;
 }
 
+Registries::State Registries::swap_for_tests(State other) {
+    std::lock_guard<std::recursive_mutex> g(mu_);
+    std::swap(regs_, other.regs);
+    std::swap(frozen_, other.frozen);
+    return other;
+}
+
 std::vector<std::string> Registries::names() {
     std::lock_guard<std::recursive_mutex> g(mu_);
     std::vector<std::string> v;
@@ -331,7 +405,7 @@ std::string Registries::idmap_json() {
     for (auto& [name, r] : regs_) {
         if (!r.persistent) continue;
         nlohmann::json m = nlohmann::json::object();
-        for (auto& e : r.entries) if (!e.vanilla) m[e.id] = e.number;
+        for (auto& e : r.entries) if (!e.vanilla && !(r.bounded && !e.number)) m[e.id] = e.number;
         j["registries"][name] = m;
     }
     return j.dump(2);
@@ -347,8 +421,7 @@ std::vector<std::string> Registries::apply_idmap(const std::string& text,
         if (!r.persistent || !j["registries"].contains(name)) continue;
         auto& m = j["registries"][name];
         // Drop placeholders from a previous save, keep real entries.
-        r.entries.erase(std::remove_if(r.entries.begin(), r.entries.end(), [](const RegEntry& e) { return e.placeholder; }),
-                        r.entries.end());
+        drop_placeholders(r);   // by_id too: the previous map's missing ids must be reserved again below
         std::set<uint32_t> used;
         for (auto& e : r.entries) if (e.vanilla) used.insert(e.number);
         // 1. entries named in the map keep their saved numbers
@@ -356,6 +429,10 @@ std::vector<std::string> Registries::apply_idmap(const std::string& text,
             if (e.vanilla) continue;
             if (m.contains(e.id)) {
                 uint32_t n = m[e.id].get<uint32_t>();
+                if (r.bounded && (n < r.first_mod_number || n > r.max_number || used.count(n))) {
+                    m.erase(e.id);   // a number no entry of this registry can have: numbered as new below
+                    continue;
+                }
                 if (n != e.number && moved) moved->push_back({e.id, std::to_string(e.number) + "->" + std::to_string(n)});
                 e.number = n;
                 used.insert(n);
@@ -378,6 +455,12 @@ std::vector<std::string> Registries::apply_idmap(const std::string& text,
         for (auto& e : r.entries) {
             if (e.vanilla || e.placeholder || m.contains(e.id)) continue;
             while (used.count(next)) ++next;
+            if (r.bounded && next > r.max_number) {
+                Log::get().write(KY_LOG_ERROR, e.owner, KY_SIDE_NONE,
+                                 "registry " + name + ": no free number for " + e.id + " in this world");
+                e.number = 0;
+                continue;
+            }
             if (e.number != next && moved) moved->push_back({e.id, std::to_string(e.number) + "->" + std::to_string(next)});
             e.number = next;
             used.insert(next++);

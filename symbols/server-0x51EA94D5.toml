@@ -392,7 +392,7 @@ name = "is_pet_race"
 address = 0x40F7F0
 signature = "55 8B EC 8B 45 08 83 C0 ED 3D 84 00 00 00 77 12 0F B6 80 ??"
 convention = "cdecl"
-status = "candidate"
+status = "verified"
 notes = "true for the ridable races, as Cube.exe 0x444760. Cube.exe twin 0x444760"
 prototype = "bool __cdecl is_pet_race(int32_t race)"
 subsystem = "creatures"
@@ -1016,6 +1016,18 @@ signature = "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 81 EC A0 01 00 0
 convention = "thiscall"
 status = "verified"
 notes = "deprecated alias of connection_send_loop"
+
+[[symbol]]
+name = "connection_visibility_range_site"
+address = 0x424023
+signature = "0F 2F 0D ?? ?? ?? ?? 77 58 8B 46 18"
+convention = "cdecl"
+status = "verified"
+notes = "a player is sent the non-players within 200 blocks. XMM1 the squared distance, ESI the creature map node (the creature at +0x18), [EBP-0xB4] the player's creature. Players skip the test at the +0x60 compare before it"
+kind = "site"
+subsystem = "network"
+evidence = ["xref:connection_send_loop", "manual:comiss of a creature's squared distance with 40000, ja leaves it out"]
+source = "kyubu"
 
 [[symbol]]
 name = "connection_send_pass_site"

@@ -108,7 +108,7 @@ def player_release(build, out, ver, strip):
         if f.endswith('.lua'):
             copy(os.path.join(ROOT, 'loader', 'lua', f), os.path.join(rel, 'kyubu', 'lua', f))
     copy(os.path.join(ROOT, 'dist-files', 'config.default.toml'), os.path.join(rel, 'kyubu', 'config.default.toml'))
-    for f in ('kyubu_install.py', 'kyubu_install.ps1', 'install.cmd', 'uninstall.cmd'):
+    for f in ('kyubu_install.py', 'kyubu_install.ps1', 'install.cmd', 'uninstall.cmd', 'Server_setup.cmd'):
         copy(os.path.join(ROOT, 'scripts', 'install', f), os.path.join(rel, 'install', f))
     for m in EXAMPLES:
         src = os.path.join(build, 'mods', m)
@@ -126,6 +126,8 @@ Install:    run install\\install.cmd (asks for your Cube World folder)
             or: python install\\kyubu_install.py install "<Cube World folder>"
             Say yes to the recommended 4 GB option: the 32-bit game may then use 4 GB of memory, not 2.
 Uninstall:  run install\\uninstall.cmd
+Server:     to host a dedicated server, run Server_setup.cmd (in install\\ before you install, in your Cube World folder
+            after): it makes a separate folder with its own mods and settings. Do not start Server.exe from the game folder.
 Mods:       the installer downloads ModManager from the mod catalog (it needs a connection; run it
             again later if it was offline): choose Mods on the title menu to browse the catalog and
             install mods. Mods from elsewhere go in <Cube World>\\mods\\ ; examples are in example-mods\\

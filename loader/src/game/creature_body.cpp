@@ -8,11 +8,17 @@
 //  - creature_death_burst_site, on a creature with hp <= 0, bursts each piece with createParticles at its last matrix and writes 0 to
 //    the game's draw flag so it skips its own burst (probe death-burst-call); the body then stays hidden and undrawn until the creature
 //    goes.
+//
+// A creature of a kind (creature_kinds.h) is given the kind's body by the loader, at its first draw or at the first call that asks
+// for it. Bodies are parsed when the mod defines them; model ids are bound to the world's slots at world enter.
 #include "creature_body.h"
 
 #include <d3d9.h>
 
+#include <algorithm>
 #include <array>
+#include <atomic>
+#include <bitset>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -26,12 +32,15 @@
 
 #include "call.h"
 #include "creature_body_core.h"
+#include "creature_kinds.h"
 #include "game.h"
 #include "handles.h"
 #include "hooks.h"
+#include "loader.h"
 #include "log.h"
 #include "models.h"
 #include "modmanager.h"
+#include "registry.h"
 #include "symbols.h"
 
 namespace kyubu::game {
@@ -49,13 +58,26 @@ struct Attached {
     bool dead = false;                         // burst: hidden, no longer drawn
     float fill = 0.0f;                         // the least ambient light of the body (creature_body_fill)
     int drawn = 0;                             // frames drawn (the log says the first)
+    uint32_t race = 0;                         // the creature's type when it was a kind's number: the body ends with that type
+    bool rest = false;                         // a kind's body without clips: drawn in its rest pose
 };
 
 std::mutex g_mu;
 std::unordered_map<uint64_t, Attached> g_att;
 std::map<uint32_t, std::shared_ptr<const body::BodyDef>> g_defs;
 uint32_t g_next_def = 1;
+// The latest definition of each (mod id, body name), and why the latest refused one was: what a creature kind's `body` names.
+struct Named {
+    std::shared_ptr<const body::BodyDef> def;
+    std::string error;
+};
+std::map<std::pair<std::string, std::string>, Named> g_named;
 size_t g_count_hint = 0;   // g_att.size(), read without the lock by the hooks (a stale 0 only delays a draw by a frame)
+// This world's binding of a definition with model ids (the definitions stay in g_defs, so their addresses name them).
+std::unordered_map<const body::BodyDef*, std::shared_ptr<const body::BodyDef>> g_bound;
+std::vector<std::shared_ptr<const body::BodyDef>> g_warm;   // the kinds' bound bodies, to draw once out of sight
+std::atomic<bool> g_warm_pending{false};
+std::bitset<kKindLast - kKindFirst + 1> g_said;             // type numbers already reported as having no body
 
 KyubuId g_hooks[6] = {};
 
@@ -77,6 +99,9 @@ SetColourFn g_colour = nullptr;
 SetMatricesFn g_matrices = nullptr;
 DrawFn g_draw = nullptr;
 BurstFn g_burst = nullptr;
+
+void* game_model_at(uint32_t slot) { return Models::get().model_at(slot); }
+void* (*g_model_at)(uint32_t) = game_model_at;
 
 uint64_t creature_id_at(uintptr_t creature) { return creature ? rd<uint64_t>(creature + offsetof(cube_Creature, id)) : 0; }
 
@@ -134,12 +159,116 @@ void creature_place(const cube_Creature* cr, float pos[3], float* yaw, float* st
 // draw clears it on every attached creature, before draw_creature reads it.
 constexpr uintptr_t kTailModel = offsetof(cube_Creature, data) + offsetof(cube_CreatureData, appearance) + offsetof(cube_AppearanceData, tail_model);
 
+// A definition with its model ids resolved to this world's slots and their sizes read; `d` itself when it was given by slots. Null,
+// with why, when a model is not loaded. Under g_mu.
+std::shared_ptr<const body::BodyDef> bound(const std::shared_ptr<const body::BodyDef>& d, std::string* why) {
+    bool by_id = false;
+    for (const body::BodyDef::Piece& p : d->pieces) by_id = by_id || !p.model.empty();
+    if (!by_id) return d;
+    auto have = g_bound.find(d.get());
+    if (have != g_bound.end()) return have->second;
+    auto copy = std::make_shared<body::BodyDef>(*d);
+    for (body::BodyDef::Piece& p : copy->pieces) {
+        if (p.model.empty()) continue;
+        void* model = Registries::get().lookup("kyubu:models", p.model, &p.slot) == KY_OK ? g_model_at(p.slot) : nullptr;
+        if (!model) {
+            *why = "piece '" + p.name + "': the model " + p.model + " is not loaded";
+            return nullptr;
+        }
+        for (int k = 0; k < 3; ++k) p.size[k] = rd<int32_t>((uintptr_t)model + kModelSize + 4 * k);
+    }
+    g_bound[d.get()] = copy;
+    return copy;
+}
+
+// Under g_mu. Gives a creature whose type is a kind's number the kind's body, playing its default clip. Null for a number that is no
+// kind's, which the game draws as nothing, or for a kind whose body cannot be bound; either is logged once.
+Attached* attach_kind(const cube_Creature* cr) {
+    const uint32_t race = cr->data.entity_type;
+    if (race < kKindFirst || race > kKindLast) return nullptr;
+    CreatureKind k;
+    std::string why = "no mod here has a kind of that number";
+    std::shared_ptr<const body::BodyDef> def;
+    if (creature_kind_by_number(race, &k)) {
+        auto it = g_named.find({k.mod, k.body});
+        if (it == g_named.end() || !it->second.def) {
+            why = k.id + ": its body '" + k.body + "' is not defined";
+        } else {
+            const bool ready = g_bound.count(it->second.def.get()) != 0;
+            const Clock::time_point t0 = Clock::now();
+            def = bound(it->second.def, &why);
+            bool by_id = false;
+            for (const body::BodyDef::Piece& p : it->second.def->pieces) by_id = by_id || !p.model.empty();
+            if (def && by_id && !ready)
+                KINFO("creature body: kind %s was not bound at its first use: bound now (%.2f ms)", k.id.c_str(),
+                      std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+        }
+    }
+    if (!def) {
+        if (!g_said[race - kKindFirst]) KWARN("creature body: creature type %u is drawn empty: %s", race, why.c_str());
+        g_said[race - kKindFirst] = true;
+        return nullptr;
+    }
+    Attached a;
+    a.inst.def = def;
+    a.inst.scale = k.scale;
+    a.mats.assign(def->pieces.size(), {});
+    a.race = race;
+    int clip = def->clip_index(k.clip.empty() ? "idle" : k.clip);
+    if (clip < 0 && def->clips.size()) clip = 0;
+    if (clip < 0) a.rest = true;
+    else a.inst.play(clip, 0, true, 0);
+    Attached& in = g_att[cr->id] = std::move(a);
+    g_count_hint = g_att.size();
+    KINFO("creature body: creature %llu is a %s: its body is on", (unsigned long long)cr->id, k.id.c_str());
+    return &in;
+}
+
+// Under g_mu. The body `cr` wears: the one a mod attached, or for a creature of a kind the kind's own. Null for none.
+Attached* worn(const cube_Creature* cr) {
+    auto it = g_att.find(cr->id);
+    if (it != g_att.end()) {
+        Attached& a = it->second;
+        if (!a.race || a.race == cr->data.entity_type) {
+            if (a.dead && a.race && cr->data.hp > 0) a.dead = false;   // a companion that came back
+            return &a;
+        }
+        g_att.erase(it);   // the same creature is another type now (a companion swapped for another)
+        g_count_hint = g_att.size();
+    }
+    return attach_kind(cr);
+}
+
+// Whether a hook has anything to do for this creature, without the lock.
+bool may_wear(uintptr_t creature) {
+    return g_count_hint != 0 || reinterpret_cast<const cube_Creature*>(creature)->data.entity_type >= kKindFirst;
+}
+
 void hide_parts(uintptr_t creature, uintptr_t esp) {
-    if (g_count_hint == 0 || !creature) return;
+    if (!creature || !may_wear(creature)) return;
     std::lock_guard<std::mutex> lock(g_mu);
-    if (!g_att.count(creature_id_at(creature))) return;
+    if (!worn(reinterpret_cast<const cube_Creature*>(creature))) return;
     wr<uint32_t>(esp + 0x20, kHideAll);
     wr<int16_t>(creature + kTailModel, -1);
+}
+
+// Under g_mu. Draws every model of the kinds' bodies once, far below the world, so their first draws (about 5 ms together for the
+// dragon's, against 0.06 ms later) are not paid on the frame a kind's creature comes into view.
+void warm_up(void* shader, const float* view, const float* proj) {
+    g_warm_pending = false;
+    static const float far_below[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -100000.0f, 1};
+    const Clock::time_point t0 = Clock::now();
+    std::vector<uint32_t> done;
+    for (const auto& d : g_warm)
+        for (const body::BodyDef::Piece& p : d->pieces) {
+            void* model = g_model_at(p.slot);
+            if (!model || std::find(done.begin(), done.end(), p.slot) != done.end()) continue;
+            g_matrices(shader, nullptr, far_below, view, proj);
+            g_draw(model, nullptr);
+            done.push_back(p.slot);
+        }
+    KINFO("creature body: drew %u models of the kinds' bodies once, out of sight (%.2f ms)", (unsigned)done.size(),
+          std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
 }
 
 KyubuResult not_attached(GameCall& g, const char* what) { return g.refuse(KY_E_NOT_FOUND, std::string(what) + ": the creature wears no body"); }
@@ -161,8 +290,14 @@ KyubuResult KYUBU_CALL k_body_define(KyubuModHandle self, const KyubuBodyDesc* d
     if (!mod || (side != KY_SIDE_CLIENT && side != KY_SIDE_SERVER)) return KY_E_INVALID_ARG;
     if (mod->state == ModState::Faulted) return KY_E_FAULTED;
     const char* fn = "body_define";
+    const bool has_ids = desc && desc->size >= offsetof(KyubuBodyDesc, piece_models) + sizeof(void*) && desc->piece_models &&
+                         desc->pieces && desc->piece_count;
+    // Nothing of the game is read when no piece is given by slot: the call is then parsed and checked on a server too, to refuse a
+    // kind it cannot load. A mod that could not read its rig comes with no piece at all, and gets the rig's error.
+    bool ids_only = desc && (has_ids || !desc->piece_count);
+    for (uint32_t i = 0; ids_only && has_ids && i < desc->piece_count; ++i) ids_only = desc->piece_models[i] != nullptr;
     std::string unavailable;
-    if (!available(Prim::creature_body, &unavailable)) {
+    if (!ids_only && !available(Prim::creature_body, &unavailable)) {
         say(unavailable);
         return note_refusal(mod, side, fn, KY_E_UNAVAILABLE, "creature bodies are unavailable on this build: " + unavailable);
     }
@@ -171,20 +306,31 @@ KyubuResult KYUBU_CALL k_body_define(KyubuModHandle self, const KyubuBodyDesc* d
         say("desc, out, name or rig_text is NULL, or desc->size is too small");
         return note_refusal(mod, side, fn, KY_E_INVALID_ARG, "desc, out, name or rig_text is NULL, or desc->size is too small");
     }
+    auto refused = [&](const std::string& s) {
+        say(s);
+        {
+            std::lock_guard<std::mutex> lock(g_mu);
+            g_named[{mod->id, desc->name}].error = s;
+        }
+        return note_refusal(mod, side, fn, KY_E_INVALID_ARG, s);
+    };
     std::vector<body::PieceSpec> pieces;
     for (uint32_t i = 0; i < desc->piece_count; ++i) {
         const KyubuBodyPiece& p = desc->pieces[i];
-        if (!p.node) return note_refusal(mod, side, fn, KY_E_INVALID_ARG, "a piece has no node name");
+        if (!p.node) return refused("a piece has no node name");
         body::PieceSpec ps;
         ps.node = p.node;
-        ps.slot = p.model_slot;
-        void* model = Models::get().model_at(p.model_slot);
-        if (!model) {
-            const std::string m = std::string("piece '") + p.node + "': model slot " + std::to_string(p.model_slot) + " is not loaded";
-            say(m);
-            return note_refusal(mod, side, fn, KY_E_INVALID_ARG, m);
+        if (has_ids && desc->piece_models[i]) {
+            ps.model = desc->piece_models[i];
+            // before the freeze another mod's ids may still come: creature_kinds_resolve checks them all then
+            if (Registries::get().frozen() && Registries::get().lookup("kyubu:models", ps.model, nullptr) != KY_OK)
+                return refused("piece '" + ps.node + "': the model id " + ps.model + " is not registered");
+        } else {
+            ps.slot = p.model_slot;
+            void* model = g_model_at(p.model_slot);
+            if (!model) return refused("piece '" + ps.node + "': model slot " + std::to_string(p.model_slot) + " is not loaded");
+            for (int k = 0; k < 3; ++k) ps.size[k] = rd<int32_t>((uintptr_t)model + kModelSize + 4 * k);
         }
-        for (int k = 0; k < 3; ++k) ps.size[k] = rd<int32_t>((uintptr_t)model + kModelSize + 4 * k);
         pieces.push_back(ps);
     }
     std::vector<body::ClipSpec> clips;
@@ -194,11 +340,9 @@ KyubuResult KYUBU_CALL k_body_define(KyubuModHandle self, const KyubuBodyDesc* d
     }
     const bool has_pack = desc->size >= offsetof(KyubuBodyDesc, clip_pack_size) + sizeof(uint32_t);
     body::DefineResult r = body::define(desc->name, desc->rig_text, clips, pieces, has_pack ? desc->clip_pack : nullptr, has_pack ? desc->clip_pack_size : 0);
-    if (!r.def) {
-        say(r.error);
-        return note_refusal(mod, side, fn, KY_E_INVALID_ARG, r.error);
-    }
+    if (!r.def) return refused(r.error);
     std::lock_guard<std::mutex> lock(g_mu);
+    g_named[{mod->id, desc->name}] = {r.def, ""};
     const uint32_t id = g_next_def++;
     g_defs[id] = r.def;
     *out = id;
@@ -238,10 +382,14 @@ KyubuResult KYUBU_CALL k_attach(KyubuModHandle self, KyubuCreature c, KyubuBody 
     auto it = g_defs.find(b);
     if (it == g_defs.end()) return g.refuse(KY_E_NOT_FOUND, "no body " + std::to_string(b));
     if (!(scale > 0) || !std::isfinite(scale)) return g.refuse(KY_E_INVALID_ARG, "scale must be above 0");
+    std::string why;
+    const std::shared_ptr<const body::BodyDef> def = bound(it->second, &why);
+    if (!def) return g.refuse(KY_E_NOT_FOUND, why);
     Attached a;
-    a.inst.def = it->second;
+    a.inst.def = def;
     a.inst.scale = scale;
-    a.mats.assign(it->second->pieces.size(), {});
+    a.mats.assign(def->pieces.size(), {});
+    if (cr->data.entity_type >= kKindFirst) a.race = cr->data.entity_type;
     g_att[cr->id] = std::move(a);
     g_count_hint = g_att.size();
     return KY_OK;
@@ -256,11 +404,11 @@ KyubuResult KYUBU_CALL k_play(KyubuModHandle self, KyubuCreature c, const char* 
     if (!std::isfinite(start_ms) || !std::isfinite(fade_ms) || fade_ms < 0)
         return g.refuse(KY_E_INVALID_ARG, "start_ms or fade_ms is not a finite number, or fade_ms is below 0");
     std::lock_guard<std::mutex> lock(g_mu);
-    auto it = g_att.find(cr->id);
-    if (it == g_att.end()) return not_attached(g, "creature_body_play");
-    const int idx = it->second.inst.def->clip_index(clip);
+    Attached* const at = worn(cr);
+    if (!at) return not_attached(g, "creature_body_play");
+    const int idx = at->inst.def->clip_index(clip);
     if (idx < 0) return g.refuse(KY_E_NOT_FOUND, std::string("the body has no clip '") + clip + "'");
-    it->second.inst.play(idx, start_ms, (flags & KY_BODY_LOOP) != 0, fade_ms);
+    at->inst.play(idx, start_ms, (flags & KY_BODY_LOOP) != 0, fade_ms);
     return KY_OK;
 }
 
@@ -270,17 +418,17 @@ KyubuResult KYUBU_CALL k_offset(KyubuModHandle self, KyubuCreature c, uint32_t p
     cube_Creature* cr = g.creature(c);
     if (!cr) return g.result();
     std::lock_guard<std::mutex> lock(g_mu);
-    auto it = g_att.find(cr->id);
-    if (it == g_att.end()) return not_attached(g, "creature_body_offset");
+    Attached* const at = worn(cr);
+    if (!at) return not_attached(g, "creature_body_offset");
     if (!v) {
-        it->second.inst.clear_offsets();
+        at->inst.clear_offsets();
         return KY_OK;
     }
     if (part >= (uint32_t)anim::kPartCount || channel > 1 || group >= (uint32_t)body::kMaxGroups)
         return g.refuse(KY_E_INVALID_ARG, "part must be 0 to 5, channel 0 or 1, group 0 to 7");
     for (int k = 0; k < 3; ++k)
         if (!std::isfinite(v[k])) return g.refuse(KY_E_INVALID_ARG, "v has a value that is not finite");
-    it->second.inst.set_offset((anim::Part)part, channel == 0 ? anim::Channel::Pos : anim::Channel::Rot, v, (int)group);
+    at->inst.set_offset((anim::Part)part, channel == 0 ? anim::Channel::Pos : anim::Channel::Rot, v, (int)group);
     return KY_OK;
 }
 
@@ -292,9 +440,9 @@ KyubuResult KYUBU_CALL k_weight(KyubuModHandle self, KyubuCreature c, uint32_t g
     if (group >= (uint32_t)body::kMaxGroups || !(weight >= 0) || !std::isfinite(weight))
         return g.refuse(KY_E_INVALID_ARG, "group must be 0 to 7 and weight 0 or more");
     std::lock_guard<std::mutex> lock(g_mu);
-    auto it = g_att.find(cr->id);
-    if (it == g_att.end()) return not_attached(g, "creature_body_weight");
-    it->second.inst.set_group_weight((int)group, weight);
+    Attached* const at = worn(cr);
+    if (!at) return not_attached(g, "creature_body_weight");
+    at->inst.set_group_weight((int)group, weight);
     return KY_OK;
 }
 
@@ -305,9 +453,9 @@ KyubuResult KYUBU_CALL k_rate(KyubuModHandle self, KyubuCreature c, float rate) 
     if (!cr) return g.result();
     if (!(rate >= 0) || !(rate <= body::kMaxRate)) return g.refuse(KY_E_INVALID_ARG, "rate must be 0 to 8");
     std::lock_guard<std::mutex> lock(g_mu);
-    auto it = g_att.find(cr->id);
-    if (it == g_att.end()) return not_attached(g, "creature_body_rate");
-    it->second.inst.set_rate(rate);
+    Attached* const at = worn(cr);
+    if (!at) return not_attached(g, "creature_body_rate");
+    at->inst.set_rate(rate);
     return KY_OK;
 }
 
@@ -318,9 +466,9 @@ KyubuResult KYUBU_CALL k_fill(KyubuModHandle self, KyubuCreature c, float fill) 
     if (!cr) return g.result();
     if (!(fill >= 0.0f) || !(fill <= 1.0f)) return g.refuse(KY_E_INVALID_ARG, "fill must be 0 to 1");
     std::lock_guard<std::mutex> lock(g_mu);
-    auto it = g_att.find(cr->id);
-    if (it == g_att.end()) return not_attached(g, "creature_body_fill");
-    it->second.fill = fill;
+    Attached* const at = worn(cr);
+    if (!at) return not_attached(g, "creature_body_fill");
+    at->fill = fill;
     return KY_OK;
 }
 
@@ -332,9 +480,9 @@ KyubuResult KYUBU_CALL k_read(KyubuModHandle self, KyubuCreature c, KyubuBodySta
     if (n) *n = 0;
     if (markers && !cap) return g.refuse(KY_E_INVALID_ARG, "markers is given with a cap of 0");
     std::lock_guard<std::mutex> lock(g_mu);
-    auto it = g_att.find(cr->id);
-    if (it == g_att.end()) return not_attached(g, "creature_body_read");
-    Attached& a = it->second;
+    Attached* const at = worn(cr);
+    if (!at) return not_attached(g, "creature_body_read");
+    Attached& a = *at;
     if (state) {
         if (state->size < offsetof(KyubuBodyState, reserved)) return g.refuse(KY_E_INVALID_ARG, "state->size is too small");
         state->clip = a.inst.playing();
@@ -363,9 +511,9 @@ KyubuResult KYUBU_CALL k_point(KyubuModHandle self, KyubuCreature c, const char*
     if (!cr) return g.result();
     if (!piece || !p || !out) return g.refuse(KY_E_INVALID_ARG, "piece, p or out is NULL");
     std::lock_guard<std::mutex> lock(g_mu);
-    auto it = g_att.find(cr->id);
-    if (it == g_att.end()) return not_attached(g, "creature_body_point");
-    const body::Instance& in = it->second.inst;
+    Attached* const at = worn(cr);
+    if (!at) return not_attached(g, "creature_body_point");
+    const body::Instance& in = at->inst;
     const int pi = in.def->piece_index(piece);
     if (pi < 0) return g.refuse(KY_E_NOT_FOUND, std::string("the body has no piece '") + piece + "'");
     kanimator::Solved s;
@@ -411,19 +559,20 @@ void body_on_draw_end(KyubuCpuContext* ctx) {
         const uintptr_t c = ctx->edi ? rd<uint32_t>(ctx->edi) : 0;
         trace_pet(c);
     }
-    if (g_count_hint == 0 || !g_colour || !g_matrices || !g_draw) return;
+    if (!g_colour || !g_matrices || !g_draw) return;
     const uintptr_t record = ctx->edi, frame = ctx->ebp;
-    const uintptr_t creature = rd<uint32_t>(record);
-    if (!creature) return;
+    const uintptr_t creature = record ? rd<uint32_t>(record) : 0;
+    if (!creature || (!g_warm_pending && !may_wear(creature))) return;
     void* shader = reinterpret_cast<void*>(rd<uint32_t>(frame + 0x8));
     const float* view = reinterpret_cast<const float*>(rd<uint32_t>(frame + 0xC));
     const float* proj = reinterpret_cast<const float*>(rd<uint32_t>(frame + 0x10));
     const float* colour = reinterpret_cast<const float*>(rd<uint32_t>(frame + 0x1C));
     if (!shader || !view || !proj || !colour) return;
     std::lock_guard<std::mutex> lock(g_mu);
-    auto it = g_att.find(creature_id_at(creature));
-    if (it == g_att.end() || it->second.dead) return;
-    Attached& a = it->second;
+    if (g_warm_pending) warm_up(shader, view, proj);
+    Attached* const at = worn(reinterpret_cast<const cube_Creature*>(creature));
+    if (!at || at->dead) return;
+    Attached& a = *at;
     const Clock::time_point now = Clock::now();
     if (a.advanced) {
         const float dt = std::chrono::duration<float, std::milli>(now - a.last_adv).count();
@@ -435,7 +584,7 @@ void body_on_draw_end(KyubuCpuContext* ctx) {
         a.advanced = true;
         a.last_adv = now;
     }
-    if (a.inst.playing() < 0) return;   // nothing played yet: draw nothing (the parts are hidden)
+    if (a.inst.playing() < 0 && !a.rest) return;   // nothing played yet: draw nothing (the parts are hidden)
     float pos[3], yaw;
     float step_off = 0.0f;
     creature_place(reinterpret_cast<const cube_Creature*>(creature), pos, &yaw, &step_off);
@@ -460,23 +609,25 @@ void body_on_draw_end(KyubuCpuContext* ctx) {
     } else {
         g_colour(shader, nullptr, colour);
     }
+    const Clock::time_point t0 = Clock::now();
     for (size_t i = 0; i < d.pieces.size(); ++i) {
         body::piece_matrix(d, s, (int)i, pos, yaw, a.inst.scale, a.mats[i].data());
-        void* model = Models::get().model_at(d.pieces[i].slot);
+        void* model = g_model_at(d.pieces[i].slot);
         if (!model) continue;
         g_matrices(shader, nullptr, a.mats[i].data(), view, proj);
         g_draw(model, nullptr);
     }
+    const double took = std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
     if (filled) {
         dev->SetVertexShaderConstantF(kRegLightFront, front, 1);
         dev->SetVertexShaderConstantF(kRegLightBack, back, 1);
         dev->SetVertexShaderConstantF(kRegAmbient, ambient, 1);
         g_colour(shader, nullptr, colour);
     }
-    if (++a.drawn == 1 || a.drawn == 300)
-        KINFO("creature body: draw %d of creature %llu at render pos %.3f %.3f %.3f yaw %.3f; piece 0 (%s) matrix t %.3f %.3f %.3f", a.drawn,
-              (unsigned long long)creature_id_at(creature), pos[0], pos[1], pos[2], yaw, d.pieces.empty() ? "-" : d.pieces[0].name.c_str(),
-              a.mats[0][12], a.mats[0][13], a.mats[0][14]);
+    if ((++a.drawn == 1 || a.drawn == 10 || a.drawn == 300) && !d.pieces.empty())
+        KINFO("creature body: draw %d of creature %llu at render pos %.3f %.3f %.3f yaw %.3f; piece 0 (%s) matrix t %.3f %.3f %.3f; %u pieces in %.3f ms",
+              a.drawn, (unsigned long long)creature_id_at(creature), pos[0], pos[1], pos[2], yaw, d.pieces[0].name.c_str(), a.mats[0][12],
+              a.mats[0][13], a.mats[0][14], (unsigned)d.pieces.size(), took);
 }
 
 void body_on_death_site(KyubuCpuContext* ctx) {
@@ -493,7 +644,7 @@ void body_on_death_site(KyubuCpuContext* ctx) {
     const float* velocity = reinterpret_cast<const float*>(creature + offsetof(cube_Creature, data) + offsetof(cube_CreatureData, velocity));
     const body::BodyDef& d = *a.inst.def;
     for (size_t i = 0; i < d.pieces.size(); ++i) {
-        void* model = Models::get().model_at(d.pieces[i].slot);
+        void* model = g_model_at(d.pieces[i].slot);
         bool finite = true;
         for (float f : a.mats[i]) finite = finite && std::isfinite(f);
         if (!model || !finite || a.mats[i][15] != 1.0f) continue;   // a piece that was never drawn has no matrix
@@ -502,6 +653,39 @@ void body_on_death_site(KyubuCpuContext* ctx) {
     wr<uint8_t>(creature + kDrawFlag, 0);   // the game skips its own burst of the hidden parts
     a.dead = true;
     KINFO("creature body: burst %u pieces of creature %llu", (unsigned)d.pieces.size(), (unsigned long long)creature_id_at(creature));
+}
+
+bool creature_body_usable(const std::string& mod_id, const std::string& name, const std::string& clip, std::string* why) {
+    std::shared_ptr<const body::BodyDef> def;
+    std::string error;
+    {
+        std::lock_guard<std::mutex> lock(g_mu);
+        auto it = g_named.find({mod_id, name});
+        if (it != g_named.end()) {
+            def = it->second.def;
+            error = it->second.error;
+        }
+    }
+    if (!def) {
+        *why = "its body '" + name + "' " +
+               (error.empty() ? "was not defined (body_define, with model ids, by lifecycle.post_register)" : "was refused: " + error);
+        return false;
+    }
+    for (const body::BodyDef::Piece& p : def->pieces)
+        if (!p.model.empty() && Registries::get().lookup("kyubu:models", p.model, nullptr) != KY_OK) {
+            *why = "its body '" + name + "': piece '" + p.name + "': the model id " + p.model + " is not registered";
+            return false;
+        }
+    if (!clip.empty() && def->clip_index(clip) < 0) {
+        *why = "its body '" + name + "' has no clip '" + clip + "'";
+        return false;
+    }
+    return true;
+}
+
+void creature_body_forget_named() {
+    std::lock_guard<std::mutex> lock(g_mu);
+    g_named.clear();
 }
 
 void creature_body_drop(uint64_t id) {
@@ -515,6 +699,57 @@ void creature_body_world_exit() {
     std::lock_guard<std::mutex> lock(g_mu);
     g_att.clear();
     g_count_hint = 0;
+    g_bound.clear();
+    g_warm.clear();
+    g_warm_pending = false;
+}
+
+void creature_body_world_enter() {
+    std::lock_guard<std::mutex> lock(g_mu);
+    g_bound.clear();
+    g_warm.clear();
+    g_warm_pending = false;
+    g_said.reset();
+    if (L().host.host != KY_HOST_CLIENT) return;   // nothing draws here
+    const Clock::time_point t0 = Clock::now();
+    unsigned kinds = 0;
+    for (const CreatureKind& k : creature_kind_all()) {
+        auto it = g_named.find({k.mod, k.body});
+        if (it == g_named.end() || !it->second.def) continue;
+        std::string why;
+        const std::shared_ptr<const body::BodyDef> def = bound(it->second.def, &why);
+        if (!def) {
+            KERROR("creature body: kind %s: %s", k.id.c_str(), why.c_str());
+            continue;
+        }
+        ++kinds;
+        if (std::find(g_warm.begin(), g_warm.end(), def) == g_warm.end()) g_warm.push_back(def);
+    }
+    if (kinds)
+        KINFO("creature body: bound the bodies of %u kinds to this world's models (%.2f ms)", kinds,
+              std::chrono::duration<double, std::milli>(Clock::now() - t0).count());
+    g_warm_pending = !g_warm.empty();
+}
+
+void creature_body_set_game_for_test(const BodyGameCalls* calls) {
+    g_model_at = calls ? calls->model_at : game_model_at;
+    g_colour = calls ? calls->colour : nullptr;
+    g_matrices = calls ? calls->matrices : nullptr;
+    g_draw = calls ? calls->draw : nullptr;
+    g_burst = calls ? calls->burst : nullptr;
+}
+
+bool creature_body_peek(uint64_t id, BodyPeek* out) {
+    std::lock_guard<std::mutex> lock(g_mu);
+    auto it = g_att.find(id);
+    if (it == g_att.end()) return false;
+    const Attached& a = it->second;
+    out->clip = a.inst.playing();
+    out->loop = a.inst.looping();
+    out->scale = a.inst.scale;
+    out->dead = a.dead;
+    out->slot = a.inst.def->pieces.empty() ? 0 : a.inst.def->pieces[0].slot;
+    return true;
 }
 
 bool creature_has_body(uint64_t id) {

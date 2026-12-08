@@ -5,6 +5,7 @@
 //                    [--tags] [--names] [--no-terrain] [--no-carves] [--yaw D] [--pitch D] [--size WxH] [--models <folder>]
 //   kyubu-structures <file> --terrain <captures folder|flat|slope|hills> [--mod <dll> | --no-mod] [--report] [--compare]
 //                    [--shot <png> [--walk x,y,yaw,pitch] [--raw] [--no-plants] [--changed] [--instance n] [--area x0,y0,x1,y1]]
+//                    [--anchor x,y]   one instance at that column of the world, whatever its placement says
 //   kyubu-structures --version
 // Exit codes: 0 done (every layout valid for --check), 1 an invalid layout in --check, 2 a usage or load error.
 #include <windows.h>
@@ -61,7 +62,7 @@ const char kUsage[] =
     "                        [--yaw D] [--pitch D] [--size WxH] [--models <folder>]\n"
     "       kyubu-structures <file> --terrain <captures folder|flat|slope|hills> [--mod <dll> | --no-mod] [--report]\n"
     "                        [--compare] [--shot <png> [--walk x,y,yaw,pitch] [--raw] [--no-plants] [--changed]\n"
-    "                        [--instance n] [--area x0,y0,x1,y1]]\n"
+    "                        [--instance n] [--area x0,y0,x1,y1]] [--anchor x,y]\n"
     "       kyubu-structures --version\n";
 
 int usage(const std::string& why) {
@@ -341,6 +342,10 @@ int main() {
             terr.plants = false;
         } else if (a == "--changed") {
             terr.marks = true;
+        } else if (a == "--anchor" && has_next) {
+            if (std::sscanf(next.c_str(), "%d,%d", &terr.src.anchor_x, &terr.src.anchor_y) != 2) return usage("--anchor needs x,y");
+            terr.src.forced = true;
+            ++i;
         } else if (a == "--instance" && has_next) {
             if (!parse_int(next, &terr.instance) || terr.instance < 0) return usage("--instance needs an index from 0");
             ++i;

@@ -12,6 +12,12 @@ void Builder::note(std::string line) {
     if (log_) log_->lines.push_back(std::move(line));
 }
 
+bool Builder::ground(int32_t x, int32_t y, int32_t* z) const {
+    if (!ground_ || !*ground_) return false;
+    *z = (*ground_)(x, y);
+    return true;
+}
+
 int Builder::connector(uint32_t piece, std::string_view name) const {
     if (piece >= s_.pieces.size()) return -1;
     const std::vector<Connector>& cs = s_.pieces[piece].connectors;
@@ -108,18 +114,21 @@ Layout Builder::finish() {
     return std::exchange(layout_, Layout{});
 }
 
-Layout build_once(const Structure& s, const Generator& gen, uint64_t seed, Vec3i anchor, GrowLog* log) {
+Layout build_once(const Structure& s, const Generator& gen, uint64_t seed, Vec3i anchor, GrowLog* log,
+                  const std::function<int32_t(int32_t, int32_t)>* ground) {
     Builder b(s, seed, anchor, log);
+    b.set_ground(ground);
     gen(b);
     return b.finish();
 }
 
-Layout build(const Structure& s, const Generator& gen, uint64_t world_seed, Vec3i anchor, GrowLog* log, uint32_t* attempts_used) {
+Layout build(const Structure& s, const Generator& gen, uint64_t world_seed, Vec3i anchor, GrowLog* log, uint32_t* attempts_used,
+             const std::function<int32_t(int32_t, int32_t)>* ground) {
     Layout l;
     const uint32_t tries = std::max<uint32_t>(1, s.def.growth.layout_tries);
     for (uint32_t a = 0; a < tries; ++a) {
         if (log) log->lines.push_back("attempt " + std::to_string(a));
-        l = build_once(s, gen, instance_seed(world_seed, s.def.id, anchor.x, anchor.y, a), anchor, log);
+        l = build_once(s, gen, instance_seed(world_seed, s.def.id, anchor.x, anchor.y, a), anchor, log, ground);
         if (attempts_used) *attempts_used = a + 1;
         if (l.failed) continue;
         const std::vector<std::string> problems = validate_layout(s, l);

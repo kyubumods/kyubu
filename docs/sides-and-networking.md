@@ -31,6 +31,20 @@ Every API function has a side rule, kept in one table (`api.cpp`, exported as `k
 
 A refused call returns `KY_E_SIDE` (UI calls return 0 / false and draw nothing) and logs one warning per mod and function. The test suite checks that every member of `KyubuApi` has a rule and that each client-only function refuses a server-side caller; the `fx_parity` fixture checks the same from Lua in game.
 
+## The server console
+
+`Server.exe` is a console program, and its window takes commands typed into it. A line that names a console command runs on the server's thread, without dev mode, and the answer is printed in the window and logged (`server console: ...`). `help` lists the commands. A word the console does not know is answered with `unknown command`. The game itself reads that window for one thing, a lower-case `q` that ends the server; Kyubu reads the window first and gives the game the lines that are for it, so `q` (and `Q`, which Kyubu turns into `q`) still works.
+
+| Command | Does |
+|---|---|
+| `config [<mod> [<key> <value>]]` | Mod options and world options, as in the game ([config.md](config.md)). `config ascent difficulty hard` stores the value for the server's world. A world option applies when the world next loads, so the answer ends with "type restart". |
+| `kyubu [<key> [<value>]]` | The loader's own `kyubu\config.toml`: `loader.log_level` (in use at once), `loader.dev_mode`, `crash.on_mod_crash`, `server.allow_shared` (at the next start). Only the line of the key changes; comments stay. Game-only keys are refused on a server. |
+| `mods` / `mods enable <id>` / `mods disable <id>` | Lists mods, or turns one on or off in `config.toml` (at the next start). |
+| `stop` (also `quit`, `exit`, `q`) | Ends the server through the game's own quit, which saves the world. |
+| `restart` | Ends the server the same way and starts it again from the same folder with the same command line, in the same window. A mod change or a world option applies from the new start. `KY_E_UNAVAILABLE` ("the server console is off") when the server has no standard input to take over. |
+
+A server started with its input closed or redirected (a service, a script) keeps running; the commands read whatever the input gives, and `kyubu\inbox` still works in dev mode.
+
 ## Channels
 
 Channels carry mod messages between the sides. A channel is named `<mod id>:<name>` and has at most one handler per side.
@@ -74,6 +88,8 @@ a channel message travels as one Kyubu packet on the game's own connection, with
 player. A connection is known from its first send pass after the join (a few ms); before that a send to it returns `KY_E_NOT_FOUND`,
 so retry at the next tick. Without a gate mod there is no transport and `channel_send` to the other end returns `KY_E_NO_REMOTE`:
 the other end may be vanilla. The server side of a joined `Cube.exe` has no remote end either (`KY_E_NO_REMOTE`).
+
+**A player's own companion.** The game's server sends a player the other creatures only within 200 blocks, and the client drops the rest, so in a vanilla multiplayer game a pet left farther off, or fallen far from where its owner respawns, leaves the owner's HUD. A `Server.exe` with Kyubu always sends a player their own companion, as single-player has it. Any client gets this, a vanilla one too.
 
 ## Session manifest
 

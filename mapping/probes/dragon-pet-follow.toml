@@ -34,7 +34,7 @@ seconds = 300
 mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
 input = [
     "until dpf: A",
-    "console pet_build_proto:equip 101 1 0 1",
+    "console pet_build_proto:equip draconix:black_dragon_pet 1 0 1",
     "until black body on dragon pet",
     "console pet_build_proto:state st0",
     "until pbp: st0 done",

@@ -45,6 +45,34 @@ TEST_CASE("headless: window style and place") {
     CHECK(o.y == 0);
 }
 
+TEST_CASE("headless: the device is never fullscreen") {
+    D3DPRESENT_PARAMETERS pp{};
+    pp.BackBufferWidth = 1920;
+    pp.BackBufferHeight = 1080;
+    pp.BackBufferFormat = D3DFMT_A8R8G8B8;
+    pp.Windowed = FALSE;
+    pp.FullScreen_RefreshRateInHz = 60;
+    pp.PresentationInterval = D3DPRESENT_INTERVAL_IMMEDIATE;
+    CHECK(force_windowed(pp));
+    CHECK(pp.Windowed == TRUE);
+    CHECK(pp.FullScreen_RefreshRateInHz == 0u);
+    CHECK(pp.PresentationInterval == D3DPRESENT_INTERVAL_IMMEDIATE);
+    CHECK(pp.BackBufferWidth == 1920u);
+    CHECK(pp.BackBufferHeight == 1080u);
+    CHECK(pp.BackBufferFormat == D3DFMT_A8R8G8B8);
+    CHECK_FALSE(force_windowed(pp));   // already windowed: nothing to do
+
+    pp.Windowed = FALSE;
+    pp.PresentationInterval = D3DPRESENT_INTERVAL_TWO;   // not allowed in a window
+    CHECK(force_windowed(pp));
+    CHECK(pp.PresentationInterval == D3DPRESENT_INTERVAL_IMMEDIATE);
+
+    pp.Windowed = FALSE;
+    pp.PresentationInterval = D3DPRESENT_INTERVAL_DEFAULT;
+    CHECK(force_windowed(pp));
+    CHECK(pp.PresentationInterval == D3DPRESENT_INTERVAL_DEFAULT);
+}
+
 TEST_CASE("headless: synthetic keyboard and mouse state") {
     set_scan(DIK_W, true);
     set_scan(DIK_4, true);

@@ -1,0 +1,63 @@
+# A Dragon pet leaves a sleeping boss alone, and a hit on a sleeper shows no damage numbers. On Server.exe with a joined client: a pet beside the owner, a red dragon that stays asleep (wake needs 5 players), and the
+# owner hitting it (`hitboss`). The pet must leave it be (no pet bite or flame on it), and the client holds it invulnerable like the server.
+id = "server-dragon-pet-sleeper-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.6"
+date = "2026-12-06"
+steps = [
+    "native replay: Server.exe and a fast-joined client with emtweaks, draconix and pet_build_proto",
+    "the client: `dragon tp 0 60`, `equip 101 29 0 1`, `dragon spawn red 1 wake 5` (it sleeps), `hitboss -2`: the owner's hits on the sleeper",
+]
+observations = [
+    "2026-12-06: written with the fixes for the play report; the run is in the change's notes",
+]
+
+[[confirms]]
+entry = "Net::acceptJoinSite"
+observed = "at least 1 call: the client joined before its pet met the dragon"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 240
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/draconix", "mods-dev/pet_build_proto"]
+options = { draconix = { dev_commands = true } }
+input = [
+    "until server-dragon-pet-sleeper-0720: joined",
+    "until client draconix: player in the world",
+    "console draconix:dragon tp 0 60",
+    "until client player moved by 0.0 60.0",
+    "console pet_build_proto:owner 40",
+    "console pet_build_proto:equip draconix:black_dragon_pet 29 0 1",
+    "until built for",
+    "until client black pet body on dragon pet",
+    "console draconix:dragon spawn red 1 wake 5",
+    "until client red body on dragon",
+    "console pet_build_proto:hitboss -2",
+    "until leaves dragon -2 be",
+    "until client dragon -2 is invulnerable on this side",
+    "shot 01-sleeper",
+    "console pet_build_proto:hitboss 0",
+]
+log_expect = { latest = [
+    "built for",
+    "leaves dragon -2 be: it is sleeping",
+    "state -2 sleeping",
+], client = [
+    "dragon -2 is invulnerable on this side (no damage number) -> 0",
+    "black pet body on dragon pet",
+    "red body on dragon",
+] }
+log_reject = { latest = ["ERROR", "-> engaged", "hit pet bite on -2", "hit pet flame on -2", "pet bite on -2", "pet flame on -2"], client = ["ERROR"] }
+script = """
+log server-dragon-pet-sleeper-0720: a pet beside a sleeping dragon
+trace add @0x4257BC
+trace start
+wait 200 until calls @0x4257BC >= 1
+trace stop
+trace report
+expect Net::acceptJoinSite calls @0x4257BC >= 1
+log server-dragon-pet-sleeper-0720: joined
+"""

@@ -1,0 +1,12 @@
+id = "creature_race_proto"
+name = "Creature race prototype (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client", "server"]
+trust = "full"
+gate = true                  # the channels to a joined server need a join gate in force
+description = "Development only (probes creature-race-above-155-*): spawns creatures whose type number is above the game's own (a hook on creature_appearance_for_type writes it before the game's switch, which then takes its default), hits and kills them, and equips and reads a pet item of such a number."
+
+[scripts]
+client = "scripts/client.lua"
+server = "scripts/server.lua"

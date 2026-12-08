@@ -19,6 +19,8 @@ namespace kyubu::structgen {
 struct SiteClimate;
 }
 
+struct cube_ItemData;
+
 namespace kyubu::game {
 
 // The zone being generated on this thread while worldgen.zone runs, or null (any other thread, or outside the event).
@@ -63,6 +65,8 @@ struct WorldgenListFns {
     void (*pointer_push)(std_vector* v, const void* value) = nullptr;
     void (*look)(uint32_t* entity_type, cube_AppearanceData* appearance, const void* style) = nullptr;
     void (*equip)(cube_World* world, cube_Spawn* s, int32_t flag) = nullptr;
+    void (*generate)(cube_World* world, cube_ItemData* out, int16_t level, uint8_t rarity) = nullptr;
+    void (*stock)(void* inventory, cube_ItemData* item) = nullptr;
 };
 void worldgen_list_fns_for_test(const WorldgenListFns* fns);   // null: the game's again
 

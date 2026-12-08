@@ -326,6 +326,34 @@ A ride is the player's mode 106 and nothing else. The entries are candidates unt
   from `cube::Creature.riding_stamina`. The seat is `draw_creature_ride_seat_site`: mount height x 0.75 plus
   rider_offset, which is zero for race 101.
 
+## Type numbers above 155 (probes creature-race-above-155-0720 and its twins)
+
+The game's types are 0 to 155 (`data.entity_type`, creature +0x64). A creature of 156, 200 or 255 spawns, is replicated to a
+joined client with its type, name and box, shows its name tag, is hit, killed (drops and XP) and, as a pet item's sub type, is
+equipped, saved and built again after a reload. Every read of the type is bounded, a map `find` or a comparison:
+
+| Read (Cube.exe / Server.exe) | What a number above 155 gets |
+|---|---|
+| `creature_appearance_for_type` 0x43F7C0 / 0x40A840 | the switch's default: the appearance stays as the constructor made it (no part models, box 0.96 x 0.96 x 2.16) |
+| `is_giant_creature`, the boss test, 0x4445D0 / 0x40F650 | false: no x20 kill XP, no boss rules |
+| `is_pet_race` 0x444760 / 0x40F7F0 | false: not ridable |
+| `rider_offset` 0x446950 / - (26 to 151) | no seat correction |
+| `creature_level_range` 0x444020 / 0x40F0A0 | its default; only the world generators ask, and they never pick such a number |
+| `cube::World::creatureKey` 0x59AA60 / - | an empty key: no race name in the companion bar and in "Pet: " |
+| `cube::World::randomName` 0x5A0ED0 / - | the switch's default |
+| `cube::World::hitCreature` voice switch 0x598290 / 0x4D12B0 (0 to 119) | no voice |
+| kill drops, 0x59B73A / 0x4D309A | the default drops (coins were seen) |
+| a pet item's icon and tooltip | the default icon; "Ridable" follows `is_pet_race` |
+| comparisons with one type (101 flies and breathes in the combat behaviour and the World step; bombs; deposits) | no match |
+
+The jump tables bounded at 0x68 (0x43D517, 0x43D80B, 0x444284, 0x44545B, 0x4456C1, 0x447324) switch on the ability id
+(creature +0x68), not on the type. The scan that found no unbounded index follows loads of +0x64 and call arguments; copies of
+the type elsewhere (a zone's spawn record, a region's mission and monster, a kill packet) were read in a source rebuild of
+this build only.
+
+Widths: a pet item holds the type in its sub type, one byte; missions and region monsters hold 4 bytes. The numbers a pet can
+keep above the game's own are therefore 156 to 255.
+
 ## Open questions
 
 - The rest of `cube::Creature` after the creature data (+0x1178 to +0x1E60): the behaviour pointer and whatever

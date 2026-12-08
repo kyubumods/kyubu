@@ -38,7 +38,7 @@ mods = ["mods-dev/auto_enter", "mods-dev/pet_build_proto", "mods-gameplay/emtwea
 input = [
     "until dpg: A",
     "console pet_build_proto:owner 40",
-    "console pet_build_proto:equip 101 29 0 1",
+    "console pet_build_proto:equip draconix:black_dragon_pet 29 0 1",
     "until black pet body on dragon pet",
     "console pet_build_proto:state st0",
     "until pbp: st0 done",
@@ -55,7 +55,7 @@ input = [
     "console pet_build_proto:unequip",
     "console pet_build_proto:state gap",
     "until pbp: gap done",
-    "console pet_build_proto:equip 101 30 0 1",
+    "console pet_build_proto:equip draconix:black_dragon_pet 30 0 1",
     "until item level 30",
     "console pet_build_proto:slime 38 1 1",
     "until starts a flame",

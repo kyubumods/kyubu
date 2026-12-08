@@ -1,5 +1,7 @@
 #include "doctest.h"
 
+#include "creature_kinds.h"
+
 #include "abilities.h"
 #include "ability_bar.h"
 #include "ability_rank_bind.h"
@@ -40,6 +42,7 @@
 #include "structgen/stamp.h"
 #include "structgen/grow.h"
 
+#include <d3d9.h>
 #include <limits>
 #include <cmath>
 #include <functional>
@@ -1404,6 +1407,24 @@ struct RecipeLog {
         g_allocated.clear();
         memset(g_slots, 0, sizeof g_slots);
         g_slot_count = 0;
+    }
+};
+
+// Makes creature_kinds available for one test, with one registered kind: "t:snake", type 200.
+struct SnakeKind {
+    SnakeKind() {
+        game::force_primitive_for_test(game::Prim::creature_kinds, 1);
+        game::CreatureKind k;
+        k.id = "t:snake";
+        k.mod = "t";
+        k.name = "Great Serpent";
+        k.number = 200;
+        k.size[0] = 2, k.size[1] = 3, k.size[2] = 4;
+        game::creature_kind_add_for_test(k);
+    }
+    ~SnakeKind() {
+        game::creature_kinds_clear();
+        game::force_primitive_for_test(game::Prim::creature_kinds, -1);
     }
 };
 
@@ -3513,6 +3534,13 @@ TEST_CASE("game-api: creature_set_flags, and the hit sites obey unstoppable and 
     CHECK(api->creature_set_flags(server, h, 0) == KY_OK);
     CHECK(game::creature_flags_of(boss->id) == 0u);
     CHECK(api->creature_set_flags(server, h, KY_CREATURE_UNSTOPPABLE) == KY_OK);
+    // the client side's copy of a server-side creature may be held invulnerable (no damage number there), and nothing else of it may change
+    CHECK(api->creature_set_flags(client, hc, KY_CREATURE_UNSTOPPABLE | KY_CREATURE_INVULNERABLE) == KY_OK);
+    CHECK(game::creature_flags_of(boss->id) == 3u);
+    CHECK(api->creature_set_flags(client, hc, KY_CREATURE_INVULNERABLE) == KY_E_SIDE);   // would drop the server side's unstoppable
+    CHECK(game::creature_flags_of(boss->id) == 3u);
+    CHECK(api->creature_set_flags(client, hc, KY_CREATURE_UNSTOPPABLE) == KY_OK);
+    CHECK(game::creature_flags_of(boss->id) == 1u);
 
     auto at = [](cube_Creature* c) { return (uint32_t)(uintptr_t)c; };
 
@@ -4053,6 +4081,61 @@ void wl_equip(cube_World*, cube_Spawn* s, int32_t flag) {
     g_wl->flags_seen_by_equip = s->appearance.flags;
 }
 
+namespace {
+int g_made = 0, g_stocked = 0;
+void* g_stock_into = nullptr;
+void loot_generate(cube_World*, cube_ItemData* out, int16_t level, uint8_t rarity) {
+    ++g_made;
+    out->type = 3;
+    out->level = level;
+    out->rarity = rarity;
+}
+void loot_stock(void* inventory, cube_ItemData* item) {
+    g_stock_into = inventory;
+    if (item->type == 3 && item->level == 7 && item->rarity == 1) ++g_stocked;
+}
+}  // namespace
+
+TEST_CASE("worldgen: a chest added in the event is stocked, anything else is refused") {
+    ClientGame g;
+    TestMod m;
+    TerrainRig t;
+    const KyubuApi* api = api_table();
+    game::WorldgenListFns fns;
+    fns.generate = loot_generate;
+    fns.stock = loot_stock;
+    game::worldgen_list_fns_for_test(&fns);
+    const KyubuModHandle self = m.on(game::worldgen_side());
+    cube_ZoneObject objects[2];
+    std::memset(objects, 0, sizeof objects);
+    objects[0].type = 12;   // a table
+    objects[1].type = 10;   // a chest
+    objects[1].state = 1;
+    t.zone->objects.first = objects;
+    t.zone->objects.last = objects + 2;
+    CHECK(api->worldgen_chest_stock(self, 1, 7, 1, 3) == KY_E_PHASE);   // outside the event
+    game::force_primitive_for_test(game::Prim::worldgen_loot, 1);
+    game::worldgen_scope_for_test(t.w, t.zone, [&] {
+        CHECK(api->worldgen_chest_stock(self, 2, 7, 1, 3) == KY_E_NOT_FOUND);
+        CHECK(api->worldgen_chest_stock(self, 0, 7, 1, 3) == KY_E_INVALID_ARG);
+        CHECK(api->worldgen_chest_stock(self, 1, 0, 1, 3) == KY_E_INVALID_ARG);
+        CHECK(api->worldgen_chest_stock(self, 1, 7, 5, 3) == KY_E_INVALID_ARG);
+        CHECK(api->worldgen_chest_stock(self, 1, 7, 1, 0) == KY_E_INVALID_ARG);
+        CHECK(api->worldgen_chest_stock(self, 1, 7, 1, 9) == KY_E_INVALID_ARG);
+        CHECK(g_made == 0);
+        CHECK(objects[1].state == 1);
+        REQUIRE(api->worldgen_chest_stock(self, 1, 7, 1, 3) == KY_OK);
+    });
+    CHECK(g_made == 3);
+    CHECK(g_stocked == 3);
+    CHECK(g_stock_into == (void*)((uint8_t*)&objects[1] + 0x48));
+    CHECK(objects[1].state == 2);
+    CHECK(objects[0].state == 0);
+    t.zone->objects = {};
+    game::force_primitive_for_test(game::Prim::worldgen_loot, -1);
+    game::worldgen_list_fns_for_test(nullptr);
+}
+
 TEST_CASE("worldgen: objects, lights and spawns added to the zone, spawns before the mission population") {
     ClientGame g;
     TestMod m;
@@ -4394,6 +4477,23 @@ TEST_CASE("worldgen: ground height from the zone's columns and the terrain funct
         CHECK(z == -1);
         REQUIRE(api->worldgen_ground_height(self, t.bx(6), t.by(8), 0, &z) == KY_OK);
         CHECK(z == 29);   // nothing stored: the game's rock under the column
+        // 1.7: from a given z down; never above it, and under the column it is that z
+        z = 0;
+        REQUIRE(api->worldgen_ground_height(self, t.bx(6), t.by(7), KY_GROUND_BELOW, &z) == KY_OK);
+        CHECK(z == -1);
+        z = -5;
+        REQUIRE(api->worldgen_ground_height(self, t.bx(6), t.by(7), KY_GROUND_BELOW, &z) == KY_OK);
+        CHECK(z == -5);
+        // trunks and leaves do not count, so the answer is the ground under a tree
+        wet[1].type = 7;
+        wet[2].type = 8;
+        REQUIRE(api->worldgen_ground_height(self, t.bx(6), t.by(7), 0, &z) == KY_OK);
+        CHECK(z == 1);
+        REQUIRE(api->worldgen_ground_height(self, t.bx(6), t.by(7), KY_GROUND_NO_TREES, &z) == KY_OK);
+        CHECK(z == -1);
+        wet[1].type = 2;
+        wet[2].type = 0x82;
+        CHECK(api->worldgen_ground_height(self, t.bx(6), t.by(7), KY_GROUND_TERRAIN | KY_GROUND_BELOW, &z) == KY_E_INVALID_ARG);
         z = -99;
         CHECK(api->worldgen_ground_height(self, t.bx(256), t.by(0), 0, &z) == KY_E_NOT_FOUND);
         CHECK(api->worldgen_ground_height(self, t.bx(0), t.by(-1), 0, &z) == KY_E_NOT_FOUND);
@@ -4413,7 +4513,7 @@ TEST_CASE("worldgen: ground height from the zone's columns and the terrain funct
         CHECK(api->worldgen_ground_height(self, t.bx(0), t.by(0), KY_GROUND_TERRAIN, &z) == KY_E_NOT_FOUND);
         CHECK(g_wt_calls == 3);   // the empty region was refused before the call
         CHECK(api->worldgen_ground_height(self, t.bx(0), t.by(0), 0, nullptr) == KY_E_INVALID_ARG);
-        CHECK(api->worldgen_ground_height(self, t.bx(0), t.by(0), 0x2, &z) == KY_E_INVALID_ARG);
+        CHECK(api->worldgen_ground_height(self, t.bx(0), t.by(0), 0x8, &z) == KY_E_INVALID_ARG);
         // the site: open land (what the caller left in the struct is cleared)
         site.flags = 0xFFFF;
         site.cell_power = 9;
@@ -6323,6 +6423,7 @@ TEST_CASE("structures: a vanilla_dungeon structure takes a dungeon site: the gam
     CHECK(built[0].anchor[1] == zy * 256 + 128);
     CHECK(built[0].anchor[2] == 21);
     CHECK(std::string(built[0].id) == "game-test:grow_set");
+    CHECK(built[0].level == 7);   // the claimed dungeon's
     // structure_find lists the claim at the anchor structure.built gave, so the mods that find a den (its lights, its commands)
     // find it at the same place
     game::worldgen_scope_for_test(t.w, t.zone, [&] {
@@ -7333,6 +7434,413 @@ TEST_CASE("game-api: render.lighting hands the frame's colours and time to the h
     game::set_draw_event_nexts_for_test(nullptr, nullptr, nullptr);
 }
 
+TEST_CASE("game-api: render.lighting's daylight is written into render's two places, and only a good value") {
+    ClientGame g;
+    cube_World* w = &g.gc->world;
+    game::set_draw_event_nexts_for_test(fake_lighting, fake_render, fake_push);
+    float s0[4], s1[4], s2[4], front[4], back[4], fog[4];
+    const cube_LongVector3 at = {10, 20, 30};
+    std::vector<uint8_t> stack(0x800);
+    KyubuCpuContext ctx = {};
+    ctx.esp = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(stack.data()));
+    auto* local = reinterpret_cast<float*>(stack.data() + 0xC4);
+    auto* alpha = reinterpret_cast<float*>(stack.data() + 0x748);
+    auto frame = [&] {
+        *local = *alpha = 0.75f;
+        game::lighting_detour(w, nullptr, &at, s0, s1, s2, front, back, fog);
+        game::daylight_on_site(&ctx);
+    };
+
+    bool write = false, there = false;
+    float value = 0.0f, seen = -1.0f;
+    const KyubuId id = Events::get().subscribe_internal("render.lighting", KY_SIDE_CLIENT, 0, [&](KyubuEvent* ev) {
+        auto* d = static_cast<KyubuLightingData*>(ev->data);
+        CHECK(ev->data_size == d->size);
+        there = d->size >= offsetof(KyubuLightingData, daylight) + sizeof d->daylight;
+        if (!there) {
+            CHECK(d->size == offsetof(KyubuLightingData, daylight));
+            return;
+        }
+        seen = d->daylight;
+        if (write) d->daylight = value;
+    });
+
+    w->time = 43200000;
+    game::set_sky_events_for_test(nullptr, false);   // no site: the data stops before the member
+    frame();
+    CHECK(!there);
+    CHECK(*local == 0.75f);
+
+    game::set_sky_events_for_test(nullptr, true);
+    frame();
+    CHECK(there);
+    CHECK(seen == doctest::Approx(1.0f));   // noon
+    CHECK(*local == 0.75f);                 // not changed: render keeps its own
+    CHECK(*alpha == 0.75f);
+    w->time = 21600000;
+    frame();
+    CHECK(seen == doctest::Approx(0.72420f));
+    w->time = 0;
+    frame();
+    CHECK(seen == doctest::Approx(0.0f));
+
+    w->time = 43200000;
+    write = true;
+    value = 0.4f;
+    frame();
+    CHECK(*local == 0.4f);
+    CHECK(*alpha == 0.4f);
+    value = 0.0f;
+    frame();
+    CHECK(*local == 0.0f);
+    for (float bad : {-0.1f, 1.5f, std::nanf(""), HUGE_VALF}) {
+        value = bad;
+        frame();
+        CHECK(*local == 0.75f);
+        CHECK(*alpha == 0.75f);
+    }
+
+    value = 0.4f;
+    *local = *alpha = 0.75f;
+    game::lighting_detour(w, nullptr, &at, s0, s1, s2, front, back, fog);
+    write = false;
+    frame();   // a value that never reached its site does not reach the next frame's
+    CHECK(*local == 0.75f);
+
+    Events::get().unsubscribe(nullptr, id);
+    game::set_draw_event_nexts_for_test(nullptr, nullptr, nullptr);
+    game::set_sky_events_for_test(nullptr, false);
+}
+
+// Stand-ins for the two Direct3D objects the haze uses, with only the vtable slots it calls.
+namespace haze_fakes {
+struct Shader {
+    void* const* vtable;
+    std::vector<DWORD> code;
+};
+struct Device {
+    void* const* vtable;
+    std::vector<Shader*> made;
+};
+static void* g_shader_slots[8];
+static HRESULT WINAPI get_function(Shader* s, void* out, UINT* size) {
+    *size = static_cast<UINT>(s->code.size() * sizeof(DWORD));
+    if (out) std::memcpy(out, s->code.data(), *size);
+    return 0;
+}
+static ULONG WINAPI release(Shader*) { return 0; }
+static size_t g_words = 0;
+static HRESULT WINAPI create(Device* d, const DWORD* code, Shader** out) {
+    auto* s = new Shader{g_shader_slots, std::vector<DWORD>(code, code + g_words)};
+    d->made.push_back(s);
+    *out = s;
+    return 0;
+}
+static DWORD bits(float v) {
+    DWORD d;
+    std::memcpy(&d, &v, sizeof d);
+    return d;
+}
+static float number(DWORD d) {
+    float v;
+    std::memcpy(&v, &d, sizeof v);
+    return v;
+}
+static Shader* g_during = nullptr;
+static uint8_t* g_object = nullptr;
+static cube_World* g_world = nullptr;
+static void CW_FASTCALL render(void*, void*) {
+    cube_LongVector3 at = {};
+    float a[4] = {}, b[4] = {}, c[4] = {}, d[4] = {}, e[4] = {}, f[4] = {};
+    game::lighting_detour(g_world, nullptr, &at, a, b, c, d, e, f);
+    g_during = *reinterpret_cast<Shader**>(g_object + 0x08);
+}
+}  // namespace haze_fakes
+
+TEST_CASE("game-api: render.lighting's haze is a copy of the world's pixel shader for that draw only") {
+    using namespace haze_fakes;
+    ClientGame g;
+    g_shader_slots[2] = reinterpret_cast<void*>(&release);
+    g_shader_slots[4] = reinterpret_cast<void*>(&get_function);
+    static void* device_slots[110];
+    device_slots[106] = reinterpret_cast<void*>(&create);
+    Shader game_shader{g_shader_slots, {0xFFFF0300, 0x05000051, 0xA00F0009, bits(0.8f), bits(0.2f), bits(0.75f), bits(0.0f), 0x0000FFFF}};
+    Device device{device_slots, {}};
+    g_words = game_shader.code.size();
+    std::vector<uint8_t> object(0x80);
+    *reinterpret_cast<Shader**>(object.data() + 0x08) = &game_shader;
+    *reinterpret_cast<Device**>(object.data() + 0x1C) = &device;
+    *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(g.gc) + offsetof(cube_GameController, shader)) = object.data();
+    g_object = object.data();
+    g_world = &g.gc->world;
+    auto now = [&] { return *reinterpret_cast<Shader**>(object.data() + 0x08); };
+
+    bool write = false;
+    float value = 0.0f, seen = -1.0f;
+    const KyubuId id = Events::get().subscribe_internal("render.lighting", KY_SIDE_CLIENT, 0, [&](KyubuEvent* ev) {
+        auto* d = static_cast<KyubuLightingData*>(ev->data);
+        REQUIRE(d->size >= offsetof(KyubuLightingData, haze) + sizeof d->haze);
+        seen = d->haze;
+        if (write) d->haze = value;
+    });
+    game::set_draw_event_nexts_for_test(nullptr, render, nullptr);
+    game::set_sky_events_for_test(nullptr, true, true);
+    auto draw = [&] { game::render_detour(g.gc, nullptr); };
+
+    draw();   // read, not written
+    CHECK(seen == 0.75f);
+    CHECK(g_during == &game_shader);
+    write = true;
+    value = 0.35f;
+    draw();
+    REQUIRE(device.made.size() == 1);
+    CHECK(g_during == device.made[0]);
+    CHECK(number(device.made[0]->code[5]) == doctest::Approx(0.35f));
+    CHECK(number(device.made[0]->code[3]) == 0.8f);
+    CHECK(now() == &game_shader);   // taken out again
+    draw();
+    CHECK(device.made.size() == 1);   // the copy is kept
+    value = 2.0f;
+    draw();
+    CHECK(g_during == &game_shader);   // out of range
+    value = 0.75f;
+    draw();
+    CHECK(g_during == &game_shader);   // the game's own
+    CHECK(device.made.size() == 1);
+
+    // a shader without the constant: no haze to read, and nothing is swapped
+    Shader other{g_shader_slots, {0xFFFF0300, 0x0000FFFF}};
+    *reinterpret_cast<Shader**>(object.data() + 0x08) = &other;
+    value = 0.35f;
+    draw();
+    CHECK(seen == 0.0f);
+    CHECK(g_during == &other);
+
+    Events::get().unsubscribe(nullptr, id);
+    game::set_draw_event_nexts_for_test(nullptr, nullptr, nullptr);
+    game::set_sky_events_for_test(nullptr, false);
+    for (Shader* s : device.made) delete s;
+}
+
+namespace sky_fakes {
+// 1000 + state for a render state; the stage 1 state as it is; 2000 + state for stage 0.
+static std::vector<std::pair<uint32_t, DWORD>> g_set;
+static HRESULT WINAPI render_state(void*, D3DRENDERSTATETYPE state, DWORD value) {
+    g_set.push_back({1000u + static_cast<uint32_t>(state), value});
+    return 0;
+}
+static HRESULT WINAPI get_stage_state(void*, DWORD stage, D3DTEXTURESTAGESTATETYPE state, DWORD* value) {
+    CHECK(stage == 0);
+    *value = 500u + static_cast<DWORD>(state);   // what the game had
+    return 0;
+}
+static HRESULT WINAPI stage_state(void*, DWORD stage, D3DTEXTURESTAGESTATETYPE state, DWORD value) {
+    CHECK(stage <= 1);
+    g_set.push_back({(stage == 0 ? 2000u : 0u) + static_cast<uint32_t>(state), value});
+    return 0;
+}
+static std::vector<std::pair<uint32_t, DWORD>> g_stars;   // as they are drawn: before the sun's site
+static cube_World* g_world = nullptr;
+static KyubuCpuContext g_ctx = {};
+static void CW_FASTCALL render(void*, void*) {
+    cube_LongVector3 at = {};
+    float a[4] = {}, b[4] = {}, c[4] = {}, d[4] = {}, e[4] = {}, f[4] = {};
+    game::lighting_detour(g_world, nullptr, &at, a, b, c, d, e, f);
+    game::night_sky_on_site(&g_ctx);
+    g_stars = g_set;
+    game::sun_start_on_site(&g_ctx);
+    game::sun_end_on_site(&g_ctx);
+}
+}  // namespace sky_fakes
+
+TEST_CASE("game-api: render.lighting's sun_and_stars fades only the stretch that draws them") {
+    using namespace sky_fakes;
+    ClientGame g;
+    static void* device_slots[110];
+    device_slots[57] = reinterpret_cast<void*>(&render_state);
+    device_slots[66] = reinterpret_cast<void*>(&get_stage_state);
+    device_slots[67] = reinterpret_cast<void*>(&stage_state);
+    struct {
+        void* const* vtable;
+    } device{device_slots};
+    std::vector<uint8_t> object(0x80);
+    *reinterpret_cast<void**>(object.data() + 0x1C) = &device;
+    *reinterpret_cast<uint8_t**>(reinterpret_cast<uint8_t*>(g.gc) + offsetof(cube_GameController, shader)) = object.data();
+    g_world = &g.gc->world;
+    g_ctx.edi = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(g.gc));
+
+    bool write = false;
+    float value = 0.0f, seen = -1.0f;
+    const KyubuId id = Events::get().subscribe_internal("render.lighting", KY_SIDE_CLIENT, 0, [&](KyubuEvent* ev) {
+        auto* d = static_cast<KyubuLightingData*>(ev->data);
+        REQUIRE(d->size >= offsetof(KyubuLightingData, sun_and_stars) + sizeof d->sun_and_stars);
+        seen = d->sun_and_stars;
+        if (write) d->sun_and_stars = value;
+    });
+    game::set_draw_event_nexts_for_test(nullptr, render, nullptr);
+    game::set_sky_events_for_test(nullptr, true, false, true);
+    auto draw = [&] {
+        g_set.clear();
+        game::render_detour(g.gc, nullptr);
+    };
+    auto last = [&](uint32_t state) {
+        DWORD v = 0xDEAD;
+        for (const auto& s : g_set)
+            if (s.first == state) v = s.second;
+        return v;
+    };
+
+    draw();
+    CHECK(seen == 1.0f);
+    CHECK(g_set.empty());   // not written: nothing touched
+    write = true;
+    value = 0.2f;
+    draw();
+    REQUIRE(!g_set.empty());
+    CHECK(g_set.front().first == 1000u + D3DRS_TEXTUREFACTOR);
+    CHECK((g_set.front().second >> 24) == 51);
+    // the stars, which have no texture: the first stage takes the share itself
+    auto stars = [&](uint32_t state) {
+        DWORD v = 0xDEAD;
+        for (const auto& s : g_stars)
+            if (s.first == 2000u + state) v = s.second;
+        return v;
+    };
+    CHECK(stars(D3DTSS_COLORARG1) == D3DTA_DIFFUSE);
+    CHECK(stars(D3DTSS_ALPHAOP) == D3DTOP_MODULATE);
+    CHECK(stars(D3DTSS_ALPHAARG1) == D3DTA_DIFFUSE);
+    CHECK(stars(D3DTSS_ALPHAARG2) == D3DTA_TFACTOR);
+    for (uint32_t s : {D3DTSS_COLOROP, D3DTSS_COLORARG1, D3DTSS_ALPHAOP, D3DTSS_ALPHAARG1, D3DTSS_ALPHAARG2})
+        CHECK(last(2000u + s) == 500u + s);   // the game's own again for the sun
+    CHECK(last(D3DTSS_COLOROP) == D3DTOP_DISABLE);   // off again after the sun
+    CHECK(last(D3DTSS_ALPHAOP) == D3DTOP_DISABLE);
+    CHECK(last(1000u + D3DRS_TEXTUREFACTOR) == 0xFFFFFFFF);
+    value = 2.0f;
+    draw();
+    CHECK(g_set.empty());
+    write = false;
+    draw();   // the next frame is the game's own
+    CHECK(g_set.empty());
+
+    Events::get().unsubscribe(nullptr, id);
+    game::set_draw_event_nexts_for_test(nullptr, nullptr, nullptr);
+    game::set_sky_events_for_test(nullptr, false);
+}
+
+static int g_clouds_drawn = 0;
+static void CW_FASTCALL fake_cloud_draw(void*, void*) { ++g_clouds_drawn; }
+
+TEST_CASE("game-api: render.cloud hands each cloud's place, and a cancelled one is not drawn") {
+    ClientGame g;
+    g.gc->mesh_radius = 100.0f;
+    std::vector<uint8_t> stack(0x1500), model(0x60);
+    const int32_t voxels[3] = {10, 20, 4};
+    std::memcpy(model.data() + 0x44, voxels, sizeof voxels);
+    *reinterpret_cast<const uint8_t**>(stack.data() + 0x94) = model.data();
+    reinterpret_cast<float*>(stack.data() + 0x14A4)[0] = 2.0f;   // the matrix's first column: the scale
+    KyubuCpuContext ctx = {};
+    ctx.esp = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(stack.data()));
+    ctx.edi = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(g.gc));
+    g_clouds_drawn = 0;
+    game::set_sky_events_for_test(fake_cloud_draw, false);
+    auto cloud = [&](int64_t x) {
+        const int64_t place[3] = {x, 2 * 65536, 3 * 65536};
+        std::memcpy(stack.data() + 0xCBC, place, sizeof place);
+        game::cloud_on_site(&ctx);
+        game::cloud_draw(model.data(), nullptr);
+    };
+
+    cloud(1000);   // nobody listens
+    CHECK(g_clouds_drawn == 1);
+
+    std::vector<int64_t> seen;
+    const KyubuId id = Events::get().subscribe_internal("render.cloud", KY_SIDE_CLIENT, 0, [&](KyubuEvent* ev) {
+        auto* d = static_cast<KyubuCloudData*>(ev->data);
+        CHECK(ev->cancellable == 1);
+        CHECK(d->size == sizeof *d);
+        CHECK(d->pos[1] == 2 * 65536);
+        CHECK(d->pos[2] == 3 * 65536);
+        CHECK(d->hidden_distance == doctest::Approx(150.0f + std::sqrt(10.0f * 10 + 20.0f * 20 + 8.0f * 8)));
+        seen.push_back(d->pos[0]);
+        if (d->pos[0] < 5000) ev->cancelled = 1;
+    });
+    cloud(1000);
+    CHECK(g_clouds_drawn == 1);
+    cloud(9000);
+    CHECK(g_clouds_drawn == 2);
+    cloud(2000);
+    CHECK(g_clouds_drawn == 2);
+    CHECK(seen == std::vector<int64_t>{1000, 9000, 2000});
+    game::cloud_draw(model.data(), nullptr);   // a skip holds for one draw
+    CHECK(g_clouds_drawn == 3);
+    Events::get().unsubscribe(nullptr, id);
+    game::set_sky_events_for_test(nullptr, false);
+}
+
+TEST_CASE("game-api: the Lua forms of render.lighting's daylight and of render.cloud") {
+    ClientGame g;
+    Loader& l = L();
+    const std::string saved_kyubu = l.kyubu_dir, saved_mods = l.mods_dir;
+    const auto saved_phase = l.phase.load();
+    const std::string game_dir = temp_dir("lua-sky");
+    l.kyubu_dir = game_dir + "/kyubu";
+    l.mods_dir = game_dir + "/mods";
+    l.phase = KY_PHASE_PREINIT;
+    const std::string mod = l.mods_dir + "/fx_sky";
+    REQUIRE(make_dirs(mod + "/scripts"));
+    REQUIRE(write_text(mod + "/mod.toml", "id = \"fx_sky\"\nname = \"Sky events from Lua\"\nversion = \"1.0.0\"\n"
+                                          "kyubu = \"^1.7\"\nsides = [\"client\"]\ndescription = \"Unit test.\"\n\n"
+                                          "[scripts]\nclient = \"scripts/client.lua\"\n"));
+    REQUIRE(write_text(mod + "/scripts/client.lua", R"(
+kyubu.on("render.lighting", function(ev)
+  if ev.daylight then ev.daylight = ev.daylight * 0.5 end
+end)
+kyubu.on("render.cloud", function(ev)
+  if ev.pos[1] < 5000 and ev.hidden_distance > 100 then ev:cancel() end
+end)
+)"));
+    game::remove_draw_event_hooks();   // this process has no game to bind: forget that the events were refused
+    auto& mm = ModManager::get();
+    mm.discover_and_resolve();
+    mm.load_native();
+    LuaRuntime::get().load_all();
+    REQUIRE(mm.find("fx_sky"));
+    CHECK(mm.find("fx_sky")->state == ModState::Loaded);
+
+    claim_main_thread_for_test(true);
+    game::set_draw_event_nexts_for_test(fake_lighting, fake_render, fake_push);
+    g_clouds_drawn = 0;
+    game::set_sky_events_for_test(fake_cloud_draw, true);
+    g.gc->mesh_radius = 100.0f;
+    g.gc->world.time = 43200000;
+    std::vector<uint8_t> stack(0x1500), model(0x60);
+    *reinterpret_cast<const uint8_t**>(stack.data() + 0x94) = model.data();
+    KyubuCpuContext ctx = {};
+    ctx.esp = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(stack.data()));
+    ctx.edi = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(g.gc));
+    float s0[4], s1[4], s2[4], front[4], back[4], fog[4];
+    const cube_LongVector3 at = {10, 20, 30};
+    game::lighting_detour(&g.gc->world, nullptr, &at, s0, s1, s2, front, back, fog);
+    game::daylight_on_site(&ctx);
+    CHECK(*reinterpret_cast<float*>(stack.data() + 0xC4) == 0.5f);
+    CHECK(*reinterpret_cast<float*>(stack.data() + 0x748) == 0.5f);
+    for (int64_t x : {int64_t(1000), int64_t(9000)}) {
+        std::memcpy(stack.data() + 0xCBC, &x, sizeof x);
+        game::cloud_on_site(&ctx);
+        game::cloud_draw(model.data(), nullptr);
+    }
+    CHECK(g_clouds_drawn == 1);
+
+    game::set_draw_event_nexts_for_test(nullptr, nullptr, nullptr);
+    game::set_sky_events_for_test(nullptr, false);
+    claim_main_thread_for_test(false);
+    l.mods_dir = temp_dir("lua-sky-empty");
+    mm.discover_and_resolve();
+    l.kyubu_dir = saved_kyubu;
+    l.mods_dir = saved_mods;
+    l.phase = saved_phase;
+}
+
 TEST_CASE("game-api: particle.push can change or cancel an effect") {
     ClientGame g;
     claim_main_thread_for_test(true);
@@ -7654,4 +8162,116 @@ TEST_CASE("game-api: the item rules answer the game's level compare and the equi
     game::progression_on_use_level(&ctx);
     CHECK(ctx.eax == 0x1234);
     game::force_primitive_for_test(game::Prim::item_rules, -1);
+}
+
+TEST_CASE("game-api: spawning a creature of a kind") {
+    ClientGame g;
+    TestMod m;
+    RecipeLog rec;
+    SnakeKind snake;
+    const KyubuApi* api = api_table();
+    const KyubuModHandle server = m.on(KY_SIDE_SERVER);
+    game::on_world_enter();
+    step(&g.gc->world);
+    KyubuSpawn s = slime();
+    s.entity_type = 0;
+    s.kind = "t:snake";
+
+    KyubuCreature h = 77;
+    REQUIRE(api->creature_spawn(server, &s, &h) == KY_OK);
+    CHECK(rec.calls == std::vector<std::string>{"new 0x1E60", "construct -1", "max hp: type 200, level 5", "look 200",
+                                                "insert -1, in a step: 0"});
+    REQUIRE(g_slot_count == 1);
+    const cube_Creature* c = g_slots[0];
+    CHECK(c->data.entity_type == 200);   // the creature says what it is from its first update
+    CHECK(c->data.appearance.scale.x == 2.0f);
+    CHECK(c->data.appearance.scale.z == 4.0f);
+    CHECK(c->data.name[0] == 0);   // the kind's name is the plate's type line, not a name of its own
+
+    // the name tag's kind line: the game has no word for the kind, so the loader writes its name, before the rank
+    for (const wchar_t* game_line : {L"", L" +2"}) {
+        std_wstring line = {};
+        line.size = (uint32_t)std::wcslen(game_line);
+        line.capacity = 7;
+        std::memcpy(line.bx.buf, game_line, (line.size + 1) * sizeof(wchar_t));
+        cube_Creature* holder = g_slots[0];
+        uintptr_t stack[32] = {};
+        stack[1] = (uintptr_t)&line;
+        stack[0x38 / 4] = (uintptr_t)&holder;
+        KyubuCpuContext ctx = {};
+        ctx.esp = (uint32_t)(uintptr_t)stack;
+        game::name_tag_on_site(&ctx);
+        const std_wstring* shown = reinterpret_cast<const std_wstring*>(stack[1]);
+        REQUIRE(shown != &line);
+        CHECK(std::wstring(shown->bx.ptr, shown->size) == std::wstring(L"Great Serpent") + game_line);
+    }
+
+    char id[64] = {};
+    REQUIRE(api->creature_kind_of(server, h, id, sizeof id) == KY_OK);
+    CHECK(std::string(id) == "t:snake");
+    CHECK(api->creature_kind_of(server, h, id, 4) == KY_E_BUFFER);
+
+    // an unknown kind makes nothing
+    rec.calls.clear();
+    s.kind = "a:unicorn";
+    h = 77;
+    CHECK(api->creature_spawn(server, &s, &h) == KY_E_NOT_FOUND);
+    CHECK(h == 0);
+    CHECK(rec.calls.empty());
+    CHECK_MESSAGE(contains(game::last_refusal(), "no creature kind 'a:unicorn' is registered"), game::last_refusal());
+    // a kind this world has no number for makes nothing either
+    game::CreatureKind none;
+    none.id = "t:none";
+    none.mod = "t";
+    none.name = "None";
+    game::creature_kind_add_for_test(none);
+    s.kind = "t:none";
+    CHECK(api->creature_spawn(server, &s, &h) == KY_E_NOT_FOUND);
+    CHECK(rec.calls.empty());
+    CHECK_MESSAGE(contains(game::last_refusal(), "no free creature type number for 't:none'"), game::last_refusal());
+    // a kind and a type of the game's together are refused
+    s.kind = "t:snake";
+    s.entity_type = 37;
+    CHECK(api->creature_spawn(server, &s, &h) == KY_E_INVALID_ARG);
+    CHECK(rec.calls.empty());
+    // a 1.5 caller's struct ends before `kind`: what lies there is not read
+    s = slime();
+    s.size = 72;
+    s.kind = "a:unicorn";
+    REQUIRE(api->creature_spawn(server, &s, &h) == KY_OK);
+    CHECK(g_slots[g_slot_count - 1]->data.entity_type == 37);
+    // a creature of the game's own types has no kind
+    id[0] = 'x';
+    CHECK(api->creature_kind_of(server, h, id, sizeof id) == KY_E_NOT_FOUND);
+    CHECK(id[0] == 0);
+    game::on_world_exit();
+}
+
+TEST_CASE("game: a server sends a player their own companion at any distance") {
+    std::vector<uint8_t> room_pet(sizeof(cube_Creature), 0), room_player(sizeof(cube_Creature), 0);
+    cube_Creature* pet = reinterpret_cast<cube_Creature*>(room_pet.data());
+    cube_Creature* player = reinterpret_cast<cube_Creature*>(room_player.data());
+    player->id = 2;
+    pet->data.hostile_type = 5;
+    pet->data.parent_owner = 2;
+    // the site's view: the map node with the creature at +0x18, and the player's creature below EBP
+    uintptr_t node[8] = {};
+    node[0x18 / 4] = (uintptr_t)pet;
+    uintptr_t frame[64] = {};
+    const uintptr_t ebp = (uintptr_t)(frame + 63);
+    *reinterpret_cast<cube_Creature**>(ebp - 0xB4) = player;
+    const auto distance = [&] {
+        KyubuCpuContext ctx = {};
+        ctx.esi = (uint32_t)(uintptr_t)node;
+        ctx.ebp = (uint32_t)ebp;
+        ctx.xmm[1].f32[0] = 90000.0f;   // 300 blocks, squared
+        game::pet_on_range_site(&ctx);
+        return ctx.xmm[1].f32[0];
+    };
+    CHECK(distance() == 0.0f);
+    pet->data.parent_owner = 3;   // another player's
+    CHECK(distance() == 90000.0f);
+    pet->data.parent_owner = 2;
+    pet->data.hostile_type = 1;   // not a companion
+    CHECK(distance() == 90000.0f);
 }

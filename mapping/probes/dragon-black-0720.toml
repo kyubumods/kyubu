@@ -39,7 +39,7 @@ input = [
     "until 1 of", "shot 04-fighting",
     "until hit flame on", "shot 05-purple-flame", "shot 06-purple-flame",
 ]
-log_expect = { latest = ["spawn black level 20 (wake 1)", "named Black Dragon", "(x60,", "black body on dragon", "sleeping -> waking", "waking -> engaged"] }
+log_expect = { latest = ["spawn black level 20 (wake 1)", "plate name on this client: Black Dragon", "(x60,", "black body on dragon", "sleeping -> waking", "waking -> engaged"] }
 # The script has no check on a log line, so its last wait is a time limit: the wake-up and the first attacks take about 40 s.
 script = """
 log dbb: draconix black

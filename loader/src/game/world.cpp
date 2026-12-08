@@ -178,7 +178,10 @@ void after_step(std::function<void()> fn) {
     g_after.push_back(std::move(fn));
 }
 
-void on_world_enter() { g_loaded = true; }
+void on_world_enter() {
+    creature_body_world_enter();   // the world's id map is applied: bind the kinds' bodies before its first frame
+    g_loaded = true;
+}
 
 void on_world_exit() {
     ability_end_all(EndReason::Gone);   // before the handles go: on_end still sees its creature's handle
@@ -228,7 +231,7 @@ WorldAccess::WorldAccess(Prim p, KyubuSide side) {
     // The worldgen calls work on the zone of the event this thread is in. That zone is not yet in
     // its region slot, so only this thread sees it: no lock is taken (nobody holds the World's at the site).
     // The structure queries  work both ways: inside the event on its zone's World, else on the game thread as any game call.
-    if (p == Prim::worldgen || p == Prim::worldgen_objects || p == Prim::worldgen_spawns || p == Prim::worldgen_terrain ||
+    if (p == Prim::worldgen || p == Prim::worldgen_objects || p == Prim::worldgen_loot || p == Prim::worldgen_spawns || p == Prim::worldgen_terrain ||
         p == Prim::worldgen_site || (p == Prim::structures && in_worldgen())) {
         const WorldgenZone* z = worldgen_zone();
         if (!z) {

@@ -24,6 +24,7 @@
 #include "hooks.h"
 #include "log.h"
 #include "modmanager.h"
+#include "registry.h"
 #include "symbols.h"
 
 namespace kyubu::game {
@@ -409,6 +410,44 @@ void run_after_world_callbacks() {
     g_frame = nullptr;
 }
 
+// render draws every item lying on the ground with the model ModelLoader::itemModel gives and reads that model without a test:
+// an item whose kind has no model (a subtype the game does not have, left in a save) crashes the game. groundItemModelSite is
+// just after that call: EAX the model, ESI the item, EDI the GameController.
+constexpr const char* kGroundSite = "cube::GameController::groundItemModelSite";
+constexpr int32_t kBagSlot = 2396;   // a vanilla model, when the registry has no missing-content one
+KyubuId g_ground_hook = 0;
+void* (__fastcall* g_ground_get)(void* loader, void* edx, int32_t slot) = nullptr;
+
+void on_ground_item_model(KyubuCpuContext* ctx) {
+    if (ctx->eax) return;
+    void* loader = reinterpret_cast<void*>(static_cast<uintptr_t>(ctx->edi) + kLoaderAt);
+    uint32_t slot = 0;
+    void* model = nullptr;
+    if (Registries::get().lookup("kyubu:models", "kyubu:missing", &slot) == KY_OK) model = g_ground_get(loader, nullptr, (int32_t)slot);
+    if (!model) model = g_ground_get(loader, nullptr, kBagSlot);
+    ctx->eax = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(model));
+    static uint32_t last = ~0u;   // once per kind in a row: the site runs every frame
+    const uint8_t* item = reinterpret_cast<const uint8_t*>(static_cast<uintptr_t>(ctx->esi));
+    const uint32_t kind = item[0] | (item[1] << 8);
+    if (kind != last) {
+        last = kind;
+        KWARN("an item on the ground has no model (type %u, sub_type %u): drawn as missing content", item[0], item[1]);
+    }
+}
+
+void install_ground_item_guard() {
+    if (g_ground_hook) return;
+    std::string why;
+    g_ground_get = reinterpret_cast<decltype(g_ground_get)>(verified_symbol("ModelLoader::get", &why));
+    const uintptr_t site = g_ground_get ? verified_symbol(kGroundSite, &why) : 0;
+    if (!site || Hooks::get().hook_mid("kyubu", site, KY_SIDE_CLIENT, on_ground_item_model, &g_ground_hook, &why) != KY_OK) {
+        g_ground_hook = 0;
+        KINFO("ground items: the missing-model guard is off: %s", why.c_str());
+        return;
+    }
+    KINFO("ground items: the missing-model guard is installed");
+}
+
 void install_render_draw_hook() {
     if (g_hook) return;
     std::string why;
@@ -426,6 +465,8 @@ void install_render_draw_hook() {
 }
 
 void remove_render_draw_hook() {
+    if (g_ground_hook) Hooks::get().remove("kyubu", g_ground_hook);
+    g_ground_hook = 0;
     if (g_hook) Hooks::get().remove("kyubu", g_hook);
     if (g_clear_hook) Hooks::get().remove("kyubu", g_clear_hook);
     g_hook = g_clear_hook = 0;

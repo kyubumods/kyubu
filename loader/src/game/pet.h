@@ -25,8 +25,12 @@ void pet_raise_built(cube_World* w, cube_Creature* pet, uint64_t owner_id);
 // The mid hook on cube::World::initCompanionEndSite.
 void pet_on_end_site(KyubuCpuContext* ctx);
 
-void install_pet_hooks();   // boot, when pet_combat is available; says why in the log when not
-void remove_pet_hooks();    // tests
+// The mid hook on Server.exe's connection_visibility_range_site: a player's own companion is sent at any distance.
+void pet_on_range_site(KyubuCpuContext* ctx);
+
+void install_pet_hooks();        // boot, when pet_combat is available; says why in the log when not
+void install_pet_range_hook();   // boot, Server.exe only; off with a log line when its site is not found
+void remove_pet_hooks();         // tests
 
 void fill_pet(KyubuApi& a);  // creature_combat_target
 

@@ -1,0 +1,10 @@
+id = "sky_light_proto"
+name = "sky daylight and cloud probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe sky-light-0720): scales the frame's daylight, recolours the sky one value at a time and skips chosen game clouds."
+
+[native]
+common = "bin/sky_light_proto.dll"

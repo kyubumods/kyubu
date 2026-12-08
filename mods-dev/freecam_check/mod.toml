@@ -1,0 +1,10 @@
+id = "freecam_check"
+name = "freecam check (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe freecam-mod-0720): on F9 logs where the player and the camera are, on F10 turns the view as the mouse would, for the replay of the freecam mod."
+
+[scripts]
+client = "scripts/client.lua"

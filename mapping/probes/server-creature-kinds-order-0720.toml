@@ -1,0 +1,62 @@
+# The server World numbers the kinds the other way round from the client. Run once with
+# --keep, write Save/world_server_26879.kyubu-idmap.json (beast 201, plain 200) into the server copy, run again with KEEP=1.
+id = "server-creature-kinds-order-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.7"
+date = "2026-12-07"
+steps = [
+    "native replay: Server.exe and a fast-joined client with creature_kind_proto, which declares two creature kinds (one like the Dragon) and defines their body by a model id",
+    "the server spawns a creature of each kind and a slime, the client reads its own copies, the player kills each and the client reads the xp after each, then equips a pet of the first kind",
+]
+observations = ["2026-12-08, passed: with the server World numbering beast 201 and plain 200, the client (156 and 157 of its own) took the server numbers; spawn, kills and pet as in server-creature-kinds-0720"]
+
+[[confirms]]
+entry = "is_giant_creature"
+observed = "a creature of a kind like the Dragon gives a Dragon's kill xp through the loader's detour"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+seconds = 150
+mods = ["mods-dev/creature_kind_proto"]
+input = [
+    "until client ckp: player in the world",
+    "console creature_kind_proto:read start",
+    "until client ckp: start done",
+    "console creature_kind_proto:unknown",
+    "until ckps: unknown:",
+    "console creature_kind_proto:spawn a beast",
+    "until ckps: a: spawned",
+    "console creature_kind_proto:spawn b plain",
+    "until ckps: b: spawned",
+    "console creature_kind_proto:read spawned",
+    "until client ckp: spawned done",
+    "shot 01-spawned",
+    "console creature_kind_proto:hit b",
+    "until ckps: b: hit ->",
+    "console creature_kind_proto:read plainkill",
+    "until client ckp: plainkill done",
+    "shot 02-plain-killed",
+    "console creature_kind_proto:hit a",
+    "until ckps: a: hit ->",
+    "shot 03-beast-killed",
+    "console creature_kind_proto:read beastkill",
+    "until client ckp: beastkill done",
+    "console creature_kind_proto:pet equip",
+    "until client ckp: equip done",
+    "shot 04-pet-asked",
+    "console creature_kind_proto:read pet",
+    "until client ckp: pet done",
+    "shot 05-pet",
+    "console creature_kind_proto:read end",
+    "until client ckp: end done",
+    "shot 06-end",
+]
+log_expect = { latest = ["creature_kind_proto:beast renumbered", "ckps: a: hit ->"], client = ["beast: type 156,", "creature_kind_proto:beast: type 201 on this server", "creature_kind_proto:plain: type 200 on this server", "ckp: end done"] }
+log_reject = { latest = ["FAILED", "ERROR"], client = ["FAILED", "ERROR"] }
+script = """
+log server-creature-kinds-0720: start
+expect - hooks == 0
+"""

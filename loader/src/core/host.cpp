@@ -1,4 +1,5 @@
 #include "host.h"
+#include "server_console.h"
 
 #include <atomic>
 
@@ -106,7 +107,7 @@ bool verify_text_hash(HostInfo& h) {
 namespace {
 
 const char kRestartEnv[] = "KYUBU_RESTART_PARENT";
-constexpr DWORD kRestartWaitMs = 10000;
+constexpr DWORD kRestartWaitMs = 20000;   // a server saves its world before it ends
 constexpr DWORD kRestartForceMs = 8000;   // the game did not quit by itself: leave through ExitProcess (its hook runs Shutdown)
 std::atomic<bool> g_restarting{false};
 
@@ -120,6 +121,20 @@ DWORD WINAPI restart_force_thread(LPVOID) {
     Sleep(kRestartForceMs);
     KWARN("game_restart: the game did not quit in %lu ms; exiting", kRestartForceMs);
     ExitProcess(0);
+}
+
+constexpr DWORD kServerRestartForceMs = 15000;
+DWORD WINAPI restart_server_force_thread(LPVOID) {
+    Sleep(kServerRestartForceMs);
+    KWARN("restart_server: the server did not end in %lu ms; exiting", kServerRestartForceMs);
+    ExitProcess(0);
+}
+
+// A copy of a standard handle that the restarted process may inherit (null when there is none to give).
+HANDLE inheritable_copy(HANDLE h) {
+    if (!h || h == INVALID_HANDLE_VALUE) return nullptr;
+    HANDLE out = nullptr;
+    return DuplicateHandle(GetCurrentProcess(), h, GetCurrentProcess(), &out, 0, TRUE, DUPLICATE_SAME_ACCESS) ? out : nullptr;
 }
 
 }  // namespace
@@ -171,6 +186,54 @@ KyubuResult restart_game(std::string* why) {
     const uint8_t one = 1;
     if (!safe_write(gc + offsetof(cube_GameController, quit_requested), &one, 1)) ExitProcess(0);
     if (HANDLE t = CreateThread(nullptr, 0, restart_force_thread, nullptr, 0, nullptr)) CloseHandle(t);
+    return KY_OK;
+}
+
+KyubuResult restart_server(std::string* why) {
+    Loader& l = L();
+    if (l.host.host != KY_HOST_SERVER) return restart_refused(KY_E_SIDE, "only Server.exe restarts this way", why);
+    if (!server_console_can_quit_game())
+        return restart_refused(KY_E_UNAVAILABLE, "the server console is off (no standard input), so the server cannot be told to quit", why);
+    if (g_restarting.exchange(true)) return KY_OK;
+    wchar_t exe[MAX_PATH];
+    wchar_t dir[MAX_PATH];
+    if (!GetModuleFileNameW(nullptr, exe, MAX_PATH) || !GetCurrentDirectoryW(MAX_PATH, dir)) {
+        g_restarting = false;
+        return restart_refused(KY_E_INTERNAL, "cannot read the executable path or the working folder", why);
+    }
+    std::wstring cmd = GetCommandLineW();
+    HANDLE inheritable = nullptr;
+    if (!DuplicateHandle(GetCurrentProcess(), GetCurrentProcess(), GetCurrentProcess(), &inheritable, SYNCHRONIZE, TRUE, 0)) {
+        g_restarting = false;
+        return restart_refused(KY_E_INTERNAL, fmt("DuplicateHandle failed (error %lu)", GetLastError()), why);
+    }
+    // The server's own standard input is the pipe of the console takeover: the new process gets the real input and the same output.
+    HANDLE in = server_console_inheritable_input(), out = inheritable_copy(GetStdHandle(STD_OUTPUT_HANDLE)),
+           err = inheritable_copy(GetStdHandle(STD_ERROR_HANDLE));
+    SetEnvironmentVariableA(kRestartEnv, fmt("%lu", (unsigned long)(uintptr_t)inheritable).c_str());
+    STARTUPINFOW si{};
+    si.cb = sizeof si;
+    if (in && out && err) {
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdInput = in;
+        si.hStdOutput = out;
+        si.hStdError = err;
+    }
+    PROCESS_INFORMATION pi{};
+    const BOOL ok = CreateProcessW(exe, cmd.data(), nullptr, nullptr, TRUE, 0, nullptr, dir, &si, &pi);
+    const DWORD error = ok ? 0 : GetLastError();
+    SetEnvironmentVariableA(kRestartEnv, nullptr);
+    CloseHandle(inheritable);
+    for (HANDLE h : {in, out, err}) if (h) CloseHandle(h);
+    if (!ok) {
+        g_restarting = false;
+        return restart_refused(KY_E_INTERNAL, fmt("CreateProcess failed (error %lu)", error), why);
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    KINFO("restart_server: started process %lu with the same arguments; telling the server to quit", (unsigned long)pi.dwProcessId);
+    server_console_quit_game();
+    if (HANDLE t = CreateThread(nullptr, 0, restart_server_force_thread, nullptr, 0, nullptr)) CloseHandle(t);
     return KY_OK;
 }
 

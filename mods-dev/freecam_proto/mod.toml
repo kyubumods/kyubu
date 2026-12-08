@@ -1,0 +1,10 @@
+id = "freecam_proto"
+name = "freecam sites probe (dev)"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+trust = "full"
+description = "Development only (probe freecam-sites-0720): moves the camera at cameraViewMatrixSite, puts the rotation back, clears the held inputs, hides the HUD and answers the cursor test."
+
+[scripts]
+client = "scripts/client.lua"

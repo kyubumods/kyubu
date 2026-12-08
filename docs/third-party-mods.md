@@ -1,7 +1,8 @@
 # Third-party mods in the catalog
 
 A mod from somebody else's GitHub repository enters the catalog through `kcat third-party`. The catalog's owner
-chooses the repository; authors cannot submit or update anything themselves.
+chooses the repository; authors cannot publish or update anything themselves. How they ask is in
+[mod-author-guidelines.md](mod-author-guidelines.md).
 
 ## The rules
 

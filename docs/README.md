@@ -35,6 +35,7 @@ Kyubu is a mod loader for Cube World Alpha v0.1.1. It loads mods made of assets,
 | the `lovely_options` repository | The `lovely_options` gameplay mod: faster sleeping, faster crafting and idle regeneration as world options. |
 | the `worldset` repository | The `worldset` gameplay mod: the Settings window of world creation, for any mod's on/off world option. |
 | the `mod_manager` repository | ModManager: the Mods page, the change queue, the catalog, modpacks and `tools/kcat`; the `label` / `group` / `restart` option fields. |
+| [mod-author-guidelines.md](mod-author-guidelines.md) | Getting your mod into the catalog: how to ask, what the repository holds, what may be shipped, behaviour rules. |
 | [third-party-mods.md](third-party-mods.md) | `kcat third-party`: putting a mod from someone else's GitHub repository in the catalog (pinned commit, scan, our own build, approval, updates). |
 | the `emtweaks` repository | The `emtweaks` gameplay mod (EMTweaks, the mod other mods depend on): the shockwave (a flat ring that expands and fades in the 3D world), the game's own particles by name (presets, the trace), their interfaces for other mods, the console commands and options, how it is drawn. |
 | the `skills_unleashed` repository | The `skills_unleashed` gameplay mod (SkillsUnleashed): one fourth ability for every specialization, delivered one at a time; its tuning table, the effects and combat helpers, the bundler, the icon style envelope and how to build and check an icon, testing and the limits. |

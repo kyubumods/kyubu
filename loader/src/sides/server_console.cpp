@@ -6,6 +6,7 @@
 #include <mutex>
 
 #include "console.h"
+#include "events.h"
 #include "log.h"
 
 namespace kyubu {
@@ -54,6 +55,11 @@ void write_game(const std::string& text) {
     WriteFile(s.game_write, text.data(), (DWORD)text.size(), &n, nullptr);
 }
 
+// The server was told to end. It runs on until the last player leaves, so a mod that must act now is told now.
+void say_quit() {
+    Events::get().emit("server.quit", KY_SIDE_SERVER, nullptr, 0, false, true);
+}
+
 // The CRT of the game (msvcr110.dll) opened fd 0 on the old handle before this runs; point it at the pipe too.
 void retarget_crt_stdin(HANDLE pipe_read) {
     HMODULE crt = GetModuleHandleA("msvcr110.dll");
@@ -98,6 +104,7 @@ DWORD WINAPI pump(LPVOID) {
             if (route_line(line, is_command) == LineRoute::Game) {
                 // The game says "Enter Q to quit" but only accepts a lower-case q: it gets what it means.
                 write_game(trim(line) == "Q" ? "q\n" : line + "\n");
+                if (lower(trim(line)) == "q") say_quit();
             } else {
                 std::lock_guard<std::mutex> g(s.mu);
                 s.queue.push_back(line);
@@ -160,6 +167,7 @@ bool server_console_quit_game() {
     State& s = S();
     if (!s.game_write) return false;
     write_game("q\n");
+    say_quit();
     return true;
 }
 

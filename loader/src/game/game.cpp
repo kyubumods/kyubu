@@ -339,6 +339,7 @@ void fill_table(KyubuApi& a) {
     fill_ambient(a);
     fill_lights(a);
     fill_render_draw(a);
+    fill_model_props(a);
     fill_creature_visuals(a);
     fill_creature_flags(a);
     fill_creature_body(a);

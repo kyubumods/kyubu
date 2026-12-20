@@ -1,0 +1,9 @@
+id = "plasma_probe"
+name = "Plasma probe"
+version = "0.1.0"
+kyubu = "^1.6"
+sides = ["client"]
+description = "Developer mod: makes plasma nodes from code (a triangle mesh shape, a text shape, a clipping node, a copy of the game's text field, frame and button) to see what the engine draws and does with them. Console: plasma_probe:make, plasma_probe:read, plasma_probe:clear. Nothing is saved and nothing is sent."
+
+[native]
+common = "bin/plasma_probe.dll"

@@ -687,6 +687,75 @@ public:
         if (!has_member(offsetof(KyubuApi, net_disconnect))) return KY_E_UNAVAILABLE;
         return api_->net_disconnect(self_, connection);
     }
+    // 1.8: false on a loader without the call, as on a server without the guard.
+    bool server_guard_active() const {
+        uint32_t on = 0;
+        return has_member(offsetof(KyubuApi, server_guard_active)) && api_->server_guard_active(self_, &on) == KY_OK && on;
+    }
+    // 1.8: the password of the server the game connects to next ("" for none).
+    KyubuResult join_password_set(const char* password) const {
+        if (!has_member(offsetof(KyubuApi, join_password_set))) return KY_E_UNAVAILABLE;
+        return api_->join_password_set(self_, password);
+    }
+
+    // 1.9: the join gate and server folders (docs/mods.md, "Server folders"). Check has_server_folders() for the latter.
+    bool has_server_folders() const { return has_member(offsetof(KyubuApi, server_folder_option_get)); }
+    KyubuResult join_gate_value(uint32_t& out) const {
+        if (!has_member(offsetof(KyubuApi, join_gate_value))) return KY_E_UNAVAILABLE;
+        return api_->join_gate_value(self_, &out);
+    }
+    uint32_t join_gate_mod_count() const {
+        return has_member(offsetof(KyubuApi, join_gate_mod_count)) ? api_->join_gate_mod_count(self_) : 0u;
+    }
+    KyubuResult join_gate_mod_get(uint32_t index, KyubuGateMod& out) const {
+        if (!has_member(offsetof(KyubuApi, join_gate_mod_get))) return KY_E_UNAVAILABLE;
+        out.size = sizeof out;
+        return api_->join_gate_mod_get(self_, index, &out);
+    }
+    KyubuResult server_password_get(char* buf, uint32_t cap) const {
+        if (!has_member(offsetof(KyubuApi, server_password_get))) return KY_E_UNAVAILABLE;
+        return api_->server_password_get(self_, buf, cap);
+    }
+    uint32_t mods_world_option_count(const char* id) const {
+        return has_server_folders() ? api_->mods_world_option_count(self_, id) : 0u;
+    }
+    KyubuResult mods_world_option_get(const char* id, uint32_t index, KyubuOptionInfo& out) const {
+        return has_server_folders() ? api_->mods_world_option_get(self_, id, index, &out) : KY_E_UNAVAILABLE;
+    }
+    KyubuResult server_folder_mods_set(const char* folder, const char* const* ids, uint32_t count) const {
+        return has_server_folders() ? api_->server_folder_mods_set(self_, folder, ids, count) : KY_E_UNAVAILABLE;
+    }
+    KyubuResult server_folder_password_set(const char* folder, const char* password) const {
+        return has_server_folders() ? api_->server_folder_password_set(self_, folder, password) : KY_E_UNAVAILABLE;
+    }
+    KyubuResult server_folder_seed_set(const char* folder, int32_t seed) const {
+        return has_server_folders() ? api_->server_folder_seed_set(self_, folder, seed) : KY_E_UNAVAILABLE;
+    }
+    KyubuResult server_folder_seed_get(const char* folder, int32_t& seed, uint32_t& has_world) const {
+        return has_server_folders() ? api_->server_folder_seed_get(self_, folder, &seed, &has_world) : KY_E_UNAVAILABLE;
+    }
+    KyubuResult server_folder_option_set(const char* folder, const char* mod, const char* key, const char* value) const {
+        return has_server_folders() ? api_->server_folder_option_set(self_, folder, mod, key, value) : KY_E_UNAVAILABLE;
+    }
+    KyubuResult server_folder_option_get(const char* folder, const char* mod, const char* key, char* buf, uint32_t cap) const {
+        return has_server_folders() ? api_->server_folder_option_get(self_, folder, mod, key, buf, cap) : KY_E_UNAVAILABLE;
+    }
+
+    // 1.10: model props (docs/game-api.md, "Model props"), client side. Sets each prop's size; an empty span ends the group.
+    KyubuResult prop_group_set(uint64_t key, std::span<KyubuModelProp> props, const KyubuPropGroup* group = nullptr) const {
+        if (!has_member(offsetof(KyubuApi, prop_group_remove))) return KY_E_UNAVAILABLE;
+        for (KyubuModelProp& p : props) p.size = sizeof p;
+        return api_->prop_group_set(self_, key, props.data(), uint32_t(props.size()), group);
+    }
+    KyubuResult prop_group_remove(uint64_t key) const {
+        if (!has_member(offsetof(KyubuApi, prop_group_remove))) return KY_E_UNAVAILABLE;
+        return api_->prop_group_remove(self_, key);
+    }
+    // 1.10: what this server answers a game that asks on its port what it is, server side.
+    KyubuResult server_info_set(const char* info) const {
+        if (!has_member(offsetof(KyubuApi, server_info_set))) return KY_E_UNAVAILABLE;
+        return api_->server_info_set(self_, info);
+    }
     KyubuResult creature_part_transform(KyubuCreature c, uint32_t part, KyubuCreaturePart& out) const {
         if (!has_member(offsetof(KyubuApi, creature_part_transform))) return KY_E_UNAVAILABLE;
         out.size = sizeof out;

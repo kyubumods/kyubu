@@ -1,13 +1,15 @@
 file(GLOB KYUBU_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/unit/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/hook/*.cpp)
 # kyubu_probe's tools are tested in-process, against the real API table (mods-dev/CMakeLists.txt).
-add_executable(kyubu_tests ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp ${KYUBU_TEST_SOURCES} ${KYUBU_PROBE_CORE} ${KYUBU_ANIMATOR_CORE} ${KYUBU_VOXEDIT_CORE} ${KYUBU_STRUCTURES_CORE})
-target_link_libraries(kyubu_tests PRIVATE kyubu_core monocypher ${KYUBU_STATIC_LINK})
+add_executable(kyubu_tests ${CMAKE_CURRENT_SOURCE_DIR}/main.cpp ${KYUBU_TEST_SOURCES} ${KYUBU_PROBE_CORE} ${KYUBU_ANIMATOR_CORE} ${KYUBU_VOXEDIT_CORE} ${KYUBU_STRUCTURES_CORE}
+               ${CMAKE_SOURCE_DIR}/launcher/box_core.cpp)
+target_link_libraries(kyubu_tests PRIVATE kyubu_core monocypher ws2_32 ${KYUBU_STATIC_LINK})
 target_include_directories(kyubu_tests PRIVATE ${CMAKE_SOURCE_DIR}/mods-dev/kyubu_probe/src
                            ${CMAKE_SOURCE_DIR}/mods-dev/kyubu_probe/include
                            ${CMAKE_SOURCE_DIR}/mods-dev/anim_capture/src
                            ${CMAKE_SOURCE_DIR}/tools/animator
                            ${CMAKE_SOURCE_DIR}/tools/voxedit
-                           ${CMAKE_SOURCE_DIR}/tools/structures)
+                           ${CMAKE_SOURCE_DIR}/tools/structures
+                           ${CMAKE_SOURCE_DIR}/launcher)
 target_compile_definitions(kyubu_tests PRIVATE KYUBU_SOURCE_DIR="${CMAKE_SOURCE_DIR}")   # loader/lua/cubeworld.lua
 if(NOT MSVC)
   # dummy hook targets must keep their frame-pointer prologues

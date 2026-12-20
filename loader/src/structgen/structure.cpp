@@ -193,7 +193,8 @@ bool read_props(const toml::table& t, std::vector<PropTable>* out, Errors& e) {
         else if (becomes == "light") p.becomes = PropBecomes::Light;
         else if (becomes == "spawn") p.becomes = PropBecomes::Spawn;
         else if (becomes == "none") p.becomes = PropBecomes::None;
-        else return e.fail(w + ".becomes must be \"object\", \"light\", \"spawn\" or \"none\", not \"" + becomes + "\"");
+        else if (becomes == "model") p.becomes = PropBecomes::Model;
+        else return e.fail(w + ".becomes must be \"object\", \"light\", \"spawn\", \"model\" or \"none\", not \"" + becomes + "\"");
         if (!read_params(pt->get("params"), w + ".params", &p.params, e)) return false;
         if (!each_table(*pt, "choice", w + ".choice", e, [&](const toml::table& ct, size_t i) {
                 const std::string where = w + ".choice #" + std::to_string(i + 1) + ": ";
@@ -232,6 +233,7 @@ const char* prop_becomes_name(PropBecomes b) {
     case PropBecomes::Light: return "light";
     case PropBecomes::Spawn: return "spawn";
     case PropBecomes::None: return "none";
+    case PropBecomes::Model: return "model";
     }
     return "?";
 }

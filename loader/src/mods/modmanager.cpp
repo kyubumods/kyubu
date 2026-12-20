@@ -6,6 +6,7 @@
 #include "loader.h"
 #include "log.h"
 #include "modconfig.h"
+#include "server_box.h"
 #include "symbols.h"
 
 namespace kyubu {
@@ -114,7 +115,7 @@ void ModManager::load_native(const std::function<void(Mod*)>& opened) {
     for (Mod* m : ordered()) {
         m->pkg = Package::open(m->path);
         m->data_dir = join_path(join_path(l.kyubu_dir, "data"), m->id);
-        m->cache_dir = join_path(join_path(l.kyubu_dir, "cache"), m->id + "-" + m->manifest.version.str());
+        m->cache_dir = join_path(join_path(l.kyubu_dir, server_boxed() ? "cache-box" : "cache"), m->id + "-" + m->manifest.version.str());
         if (!m->pkg) { mark_faulted(m, "package could not be opened"); m->state = ModState::Failed; continue; }
         // the mod's options, read before any of its entry points runs (docs/config.md)
         std::string config_error;

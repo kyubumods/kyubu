@@ -1,4 +1,5 @@
 #include "host.h"
+#include "server_box.h"
 #include "server_console.h"
 
 #include <atomic>
@@ -195,6 +196,12 @@ KyubuResult restart_server(std::string* why) {
     if (!server_console_can_quit_game())
         return restart_refused(KY_E_UNAVAILABLE, "the server console is off (no standard input), so the server cannot be told to quit", why);
     if (g_restarting.exchange(true)) return KY_OK;
+    if (server_boxed()) {   // the sandbox starts no programs: the launcher starts the server again
+        server_box_tell("restart");
+        server_console_quit_game();
+        if (HANDLE t = CreateThread(nullptr, 0, restart_server_force_thread, nullptr, 0, nullptr)) CloseHandle(t);
+        return KY_OK;
+    }
     wchar_t exe[MAX_PATH];
     wchar_t dir[MAX_PATH];
     if (!GetModuleFileNameW(nullptr, exe, MAX_PATH) || !GetCurrentDirectoryW(MAX_PATH, dir)) {

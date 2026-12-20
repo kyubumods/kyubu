@@ -1,0 +1,51 @@
+# Replay with kyubu-mapping/tmp/fast_replay.sh (auto_enter, kept testworld save).
+# Written 2026-12-20 for task 2.4 of add-model-props: the den's coin piles drawn twice over the same frames, once by Draconix's own
+# draw callback (draw_coins) and once by the loader's model props (one prop group a den, coin_draw = "both"); each logs the cost
+# of its loop over its first 300 frames with a pile drawn, to set side by side.
+id = "den-coin-props-0720"
+build = "cube-0x51EA955E"
+kyubu = "1.10"
+date = "2026-12-20"
+steps = [
+    "single-player Cube.exe enters testworld by mods-dev/auto_enter; draconix with the option coin_draw = \"both\"",
+    "the console runs teleport:tp 8395904 8395648 (by the den of dragon-den-quest-0720) and draconix:den go; the den's coins are listed and set as one prop group",
+    "both cost lines are waited on: draconix's \"coin draw\" and the loader's \"model props\"; a screenshot of the room",
+]
+observations = [
+    "written 2026-12-20; the runs follow",
+]
+
+[[confirms]]
+entry = "cube::World::zoneGeneratedSite"
+observed = "at least 9 zone generations traced after the world was entered"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 300
+mods = ["mods-dev/auto_enter", "mods-dev/teleport", "mods-gameplay/emtweaks", "mods-gameplay/draconix"]
+options = { draconix = { dev_commands = true, coin_draw = "both" } }
+input = [
+    "until den-coin-props: world entered",
+    "console teleport:tp 8395904 8395648", "until teleport: moved to", "until teleport: landing by itself",
+    "console draconix:den go", "until draconix: den go:",
+    "until coins listed",
+    "until props set (coin_draw both)",
+    "until piles a frame took",
+    "until props a frame took",
+    "shot 01-room",
+]
+log_expect = { latest = ["draconix: den go:", "coins listed", "props set (coin_draw both)", "piles a frame took", "props a frame took"] }
+log_reject = { latest = ["ERROR", "not built", "prop_group_set", "a draw failed", "which kyubu:models does not hold"] }
+script = """
+log den-coin-props: script up
+trace add cube::World::zoneGeneratedSite
+trace start
+wait world
+log den-coin-props: world entered
+wait 240 until calls cube::World::zoneGeneratedSite >= 9
+trace stop
+trace report
+expect cube::World::zoneGeneratedSite calls cube::World::zoneGeneratedSite >= 9
+log den-coin-props: done
+"""

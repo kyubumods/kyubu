@@ -7,6 +7,7 @@
 
 #include "api.h"
 #include "log.h"
+#include "registry.h"
 
 namespace kyubu::game {
 
@@ -167,7 +168,38 @@ bool prop_to_spawn(const sg::Prop& p, const sg::PropTable* t, const PropZone& z,
     return true;
 }
 
-bool structure_prop_add(KyubuModHandle self, const sg::Structure& st, const sg::Prop& p, const PropZone& z, const std::string& structure) {
+bool prop_to_model(const sg::Prop& p, const sg::PropTable* t, KyubuModelProp* out, std::string* model, std::string* why) {
+    KyubuModelProp m = {};
+    m.size = sizeof m;
+    m.scale = 0.0625f;
+    m.opacity = 1.0f;
+    const std::string* v = prop_param(p, t, "model");
+    if (!v || v->empty()) return bad(why, "no 'model' param");
+    *model = *v;
+    float yaw = 0.0f;
+    if ((v = prop_param(p, t, "scale")) && (!parse_floats(*v, &m.scale, 1) || !(m.scale > 0 && m.scale <= 4)))
+        return bad(why, "scale '" + *v + "' is not above 0 and at most 4");
+    if ((v = prop_param(p, t, "yaw")) && !parse_floats(*v, &yaw, 1)) return bad(why, "yaw '" + *v + "' is not a number");
+    if ((v = prop_param(p, t, "pivot"))) {
+        if (!parse_floats(*v, m.pivot, 3)) return bad(why, "pivot '" + *v + "' is not three numbers");
+        m.flags |= KY_PROP_PIVOT;
+    }
+    bool glow = false, lit = true;
+    if ((v = prop_param(p, t, "glow")) && !parse_bool(*v, &glow)) return bad(why, "glow '" + *v + "' is not true or false");
+    if ((v = prop_param(p, t, "block_light")) && !parse_bool(*v, &lit)) return bad(why, "block_light '" + *v + "' is not true or false");
+    if (glow) m.flags |= KY_PROP_GLOW;
+    else if (lit) m.flags |= KY_PROP_BLOCK_LIGHT;
+    if ((v = prop_param(p, t, "shininess")) && (!parse_floats(*v, &m.shininess, 1) || !(m.shininess >= 0 && m.shininess <= 1)))
+        return bad(why, "shininess '" + *v + "' is not 0 to 1");
+    m.yaw = yaw + float(quarter_turns(p.facing)) * 1.57079632679f;
+    foot(p, m.pos);
+    m.model = model->c_str();
+    *out = m;
+    return true;
+}
+
+bool structure_prop_add(KyubuModHandle self, const sg::Structure& st, const sg::Prop& p, const PropZone& z, const std::string& structure,
+                        ModelPropBatch* models) {
     const sg::PropTable* t = st.prop_table(p.kind);
     if (!t || t->becomes == sg::PropBecomes::None) return false;
     const KyubuApi* api = api_table();
@@ -185,6 +217,21 @@ bool structure_prop_add(KyubuModHandle self, const sg::Structure& st, const sg::
             if (!prop_to_light(p, t, &l, &why)) break;
             r = api->worldgen_light_add(self, &l);
             break;
+        }
+        case sg::PropBecomes::Model: {
+            if (!models) return false;   // only Cube.exe draws: Server.exe skips it without a message
+            KyubuModelProp m;
+            std::string id;
+            if (!prop_to_model(p, t, &m, &id, &why)) break;
+            if (Registries::get().lookup("kyubu:models", id, nullptr) != KY_OK) {
+                KWARN("structures: %s: prop '%s' at %d %d %d: model '%s' is not in kyubu:models: not drawn", structure.c_str(),
+                      p.kind.c_str(), p.pos.x, p.pos.y, p.pos.z, id.c_str());
+                return false;
+            }
+            models->models.push_back(id);
+            m.model = models->models.back().c_str();
+            models->props.push_back(m);
+            return true;
         }
         case sg::PropBecomes::Spawn: {
             if (z.side != KY_SIDE_SERVER) return false;   // creatures are the server side's

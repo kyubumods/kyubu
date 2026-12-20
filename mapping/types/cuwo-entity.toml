@@ -997,6 +997,7 @@ type = "cube::LongVector3"
 status = "candidate"
 evidence = ["cuwo:cuwo/entity.pyx"]
 source = "cuwo"
+notes = "the creature's origin, its home. The constructor (0x43C100 in Cube.exe) does not write it and nothing sets it for a player's own creature, so a client sends whatever its memory held: do not validate it (probe:server-guard-0720)"
 
 [[type.field]]
 offset = 0x1C8

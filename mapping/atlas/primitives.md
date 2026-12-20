@@ -325,6 +325,22 @@ Serves the `render_draw` primitive, Cube.exe: `render_draw_register`, `render_dr
 | `cube::CubeShader::setColour` | verified | the colour of the next draws |
 | `cube::CubeShader::setMatrices` | verified | the matrices of the next draws |
 
+## Model props
+
+Serves the `model_props` primitive, Cube.exe: `prop_group_set` and `prop_group_remove`. The loader draws the props of every mod at
+the end of the plant pass with the calls of [Render draw](#render-draw), from its own place in that hook (no mod callback slot), and
+reads the light of their blocks with `world_block`'s walk ([Terrain](#terrain)) when that primitive is there. A model's size in voxels,
+for the default pivot, is read at `Model` + 0x44 (three int32), as `creature_part_transform` reads it.
+
+| Entry | Status | Use |
+|---|---|---|
+| `cube::GameController::plantPassEndSite` | verified | the end of the plant pass, where the loader draws the props |
+| `ModelLoader::get` | verified | a model by slot |
+| `Model::draw` | verified | draws a model |
+| `cube::CubeShader::setOpacity` | verified | the opacity of the next draws |
+| `cube::CubeShader::setColour` | verified | the colour of the next draws, with the block light in its alpha |
+| `cube::CubeShader::setMatrices` | verified | the matrices of the next draws |
+
 ## Drawing
 
 Slice: later. Pages: [rendering](rendering.md).

@@ -1080,6 +1080,10 @@ static const CwLayoutField cw_layout_fields_cube_ZoneObject[] = {
 };
 
 static const CwLayoutField cw_layout_fields_plasma_D3D9Drawing[] = {
+    {"path_vertices", "std::vector", (uint32_t)offsetof(plasma_D3D9Drawing, path_vertices), (uint32_t)sizeof(((plasma_D3D9Drawing*)0)->path_vertices), 1, CW_KIND_STRUCT, 1, "std_vector"},
+    {"path_texture_coordinates", "std::vector", (uint32_t)offsetof(plasma_D3D9Drawing, path_texture_coordinates), (uint32_t)sizeof(((plasma_D3D9Drawing*)0)->path_texture_coordinates), 1, CW_KIND_STRUCT, 1, "std_vector"},
+    {"path_colors", "std::vector", (uint32_t)offsetof(plasma_D3D9Drawing, path_colors), (uint32_t)sizeof(((plasma_D3D9Drawing*)0)->path_colors), 1, CW_KIND_STRUCT, 1, "std_vector"},
+    {"path_indices", "std::vector", (uint32_t)offsetof(plasma_D3D9Drawing, path_indices), (uint32_t)sizeof(((plasma_D3D9Drawing*)0)->path_indices), 1, CW_KIND_STRUCT, 1, "std_vector"},
     {"bounds", "float[4]", (uint32_t)offsetof(plasma_D3D9Drawing, bounds), (uint32_t)sizeof(((plasma_D3D9Drawing*)0)->bounds), 4, CW_KIND_FLOAT, 1, NULL},
     {"engine", "plasma::D3D9Engine*", (uint32_t)offsetof(plasma_D3D9Drawing, engine), (uint32_t)sizeof(((plasma_D3D9Drawing*)0)->engine), 1, CW_KIND_POINTER, 1, "plasma_D3D9Engine"},
     {"vertex_buffer", "void*", (uint32_t)offsetof(plasma_D3D9Drawing, vertex_buffer), (uint32_t)sizeof(((plasma_D3D9Drawing*)0)->vertex_buffer), 1, CW_KIND_POINTER, 0, NULL},
@@ -1089,6 +1093,7 @@ static const CwLayoutField cw_layout_fields_plasma_D3D9Drawing[] = {
 static const CwLayoutField cw_layout_fields_plasma_D3D9Engine[] = {
     {"fonts", "void*", (uint32_t)offsetof(plasma_D3D9Engine, fonts), (uint32_t)sizeof(((plasma_D3D9Engine*)0)->fonts), 1, CW_KIND_POINTER, 1, NULL},
     {"root", "plasma::Node*", (uint32_t)offsetof(plasma_D3D9Engine, root), (uint32_t)sizeof(((plasma_D3D9Engine*)0)->root), 1, CW_KIND_POINTER, 1, "plasma_Node"},
+    {"focus_widget", "void*", (uint32_t)offsetof(plasma_D3D9Engine, focus_widget), (uint32_t)sizeof(((plasma_D3D9Engine*)0)->focus_widget), 1, CW_KIND_POINTER, 0, NULL},
     {"cursor_x", "float", (uint32_t)offsetof(plasma_D3D9Engine, cursor_x), (uint32_t)sizeof(((plasma_D3D9Engine*)0)->cursor_x), 1, CW_KIND_FLOAT, 0, NULL},
     {"cursor_y", "float", (uint32_t)offsetof(plasma_D3D9Engine, cursor_y), (uint32_t)sizeof(((plasma_D3D9Engine*)0)->cursor_y), 1, CW_KIND_FLOAT, 0, NULL},
     {"width", "int32_t", (uint32_t)offsetof(plasma_D3D9Engine, width), (uint32_t)sizeof(((plasma_D3D9Engine*)0)->width), 1, CW_KIND_INT, 1, NULL},
@@ -1103,6 +1108,8 @@ static const CwLayoutField cw_layout_fields_plasma_D3D9Engine[] = {
 static const CwLayoutField cw_layout_fields_plasma_Display[] = {
     {"key", "int32_t", (uint32_t)offsetof(plasma_Display, key), (uint32_t)sizeof(((plasma_Display*)0)->key), 1, CW_KIND_INT, 1, NULL},
     {"visible_values", "int32_t*", (uint32_t)offsetof(plasma_Display, visible_values), (uint32_t)sizeof(((plasma_Display*)0)->visible_values), 1, CW_KIND_POINTER, 1, NULL},
+    {"clipping_key", "int32_t", (uint32_t)offsetof(plasma_Display, clipping_key), (uint32_t)sizeof(((plasma_Display*)0)->clipping_key), 1, CW_KIND_INT, 1, NULL},
+    {"clipping_values", "int32_t*", (uint32_t)offsetof(plasma_Display, clipping_values), (uint32_t)sizeof(((plasma_Display*)0)->clipping_values), 1, CW_KIND_POINTER, 1, NULL},
     {"colour_index", "uint32_t", (uint32_t)offsetof(plasma_Display, colour_index), (uint32_t)sizeof(((plasma_Display*)0)->colour_index), 1, CW_KIND_UINT, 1, NULL},
     {"colour_table", "float*", (uint32_t)offsetof(plasma_Display, colour_table), (uint32_t)sizeof(((plasma_Display*)0)->colour_table), 1, CW_KIND_POINTER, 1, NULL},
     {"flags", "uint32_t", (uint32_t)offsetof(plasma_Display, flags), (uint32_t)sizeof(((plasma_Display*)0)->flags), 1, CW_KIND_UINT, 0, NULL},
@@ -1142,9 +1149,24 @@ static const CwLayoutField cw_layout_fields_plasma_SmoothMeshShape[] = {
     {"bounds_max", "float[2]", (uint32_t)offsetof(plasma_SmoothMeshShape, bounds_max), (uint32_t)sizeof(((plasma_SmoothMeshShape*)0)->bounds_max), 2, CW_KIND_FLOAT, 1, NULL},
 };
 
+static const CwLayoutField cw_layout_fields_plasma_StaticMeshShape[] = {
+    {"fill", "void*", (uint32_t)offsetof(plasma_StaticMeshShape, fill), (uint32_t)sizeof(((plasma_StaticMeshShape*)0)->fill), 1, CW_KIND_POINTER, 1, NULL},
+    {"stroke", "void*", (uint32_t)offsetof(plasma_StaticMeshShape, stroke), (uint32_t)sizeof(((plasma_StaticMeshShape*)0)->stroke), 1, CW_KIND_POINTER, 1, NULL},
+    {"extrusion", "void*", (uint32_t)offsetof(plasma_StaticMeshShape, extrusion), (uint32_t)sizeof(((plasma_StaticMeshShape*)0)->extrusion), 1, CW_KIND_POINTER, 1, NULL},
+    {"bounds_min", "float[2]", (uint32_t)offsetof(plasma_StaticMeshShape, bounds_min), (uint32_t)sizeof(((plasma_StaticMeshShape*)0)->bounds_min), 2, CW_KIND_FLOAT, 1, NULL},
+    {"bounds_max", "float[2]", (uint32_t)offsetof(plasma_StaticMeshShape, bounds_max), (uint32_t)sizeof(((plasma_StaticMeshShape*)0)->bounds_max), 2, CW_KIND_FLOAT, 1, NULL},
+};
+
 static const CwLayoutField cw_layout_fields_plasma_TextShape[] = {
+    {"string_key", "int32_t", (uint32_t)offsetof(plasma_TextShape, string_key), (uint32_t)sizeof(((plasma_TextShape*)0)->string_key), 1, CW_KIND_INT, 1, NULL},
+    {"string_values", "void*", (uint32_t)offsetof(plasma_TextShape, string_values), (uint32_t)sizeof(((plasma_TextShape*)0)->string_values), 1, CW_KIND_POINTER, 1, NULL},
+    {"color_key", "int32_t", (uint32_t)offsetof(plasma_TextShape, color_key), (uint32_t)sizeof(((plasma_TextShape*)0)->color_key), 1, CW_KIND_INT, 1, NULL},
+    {"color_values", "float*", (uint32_t)offsetof(plasma_TextShape, color_values), (uint32_t)sizeof(((plasma_TextShape*)0)->color_values), 1, CW_KIND_POINTER, 1, NULL},
+    {"stroke_color_key", "int32_t", (uint32_t)offsetof(plasma_TextShape, stroke_color_key), (uint32_t)sizeof(((plasma_TextShape*)0)->stroke_color_key), 1, CW_KIND_INT, 1, NULL},
+    {"stroke_color_values", "float*", (uint32_t)offsetof(plasma_TextShape, stroke_color_values), (uint32_t)sizeof(((plasma_TextShape*)0)->stroke_color_values), 1, CW_KIND_POINTER, 1, NULL},
     {"pixel_size", "float", (uint32_t)offsetof(plasma_TextShape, pixel_size), (uint32_t)sizeof(((plasma_TextShape*)0)->pixel_size), 1, CW_KIND_FLOAT, 1, NULL},
     {"stroke", "float", (uint32_t)offsetof(plasma_TextShape, stroke), (uint32_t)sizeof(((plasma_TextShape*)0)->stroke), 1, CW_KIND_FLOAT, 1, NULL},
+    {"font_name", "std::wstring", (uint32_t)offsetof(plasma_TextShape, font_name), (uint32_t)sizeof(((plasma_TextShape*)0)->font_name), 1, CW_KIND_STRUCT, 1, "std_wstring"},
     {"flags", "int32_t", (uint32_t)offsetof(plasma_TextShape, flags), (uint32_t)sizeof(((plasma_TextShape*)0)->flags), 1, CW_KIND_INT, 1, NULL},
 };
 
@@ -1219,16 +1241,17 @@ static const CwLayoutType cw_layout_types[] = {
     {"cube::Zone", "cube_Zone", (uint32_t)sizeof(cube_Zone), 1, 13, cw_layout_fields_cube_Zone},
     {"cube::ZoneItem", "cube_ZoneItem", (uint32_t)sizeof(cube_ZoneItem), 1, 2, cw_layout_fields_cube_ZoneItem},
     {"cube::ZoneObject", "cube_ZoneObject", (uint32_t)sizeof(cube_ZoneObject), 1, 8, cw_layout_fields_cube_ZoneObject},
-    {"plasma::D3D9Drawing", "plasma_D3D9Drawing", (uint32_t)sizeof(plasma_D3D9Drawing), 1, 4, cw_layout_fields_plasma_D3D9Drawing},
-    {"plasma::D3D9Engine", "plasma_D3D9Engine", (uint32_t)sizeof(plasma_D3D9Engine), 1, 11, cw_layout_fields_plasma_D3D9Engine},
-    {"plasma::Display", "plasma_Display", (uint32_t)sizeof(plasma_Display), 1, 5, cw_layout_fields_plasma_Display},
+    {"plasma::D3D9Drawing", "plasma_D3D9Drawing", (uint32_t)sizeof(plasma_D3D9Drawing), 1, 8, cw_layout_fields_plasma_D3D9Drawing},
+    {"plasma::D3D9Engine", "plasma_D3D9Engine", (uint32_t)sizeof(plasma_D3D9Engine), 1, 12, cw_layout_fields_plasma_D3D9Engine},
+    {"plasma::Display", "plasma_Display", (uint32_t)sizeof(plasma_Display), 1, 7, cw_layout_fields_plasma_Display},
     {"std::wstring_storage", "std_wstring_storage", (uint32_t)sizeof(std_wstring_storage), 1, 2, cw_layout_fields_std_wstring_storage},
     {"std::wstring", "std_wstring", (uint32_t)sizeof(std_wstring), 1, 3, cw_layout_fields_std_wstring},
     {"plasma::Node", "plasma_Node", (uint32_t)sizeof(plasma_Node), 1, 7, cw_layout_fields_plasma_Node},
     {"plasma::ScalableFont", "plasma_ScalableFont", (uint32_t)sizeof(plasma_ScalableFont), 1, 1, cw_layout_fields_plasma_ScalableFont},
     {"plasma::Shape", "plasma_Shape", (uint32_t)sizeof(plasma_Shape), 1, 1, cw_layout_fields_plasma_Shape},
     {"plasma::SmoothMeshShape", "plasma_SmoothMeshShape", (uint32_t)sizeof(plasma_SmoothMeshShape), 1, 2, cw_layout_fields_plasma_SmoothMeshShape},
-    {"plasma::TextShape", "plasma_TextShape", (uint32_t)sizeof(plasma_TextShape), 1, 3, cw_layout_fields_plasma_TextShape},
+    {"plasma::StaticMeshShape", "plasma_StaticMeshShape", (uint32_t)sizeof(plasma_StaticMeshShape), 1, 5, cw_layout_fields_plasma_StaticMeshShape},
+    {"plasma::TextShape", "plasma_TextShape", (uint32_t)sizeof(plasma_TextShape), 1, 10, cw_layout_fields_plasma_TextShape},
     {"plasma::Transformation", "plasma_Transformation", (uint32_t)sizeof(plasma_Transformation), 1, 6, cw_layout_fields_plasma_Transformation},
     {"plasma::Widget", "plasma_Widget", (uint32_t)sizeof(plasma_Widget), 1, 2, cw_layout_fields_plasma_Widget},
     {"plasma::Widget::Connection", "plasma_Widget_Connection", (uint32_t)sizeof(plasma_Widget_Connection), 1, 1, cw_layout_fields_plasma_Widget_Connection},
@@ -1246,7 +1269,7 @@ static const CwLayoutEnum cw_layout_enums[] = {
     {"cube::Specialization", "cube_Specialization", 1, 1, 8, cw_layout_values_cube_Specialization},
 };
 
-#define CW_LAYOUT_TYPE_COUNT 54
+#define CW_LAYOUT_TYPE_COUNT 55
 #define CW_LAYOUT_ENUM_COUNT 7
 
 #endif

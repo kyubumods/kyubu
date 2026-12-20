@@ -37,6 +37,8 @@ def zips(tmp_path_factory):
     build = tmp / 'build'
     (build / 'loader').mkdir(parents=True)
     (build / 'loader' / 'zlib1.dll').write_bytes(b'MZ stand-in proxy')
+    (build / 'launcher').mkdir()
+    (build / 'launcher' / 'KyubuServer.exe').write_bytes(b'MZ stand-in launcher')
     for m in package.EXAMPLES:
         (build / 'mods' / m).mkdir(parents=True)
         (build / 'mods' / m / 'mod.toml').write_text(f'id = "{m}"\n')

@@ -67,6 +67,7 @@ public:
     // For tests and the log.
     size_t queued(uint32_t conn) const;
     std::vector<uint32_t> connections() const;
+    std::vector<std::pair<uint32_t, uintptr_t>> peers() const;   // each with its socket (0: none yet)
     uint64_t frames_sent() const { return frames_sent_; }
     uint64_t frames_received() const { return frames_received_; }
 

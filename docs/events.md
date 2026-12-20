@@ -96,6 +96,7 @@ These events show the game's own TCP traffic (port 12345). They are for inspecti
 |---|---|---|---|
 | `net.connect` | client (Cube.exe) / server (Server.exe) | `KyubuNetConnData { socket, address, port }` | The client connected to a server / the server accepted a client. |
 | `net.disconnect` | same | `KyubuNetConnData` | The connection closed. |
+| `server.quit` | server | none | 1.9, `Server.exe`: `q`, `stop`, `quit` or `exit` was typed, on the console's thread (`network_thread`). The server runs on until the last player leaves, so a mod that must act when it is told to end does it here. Not raised when the window is closed, or when typed commands are off. |
 | `net.recv_raw` | host | `KyubuNetData { socket, data, len }` | Bytes received, before the game parses them. Often on the socket thread. |
 | `net.send_raw` | host | `KyubuNetData { socket, data, len, mutable_data, mutable_len }` | Bytes about to be sent. Handlers may rewrite the buffer in place (not grow it) or drop the send (`*mutable_len = 0`; Lua: `ev:set_data(bytes)`). |
 

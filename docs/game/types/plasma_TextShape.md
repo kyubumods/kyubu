@@ -17,8 +17,15 @@ a text shape
 
 | Offset | Name | Type | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|
+| 0x7C | `string_key` | `int32_t` | verified |  | the index of the string in use (the first attribute, 'string') |
+| 0xA8 | `string_values` | `void*` | verified |  | std::wstring per key (0x18 bytes each); change it with plasma::Node::setText |
+| 0xD4 | `color_key` | `int32_t` | verified |  | the index of the fill colour in use (attribute 'colors') |
+| 0x100 | `color_values` | `float*` | verified |  | float[4] RGBA per key |
+| 0x12C | `stroke_color_key` | `int32_t` | verified |  | the index of the outline colour in use (attribute 'strokeColors') |
+| 0x158 | `stroke_color_values` | `float*` | verified |  | float[4] RGBA per key |
 | 0x1BC | `pixel_size` | `float` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | a scalable font's size in pixels |
 | 0x1C0 | `stroke` | `float` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | the outline's radius in pixels |
+| 0x1CC | `font_name` | [`std::wstring`](std_wstring.md) | verified |  | the font file's name; the shape finds its font by it when its attributes change |
 | 0x1EC | `flags` | `int32_t` | verified | [ui-calls-0720](../probes.md#ui-calls-0720) | bit 0 centres the text on its x |
 
 ## Methods

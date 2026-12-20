@@ -1,6 +1,9 @@
 // The render-loop draw hook: mods draw the game's models at the end of the plant pass.
 #pragma once
 #include <cstdint>
+#include <string>
+
+#include "kyubu_api.h"
 
 namespace kyubu::game {
 
@@ -16,6 +19,12 @@ void remove_render_draw_hook();
 // draw used a chunk's. The mid hook calls it; tests call it with matrices of their own. A no-op while no callback is registered.
 void run_draw_callbacks(uintptr_t gc, const float* view, const float* projection, const float* tint,
                         const float* light_positions = nullptr, const float* light_colours = nullptr);
+
+// The loader's own draws inside run_draw_callbacks (the model props): the model in `slot`, null outside the plant pass's frame or
+// when the slot holds none; and render_model_draw_look's draw with the frame being drawn, its arguments taken as checked
+// (KY_E_PHASE outside that frame, KY_E_NOT_FOUND for an empty slot, KY_E_UNAVAILABLE without the game's draw calls; `why` says it).
+void* frame_model(int32_t slot);
+KyubuResult frame_draw_look(int32_t slot, const float world[16], const KyubuModelLook& look, std::string* why = nullptr);
 
 // The callbacks of KY_DRAW_AFTER_WORLD, with the frame the last plant pass kept; once per frame. The device's Clear hook calls it.
 void run_after_world_callbacks();

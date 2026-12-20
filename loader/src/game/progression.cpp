@@ -31,6 +31,8 @@
 #include "loader.h"
 #include "log.h"
 #include "modmanager.h"
+#include "server_guard.h"
+#include "join_gate.h"
 #include "symbols.h"
 #include "world.h"
 
@@ -421,6 +423,31 @@ KyubuResult KYUBU_CALL k_net_disconnect(KyubuModHandle self, uintptr_t connectio
     return KY_OK;
 }
 
+KyubuResult KYUBU_CALL k_server_guard_active(KyubuModHandle self, uint32_t* out) {
+    clear_refusal();
+    KyubuSide side = KY_SIDE_NONE;
+    Mod* mod = ModManager::get().from_handle(self, &side);
+    if (!mod || (side != KY_SIDE_CLIENT && side != KY_SIDE_SERVER)) return KY_E_INVALID_ARG;
+    if (mod->state == ModState::Faulted) return KY_E_FAULTED;
+    if (!out) return note_refusal(mod, side, "server_guard_active", KY_E_INVALID_ARG, "out is NULL");
+    *out = L().host.host == KY_HOST_SERVER && server_guard_active() ? 1u : 0u;
+    return KY_OK;
+}
+
+KyubuResult KYUBU_CALL k_join_password_set(KyubuModHandle self, const char* password) {
+    clear_refusal();
+    KyubuSide side = KY_SIDE_NONE;
+    Mod* mod = ModManager::get().from_handle(self, &side);
+    if (!mod || (side != KY_SIDE_CLIENT && side != KY_SIDE_SERVER)) return KY_E_INVALID_ARG;
+    if (mod->state == ModState::Faulted) return KY_E_FAULTED;
+    const char* name = "join_password_set";
+    if (L().host.host != KY_HOST_CLIENT || !api_side_allowed(name, side))
+        return note_refusal(mod, side, name, KY_E_SIDE, "join_password_set is for the game, Cube.exe");
+    if (!join_gate_password_set(password ? password : ""))
+        return note_refusal(mod, side, name, KY_E_UNAVAILABLE, "the version the game sends could not be patched");
+    return KY_OK;
+}
+
 // ------------------------------------------------------------------ installing
 std::vector<KyubuId> g_hooks;
 
@@ -663,6 +690,8 @@ void fill_progression(KyubuApi& a) {
     a.creature_recipe_get = k_creature_recipe_get;
     a.creature_recipe_set = k_creature_recipe_set;
     a.net_disconnect = k_net_disconnect;
+    a.server_guard_active = k_server_guard_active;
+    a.join_password_set = k_join_password_set;
 }
 
 }  // namespace kyubu::game

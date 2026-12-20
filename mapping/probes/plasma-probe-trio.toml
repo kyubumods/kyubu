@@ -1,0 +1,50 @@
+# Dev record for mods-dev/plasma_probe (add-serverx prototype, 2026-12-12): on the world list, two-layer texts against the
+# stock Back, a copy of the game's address field after plasma::Node::initializeWidgets (clicked and typed into), then the world
+# list moved under a hidden holder node and put back.
+id = "plasma-probe-trio"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-12-12"
+steps = [
+    "Built mods-dev/plasma_probe (ninja plasma_probe); replayed natively from the title menu to the world list",
+]
+observations = [
+    "2026-12-12 trio-1 passed: two-layer labels (outlined layer + plain white child) look like the stock Back at 10, 14, 24",
+    "a single outlined layer at stroke 3 draws black blobs; the stock Back text is two layers (child text, stroke 0)",
+    "server_name copy after initializeWidgets (0x635700): click + typing gives the field's text hello",
+    "world_select and shown root buttons under a hidden holder: no HUD, no world list; own switches stay shown",
+    "moved back to the root: the world list shows as before",
+]
+
+[[confirms]]
+entry = "plasma::Node::initializeWidgets"
+observed = "a copy of server_name took a click and typed letters after it (read back: hello)"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 150
+mods = ["mods-dev/plasma_probe"]
+input = [
+    "until plasma_probe: loaded",
+    "wait 6",
+    "click 511 457", "wait 4",
+    "click 500 270", "wait 2", "click 690 324", "wait 4",
+    "shot 01-worldlist",
+    "console plasma_probe:trio", "wait 2",
+    "shot 02-trio",
+    "click 450 434", "wait 1",
+    "type hello", "wait 2",
+    "shot 03-typed",
+    "console plasma_probe:read", "wait 1",
+    "console plasma_probe:clear", "wait 1",
+    "console plasma_probe:cover", "wait 3",
+    "shot 04-covered",
+    "console plasma_probe:uncover", "wait 2",
+    "shot 05-uncovered",
+]
+script = """
+log plasma-probe-trio: script up
+wait 60
+expect - hooks == 0
+"""

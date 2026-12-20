@@ -539,6 +539,10 @@ function cubeworld.check() end
 
 ---plasma::D3D9Drawing (verified, from kyubu). Get one with cubeworld.cast("plasma_D3D9Drawing", address).
 ---@class plasma_D3D9Drawing
+---@field path_vertices std_vector std::vector at 0x4 (verified)
+---@field path_texture_coordinates std_vector std::vector at 0x10 (verified)
+---@field path_colors std_vector std::vector at 0x1C (verified)
+---@field path_indices std_vector std::vector at 0x34 (verified)
 ---@field bounds number[] float[4] at 0x110 (verified)
 ---@field engine plasma_D3D9Engine plasma::D3D9Engine* at 0x124 (verified)
 ---@field vertex_buffer ffi.cdata* void* at 0x128 (candidate)
@@ -548,6 +552,7 @@ function cubeworld.check() end
 ---@class plasma_D3D9Engine
 ---@field fonts ffi.cdata* void* at 0x34 (verified)
 ---@field root plasma_Node plasma::Node* at 0xB4 (verified)
+---@field focus_widget ffi.cdata* void* at 0xCC (candidate)
 ---@field cursor_x number float at 0xD4 (candidate)
 ---@field cursor_y number float at 0xD8 (candidate)
 ---@field width integer int32_t at 0x10C (verified)
@@ -562,6 +567,8 @@ function cubeworld.check() end
 ---@class plasma_Display
 ---@field key integer int32_t at 0x68 (verified)
 ---@field visible_values ffi.cdata* int32_t* at 0x94 (verified)
+---@field clipping_key integer int32_t at 0xC0 (verified)
+---@field clipping_values ffi.cdata* int32_t* at 0xEC (verified)
 ---@field colour_index integer uint32_t at 0x118 (verified)
 ---@field colour_table ffi.cdata* float* at 0x144 (verified)
 ---@field flags integer uint32_t at 0x200 (candidate)
@@ -600,10 +607,25 @@ function cubeworld.check() end
 ---@field bounds_min number[] float[2] at 0x878 (verified)
 ---@field bounds_max number[] float[2] at 0x880 (verified)
 
+---plasma::StaticMeshShape (0x78 bytes, verified, from kyubu). Get one with cubeworld.cast("plasma_StaticMeshShape", address).
+---@class plasma_StaticMeshShape
+---@field fill ffi.cdata* void* at 0x5C (verified)
+---@field stroke ffi.cdata* void* at 0x60 (verified)
+---@field extrusion ffi.cdata* void* at 0x64 (verified)
+---@field bounds_min number[] float[2] at 0x68 (verified)
+---@field bounds_max number[] float[2] at 0x70 (verified)
+
 ---plasma::TextShape (verified, from kyubu). Get one with cubeworld.cast("plasma_TextShape", address).
 ---@class plasma_TextShape
+---@field string_key integer int32_t at 0x7C (verified)
+---@field string_values ffi.cdata* void* at 0xA8 (verified)
+---@field color_key integer int32_t at 0xD4 (verified)
+---@field color_values ffi.cdata* float* at 0x100 (verified)
+---@field stroke_color_key integer int32_t at 0x12C (verified)
+---@field stroke_color_values ffi.cdata* float* at 0x158 (verified)
 ---@field pixel_size number float at 0x1BC (verified)
 ---@field stroke number float at 0x1C0 (verified)
+---@field font_name std_wstring std::wstring at 0x1CC (verified)
 ---@field flags integer int32_t at 0x1EC (verified)
 
 ---plasma::Transformation (verified, from kyubu). Get one with cubeworld.cast("plasma_Transformation", address).

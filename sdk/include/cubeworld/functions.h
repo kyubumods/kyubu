@@ -995,6 +995,7 @@ typedef void (CW_FASTCALL *cw_std_list_push_back_fn)(void* list, void* edx, void
 #define CW_SYM_Net_acceptJoinSite "Net::acceptJoinSite" /* Server.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 #define CW_SYM_Net_acceptVersionSite "Net::acceptVersionSite" /* Server.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 #define CW_SYM_Net_acceptWrongVersionReplySite "Net::acceptWrongVersionReplySite" /* Server.exe; CUBEWORLD_CANDIDATE; no prototype yet */
+#define CW_SYM_Net_chatRelayPushSite "Net::chatRelayPushSite" /* Server.exe; no prototype yet */
 #define CW_SYM_Net_clientReceiveNextSite "Net::clientReceiveNextSite" /* Cube.exe; no prototype yet */
 #define CW_SYM_Net_clientSendPassSite "Net::clientSendPassSite" /* Cube.exe; no prototype yet */
 #define CW_SYM_Net_connectJoinSite "Net::connectJoinSite" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
@@ -1311,7 +1312,17 @@ typedef void (CW_FASTCALL *cw_plasma_D3D9Drawing_updateBuffers_fn)(plasma_D3D9Dr
 typedef plasma_D3D9Drawing* (CW_FASTCALL *cw_plasma_D3D9Drawing_dtor_fn)(plasma_D3D9Drawing* self, void* edx, uint8_t flags);
 
 #define CW_SYM_plasma_D3D9Engine_ctor "plasma::D3D9Engine::D3D9Engine" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
+
+/* void* __thiscall plasma::D3D9Engine::createDrawing(void* this)
+   Cube.exe */
+#define CW_SYM_plasma_D3D9Engine_createDrawing "plasma::D3D9Engine::createDrawing"
+typedef void* (CW_FASTCALL *cw_plasma_D3D9Engine_createDrawing_fn)(void* self, void* edx);
+
 #define CW_SYM_plasma_Engine_ctor "plasma::Engine::Engine" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
+
+/* void __thiscall plasma::Engine::characterEntered(void* this, int character)
+   Cube.exe; CUBEWORLD_CANDIDATE; takes int by value */
+#define CW_SYM_plasma_Engine_characterEntered "plasma::Engine::characterEntered"
 
 /* void __thiscall plasma::Engine::drawWindow(void* this)
    Cube.exe; CUBEWORLD_CANDIDATE */
@@ -1337,6 +1348,11 @@ typedef void* (CW_FASTCALL *cw_plasma_Node_clone_fn)(void* self, void* edx, void
    Cube.exe; CUBEWORLD_CANDIDATE */
 #define CW_SYM_plasma_Node_findChild "plasma::Node::findChild"
 typedef void* (CW_FASTCALL *cw_plasma_Node_findChild_fn)(void* self, void* edx, const void* name);
+
+/* void __thiscall plasma::Node::initializeWidgets(void* this)
+   Cube.exe */
+#define CW_SYM_plasma_Node_initializeWidgets "plasma::Node::initializeWidgets"
+typedef void (CW_FASTCALL *cw_plasma_Node_initializeWidgets_fn)(void* self, void* edx);
 
 /* void __thiscall plasma::Node::setChildText(void* this, const void* name, const void* text, int32_t deep)
    Cube.exe */
@@ -1367,6 +1383,16 @@ typedef void (CW_FASTCALL *cw_plasma_ScalableFont_drawText_fn)(void* self, void*
    Cube.exe */
 #define CW_SYM_plasma_ScalableFont_measureText "plasma::ScalableFont::measureText"
 typedef void (CW_FASTCALL *cw_plasma_ScalableFont_measureText_fn)(void* self, void* edx, const std_wstring* text, float* out_min, float* out_max, uint32_t align_flags, int32_t start, bool whole_line);
+
+/* void* __thiscall plasma::StaticMeshShape::StaticMeshShape(void* this, void* engine, void* fill, void* stroke, void* extrusion, const void* name)
+   Cube.exe */
+#define CW_SYM_plasma_StaticMeshShape_ctor "plasma::StaticMeshShape::StaticMeshShape"
+typedef void* (CW_FASTCALL *cw_plasma_StaticMeshShape_ctor_fn)(void* self, void* edx, void* engine, void* fill, void* stroke, void* extrusion, const void* name);
+
+/* void __thiscall plasma::StaticMeshShape::updateDrawing(void* this)
+   Cube.exe */
+#define CW_SYM_plasma_StaticMeshShape_updateDrawing "plasma::StaticMeshShape::updateDrawing"
+typedef void (CW_FASTCALL *cw_plasma_StaticMeshShape_updateDrawing_fn)(void* self, void* edx);
 
 /* void* __thiscall plasma::Widget::Widget(void* this, void* engine, void* node, const void* name)
    Cube.exe */
@@ -1423,6 +1449,11 @@ typedef void (CW_FASTCALL *cw_plasma_Widget_setSize_fn)(void* self, void* edx, f
    Cube.exe */
 #define CW_SYM_plasma_create_node "plasma::create_node"
 typedef void* (CW_FASTCALL *cw_plasma_create_node_fn)(void* engine, void* edx, void* transformation, void* shape, void* display, void* parent, const void* name);
+
+/* void* __thiscall plasma::create_text_shape(void* engine, const void* text, const void* name)
+   Cube.exe */
+#define CW_SYM_plasma_create_text_shape "plasma::create_text_shape"
+typedef void* (CW_FASTCALL *cw_plasma_create_text_shape_fn)(void* engine, void* edx, const void* text, const void* name);
 
 #define CW_SYM_plasma_load_plx "plasma::load_plx" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */
 #define CW_SYM_plasma_read_plx "plasma::read_plx" /* Cube.exe; CUBEWORLD_CANDIDATE; no prototype yet */

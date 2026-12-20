@@ -30,6 +30,7 @@ Typing helps:
 | `mods` \| `mods enable <id>` \| `mods disable <id>` | Every discovered mod: version, sides, state and the reason when not loaded; or turns one on or off in `kyubu/config.toml` (at the next start). |
 | `kyubu [<key> [<value>]]` | The loader's own `kyubu/config.toml`: list the keys you can change, show one, or set it (`kyubu log_level debug`). Only that key's line changes; the comments stay. See [the server console](sides-and-networking.md#the-server-console). |
 | `stop` \| `restart` | `Server.exe` only: end the server through the game's own quit, or end it and start it again. |
+| `players` \| `kick <number>` \| `ban <number>` \| `bans` \| `unban <number>` | `Server.exe` only, from the server's window: see who is joined, disconnect or ban a player ([kick and ban](sides-and-networking.md#kick-and-ban)). |
 | `log [n]` | The last `n` log lines (default 20). |
 | `sym [name]` | Resolves a symbol: address, status, convention. Without a name: every symbol and whether it is available. |
 | `assets <key>` | Which layer serves an asset key (`assets iron-sword1.cub`). |

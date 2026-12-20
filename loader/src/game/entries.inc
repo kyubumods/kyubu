@@ -563,6 +563,17 @@ GAME_ENTRY(render_draw, "cube::CubeShader::setOpacity", call, CLIENT)
 GAME_ENTRY(render_draw, "cube::CubeShader::setColour", call, CLIENT)
 GAME_ENTRY(render_draw, "cube::CubeShader::setMatrices", call, CLIENT)
 
+/* model props (primitives.md, Model props): the mods' model props, drawn by the loader from its own place at plantPassEndSite with
+   the same shader calls as render_draw, and lit by the terrain's blocks when the `terrain` primitive is there too. Cube.exe only. */
+GAME_PRIMITIVE(model_props, "Model props")
+GAME_BUILDS(model_props, CLIENT)
+GAME_ENTRY(model_props, "cube::GameController::plantPassEndSite", site, CLIENT)
+GAME_ENTRY(model_props, "ModelLoader::get", call, CLIENT)
+GAME_ENTRY(model_props, "Model::draw", call, CLIENT)
+GAME_ENTRY(model_props, "cube::CubeShader::setOpacity", call, CLIENT)
+GAME_ENTRY(model_props, "cube::CubeShader::setColour", call, CLIENT)
+GAME_ENTRY(model_props, "cube::CubeShader::setMatrices", call, CLIENT)
+
 /* creature flags (primitives.md, Creature flags): KY_CREATURE_UNSTOPPABLE and KY_CREATURE_INVULNERABLE,
    obeyed by mid hooks on applyHit's effect sites and on the two damage sites. The sites are mapped on both builds (3.2; Server.exe's
    twins in 6.1, probe server-hit-sites-0720). creature_set_flags needs `entity_state` and `handles` too (GameCall checks the handle). */
@@ -1144,6 +1155,10 @@ GAME_ENTRY(creature_kinds, "operator_new", call, CLIENT)
 GAME_ENTRY(creature_kinds, "std::wstring", type, BOTH)
 GAME_API(creature_kind_of, creature_kinds)
 GAME_API(creature_kind_list, creature_kinds)
+
+/* model props, 1.10 */
+GAME_API(prop_group_set, model_props)
+GAME_API(prop_group_remove, model_props)
 
 #undef GAME_PRIMITIVE
 #undef GAME_BUILDS

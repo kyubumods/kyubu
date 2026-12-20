@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(kyubu VERSION 1.1.1 LANGUAGES C CXX)
+project(kyubu VERSION 1.1.2 LANGUAGES C CXX)
 
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
   message(FATAL_ERROR "Kyubu must be built for 32-bit x86 (the game is 32-bit). Use -A Win32 with MSVC or cmake/mingw-i686.cmake.")
@@ -36,6 +36,18 @@ target_include_directories(miniz PUBLIC ${TP}/miniz)
 add_library(monocypher STATIC ${TP}/monocypher/monocypher.c ${TP}/monocypher/monocypher-ed25519.c)
 target_include_directories(monocypher PUBLIC ${TP}/monocypher)
 
+# miniupnpc: asking the router for a server's port (ServerX and KyubuServer.exe).
+add_library(miniupnpc STATIC ${TP}/miniupnpc/src/igd_desc_parse.c ${TP}/miniupnpc/src/miniupnpc.c ${TP}/miniupnpc/src/minixml.c
+  ${TP}/miniupnpc/src/minisoap.c ${TP}/miniupnpc/src/minissdpc.c ${TP}/miniupnpc/src/miniwget.c ${TP}/miniupnpc/src/upnpcommands.c
+  ${TP}/miniupnpc/src/upnpdev.c ${TP}/miniupnpc/src/upnpreplyparse.c ${TP}/miniupnpc/src/upnperrors.c ${TP}/miniupnpc/src/connecthostport.c
+  ${TP}/miniupnpc/src/portlistingparse.c ${TP}/miniupnpc/src/receivedata.c ${TP}/miniupnpc/src/addr_is_reserved.c)
+target_include_directories(miniupnpc PUBLIC ${TP}/miniupnpc/include PRIVATE ${TP}/miniupnpc)
+target_compile_definitions(miniupnpc PUBLIC MINIUPNP_STATICLIB)
+target_link_libraries(miniupnpc PUBLIC ws2_32 iphlpapi)
+if(NOT MSVC)
+  target_compile_options(miniupnpc PRIVATE -UWIN32_LEAN_AND_MEAN)   # its sources define it themselves
+endif()
+
 add_library(kyubu_headers INTERFACE)
 target_include_directories(kyubu_headers INTERFACE
   ${CMAKE_SOURCE_DIR}/sdk/include ${TP}/json ${TP}/toml ${TP}/doctest)
@@ -45,6 +57,7 @@ include(cmake/imgui.cmake)
 include(cmake/kyubu_mod.cmake)
 
 add_subdirectory(loader)
+add_subdirectory(launcher)
 add_subdirectory(tools/kanim)
 add_subdirectory(tools/animator)
 add_subdirectory(tools/voxedit)

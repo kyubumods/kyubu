@@ -130,6 +130,24 @@ evidence = ["xref:plasma::D3D9Drawing::draw"]
 source = "kyubu"
 notes = "read by draw: bit 0, the node uses a mask or texture; bit 1, the mask is multiplied; otherwise bit 2 picks the mask's alpha only (set) or its colour over the shape (clear). These become the pixel shader's filter value 2, 3 or 1"
 
+[[type.field]]
+offset = 0xC0
+name = "clipping_key"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:the second attribute of the constructor", "xref:plasma::D3D9Drawing::draw"]
+source = "kyubu"
+notes = "the index of the clipping value in use: 1 draws the node's children into a surface cut to its own shape"
+
+[[type.field]]
+offset = 0xEC
+name = "clipping_values"
+type = "int32_t*"
+status = "verified"
+evidence = ["manual:the second attribute of the constructor", "xref:plasma::D3D9Drawing::draw"]
+source = "kyubu"
+notes = "int32_t per key; 0 no clipping (the default), 1 clips the node's children to its shape"
+
 [[type]]
 name = "plasma::D3D9Drawing"
 kind = "class"
@@ -175,6 +193,42 @@ status = "candidate"
 evidence = ["xref:plasma::D3D9Drawing::updateBuffers", "xref:plasma::D3D9Drawing::draw"]
 source = "kyubu"
 notes = "IDirect3DIndexBuffer9*, 32-bit indices, drawn as a triangle list. Null for a shape with no indices (draw then draws nothing)"
+
+[[type.field]]
+offset = 0x4
+name = "path_vertices"
+type = "std::vector"
+status = "verified"
+evidence = ["manual:copied to the vertex list by buildBuffers", "vtable:plasma::D3D9Drawing:1"]
+source = "kyubu"
+notes = "std::vector<float[2]> in the shape's own units; update() builds the vertex buffer from it"
+
+[[type.field]]
+offset = 0x10
+name = "path_texture_coordinates"
+type = "std::vector"
+status = "verified"
+evidence = ["manual:copied by buildBuffers", "vtable:plasma::D3D9Drawing:1"]
+source = "kyubu"
+notes = "std::vector<float[2]>, as many as the vertices"
+
+[[type.field]]
+offset = 0x1C
+name = "path_colors"
+type = "std::vector"
+status = "verified"
+evidence = ["manual:copied by buildBuffers", "vtable:plasma::D3D9Drawing:1"]
+source = "kyubu"
+notes = "std::vector<float[4]> RGBA, as many as the vertices"
+
+[[type.field]]
+offset = 0x34
+name = "path_indices"
+type = "std::vector"
+status = "verified"
+evidence = ["manual:copied by buildBuffers", "vtable:plasma::D3D9Drawing:1"]
+source = "kyubu"
+notes = "std::vector<int32_t>: the triangles' corners; empty draws nothing"
 
 [[type]]
 name = "plasma::D3D9Engine"
@@ -284,6 +338,15 @@ status = "verified"
 evidence = ["probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the plasma::FontEngine: renderText's and getFont's this"
+
+[[type.field]]
+offset = 0xCC
+name = "focus_widget"
+type = "void*"
+status = "candidate"
+evidence = ["xref:plasma::Engine::characterEntered", "manual:characterEntered sends the character to the widget at +0xCC"]
+source = "kyubu"
+notes = "the plasma::Widget that takes characters and keys (a clicked Edit), or null; a click on no widget clears it"
 
 [[type]]
 name = "cube::StartMenuWidget"
@@ -479,6 +542,69 @@ evidence = ["probe:ui-calls-0720"]
 source = "kyubu"
 notes = "bit 0 centres the text on its x"
 
+[[type.field]]
+offset = 0x7C
+name = "string_key"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:read in the constructor and the draw", "xref:plasma::create_node"]
+source = "kyubu"
+notes = "the index of the string in use (the first attribute, 'string')"
+
+[[type.field]]
+offset = 0xA8
+name = "string_values"
+type = "void*"
+status = "verified"
+evidence = ["manual:read in the constructor and the draw", "xref:plasma::create_node"]
+source = "kyubu"
+notes = "std::wstring per key (0x18 bytes each); change it with plasma::Node::setText"
+
+[[type.field]]
+offset = 0xD4
+name = "color_key"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:read in the constructor and the draw", "xref:plasma::create_node"]
+source = "kyubu"
+notes = "the index of the fill colour in use (attribute 'colors')"
+
+[[type.field]]
+offset = 0x100
+name = "color_values"
+type = "float*"
+status = "verified"
+evidence = ["manual:read in the constructor and the draw", "xref:plasma::create_node"]
+source = "kyubu"
+notes = "float[4] RGBA per key"
+
+[[type.field]]
+offset = 0x12C
+name = "stroke_color_key"
+type = "int32_t"
+status = "verified"
+evidence = ["manual:read in the constructor and the draw", "xref:plasma::create_node"]
+source = "kyubu"
+notes = "the index of the outline colour in use (attribute 'strokeColors')"
+
+[[type.field]]
+offset = 0x158
+name = "stroke_color_values"
+type = "float*"
+status = "verified"
+evidence = ["manual:read in the constructor and the draw", "xref:plasma::create_node"]
+source = "kyubu"
+notes = "float[4] RGBA per key"
+
+[[type.field]]
+offset = 0x1CC
+name = "font_name"
+type = "std::wstring"
+status = "verified"
+evidence = ["manual:read in the constructor and the draw", "xref:plasma::create_node"]
+source = "kyubu"
+notes = "the font file's name; the shape finds its font by it when its attributes change"
+
 [[type]]
 name = "plasma::SmoothMeshShape"
 kind = "class"
@@ -591,3 +717,58 @@ status = "verified"
 evidence = ["xref:plasma::ScalableFont::drawText", "probe:ui-calls-0720"]
 source = "kyubu"
 notes = "the size the glyph advances are in: measureText gives widths at this size, and drawText scales by its size over this"
+
+[[type]]
+name = "plasma::StaticMeshShape"
+kind = "class"
+size = 0x78
+builds = ["cube-0x51EA955E"]
+status = "verified"
+evidence = ["rtti:plasma::StaticMeshShape", "manual:0x78 bytes allocated for its constructor"]
+source = "kyubu"
+notes = "a shape that is a drawing of triangles: the engine draws its fill drawing with the node's fill colour. Vtable slot 19 updateDrawing takes the bounds from the drawings"
+
+[[type.field]]
+offset = 0x5C
+name = "fill"
+type = "void*"
+status = "verified"
+evidence = ["manual:the constructor's second argument", "vtable:plasma::StaticMeshShape:2"]
+source = "kyubu"
+notes = "the fill plasma::Drawing, or null"
+
+[[type.field]]
+offset = 0x60
+name = "stroke"
+type = "void*"
+status = "verified"
+evidence = ["manual:the constructor's third argument", "vtable:plasma::StaticMeshShape:2"]
+source = "kyubu"
+notes = "the outline drawing, or null"
+
+[[type.field]]
+offset = 0x64
+name = "extrusion"
+type = "void*"
+status = "verified"
+evidence = ["manual:the constructor's fourth argument", "vtable:plasma::StaticMeshShape:2"]
+source = "kyubu"
+notes = "the extrusion drawing, or null"
+
+[[type.field]]
+offset = 0x68
+name = "bounds_min"
+type = "float[2]"
+status = "verified"
+evidence = ["manual:set by updateDrawing", "vtable:plasma::StaticMeshShape:19"]
+source = "kyubu"
+notes = "the least x and y of the drawings"
+
+[[type.field]]
+offset = 0x70
+name = "bounds_max"
+type = "float[2]"
+status = "verified"
+evidence = ["manual:set by updateDrawing", "vtable:plasma::StaticMeshShape:19"]
+source = "kyubu"
+notes = "the greatest x and y of the drawings"

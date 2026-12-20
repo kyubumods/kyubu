@@ -310,6 +310,9 @@ TEST_CASE("mod-management: mods_count and mods_get list every package") {
     CHECK(zipped.is_zip == 1);
     CHECK(zipped.dependency_count == 1);
     CHECK(std::string(zipped.dependencies[0].id) == "mm_loaded");
+    CHECK(loaded.sides != 0);                           // 1.9: the manifest's sides and gate
+    CHECK(loaded.gate == 0);
+    CHECK(failed.sides == 0);
     std::error_code ec;
     CHECK(zipped.package_size == fs::file_size(P(g.l.mods_dir + "/mm_zipped.zip"), ec));
 
@@ -322,6 +325,11 @@ TEST_CASE("mod-management: mods_count and mods_get list every package") {
     CHECK(api->mods_get(caller->handle(KY_SIDE_CLIENT), 0, nullptr) == KY_E_INVALID_ARG);
     info.size = offsetof(KyubuModInfo, dependencies);   // an older struct ends at `path`: still described
     CHECK(api->mods_get(caller->handle(KY_SIDE_CLIENT), 0, &info) == KY_OK);
+    info = KyubuModInfo{};
+    info.size = offsetof(KyubuModInfo, sides);          // a 1.2 struct: the arrays, and nothing past them
+    info.sides = 77;
+    CHECK(api->mods_get(caller->handle(KY_SIDE_CLIENT), 0, &info) == KY_OK);
+    CHECK(info.sides == 77);
     info.size = 4;                                      // too small even for the counts: refused
     CHECK(api->mods_get(caller->handle(KY_SIDE_CLIENT), 0, &info) == KY_E_INVALID_ARG);
 

@@ -27,4 +27,4 @@ Cube World Alpha v0.1.1, the 2013-07-20 build (`Cube.exe`, `Server.exe`). The ga
 
 ## Licences
 
-Kyubu is released under the MIT licence ([LICENSE](LICENSE)); it covers the loader, the SDK, the tools and the mods in this repository. Third-party components keep their licences, included in `third_party/*/`: MinHook (BSD-2), LuaJIT (MIT), Dear ImGui (MIT), toml++ (MIT), nlohmann/json (MIT), miniz (MIT), Monocypher (BSD-2 or CC0), doctest (MIT). Cube World is © Picroma; Kyubu ships none of its files.
+Kyubu is released under the MIT licence ([LICENSE](LICENSE)); it covers the loader, the SDK, the tools and the mods in this repository. Third-party components keep their licences, included in `third_party/*/`: MinHook (BSD-2), LuaJIT (MIT), Dear ImGui (MIT), toml++ (MIT), nlohmann/json (MIT), miniz (MIT), Monocypher (BSD-2 or CC0), miniupnpc (BSD-3), doctest (MIT). Cube World is © Picroma; Kyubu ships none of its files.

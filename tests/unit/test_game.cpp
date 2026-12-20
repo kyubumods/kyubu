@@ -20,6 +20,7 @@
 #include "combat_events.h"
 #include "creature_flags.h"
 #include "lights.h"
+#include "model_props.h"
 #include "mod_items.h"
 #include "render_draw.h"
 #include "terrain.h"
@@ -44,6 +45,7 @@
 
 #include <d3d9.h>
 #include <limits>
+#include <array>
 #include <cmath>
 #include <functional>
 #include <filesystem>
@@ -3884,6 +3886,402 @@ TEST_CASE("game-api: world_block through the API on both sides") {
     CHECK(api->world_block(r.on_client(), 100, 100, 0, nullptr) == KY_E_INVALID_ARG);
 }
 
+namespace {
+// Model props: a fake model of 20 x 10 x 5 voxels (its size at Model + 0x44), and what each fake draw was given.
+struct PropDrawLog {
+    int draws = 0;
+    float alpha = -1;                 // the colour's alpha: tint[3] times the block light
+    float opacity = -1, shininess = 0;
+    float drawn_alpha = -1, drawn_opacity = -1, drawn_shininess = -1;   // as the last draw had them (the frame's end puts them back)
+    std::vector<std::array<float, 16>> worlds;
+};
+PropDrawLog g_pl;
+alignas(4) unsigned char g_prop_model[0x50];
+void* prop_get(int32_t) { return g_prop_model; }
+void prop_opacity(float o) { g_pl.opacity = o; }
+void prop_colour(const float* c) { g_pl.alpha = c[3]; }
+void prop_mats(const float* w, const float*, const float*) {
+    std::array<float, 16> a;
+    std::copy(w, w + 16, a.begin());
+    g_pl.worlds.push_back(a);
+}
+void prop_draw(void*) {
+    ++g_pl.draws;
+    g_pl.drawn_alpha = g_pl.alpha;
+    g_pl.drawn_opacity = g_pl.opacity;
+    g_pl.drawn_shininess = g_pl.shininess;
+}
+void prop_shininess(float s) { g_pl.shininess = s; }
+
+KyubuModelProp prop_at(const char* model, double x, double y, double z) {
+    KyubuModelProp p = {};
+    p.size = sizeof p;
+    p.model = model;
+    p.pos[0] = int64_t(x * 65536.0);
+    p.pos[1] = int64_t(y * 65536.0);
+    p.pos[2] = int64_t(z * 65536.0);
+    p.scale = 0.1f;
+    p.opacity = 1.0f;
+    return p;
+}
+
+// The client game with kyubu:models holding game-test:box and game-test-other:box, the props drawn by fakes, and a frame whose
+// camera stands at block (100, 200, 30) of the draw space looking along +x (draw origin 0).
+struct PropRig {
+    ClientGame g;
+    TestMod m, other;
+    const KyubuApi* api = api_table();
+    KyubuModHandle client, server, client2;
+    Registries::State saved;
+    alignas(8) unsigned char gc[0x300] = {};
+    float view[16] = {0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, -200, -30, -100, 1};   // eye (100, 200, 30), forward +x
+    float proj[16] = {};
+    float tint[4] = {1, 1, 1, 0.5f};
+    PropRig() {
+        other.mod.id = "game-test-other";
+        client = m.on(KY_SIDE_CLIENT);
+        server = m.on(KY_SIDE_SERVER);
+        client2 = other.on(KY_SIDE_CLIENT);
+        saved = Registries::get().swap_for_tests({});
+        Registries::get().init_builtin();
+        Registries::get().add("game-test", "kyubu:models", "game-test:box", "box.cub", 7, nullptr);
+        Registries::get().add("game-test-other", "kyubu:models", "game-test-other:box", "box.cub", 7, nullptr);
+        Registries::get().add("fx_model_props", "kyubu:models", "fx_model_props:box", "box.cub", 7, nullptr);
+        Registries::get().freeze([](const std::string&) { return 0; });
+        game::on_world_enter();
+        step(&g.gc->world);
+        game::force_primitive_for_test(game::Prim::render_draw, 1);
+        game::force_primitive_for_test(game::Prim::model_props, 1);
+        game::force_primitive_for_test(game::Prim::terrain, 1);
+        static const game::DrawFnsForTest fakes = {prop_get, prop_opacity, prop_colour, prop_mats, prop_draw, prop_shininess, nullptr};
+        game::set_draw_fns_for_test(&fakes);
+        const int32_t size[3] = {20, 10, 5};
+        std::memcpy(g_prop_model + 0x44, size, sizeof size);
+        proj[11] = 1.0f;
+        g_pl = PropDrawLog();
+        game::model_props_reset_log_for_test();
+    }
+    ~PropRig() {
+        game::model_props_world_exit();
+        game::set_draw_fns_for_test(nullptr);
+        game::force_primitive_for_test(game::Prim::render_draw, -1);
+        game::force_primitive_for_test(game::Prim::model_props, -1);
+        game::force_primitive_for_test(game::Prim::terrain, -1);
+        game::on_world_exit();
+        Registries::get().swap_for_tests(std::move(saved));
+    }
+    int frame() {
+        g_pl.draws = 0;
+        g_pl.worlds.clear();
+        game::run_draw_callbacks(reinterpret_cast<uintptr_t>(gc), view, proj, tint);
+        return g_pl.draws;
+    }
+};
+}  // namespace
+
+TEST_CASE("model props: prop_group_set keeps a mod's groups, checks them, and the loader draws them with no callback of a mod") {
+    PropRig r;
+    const KyubuApi* api = r.api;
+    REQUIRE(api->prop_group_set != nullptr);
+    std::vector<KyubuModelProp> props;
+    for (int i = 0; i < 40; ++i) props.push_back(prop_at("game-test:box", 110 + i % 8, 200 + i / 8, 30));
+
+    // the server side keeps nothing
+    CHECK(api->prop_group_set(r.server, 7, props.data(), 40, nullptr) == KY_E_SIDE);
+    CHECK(game::model_prop_count_for_test() == 0);
+
+    // a zone's coins: 40, then 12 under the same key
+    REQUIRE(api->prop_group_set(r.client, 7, props.data(), 40, nullptr) == KY_OK);
+    CHECK(game::model_prop_count_for_test() == 40);
+    CHECK(r.frame() == 40);
+    REQUIRE(api->prop_group_set(r.client, 7, props.data(), 12, nullptr) == KY_OK);
+    CHECK(game::model_prop_count_for_test() == 12);
+    CHECK(r.frame() == 12);
+    CHECK(game::draw_callback_count_for_test() == 0);   // the loader draws them from its own place: no slot taken
+
+    // a key is per mod
+    REQUIRE(api->prop_group_set(r.client2, 7, std::vector<KyubuModelProp>(3, prop_at("game-test-other:box", 120, 200, 30)).data(), 3,
+                                nullptr) == KY_OK);
+    CHECK(game::model_prop_count_for_test() == 15);
+    CHECK(r.frame() == 15);
+
+    // one bad prop: refused with its index and field, the old group still drawn
+    std::vector<KyubuModelProp> bad(props.begin(), props.begin() + 10);
+    bad[4].scale = 0.0f;
+    CHECK(api->prop_group_set(r.client, 7, bad.data(), 10, nullptr) == KY_E_INVALID_ARG);
+    CHECK(game::last_refusal() == "prop 4: scale is 0");
+    CHECK(r.frame() == 15);
+    bad[4] = props[4];
+    bad[2].opacity = 1.5f;
+    CHECK(api->prop_group_set(r.client, 7, bad.data(), 10, nullptr) == KY_E_INVALID_ARG);
+    bad[2] = props[2];
+    bad[3].flags = 0x80;
+    CHECK(api->prop_group_set(r.client, 7, bad.data(), 10, nullptr) == KY_E_INVALID_ARG);
+    bad[3] = props[3];
+    bad[5].yaw = std::nanf("");
+    CHECK(api->prop_group_set(r.client, 7, bad.data(), 10, nullptr) == KY_E_INVALID_ARG);
+    bad[5] = props[5];
+    bad[6].size = 8;
+    CHECK(api->prop_group_set(r.client, 7, bad.data(), 10, nullptr) == KY_E_INVALID_ARG);
+    bad[6] = props[6];
+    bad[7].model = "game-test-other:box";
+    CHECK(api->prop_group_set(r.client, 7, bad.data(), 10, nullptr) == KY_E_NAMESPACE);
+    {   // the game's own models are anyone's (Draconix's skull is cubeworld:skeleton-head)
+        KyubuModelProp game_model = props[0];
+        game_model.model = "cubeworld:skeleton-head";
+        CHECK(api->prop_group_set(r.client, 9, &game_model, 1, nullptr) == KY_OK);
+        CHECK(api->prop_group_remove(r.client, 9) == KY_OK);
+    }
+    bad[7].model = nullptr;
+    CHECK(api->prop_group_set(r.client, 7, bad.data(), 10, nullptr) == KY_E_INVALID_ARG);
+    CHECK(api->prop_group_set(r.client, 7, nullptr, 3, nullptr) == KY_E_INVALID_ARG);
+    KyubuPropGroup group = {sizeof group, 500.0f, 0.0f};
+    CHECK(api->prop_group_set(r.client, 7, props.data(), 3, &group) == KY_E_INVALID_ARG);
+    CHECK(game::model_prop_count_for_test() == 15);
+
+    // the caps
+    std::vector<KyubuModelProp> many(5000, props[0]);
+    CHECK(api->prop_group_set(r.client, 8, many.data(), 5000, nullptr) == KY_E_REFUSED);
+    CHECK(game::last_refusal() == "5000 props, at most 4096 in a group");
+    for (uint64_t k = 100; k < 103; ++k) REQUIRE(api->prop_group_set(r.client, k, many.data(), KY_PROP_GROUP_MAX, nullptr) == KY_OK);
+    CHECK(api->prop_group_set(r.client, 103, many.data(), KY_PROP_GROUP_MAX, nullptr) == KY_E_REFUSED);   // 15 + 4 x 4096
+    REQUIRE(api->prop_group_set(r.client, 103, many.data(), KY_PROP_GROUP_MAX - 15, nullptr) == KY_OK);
+    CHECK(game::model_prop_count_for_test() == KY_PROP_MAX);
+    for (uint64_t k = 100; k < 104; ++k) REQUIRE(api->prop_group_remove(r.client, k) == KY_OK);
+    CHECK(api->prop_group_remove(r.client, 100) == KY_E_NOT_FOUND);
+    CHECK(api->prop_group_remove(r.client2, 8) == KY_E_NOT_FOUND);
+    CHECK(game::model_prop_count_for_test() == 15);
+
+    // a count of 0 ends the group
+    REQUIRE(api->prop_group_set(r.client2, 7, nullptr, 0, nullptr) == KY_OK);
+    CHECK(game::model_prop_count_for_test() == 12);
+
+    // a model the registry does not hold is kept and not drawn
+    std::vector<KyubuModelProp> unknown(2, prop_at("game-test:never-added", 110, 200, 30));
+    REQUIRE(api->prop_group_set(r.client, 9, unknown.data(), 2, nullptr) == KY_OK);
+    CHECK(game::model_prop_count_for_test() == 14);
+    CHECK(r.frame() == 12);
+    REQUIRE(api->prop_group_remove(r.client, 9) == KY_OK);
+}
+
+TEST_CASE("model props: the cull, the look, and the end of a group with its mod, a reload and the world") {
+    PropRig r;
+    const KyubuApi* api = r.api;
+    // ahead at 10, 250 and 350 blocks; behind at 10 and at 2 blocks
+    std::vector<KyubuModelProp> p = {prop_at("game-test:box", 110, 200, 30), prop_at("game-test:box", 350, 200, 30),
+                                     prop_at("game-test:box", 450, 200, 30), prop_at("game-test:box", 90, 200, 30),
+                                     prop_at("game-test:box", 98, 200, 30)};
+    REQUIRE(api->prop_group_set(r.client, 1, p.data(), 5, nullptr) == KY_OK);
+    CHECK(r.frame() == 2);   // the near one ahead, and the one 2 blocks behind
+    KyubuPropGroup wide = {sizeof wide, 400.0f, 12.0f};
+    REQUIRE(api->prop_group_set(r.client, 1, p.data(), 5, &wide) == KY_OK);
+    CHECK(r.frame() == 5);   // 400 blocks; and a group 12 blocks wide is not cut 10 behind
+
+    // the look: full light without a flag or with KY_PROP_GLOW, the opacity and shininess as given
+    p.resize(1);
+    p[0].opacity = 0.5f;
+    p[0].shininess = 1.0f;
+    REQUIRE(api->prop_group_set(r.client, 1, p.data(), 1, nullptr) == KY_OK);
+    REQUIRE(r.frame() == 1);
+    CHECK(g_pl.drawn_alpha == doctest::Approx(0.5f));
+    CHECK(g_pl.drawn_opacity == doctest::Approx(0.5f));
+    CHECK(g_pl.drawn_shininess == doctest::Approx(1.0f));
+    CHECK(g_pl.shininess == 0.0f);   // put back for the mods' draws
+
+    // a mod that faults: from the next frame none of its props, other mods' still
+    REQUIRE(api->prop_group_set(r.client2, 1, std::vector<KyubuModelProp>(2, prop_at("game-test-other:box", 110, 201, 30)).data(), 2,
+                                nullptr) == KY_OK);
+    CHECK(r.frame() == 3);
+    r.m.mod.state = ModState::Faulted;
+    CHECK(r.frame() == 2);
+    CHECK(game::model_prop_count_for_test() == 2);
+    r.m.mod.state = ModState::Loaded;
+
+    // a Lua reload of the mod, and the world left
+    game::model_props_drop_mod("game-test-other");
+    CHECK(game::model_prop_count_for_test() == 0);
+    CHECK(r.frame() == 0);
+    REQUIRE(api->prop_group_set(r.client, 1, p.data(), 1, nullptr) == KY_OK);
+    game::on_world_exit();
+    CHECK(game::model_prop_count_for_test() == 0);
+    CHECK(api->prop_group_set(r.client, 1, p.data(), 1, nullptr) == KY_E_PHASE);
+    game::on_world_enter();
+    step(&r.g.gc->world);
+}
+
+TEST_CASE("model props: a prop with KY_PROP_BLOCK_LIGHT is lit as the blocks round it") {
+    PropRig r;
+    TerrainRig t;
+    cube_Region** slot = &r.g.gc->world.regions[(TerrainRig::zx / 64) * 1024 + TerrainRig::zy / 64];
+    *slot = t.region;
+    t.tall[3].type = 0;   // z 13: an open block of light 40 in every column (a cave lit by a torch)
+    t.tall[3].color[0] = 40;
+    const int64_t origin[2] = {-(int64_t(t.bx(8) - 100) << 16), -(int64_t(t.by(8) - 200) << 16)};   // the prop 0 to 1 block ahead
+    std::memcpy(r.gc + 0x1D8, origin, sizeof origin);
+    KyubuModelProp p = prop_at("game-test:box", t.bx(8) + 0.5, t.by(8), 13);
+    p.flags = KY_PROP_BLOCK_LIGHT;
+    REQUIRE(r.api->prop_group_set(r.client, 1, &p, 1, nullptr) == KY_OK);
+    CHECK(game::model_prop_light_for_test("game-test", 1, 0) == doctest::Approx(5.0f / 255.0f));   // dark until read
+    r.frame();
+    CHECK(game::model_prop_light_for_test("game-test", 1, 0) == doctest::Approx(40.0f / 255.0f));
+    CHECK(g_pl.drawn_alpha == doctest::Approx(0.5f * 40.0f / 255.0f));   // drawn with the light read in the same frame
+    // at z 14 the columns end: the static air above them is in full light
+    p.pos[2] = int64_t(14) << 16;
+    REQUIRE(r.api->prop_group_set(r.client, 1, &p, 1, nullptr) == KY_OK);
+    r.frame();
+    CHECK(game::model_prop_light_for_test("game-test", 1, 0) == doctest::Approx(1.0f));
+    // glow wins: no read, full light
+    p.flags = KY_PROP_BLOCK_LIGHT | KY_PROP_GLOW;
+    p.pos[2] = int64_t(13) << 16;
+    REQUIRE(r.api->prop_group_set(r.client, 1, &p, 1, nullptr) == KY_OK);
+    r.frame();
+    CHECK(game::model_prop_light_for_test("game-test", 1, 0) == doctest::Approx(5.0f / 255.0f));
+    CHECK(g_pl.drawn_alpha == doctest::Approx(0.5f));
+    // the floor: an open block darker than 5 reads as 5
+    t.tall[3].color[0] = 3;
+    p.flags = KY_PROP_BLOCK_LIGHT;
+    REQUIRE(r.api->prop_group_set(r.client, 1, &p, 1, nullptr) == KY_OK);
+    r.frame();
+    CHECK(game::model_prop_light_for_test("game-test", 1, 0) == doctest::Approx(5.0f / 255.0f));
+    *slot = nullptr;
+}
+
+TEST_CASE("model props: kyubu.game.prop_group_set and prop_group_remove in Lua") {
+    PropRig r;
+    Loader& l = L();
+    const std::string saved_kyubu = l.kyubu_dir, saved_mods = l.mods_dir;
+    const auto saved_phase = l.phase.load();
+    const std::string game_dir = temp_dir("lua-props");
+    l.kyubu_dir = game_dir + "/kyubu";
+    l.mods_dir = game_dir + "/mods";
+    l.phase = KY_PHASE_PREINIT;
+    const std::string mod = l.mods_dir + "/fx_model_props";
+    REQUIRE(make_dirs(mod + "/scripts"));
+    REQUIRE(write_text(mod + "/mod.toml", "id = \"fx_model_props\"\nname = \"Model props from Lua\"\n"
+                                          "version = \"1.0.0\"\nkyubu = \"^1.10\"\nsides = [\"client\"]\n"
+                                          "description = \"Unit test: kyubu.game.prop_group_set.\"\n\n[scripts]\nclient = \"scripts/client.lua\"\n"));
+    REQUIRE(write_text(mod + "/scripts/client.lua", R"(
+local B = 65536
+local r = {}
+local ok, why = kyubu.game.prop_group_set(5, {
+  { model = "fx_model_props:box", pos = { 110 * B, 200 * B, 30 * B }, scale = 0.1 },
+  { model = "fx_model_props:box", pos = { x = 112 * B, y = 200 * B, z = 30 * B }, scale = 0.1, yaw = math.pi / 2,
+    pivot = { 1, 2, 3 }, block_light = true, opacity = 0.5 },
+}, { cull = 300, bounds = 4 })
+r[#r + 1] = "set=" .. tostring(ok) .. "/" .. tostring(why)
+ok, why = kyubu.game.prop_group_set(6, { { model = "fx_model_props:box", pos = { 0, 0, 0 }, scale = 0 } })
+r[#r + 1] = "bad=" .. tostring(ok) .. "/" .. tostring(why)
+ok, why = kyubu.game.prop_group_set(6, { { model = "game-test:box", pos = { 0, 0, 0 }, scale = 1 } })
+r[#r + 1] = "ns=" .. tostring(ok)
+local e, ew = pcall(kyubu.game.prop_group_set, 6, { { model = 3, pos = { 0, 0, 0 } } })
+r[#r + 1] = "type=" .. tostring(e) .. "/" .. tostring(ew)
+ok, why = kyubu.game.prop_group_remove(7)
+r[#r + 1] = "remove=" .. tostring(ok) .. "/" .. tostring(why)
+kyubu.info("fx_model_props: " .. table.concat(r, " | "))
+)"));
+    const uint64_t seq = Log::get().sequence();
+    auto& mm = ModManager::get();
+    mm.discover_and_resolve();
+    mm.load_native();
+    LuaRuntime::get().load_all();
+    std::string line;
+    for (auto& entry : Log::get().since(seq))
+        if (contains(entry.text, "fx_model_props: ")) line = entry.text;
+    CHECK_MESSAGE(contains(line, "set=true/nil | bad=nil/prop 0: scale is 0 | ns=nil | type=false/"), line);
+    CHECK_MESSAGE(contains(line, "prop 1: 'model' must be a string | remove=nil/no group 7 of this mod"), line);
+    CHECK(game::model_prop_count_for_test() == 2);
+    CHECK(r.frame() == 2);
+    CHECK(game::model_prop_light_for_test("fx_model_props", 5, 1) >= 0.0f);
+
+    l.mods_dir = temp_dir("lua-props-empty");
+    mm.discover_and_resolve();
+    l.kyubu_dir = saved_kyubu;
+    l.mods_dir = saved_mods;
+    l.phase = saved_phase;
+}
+
+TEST_CASE("model props: the matrix is the one Draconix and Knights&Darkness build today") {
+    const int32_t box[3] = {20, 10, 5};
+    const int64_t origin[2] = {-(int64_t(8400000) << 16), -(int64_t(8399744) << 16)};
+    float m[16];
+
+    // the spec's quarter turn: x along +y, 0.15 a voxel, the pivot (10, 5, 0) on pos
+    KyubuModelProp q = prop_at("x:y", 8400100, 8399800, 40);
+    q.scale = 0.15f;
+    q.yaw = 3.14159265f / 2.0f;
+    game::prop_matrix(q, box, origin, m);
+    CHECK(m[0] == doctest::Approx(0.0f).epsilon(1e-6));
+    CHECK(m[1] == doctest::Approx(0.15f));
+    CHECK(m[2] == 0.0f);
+    CHECK(m[10] == doctest::Approx(0.15f));
+    const float px = 10 * m[0] + 5 * m[4] + m[12], py = 10 * m[1] + 5 * m[5] + m[13], pz = m[14];
+    CHECK(px == doctest::Approx(100.0f));
+    CHECK(py == doctest::Approx(56.0f));
+    CHECK(pz == doctest::Approx(40.0f));
+
+    // Draconix's coin pile today (main.cpp draw_coins): block (c.x, c.y, c.z), the 20 x 20 pile's middle on the blocks' shared corner
+    {
+        const int32_t pile[3] = {20, 20, 6};
+        const int32_t cx_ = 8400123, cy_ = 8399777, cz_ = 61;
+        const float yaw = 2.1f, scale = 2.05f;
+        const float cx = float(double(int64_t(cx_) * 65536 + origin[0]) / 65536.0) + 1.0f;
+        const float cy = float(double(int64_t(cy_) * 65536 + origin[1]) / 65536.0) + 1.0f;
+        const float cz = float(cz_) + 1.0f;
+        const float s = scale / 20.0f, cs = std::cos(yaw) * s, sn = std::sin(yaw) * s;
+        const float l[3][3] = {{cs, sn, 0}, {-sn, cs, 0}, {0, 0, s}};
+        const float want[16] = {l[0][0], l[0][1], l[0][2], 0, l[1][0], l[1][1], l[1][2], 0, l[2][0], l[2][1], l[2][2], 0,
+                                cx - (10.0f * l[0][0] + 10.0f * l[1][0]), cy - (10.0f * l[0][1] + 10.0f * l[1][1]), cz, 1};
+        KyubuModelProp c = prop_at("draconix:pile-a", cx_ + 1, cy_ + 1, cz_ + 1);
+        c.yaw = yaw;
+        c.scale = s;
+        game::prop_matrix(c, pile, origin, m);
+        for (int i = 0; i < 16; ++i) CHECK_MESSAGE(m[i] == doctest::Approx(want[i]).epsilon(1e-5), i);
+
+        // the skull on pile e: head voxel (x, y, z) -> pile voxel (18 - x, 18 - y, 4 + z), then the pile's; as a KY_PROP_XF prop
+        // with the pivot at the head's voxel 0 and pos where that lands
+        const float seat[3][3] = {{-1, 0, 0}, {0, -1, 0}, {0, 0, 1}};
+        const float seat_t[3] = {18, 18, 4};
+        float sl[3][3], st[3];
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) sl[i][j] = seat[i][0] * l[0][j] + seat[i][1] * l[1][j] + seat[i][2] * l[2][j];
+        for (int j = 0; j < 3; ++j) st[j] = seat_t[0] * l[0][j] + seat_t[1] * l[1][j] + seat_t[2] * l[2][j] + want[12 + j];
+        KyubuModelProp k = prop_at("draconix:skull", 0, 0, 0);
+        k.flags = KY_PROP_XF | KY_PROP_PIVOT;
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) k.xf[i * 3 + j] = sl[i][j];
+        // st is in the draw space: back to world units
+        k.pos[0] = int64_t(std::llround((double(st[0]) * 65536.0))) - origin[0];
+        k.pos[1] = int64_t(std::llround((double(st[1]) * 65536.0))) - origin[1];
+        k.pos[2] = int64_t(std::llround(double(st[2]) * 65536.0));
+        game::prop_matrix(k, pile, origin, m);
+        for (int i = 0; i < 3; ++i)
+            for (int j = 0; j < 3; ++j) CHECK(m[i * 4 + j] == doctest::Approx(sl[i][j]));
+        for (int j = 0; j < 3; ++j) CHECK(m[12 + j] == doctest::Approx(st[j]).epsilon(1e-5));
+    }
+
+    // Knights&Darkness's object today (draw.hpp RoomDraw::draw_object): hall origin + float offset, quarter turns, kVoxel 0.15
+    {
+        const int32_t hall[3] = {8400050, 8399790, 70};
+        const float off[3] = {3.5f, 7.25f, 1.0f};
+        for (int t = 0; t < 4; ++t) {
+            static constexpr float kAxisX[4][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+            const float kVoxel = 0.15f;
+            const float x = float(double(int64_t(hall[0]) * 65536 + origin[0]) / 65536.0) + off[0];
+            const float y = float(double(int64_t(hall[1]) * 65536 + origin[1]) / 65536.0) + off[1];
+            const float z = float(hall[2]) + off[2];
+            const float ax = kAxisX[t][0] * kVoxel, ay = kAxisX[t][1] * kVoxel;
+            const float hx = float(box[0]) * 0.5f, hy = float(box[1]) * 0.5f;
+            const float want[16] = {ax, ay, 0, 0, -ay, ax, 0, 0, 0, 0, kVoxel, 0, x - (hx * ax - hy * ay), y - (hx * ay + hy * ax), z, 1};
+            KyubuModelProp o = prop_at("knights_darkness:kd-barrel", double(hall[0]) + off[0], double(hall[1]) + off[1],
+                                       double(hall[2]) + off[2]);
+            o.scale = kVoxel;
+            o.yaw = float(t) * 3.14159265f / 2.0f;
+            game::prop_matrix(o, box, origin, m);
+            for (int i = 0; i < 16; ++i) CHECK_MESSAGE(m[i] == doctest::Approx(want[i]).epsilon(1e-5), "turn ", t, " entry ", i);
+        }
+    }
+}
+
 // The block writes the worldgen calls make, instead of the game's setBlock (worldgen_set_block_for_test).
 struct WgWrite {
     int32_t x, y, z;
@@ -5936,6 +6334,40 @@ TEST_CASE("structures: props become objects, lights and spawns") {
     p.params = {{"entity", "52"}};
     REQUIRE(game::prop_to_spawn(p, nullptr, game::PropZone{KY_SIDE_SERVER, 0, 0}, &sp, &why));
     CHECK(sp.level == 1);   // a zone of level 0 gives 1
+    // a model: 1/16 a voxel, lit by its blocks, the facing's quarter turns added to its yaw
+    KyubuModelProp mp = {};
+    std::string model;
+    p.params = {{"model", "kd:banner"}};
+    p.facing = structgen::Dir::XNeg;
+    REQUIRE_MESSAGE(game::prop_to_model(p, nullptr, &mp, &model, &why), why);
+    CHECK(model == "kd:banner");
+    CHECK(std::string(mp.model) == "kd:banner");
+    CHECK(mp.size == sizeof mp);
+    CHECK(mp.scale == 0.0625f);
+    CHECK(mp.flags == KY_PROP_BLOCK_LIGHT);
+    CHECK(mp.opacity == 1.0f);
+    CHECK(mp.yaw == doctest::Approx(3.14159265f));
+    CHECK(mp.pos[0] == 10 * 65536 + 32768);
+    CHECK(mp.pos[1] == 21 * 65536);
+    CHECK(mp.pos[2] == 30 * 65536);
+    p.params = {{"model", "kd:banner"}, {"scale", "0.15"}, {"yaw", "0.5"}, {"pivot", "1 2 3"}, {"glow", "true"}, {"shininess", "1"}};
+    p.facing = structgen::Dir::ZPos;
+    REQUIRE(game::prop_to_model(p, nullptr, &mp, &model, &why));
+    CHECK(mp.scale == 0.15f);
+    CHECK(mp.yaw == 0.5f);
+    CHECK(mp.flags == (KY_PROP_PIVOT | KY_PROP_GLOW));
+    CHECK(mp.pivot[2] == 3.0f);
+    CHECK(mp.shininess == 1.0f);
+    p.params = {{"model", "kd:banner"}, {"block_light", "false"}};
+    REQUIRE(game::prop_to_model(p, nullptr, &mp, &model, &why));
+    CHECK(mp.flags == 0u);
+    p.params = {};
+    CHECK_FALSE(game::prop_to_model(p, nullptr, &mp, &model, &why));
+    CHECK(why == "no 'model' param");
+    p.params = {{"model", "kd:banner"}, {"scale", "0"}};
+    CHECK_FALSE(game::prop_to_model(p, nullptr, &mp, &model, &why));
+    p.params = {{"model", "kd:banner"}, {"pivot", "1 2"}};
+    CHECK_FALSE(game::prop_to_model(p, nullptr, &mp, &model, &why));
     p.params = {};
     CHECK_FALSE(game::prop_to_spawn(p, nullptr, game::PropZone{}, &sp, &why));
     p.params = {{"entity", "52"}, {"power", "5"}};
@@ -6319,6 +6751,64 @@ TEST_CASE("structures: a zone builds its instances before worldgen.zone; structu
         CHECK(api->structure_layout(self, "game-test:grow_set", out[0].anchor[0], out[0].anchor[1], &lay, pieces, 32, &count) ==
               KY_E_INVALID_ARG);
     });
+    reg.clear();
+    game::force_primitive_for_test(game::Prim::structures, -1);
+    game::worldgen_terrain_fn_for_test(nullptr);
+    game::worldgen_set_block_for_test(nullptr);
+    g_wg_writes = nullptr;
+}
+
+TEST_CASE("structures: props that become models are one group a structure instance and zone, drawn on Cube.exe only") {
+    PropRig r;
+    TerrainRig t;
+    std::vector<WgWrite> writes;
+    g_wg_writes = &writes;
+    game::worldgen_set_block_for_test(wg_set);
+    game::worldgen_terrain_fn_for_test(wt_height);
+    g_wt_height = 20.5f;
+    game::force_primitive_for_test(game::Prim::structures, 1);
+    t.w->seed = 26879;
+    t.zone->zone_x = TerrainRig::zx;
+    t.zone->zone_y = TerrainRig::zy;
+    game::StructureRegistry& reg = game::StructureRegistry::get();
+    auto build = [&](const char* model) {
+        reg.clear();
+        structgen::Structure s = load_fixture("grow_set.structure.toml");
+        s.def.placement.spacing = 1;
+        s.def.placement.chance_ppm = 1000000;
+        for (structgen::PropTable& pt : s.def.props)
+            if (pt.kind == "chest") {
+                pt.becomes = structgen::PropBecomes::Model;
+                pt.params = {{"model", model}, {"scale", "0.1"}};
+                pt.choices.clear();
+            }
+        std::string err;
+        REQUIRE_MESSAGE(reg.add(&r.m.mod, std::move(s), &err), err);
+    };
+    build("game-test:box");
+    game::worldgen_raise(t.w, t.zone);
+    const unsigned first = game::model_prop_count_for_test();
+    CHECK(first > 0);
+    game::worldgen_raise(t.w, t.zone);   // the zone made again: its groups replaced, not added to
+    CHECK(game::model_prop_count_for_test() == first);
+    // a model the registry does not hold: the structure still builds, the log names it, nothing is drawn
+    game::model_props_world_exit();
+    build("game-test:never-added");
+    const uint64_t seq = Log::get().sequence();
+    game::worldgen_raise(t.w, t.zone);
+    CHECK(game::model_prop_count_for_test() == 0);
+    bool named = false;
+    for (auto& e : Log::get().since(seq)) named = named || (contains(e.text, "game-test:grow_set") && contains(e.text, "game-test:never-added"));
+    CHECK(named);
+    CHECK_FALSE(writes.empty());
+    // Server.exe: skipped
+    build("game-test:box");
+    const auto saved = L().host.host;
+    L().host.host = KY_HOST_SERVER;
+    game::worldgen_raise(t.w, t.zone);
+    L().host.host = saved;
+    CHECK(game::model_prop_count_for_test() == 0);
+
     reg.clear();
     game::force_primitive_for_test(game::Prim::structures, -1);
     game::worldgen_terrain_fn_for_test(nullptr);

@@ -46,7 +46,7 @@ $ErrorActionPreference = 'Stop'
 # folder) and KYUBU_INSTALL_CATALOG_KEY (hex) replace the two for tests.
 $CatalogUrl = 'https://kyubumods.github.io/catalog/'
 $CatalogKey = 'e58fd9207ab9e11b754c87850bdb5f239138a485c7b9805444a7fb821572047e'
-$LoaderApi = @(1, 7)
+$LoaderApi = @(1, 10)
 
 $KnownHosts = @{
     'Cube.exe'   = '84a7a132a84d4282338e7ea45a1940d32066d64e39cbafed8f2418d5a6dc30bf'   # the 2013-07-20 build
@@ -374,7 +374,7 @@ function Install-Helpers([string]$Game) {
     if (-not (Test-Path -LiteralPath (Join-Path $Game 'Server.exe') -PathType Leaf)) { return }
     $keep = Join-Path $Game 'kyubu\install'
     New-Item -ItemType Directory -Force -Path $keep | Out-Null
-    foreach ($name in @('kyubu_install.py', 'kyubu_install.ps1')) {
+    foreach ($name in @('kyubu_install.py', 'kyubu_install.ps1', 'KyubuServer.exe')) {
         $from = Join-Path $PSScriptRoot $name
         if ((Test-Path -LiteralPath $from) -and ($PSScriptRoot.TrimEnd('\') -ne $keep.TrimEnd('\'))) { Copy-Item -LiteralPath $from -Destination (Join-Path $keep $name) -Force }
     }
@@ -446,7 +446,9 @@ function Install-Kyubu([string]$Game, [switch]$ServerFolder) {
     }
 }
 
-$StartServerCmd = "@echo off`r`ncd /d `"%~dp0`"`r`nServer.exe`r`npause`r`n"
+$ServerLauncher = 'KyubuServer.exe'   # runs Server.exe in a sandbox; beside these scripts in a release
+$StartServerCmd = "@echo off`r`ncd /d `"%~dp0`"`r`n.\KyubuServer.exe`r`npause`r`n"
+$StartServerPlainCmd = "@echo off`r`ncd /d `"%~dp0`"`r`nServer.exe`r`npause`r`n"   # without the launcher
 
 $ServerReadme = @'
 Your Kyubu server folder
@@ -464,12 +466,28 @@ Commands:          type them in the server window and press Enter. help lists th
                      mods enable <id>             turn a mod on or off (disable <id>); applies after restart
                      restart                      stop the server and start it again
 
+Players:   players lists who is joined; kick <number> disconnects one; ban <number> bans their address;
+           bans lists the bans and unban <number> lifts one.
+Password:  to let in only players who know it, write password = "..." under [server] in kyubu\config.toml and type
+           restart. They need Kyubu and a mod that enters it. It keeps strangers out and no more.
+Guard:     the server checks what clients send and drops harmful connections (kyubu guard false turns it off).
+           No more than 3 players behind one public address can be connected while it is on.
+
 Mods:      put the mods the server should run in the "mods" folder (zip files or folders), then start the server.
            A mod that changes the rules (such as Ascent) must be installed in your game as well, in the same version.
 Settings:  kyubu\config.toml is the loader's file; kyubu\config\<mod>.toml holds each mod's options.
 World:     the world's seed is the number in server.cfg. The world is kept in Save\.
 Log:       kyubu\logs\latest.log
 
+Sandbox:   "Start Server.cmd" runs the server in a Windows sandbox (KyubuServer.exe). The server, and every mod in it,
+           can change only this folder's world, settings and logs. It cannot read your other files, see your screen or
+           connect out. Starting Server.exe yourself runs it with your own rights: the server says so.
+           When it stops, files it left that opening could run are renamed to end in .blocked, and files are marked as
+           from the internet. Open nothing in Save or kyubu while it runs.
+           KyubuServer.exe holds the port: the first time, Windows may ask to let it through the firewall.
+           To have it ask your router to open the port (UPnP), add --router after KyubuServer.exe in
+           "Start Server.cmd"; otherwise forward TCP port 12345 yourself.
+           KyubuServer.exe --remove takes back the permissions it gave the sandbox on this folder.
 Update Kyubu here: run Server_setup.cmd in your game folder again and give it this folder. Your mods, settings and
 worlds are not touched.
 '@
@@ -498,6 +516,24 @@ function Get-SourceZlib([string]$Game) {
     if ($s.state -eq 'vanilla') { return (Join-Path $Game 'zlib1.dll') }
     if ($s.state -eq 'installed') { return (Join-Path $Game 'zlib1_vanilla.dll') }
     throw 'zlib1.dll in the game folder is neither the original file nor a Kyubu proxy; restore it first'
+}
+
+# The launcher, "Start Server.cmd" and the folder's README. On an update a Start Server.cmd the operator changed stays.
+function Write-StartFiles([string]$Dest, [bool]$Updating) {
+    $launcher = Join-Path $PSScriptRoot $ServerLauncher
+    $there = Join-Path $Dest $ServerLauncher
+    if (Test-Path -LiteralPath $launcher -PathType Leaf) { Copy-Item -LiteralPath $launcher -Destination $there -Force }
+    $sandboxed = Test-Path -LiteralPath $there -PathType Leaf
+    $start = Join-Path $Dest 'Start Server.cmd'
+    $old = $(if (Test-Path -LiteralPath $start -PathType Leaf) { [System.IO.File]::ReadAllText($start) } else { $null })
+    if ($null -eq $old -or ($old -ceq $StartServerPlainCmd -and $sandboxed)) {
+        $text = $(if ($sandboxed) { $StartServerCmd } else { $StartServerPlainCmd })
+        [System.IO.File]::WriteAllText($start, $text, [System.Text.Encoding]::ASCII)
+        if ($Updating) { Write-Host '"Start Server.cmd" now starts the server in the sandbox' }
+    } elseif ($sandboxed -and -not $old.Contains($ServerLauncher)) {
+        Write-Host '"Start Server.cmd" was changed here and is kept: run KyubuServer.exe instead of Server.exe to sandbox the server'
+    }
+    [System.IO.File]::WriteAllText((Join-Path $Dest 'README-SERVER.txt'), ($ServerReadme -replace "`r?`n", "`r`n"), [System.Text.Encoding]::ASCII)
 }
 
 function Install-Server([string]$Game, [string]$Dest) {
@@ -543,10 +579,7 @@ function Install-Server([string]$Game, [string]$Dest) {
     Install-Kyubu $Dest -ServerFolder
     [ordered]@{ role = 'server'; made_by = 'Server_setup'; from = $Game } | ConvertTo-Json |
         Set-Content -LiteralPath (Join-Path $Dest 'kyubu\server-folder.json') -Encoding UTF8
-    if (-not $updating) {
-        [System.IO.File]::WriteAllText((Join-Path $Dest 'Start Server.cmd'), $StartServerCmd, [System.Text.Encoding]::ASCII)
-        [System.IO.File]::WriteAllText((Join-Path $Dest 'README-SERVER.txt'), ($ServerReadme -replace "`r?`n", "`r`n"), [System.Text.Encoding]::ASCII)
-    }
+    Write-StartFiles $Dest $updating
     Write-Host ''
     Write-Host "Your server folder is ready: $Dest"
     Write-Host 'Put the server''s mods in its "mods" folder, then run "Start Server.cmd". README-SERVER.txt there explains the rest.'

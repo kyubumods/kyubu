@@ -1108,6 +1108,18 @@ evidence = ["import:ws2_32.dll!recv", "cuwo:cuwo/packet.py", "correlated:server-
 source = "kyubu"
 
 [[symbol]]
+name = "Net::chatRelayPushSite"
+address = 0x42641C
+signature = "8B 0C B0 81 C1 90 00 00 00 E8 86 1F 00 00"
+convention = "cdecl"
+status = "verified"
+notes = "packet 10, once per slot of the connections vector (EAX its data, ESI the slot): the slot's cube::Connection plus 0x90 (its chat list) in ECX, then the push of the line (thiscall, one argument already pushed, ret 4). 14 bytes: 3 + 6 + the 5-byte call"
+kind = "site"
+subsystem = "network"
+evidence = ["xref:connection_receive_loop", "manual:case 10 loop: mov ecx,[eax+esi*4]; add ecx,0x90; call the list push_back"]
+source = "kyubu"
+
+[[symbol]]
 name = "Net::receiveProjectileSite"
 address = 0x4265B3
 signature = "8B 4F 20 8D 85 F0 FE FF FF"

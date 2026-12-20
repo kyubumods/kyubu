@@ -1,0 +1,10 @@
+id = "join_password"
+name = "Join password (dev)"
+version = "0.1.0"
+kyubu = "^1.8"
+sides = ["client"]
+trust = "full"
+description = "Development only, until a server browser asks for it: sends the option password when the game joins a server, for a server with [server] password. Set it in kyubu/config/join_password.toml before the game starts, or with the console command config join_password password <text> before connecting. A change of the option is used at the next connect."
+
+[scripts]
+client = "scripts/client.lua"

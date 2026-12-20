@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 #define KYUBU_API_VERSION_MAJOR 1
-#define KYUBU_API_VERSION_MINOR 7
+#define KYUBU_API_VERSION_MINOR 10
 #define KYUBU_API_VERSION ((KYUBU_API_VERSION_MAJOR << 16) | KYUBU_API_VERSION_MINOR)
 
 #if defined(_MSC_VER)
@@ -1149,6 +1149,9 @@ typedef struct KyubuModInfo {
     uint32_t dependent_count;   /* installed packages that declare it */
     KyubuModDep dependencies[KY_MOD_DEPS_MAX];
     KyubuModDep dependents[KY_MOD_DEPS_MAX];
+    /* 1.9, appended: written only when `size` covers both. */
+    uint32_t sides;             /* the sides the mod runs on (KY_SIDE_CLIENT | KY_SIDE_SERVER); 0 when the manifest does not parse */
+    uint32_t gate;              /* 1: mod.toml has gate = true, so a server running it needs joiners to have it too */
 } KyubuModInfo;
 
 /* What mods_option_get reads: one declared option of a package, plus the value in use. The texts clip when an
@@ -1197,6 +1200,13 @@ typedef struct KyubuModOp {
     uint32_t keep_settings;     /* delete: 1 keeps kyubu\config\<id>.toml and kyubu\data\<id>\ (0 removes them) */
 } KyubuModOp;
 
+/* 1.9: one gate mod of this program (join_gate_mod_get). The caller sets `size`. */
+typedef struct KyubuGateMod {
+    uint32_t size;          /* sizeof(KyubuGateMod), set by the caller */
+    char     id[33];
+    char     version[40];   /* "1.3.0" */
+} KyubuGateMod;
+
 /* ------------------------------------------------------------------ the API table */
 /* The render-loop draw hook. render_draw_register's callback runs once a frame on the client, at the end of the
    plant pass (after the terrain and the near plants, before the creatures and the sky): the game's shader is set for the world, so a
@@ -1234,6 +1244,34 @@ typedef struct KyubuModelLook {
     float shininess;            /* 0 to 1: above 0 turns on the game's metal shimmer */
     int32_t light_block[2];     /* world block x and y, with KY_MODEL_LOOK_CHUNK_LIGHTS */
 } KyubuModelLook;
+
+/* 1.10: one model prop for prop_group_set (docs/game-api.md, "Model props"): one of a mod's own models drawn in the world by the loader,
+   from the next frame on, until its group is replaced or ends. The caller sets `size`; later versions append fields. */
+#define KY_PROP_XF 1u               /* `xf` (3 x 3, rows the images of the model's x, y and z, in blocks a voxel) replaces yaw and scale */
+#define KY_PROP_GLOW 2u             /* drawn in full light, not the light of its blocks */
+#define KY_PROP_BLOCK_LIGHT 4u      /* lit as the terrain round it: the loader reads the light of the open blocks over its footprint */
+#define KY_PROP_PIVOT 8u            /* `pivot` is given; without it the pivot is the middle of the model's footprint at its bottom */
+#define KY_PROP_GROUP_MAX 4096u     /* props in one group */
+#define KY_PROP_MAX 16384u          /* props alive in all groups of all mods */
+typedef struct KyubuModelProp {
+    uint32_t size;          /* sizeof(KyubuModelProp), set by the caller */
+    uint32_t flags;         /* KY_PROP_* */
+    int64_t  pos[3];        /* where the pivot goes, world units: 65,536 per block; x east, y north, z up */
+    const char* model;      /* a kyubu:models id of the calling mod ("<mod id>:<name>", add_model) or the game's ("cubeworld:<name>"); copied */
+    float    yaw;           /* radians about z, counter-clockwise seen from above; a quarter turn is k * pi / 2 */
+    float    scale;         /* blocks a voxel, above 0 (the game's own furniture is 1/16 to 1/10) */
+    float    pivot[3];      /* voxels of the model, with KY_PROP_PIVOT */
+    float    xf[9];         /* with KY_PROP_XF: row-major, the model's x axis first */
+    float    opacity;       /* 0 to 1 */
+    float    shininess;     /* 0 to 1: above 0 turns on the game's metal shimmer */
+    uint32_t reserved;      /* 0 */
+} KyubuModelProp;
+/* 1.10: how a group is culled (prop_group_set). NULL takes the defaults. The caller sets `size`. */
+typedef struct KyubuPropGroup {
+    uint32_t size;          /* sizeof(KyubuPropGroup) */
+    float    cull;          /* blocks from the camera past which none is drawn: 0 for 200, at most 400 */
+    float    bounds;        /* blocks: the widest prop's reach from its pivot, for the behind-the-camera test; 0 for 3 */
+} KyubuPropGroup;
 
 /* 1.7: one registered creature kind (creature_kind_list). The caller sets `size`. */
 typedef struct KyubuCreatureKind {
@@ -2118,6 +2156,83 @@ typedef struct KyubuApi {
        side), which is held whenever the instance is laid: a column of a region that is not held gives 0 and the layout is dropped for
        that zone. KY_E_PHASE outside the generator; KY_E_INVALID_ARG for a NULL `z`. */
     KyubuResult (KYUBU_CALL* structure_builder_ground)(KyubuModHandle self, KyubuStructureBuilder* b, int32_t x, int32_t y, int32_t* z);
+    /* ---- server ---- (1.8: appended after structure_builder_ground, check api->size first). */
+    /* Whether this program's server guard is active (docs/sides-and-networking.md): *out is 1 on a Server.exe that checks what
+       clients send with every part installed; 0 when it is turned off ([server] guard = false), when a part could not be
+       installed, and on Cube.exe (a joined client cannot see the server's). Either side. KY_E_INVALID_ARG for a NULL out. */
+    KyubuResult (KYUBU_CALL* server_guard_active)(KyubuModHandle self, uint32_t* out);
+    /* The password of the server the game connects to next (docs/sides-and-networking.md): UTF-8, NULL or "" for none. Call it
+       before the game connects. It is held until a connection made with it ends, or it is set again, and it is mixed into the
+       version the client sends, so a server with no password, or with another one, refuses the join. Client side. KY_E_SIDE on
+       Server.exe; KY_E_UNAVAILABLE: the version the game sends could not be patched, and nothing is held. */
+    KyubuResult (KYUBU_CALL* join_password_set)(KyubuModHandle self, const char* password);
+
+    /* ---- server ---- (1.9: the join gate and server folders; appended after join_password_set, check api->size first). */
+    /* This program's join gate value (docs/sides-and-networking.md): the 32-bit value of the gate mods that loaded, the same for
+       the same ids and versions on Cube.exe and Server.exe, 0 when there are none or the gate could not be put in place. A password
+       does not change it. A client can join only a server with the same value. Either side. KY_E_INVALID_ARG for a NULL out. */
+    KyubuResult (KYUBU_CALL* join_gate_value)(KyubuModHandle self, uint32_t* out);
+    /* The gate mods that loaded, in load order: how many, and one of them (the caller sets out->size). KY_E_NOT_FOUND past the
+       last; KY_E_INVALID_ARG for a NULL or short `out`. Either side. */
+    uint32_t    (KYUBU_CALL* join_gate_mod_count)(KyubuModHandle self);
+    KyubuResult (KYUBU_CALL* join_gate_mod_get)(KyubuModHandle self, uint32_t index, KyubuGateMod* out);
+    /* The password this Server.exe asks of a client ([server] password), "" for none. Server.exe only (KY_E_SIDE on Cube.exe).
+       Full trust and manage_mods = true (KY_E_DENIED). KY_E_UNSAFE: the file names a password that cannot be read, so the server
+       lets nobody in; KY_E_BUFFER: cap is too small. */
+    KyubuResult (KYUBU_CALL* server_password_get)(KyubuModHandle self, char* buf, uint32_t cap);
+
+    /* The world options (scope = "world") of any installed package, loaded or not, as mods_option_count and mods_option_get give
+       the player's options; `value` is the declared default. Full trust and manage_mods = true. */
+    uint32_t    (KYUBU_CALL* mods_world_option_count)(KyubuModHandle self, const char* id);
+    KyubuResult (KYUBU_CALL* mods_world_option_get)(KyubuModHandle self, const char* id, uint32_t index, KyubuOptionInfo* out);
+
+    /* Server folders: <game>\servers\<folder>, made by the set-up script (`folder` is the name alone, not a path). All need full
+       trust and manage_mods = true. Common errors: KY_E_INVALID_ARG for a name that is not a folder name or a NULL argument,
+       KY_E_NOT_FOUND when there is no server folder of that name, KY_E_UNSAFE when a file of the folder cannot be read as what
+       it is (nothing is written then), KY_E_INTERNAL when a file cannot be written. */
+    /* Makes the folder's mods\ hold these installed packages, copied from the game's mods\ as they are now, and turns each on in
+       the folder's config.toml. Other packages that were there go to the folder's kyubu\backup\server-mods\. The caller lists
+       required dependencies too. KY_E_NOT_FOUND also for an id that is not installed; KY_E_CONFLICT when the folder's server
+       is running or a package cannot be moved (nothing is changed). */
+    KyubuResult (KYUBU_CALL* server_folder_mods_set)(KyubuModHandle self, const char* folder, const char* const* ids, uint32_t count);
+    /* [server] password in the folder's kyubu\config.toml, NULL or "" for none, at most 128 bytes without control characters.
+       The server reads it at its next start. */
+    KyubuResult (KYUBU_CALL* server_folder_password_set)(KyubuModHandle self, const char* folder, const char* password);
+    /* The folder's world: the seed in server.cfg. Set it before the folder's world options. When the folder has no world of that
+       seed yet, its stored world options are kept for the world the server makes. */
+    KyubuResult (KYUBU_CALL* server_folder_seed_set)(KyubuModHandle self, const char* folder, int32_t seed);
+    /* *seed from server.cfg, *has_world 1 when that world has been made. KY_E_NOT_FOUND also when server.cfg holds no seed. */
+    KyubuResult (KYUBU_CALL* server_folder_seed_get)(KyubuModHandle self, const char* folder, int32_t* seed, uint32_t* has_world);
+    /* One option of a package for the server in this folder, given as mods_option_set takes it: a world option is stored for the
+       folder's world (KY_E_PHASE before it has a seed), any other in the folder's kyubu\config\<mod>.toml. The package is the
+       folder's, or the game's when the folder has none yet. KY_E_NOT_FOUND also for an unknown mod or key; KY_E_INVALID_ARG also
+       for a value the option does not allow. A running server applies it at its next start. */
+    KyubuResult (KYUBU_CALL* server_folder_option_set)(KyubuModHandle self, const char* folder, const char* mod, const char* key,
+                                                       const char* value);
+    /* The value stored there (the default when none), as server_folder_option_set takes it. KY_E_BUFFER when it does not fit. */
+    KyubuResult (KYUBU_CALL* server_folder_option_get)(KyubuModHandle self, const char* folder, const char* mod, const char* key,
+                                                       char* buf, uint32_t cap);
+
+    /* ---- game API ---- (model props: docs/game-api.md; 1.10, appended after server_folder_option_get, check api->size first).
+       Client side only (KY_E_SIDE from the server side), game thread, a world loaded (KY_E_PHASE), and KY_E_UNAVAILABLE when the
+       `model_props` primitive's entries are not verified. The loader draws every mod's props from one draw callback of its own. */
+    /* 1.10: replaces this mod's group `key` (any number the mod picks; keys are per mod) with `count` props, copied: `props` may be
+       freed on return. A count of 0 ends the group. `group` may be NULL. KY_E_INVALID_ARG for a NULL props with a count above 0, a
+       `size` below the fields up to `shininess`, an unknown flag, a number that is not finite, a scale of 0 or below, an opacity
+       or shininess outside 0 to 1, a NULL or empty model, or a bad group (the log names the prop and the field); KY_E_NAMESPACE for
+       a model of another mod's namespace; KY_E_REFUSED above KY_PROP_GROUP_MAX in the group or KY_PROP_MAX in all. A refused call
+       leaves the old group. A model the registry does not hold is kept and not drawn (the log names it once). The group ends with
+       its mod, a Lua reload of it and the world. */
+    KyubuResult (KYUBU_CALL* prop_group_set)(KyubuModHandle self, uint64_t key, const KyubuModelProp* props, uint32_t count,
+                                             const KyubuPropGroup* group);
+    /* 1.10: ends this mod's group `key` now. KY_E_NOT_FOUND when this mod has no such group. */
+    KyubuResult (KYUBU_CALL* prop_group_remove)(KyubuModHandle self, uint64_t key);
+
+    /* ---- server ---- (1.10: appended after prop_group_remove, check api->size first). */
+    /* 1.10: what this server answers a game that asks on its port what it is (docs/game-api.md, "server_info_set"; ServerX's
+       name, description, players and mods). Copied; at most 4096 bytes, NULL or "" to answer nothing. The last call wins, whichever
+       mod made it. Server only (KY_E_SIDE on Cube.exe); full trust and manage_mods = true (KY_E_DENIED); KY_E_TOO_LARGE. */
+    KyubuResult (KYUBU_CALL* server_info_set)(KyubuModHandle self, const char* info);
 } KyubuApi;
 
 /* The payload of creature.pet_built, raised on the server side after the game built or rebuilt a companion from a pet

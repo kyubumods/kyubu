@@ -3,6 +3,8 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 
+#include <mutex>
+
 #include <d3d9.h>
 #define DIRECTINPUT_VERSION 0x0800
 #include <dinput.h>
@@ -23,6 +25,11 @@
 #include "overlay.h"
 #include "registry.h"
 #include "runtime.h"
+#include "server_access.h"
+#include "server_box.h"
+#include "server_guard.h"
+#include "server_info.h"
+#include "join_gate.h"
 #include "symbols.h"
 #include "ui.h"
 #include "ui_scene.h"
@@ -556,7 +563,10 @@ CloseFn g_close_next = nullptr;
 ListenFn g_listen_next = nullptr;
 AcceptFn g_accept_next = nullptr;
 SOCKET g_game_socket = INVALID_SOCKET;
-std::vector<SOCKET> g_clients;
+bool g_net_imports_ok = false;   // recv and closesocket hooked (the server guard needs them)
+std::mutex g_clients_mu;           // the two lists below: the accept thread, the connections' threads and the console's
+std::vector<SOCKET> g_clients;     // the server's open connections
+std::vector<SOCKET> g_dropped;     // those net_disconnect_client ended: their reads fail
 DWORD g_main_thread = 0;
 
 std::string addr_text(const sockaddr* a, uint16_t* port) {
@@ -586,6 +596,7 @@ int WSAAPI connect_hook(SOCKET s, const sockaddr* a, int len) {
     int r = g_connect_next(s, a, len);
     if (r == 0 || WSAGetLastError() == WSAEWOULDBLOCK) {
         g_game_socket = s;
+        game::join_gate_connected((uintptr_t)s);
         NetTransport::get().reset();   // a new server: nothing queued for the old one
         if (!g_world.empty()) on_world_exit();
         L().mode = KY_MODE_REMOTE_CLIENT;
@@ -606,7 +617,13 @@ int WSAAPI connect_hook(SOCKET s, const sockaddr* a, int len) {
 
 bool is_game_socket(SOCKET s) {
     if (L().host.host == KY_HOST_CLIENT) return s == g_game_socket;
+    std::lock_guard<std::mutex> g(g_clients_mu);
     return std::find(g_clients.begin(), g_clients.end(), s) != g_clients.end();
+}
+
+bool is_dropped(SOCKET s) {
+    std::lock_guard<std::mutex> g(g_clients_mu);
+    return std::find(g_dropped.begin(), g_dropped.end(), s) != g_dropped.end();
 }
 
 int WSAAPI send_hook(SOCKET s, const char* buf, int len, int flags) {
@@ -626,7 +643,18 @@ int WSAAPI send_hook(SOCKET s, const char* buf, int len, int flags) {
 thread_local uintptr_t t_recv_socket = 0;
 
 int WSAAPI recv_hook(SOCKET s, char* buf, int len, int flags) {
+    const bool guarded = L().host.host == KY_HOST_SERVER && is_game_socket(s);
+    if (guarded && (is_dropped(s) || !server_guard_may_read((uintptr_t)s))) {
+        WSASetLastError(WSAECONNABORTED);
+        return SOCKET_ERROR;
+    }
     int r = g_recv_next(s, buf, len, flags);
+    // A 0 here (the other end answering our shutdown) would make the game use a half read packet, so always the error.
+    if (guarded && is_dropped(s)) {
+        WSASetLastError(WSAECONNABORTED);
+        return SOCKET_ERROR;
+    }
+    if (guarded) r = server_guard_on_recv((uintptr_t)s, buf, r);   // SOCKET_ERROR when the guard refuses these bytes
     if (r > 0 && L().host.host == KY_HOST_SERVER && is_game_socket(s)) t_recv_socket = (uintptr_t)s;
     if (r > 0 && is_game_socket(s) && Events::get().has_subscribers("net.recv_raw", host_side())) {
         KyubuNetData d{(uintptr_t)s, (const uint8_t*)buf, (uint32_t)r, nullptr, nullptr};
@@ -636,6 +664,7 @@ int WSAAPI recv_hook(SOCKET s, char* buf, int len, int flags) {
 }
 
 int WSAAPI close_hook(SOCKET s) {
+    if (L().host.host == KY_HOST_CLIENT) game::join_gate_disconnected((uintptr_t)s);   // its password goes with it
     if (L().host.host == KY_HOST_CLIENT && s == g_game_socket) {
         KyubuNetConnData d{(uintptr_t)s, "", 0};
         Events::get().emit("net.disconnect", KY_SIDE_CLIENT, &d, sizeof d, false, GetCurrentThreadId() != g_main_thread);
@@ -651,9 +680,16 @@ int WSAAPI close_hook(SOCKET s) {
         L().mode = KY_MODE_MENU_OR_SINGLEPLAYER;
         KINFO("disconnected from server");
     } else if (L().host.host == KY_HOST_SERVER) {
-        auto it = std::find(g_clients.begin(), g_clients.end(), s);
-        if (it != g_clients.end()) {
-            g_clients.erase(it);
+        bool ours = false;
+        {
+            std::lock_guard<std::mutex> g(g_clients_mu);
+            auto it = std::find(g_clients.begin(), g_clients.end(), s);
+            ours = it != g_clients.end();
+            if (ours) g_clients.erase(it);
+            g_dropped.erase(std::remove(g_dropped.begin(), g_dropped.end(), s), g_dropped.end());
+        }
+        if (ours) {
+            server_guard_on_close((uintptr_t)s);
             NetTransport::get().forget_socket((uintptr_t)s);
             KyubuNetConnData d{(uintptr_t)s, "", 0};
             Events::get().emit("net.disconnect", KY_SIDE_SERVER, &d, sizeof d, false, true);
@@ -664,14 +700,28 @@ int WSAAPI close_hook(SOCKET s) {
 
 int WSAAPI listen_hook(SOCKET s, int backlog) {
     int r = g_listen_next(s, backlog);
-    if (r == 0) runtime_on_game_ready();
+    if (r == 0) {
+        server_box_tell("listening");   // the launcher may open the port
+        runtime_on_game_ready();
+    }
     return r;
 }
 
 SOCKET WSAAPI accept_hook(SOCKET s, sockaddr* a, int* len) {
     SOCKET c = g_accept_next(s, a, len);
+    // A connection that a ban, the password's limit or the guard refuses is closed here and the game waits for the next one;
+    // so is a question about the server, once answered (server_info.h).
+    while (c != INVALID_SOCKET &&
+           !(access::bans_admit((uintptr_t)c) && !server_info_took((uintptr_t)c) && game::join_gate_admit((uintptr_t)c) &&
+             server_guard_on_accept((uintptr_t)c))) {
+        g_close_next(c);
+        c = g_accept_next(s, a, len);
+    }
     if (c != INVALID_SOCKET) {
-        g_clients.push_back(c);
+        {
+            std::lock_guard<std::mutex> g(g_clients_mu);
+            g_clients.push_back(c);
+        }
         uint16_t port = 0;
         // The game may pass no address buffer to accept(); ask the socket for its peer instead.
         sockaddr_in peer{};
@@ -690,12 +740,18 @@ SOCKET WSAAPI accept_hook(SOCKET s, sockaddr* a, int* len) {
 uintptr_t net_recv_socket() { return t_recv_socket; }
 
 bool net_disconnect_client(uintptr_t socket) {
-    if (L().host.host != KY_HOST_SERVER || std::find(g_clients.begin(), g_clients.end(), (SOCKET)socket) == g_clients.end()) return false;
-    // shut down, not closed: the game closes the socket itself when its receive ends
-    HMODULE ws2 = GetModuleHandleW(L"ws2_32.dll");
-    using ShutdownFn = int(WSAAPI*)(SOCKET, int);
-    auto fn = ws2 ? reinterpret_cast<ShutdownFn>(reinterpret_cast<void*>(GetProcAddress(ws2, "shutdown"))) : nullptr;
-    return fn && fn((SOCKET)socket, 2) == 0;
+    if (L().host.host != KY_HOST_SERVER) return false;
+    // Held over the drop, so that the socket is not closed (and its handle given away) between the check and it.
+    std::lock_guard<std::mutex> g(g_clients_mu);
+    if (std::find(g_clients.begin(), g_clients.end(), (SOCKET)socket) == g_clients.end()) return false;
+    g_dropped.push_back((SOCKET)socket);
+    access::drop_socket(socket);   // shut down, not closed: the game closes the socket itself when its receive ends
+    return true;
+}
+
+std::vector<uintptr_t> net_server_clients() {
+    std::lock_guard<std::mutex> g(g_clients_mu);
+    return std::vector<uintptr_t>(g_clients.begin(), g_clients.end());
 }
 
 namespace {
@@ -783,8 +839,8 @@ void install_common_hooks() {
     if (ep && Hooks::get().hook_function("kyubu", ep, (void*)&exit_hook, kLoaderPriority, (void**)&g_exit_next, nullptr, &err) != KY_OK)
         KWARN("cannot hook ExitProcess (%s): lifecycle.shutdown will not be emitted", err.c_str());
     hook_iat("WS2_32.dll", "send", &send_hook, &g_send_next);
-    hook_iat("WS2_32.dll", "recv", &recv_hook, &g_recv_next);
-    hook_iat("WS2_32.dll", "closesocket", &close_hook, &g_close_next);
+    g_net_imports_ok = hook_iat("WS2_32.dll", "recv", &recv_hook, &g_recv_next);
+    g_net_imports_ok = hook_iat("WS2_32.dll", "closesocket", &close_hook, &g_close_next) && g_net_imports_ok;
 }
 
 void install_client_hooks() {
@@ -807,8 +863,19 @@ void install_client_hooks() {
 }
 
 void install_server_hooks() {
+    access::server_bans().load(join_path(L().kyubu_dir, access::kBansFile),
+                               [](bool error, const std::string& text) { server_say(error ? KY_LOG_ERROR : KY_LOG_INFO, text); });
     hook_iat("WS2_32.dll", "listen", &listen_hook, &g_listen_next);
-    hook_iat("WS2_32.dll", "accept", &accept_hook, &g_accept_next);
+    const bool accept_ok = hook_iat("WS2_32.dll", "accept", &accept_hook, &g_accept_next);
+    if (!accept_ok) server_say(KY_LOG_ERROR, "bans: NOT ENFORCED: the accept of Server.exe is not hooked");
+    if (server_boxed()) {   // under the launcher the connections come from it, and the port is its own
+        static decltype(&bind) bind_next;
+        if (accept_ok) g_accept_next = &server_box_accept;
+        if (!accept_ok || !hook_iat("WS2_32.dll", "bind", &server_box_bind, &bind_next))
+            KERROR("server sandbox: the network imports of Server.exe are not hooked; players cannot join");
+    }
+    server_box_report();
+    server_guard_install(g_net_imports_ok && accept_ok);
     // sim.tick: the game API's cube::World::update detour emits it, once per tick (game/world.cpp).
 }
 

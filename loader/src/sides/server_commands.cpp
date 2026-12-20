@@ -1,9 +1,19 @@
-// Console commands for running a server: `kyubu` (the loader's config.toml), `mods enable|disable`, `stop`, `restart`.
-// They are registered on every host (the first two are just as useful in the game's console); stop and restart answer on Server.exe only.
+// Console commands for running a server: `kyubu` (the loader's config.toml), `mods enable|disable`, `stop`, `restart`, and
+// `players`, `kick`, `ban`, `bans`, `unban` (server_access.h). They are registered on every host (the first two are just as
+// useful in the game's console); the others answer on Server.exe only.
+#include <winsock2.h>
+
+#include <algorithm>
+#include <cstring>
 #include <fstream>
 
 #include "config_edit.h"
 #include "console.h"
+#include "game_hooks.h"
+#include "handles.h"
+#include "net_transport.h"
+#include "server_access.h"
+#include "world.h"
 #include "host.h"
 #include "loader.h"
 #include "log.h"
@@ -22,6 +32,7 @@ std::string current_value(const LoaderKey& k) {
     if (n == "asset_trace") return c.asset_trace ? "true" : "false";
     if (n == "console_key") return c.console_key;
     if (n == "on_mod_crash") return c.on_mod_crash;
+    if (n == "guard") return c.server_guard ? "true" : "false";
     if (n == "allow_shared") return c.allow_shared_server ? "true" : "false";
     return "?";
 }
@@ -94,6 +105,36 @@ void cmd_mods(const std::string& args, const std::function<void(const std::strin
           (L().host.host == KY_HOST_SERVER ? " (type restart)" : ""));
 }
 
+// The joined players: the connections the game sends to, each with the name its creature has in the server's World.
+bool server_players(std::vector<access::Player>* out, std::string* why) {
+    if (!NetTransport::get().installed()) {
+        *why = "the channel transport is off (the log says why)";
+        return false;
+    }
+    game::WorldAccess world(game::Prim::creature_name, KY_SIDE_SERVER);
+    if (!world) {
+        *why = world.why();
+        return false;
+    }
+    const std::vector<uintptr_t> open = net_server_clients();
+    for (const auto& [conn, socket] : NetTransport::get().peers()) {
+        if (std::find(open.begin(), open.end(), socket) == open.end()) continue;   // it has left
+        const cube_Creature* c = game::creature_by_id(world.world(), conn - 1);    // conn_for_creature
+        if (!c) continue;
+        out->push_back({conn - 1, std::string(c->data.name, strnlen(c->data.name, sizeof c->data.name)), socket});
+    }
+    return true;
+}
+
+void cmd_access(const std::string& command, const std::string& args, const std::function<void(const std::string&)>& print) {
+    if (L().host.host != KY_HOST_SERVER) { print(command + " works in Server.exe only"); return; }
+    const access::Host host{server_players, net_server_clients, access::peer_address, [](uintptr_t s) { net_disconnect_client(s); }};
+    access::run_command(command, args, access::server_bans(), host, [&](const std::string& line) {
+        print(line);
+        KINFO("%s: %s", command.c_str(), line.c_str());
+    });
+}
+
 }  // namespace
 
 void register_server_commands() {
@@ -102,6 +143,16 @@ void register_server_commands() {
                     [](const std::string& a, auto& print) { cmd_kyubu(a, print); });
     con.reg_builtin("mods", "mods [enable|disable <id>]: list mods with version, sides and state; turn one on or off", false,
                     [](const std::string& a, auto& print) { cmd_mods(a, print); });
+    const std::pair<const char*, const char*> access_commands[] = {
+        {"players", "players: the joined players, each with its number"},
+        {"kick", "kick <number>: disconnect a player (players shows the numbers)"},
+        {"ban", "ban <number>: disconnect a player and refuse its IP address from now on"},
+        {"bans", "bans: the banned addresses, each with its number"},
+        {"unban", "unban <number>: allow a banned address again (bans shows the numbers)"},
+    };
+    for (const auto& [name, help] : access_commands) {
+        con.reg_builtin(name, help, false, [command = std::string(name)](const std::string& a, auto& print) { cmd_access(command, a, print); });
+    }
     for (const char* name : {"stop", "quit", "exit"}) {
         con.reg_builtin(name, std::string(name) + ": end the server (the same as typing q)", false, [](const std::string&, auto& print) {
             if (L().host.host != KY_HOST_SERVER) { print("this works in Server.exe only"); return; }

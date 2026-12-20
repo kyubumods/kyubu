@@ -87,4 +87,4 @@ For a release, first lock the exported names (see "Name stability" in `mapping/c
 | `tests/` | unit tests, hook tests, fixtures, tool tests, header checks |
 | `tools/` | `cwmod` (asset pipeline), `symgen.py`, `check_docs.py` |
 | `scripts/` | installers, packaging, Wine sandbox and game-driving helpers |
-| `third_party/` | MinHook, LuaJIT 2.1, Dear ImGui 1.91.5, toml++, nlohmann/json, miniz, Monocypher, doctest (licences in each folder) |
+| `third_party/` | MinHook, LuaJIT 2.1, Dear ImGui 1.91.5, toml++, nlohmann/json, miniz, Monocypher, miniupnpc, doctest (licences in each folder) |

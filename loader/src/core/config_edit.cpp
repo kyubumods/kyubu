@@ -9,6 +9,7 @@ const std::vector<LoaderKey>& loader_keys() {
         {"loader", "asset_trace", true, "", true, false, "log every asset key the game reads (very verbose)"},
         {"loader", "console_key", false, "grave,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,insert,home", true, false, "the key that opens the in-game console"},
         {"crash", "on_mod_crash", false, "ask,disable,ignore", false, false, "what to do after a crash in which a mod was implicated"},
+        {"server", "guard", true, "", false, false, "Server.exe checks what clients send and drops harmful connections (on by default)"},
         {"server", "allow_shared", true, "", false, false, "Server.exe may start from a folder that is not a server folder, without the question"},
     };
     return keys;

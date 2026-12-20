@@ -938,6 +938,25 @@ def test_watcher_input_steps(tmp_path, monkeypatch):
     assert calls == []
 
 
+def test_console_server_step(tmp_path, monkeypatch):
+    # with a joined client, `console server` types into the server's console and `console` into the client's
+    import sys
+    import types
+    from kmap import probes
+    monkeypatch.setitem(sys.modules, 'gamepilot', types.SimpleNamespace())
+    monkeypatch.setattr(probes.time, 'sleep', lambda s: None)
+    consoled = []
+    monkeypatch.setattr(probes, 'console_step', lambda sb, line, name: consoled.append((Path(sb).name, line, name)))
+    sb, client = tmp_path / 'game', tmp_path / 'client'
+    replay = {'input': ['console server kick 1', 'console players']}
+    probes.drive_input(sb, client, replay, sb / 'l', 0, None, [])
+    assert consoled == [('game', 'kick 1', '000-server'), ('client', 'players', '001-input')]
+    # without a joined client the input ends there
+    consoled.clear()
+    probes.drive_input(sb, sb, replay, sb / 'l', 0, None, [])
+    assert consoled == []
+
+
 def test_watcher_keys_join_and_quit_rules():
     # The watcher's own keys and mouse, a late join (watcher_join = "late") and a quit
     from kmap import probes

@@ -59,6 +59,7 @@ typedef struct plasma_Node plasma_Node;
 typedef struct plasma_ScalableFont plasma_ScalableFont;
 typedef struct plasma_Shape plasma_Shape;
 typedef struct plasma_SmoothMeshShape plasma_SmoothMeshShape;
+typedef struct plasma_StaticMeshShape plasma_StaticMeshShape;
 typedef struct plasma_TextShape plasma_TextShape;
 typedef struct plasma_Transformation plasma_Transformation;
 typedef struct plasma_Widget plasma_Widget;
@@ -1548,13 +1549,23 @@ CW_STATIC_ASSERT(sizeof(cube_ZoneObject) == 0x188, cube_ZoneObject_sizeof, "cube
 
 /* plasma::D3D9Drawing (from kyubu) */
 struct plasma_D3D9Drawing {
-    uint8_t _unk_0[0x110];
+    uint8_t _unk_0[0x4];
+    std_vector path_vertices;                /* 0x4 */
+    std_vector path_texture_coordinates;     /* 0x10 */
+    std_vector path_colors;                  /* 0x1C */
+    uint8_t _unk_28[0xC];
+    std_vector path_indices;                 /* 0x34 */
+    uint8_t _unk_40[0xD0];
     float bounds[4];                         /* 0x110 */
     uint8_t _unk_120[0x4];
     plasma_D3D9Engine* engine;               /* 0x124 */
     void* vertex_buffer;                     /* 0x128 CUBEWORLD_CANDIDATE */
     void* index_buffer;                      /* 0x12C CUBEWORLD_CANDIDATE */
 };
+CW_STATIC_ASSERT(offsetof(plasma_D3D9Drawing, path_vertices) == 0x4, plasma_D3D9Drawing_path_vertices, "plasma::D3D9Drawing.path_vertices is at 0x4");
+CW_STATIC_ASSERT(offsetof(plasma_D3D9Drawing, path_texture_coordinates) == 0x10, plasma_D3D9Drawing_path_texture_coordinates, "plasma::D3D9Drawing.path_texture_coordinates is at 0x10");
+CW_STATIC_ASSERT(offsetof(plasma_D3D9Drawing, path_colors) == 0x1C, plasma_D3D9Drawing_path_colors, "plasma::D3D9Drawing.path_colors is at 0x1C");
+CW_STATIC_ASSERT(offsetof(plasma_D3D9Drawing, path_indices) == 0x34, plasma_D3D9Drawing_path_indices, "plasma::D3D9Drawing.path_indices is at 0x34");
 CW_STATIC_ASSERT(offsetof(plasma_D3D9Drawing, bounds) == 0x110, plasma_D3D9Drawing_bounds, "plasma::D3D9Drawing.bounds is at 0x110");
 CW_STATIC_ASSERT(offsetof(plasma_D3D9Drawing, engine) == 0x124, plasma_D3D9Drawing_engine, "plasma::D3D9Drawing.engine is at 0x124");
 
@@ -1564,7 +1575,9 @@ struct plasma_D3D9Engine {
     void* fonts;                             /* 0x34 */
     uint8_t _unk_38[0x7C];
     plasma_Node* root;                       /* 0xB4 */
-    uint8_t _unk_b8[0x1C];
+    uint8_t _unk_b8[0x14];
+    void* focus_widget;                      /* 0xCC CUBEWORLD_CANDIDATE */
+    uint8_t _unk_d0[0x4];
     float cursor_x;                          /* 0xD4 CUBEWORLD_CANDIDATE */
     float cursor_y;                          /* 0xD8 CUBEWORLD_CANDIDATE */
     uint8_t _unk_dc[0x30];
@@ -1596,7 +1609,11 @@ struct plasma_Display {
     int32_t key;                             /* 0x68 */
     uint8_t _unk_6c[0x28];
     int32_t* visible_values;                 /* 0x94 */
-    uint8_t _unk_98[0x80];
+    uint8_t _unk_98[0x28];
+    int32_t clipping_key;                    /* 0xC0 */
+    uint8_t _unk_c4[0x28];
+    int32_t* clipping_values;                /* 0xEC */
+    uint8_t _unk_f0[0x28];
     uint32_t colour_index;                   /* 0x118 */
     uint8_t _unk_11c[0x28];
     float* colour_table;                     /* 0x144 */
@@ -1605,6 +1622,8 @@ struct plasma_Display {
 };
 CW_STATIC_ASSERT(offsetof(plasma_Display, key) == 0x68, plasma_Display_key, "plasma::Display.key is at 0x68");
 CW_STATIC_ASSERT(offsetof(plasma_Display, visible_values) == 0x94, plasma_Display_visible_values, "plasma::Display.visible_values is at 0x94");
+CW_STATIC_ASSERT(offsetof(plasma_Display, clipping_key) == 0xC0, plasma_Display_clipping_key, "plasma::Display.clipping_key is at 0xC0");
+CW_STATIC_ASSERT(offsetof(plasma_Display, clipping_values) == 0xEC, plasma_Display_clipping_values, "plasma::Display.clipping_values is at 0xEC");
 CW_STATIC_ASSERT(offsetof(plasma_Display, colour_index) == 0x118, plasma_Display_colour_index, "plasma::Display.colour_index is at 0x118");
 CW_STATIC_ASSERT(offsetof(plasma_Display, colour_table) == 0x144, plasma_Display_colour_table, "plasma::Display.colour_table is at 0x144");
 
@@ -1672,16 +1691,53 @@ struct plasma_SmoothMeshShape {
 CW_STATIC_ASSERT(offsetof(plasma_SmoothMeshShape, bounds_min) == 0x878, plasma_SmoothMeshShape_bounds_min, "plasma::SmoothMeshShape.bounds_min is at 0x878");
 CW_STATIC_ASSERT(offsetof(plasma_SmoothMeshShape, bounds_max) == 0x880, plasma_SmoothMeshShape_bounds_max, "plasma::SmoothMeshShape.bounds_max is at 0x880");
 
+/* plasma::StaticMeshShape (from kyubu) */
+struct plasma_StaticMeshShape {
+    uint8_t _unk_0[0x5C];
+    void* fill;                              /* 0x5C */
+    void* stroke;                            /* 0x60 */
+    void* extrusion;                         /* 0x64 */
+    float bounds_min[2];                     /* 0x68 */
+    float bounds_max[2];                     /* 0x70 */
+};
+CW_STATIC_ASSERT(offsetof(plasma_StaticMeshShape, fill) == 0x5C, plasma_StaticMeshShape_fill, "plasma::StaticMeshShape.fill is at 0x5C");
+CW_STATIC_ASSERT(offsetof(plasma_StaticMeshShape, stroke) == 0x60, plasma_StaticMeshShape_stroke, "plasma::StaticMeshShape.stroke is at 0x60");
+CW_STATIC_ASSERT(offsetof(plasma_StaticMeshShape, extrusion) == 0x64, plasma_StaticMeshShape_extrusion, "plasma::StaticMeshShape.extrusion is at 0x64");
+CW_STATIC_ASSERT(offsetof(plasma_StaticMeshShape, bounds_min) == 0x68, plasma_StaticMeshShape_bounds_min, "plasma::StaticMeshShape.bounds_min is at 0x68");
+CW_STATIC_ASSERT(offsetof(plasma_StaticMeshShape, bounds_max) == 0x70, plasma_StaticMeshShape_bounds_max, "plasma::StaticMeshShape.bounds_max is at 0x70");
+CW_STATIC_ASSERT(sizeof(plasma_StaticMeshShape) == 0x78, plasma_StaticMeshShape_sizeof, "plasma::StaticMeshShape is 0x78 bytes");
+
 /* plasma::TextShape (from kyubu) */
 struct plasma_TextShape {
-    uint8_t _unk_0[0x1BC];
+    uint8_t _unk_0[0x7C];
+    int32_t string_key;                      /* 0x7C */
+    uint8_t _unk_80[0x28];
+    void* string_values;                     /* 0xA8 */
+    uint8_t _unk_ac[0x28];
+    int32_t color_key;                       /* 0xD4 */
+    uint8_t _unk_d8[0x28];
+    float* color_values;                     /* 0x100 */
+    uint8_t _unk_104[0x28];
+    int32_t stroke_color_key;                /* 0x12C */
+    uint8_t _unk_130[0x28];
+    float* stroke_color_values;              /* 0x158 */
+    uint8_t _unk_15c[0x60];
     float pixel_size;                        /* 0x1BC */
     float stroke;                            /* 0x1C0 */
-    uint8_t _unk_1c4[0x28];
+    uint8_t _unk_1c4[0x8];
+    std_wstring font_name;                   /* 0x1CC */
+    uint8_t _unk_1e4[0x8];
     int32_t flags;                           /* 0x1EC */
 };
+CW_STATIC_ASSERT(offsetof(plasma_TextShape, string_key) == 0x7C, plasma_TextShape_string_key, "plasma::TextShape.string_key is at 0x7C");
+CW_STATIC_ASSERT(offsetof(plasma_TextShape, string_values) == 0xA8, plasma_TextShape_string_values, "plasma::TextShape.string_values is at 0xA8");
+CW_STATIC_ASSERT(offsetof(plasma_TextShape, color_key) == 0xD4, plasma_TextShape_color_key, "plasma::TextShape.color_key is at 0xD4");
+CW_STATIC_ASSERT(offsetof(plasma_TextShape, color_values) == 0x100, plasma_TextShape_color_values, "plasma::TextShape.color_values is at 0x100");
+CW_STATIC_ASSERT(offsetof(plasma_TextShape, stroke_color_key) == 0x12C, plasma_TextShape_stroke_color_key, "plasma::TextShape.stroke_color_key is at 0x12C");
+CW_STATIC_ASSERT(offsetof(plasma_TextShape, stroke_color_values) == 0x158, plasma_TextShape_stroke_color_values, "plasma::TextShape.stroke_color_values is at 0x158");
 CW_STATIC_ASSERT(offsetof(plasma_TextShape, pixel_size) == 0x1BC, plasma_TextShape_pixel_size, "plasma::TextShape.pixel_size is at 0x1BC");
 CW_STATIC_ASSERT(offsetof(plasma_TextShape, stroke) == 0x1C0, plasma_TextShape_stroke, "plasma::TextShape.stroke is at 0x1C0");
+CW_STATIC_ASSERT(offsetof(plasma_TextShape, font_name) == 0x1CC, plasma_TextShape_font_name, "plasma::TextShape.font_name is at 0x1CC");
 CW_STATIC_ASSERT(offsetof(plasma_TextShape, flags) == 0x1EC, plasma_TextShape_flags, "plasma::TextShape.flags is at 0x1EC");
 
 /* plasma::Transformation (from kyubu) */

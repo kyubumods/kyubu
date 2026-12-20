@@ -1,0 +1,78 @@
+# Task 1.3 of add-server-hardening: the guard on a normal joined game (kmap probe replay, client = "join", watcher = true). Two
+# joined clients say a chat line each, which goes through the guard's patch of the chat relay (Net::chatRelayPushSite), and the
+# client, made a Sniper by su_rank, summons its bow and shoots one arrow (packet 9, the channel packets, its own entity updates).
+# The guard is on by default: a line saying it dropped or refused anything fails the run.
+id = "server-guard-0720"
+build = "server-0x51EA94D5"
+kyubu = "1.8"
+date = "2026-12-12"
+steps = [
+    "native replay: Server.exe, a client and a watcher, all with emtweaks and skills_unleashed (the gate), mp_fill, su_rank, su_dummy and teleport; the guard on (no [server] guard key)",
+    "the client and the watcher each sent one chat line; the client made itself a Sniper, held key 4 and shot one arrow",
+]
+observations = [
+    "native run 3, 2026-12-12 (evidence/server-guard-joined-2026-12-12/server-guard-0720-run3), passed: the guard active, both chat lines shown on the other client, the arrow taken and flown, no refusal or drop on the server, no ERROR on any of the three games",
+    "runs 1 and 2 failed, and found a false refusal: both clients were dropped at their first entity update for an origin (field 40) outside the world. A player's creature has its origin never set, so a client sends whatever its memory held (x about 8.6e18, y and z about 2e16 and 4e16, different in the two clients). The guard no longer checks field 40",
+    "the same build passed server-fire-mage-0720, combat-events-server-0720 and server-gate-vanilla-client-0720 with no refusal; server-pack-0720 had none either and failed only on its stale draconix version text",
+]
+
+[[confirms]]
+entry = "Net::chatRelayPushSite"
+observed = "with the guard's patch in place a chat line from each of two joined clients reached the other, and the server kept running"
+
+[[confirms]]
+entry = "cube::Server::takeBullets"
+observed = "called in the main loop while a joined client's arrow is taken"
+
+[replay]
+host = "Server.exe"
+setup = "menu"
+client = "join"
+fast_join = true
+watcher = true
+seconds = 480
+mods = ["mods-gameplay/emtweaks", "mods-gameplay/skills_unleashed", "mods-dev/mp_fill", "mods-dev/su_rank", "mods-dev/su_dummy", "mods-dev/teleport"]
+input = [
+    "console config su_rank specialization sniper",
+    "console config su_rank ability skills_unleashed:sniper",
+    "console config skills_unleashed log_effects true",
+    "console watcher config skills_unleashed log_effects true",
+    "click 820 384",
+    "key Return",
+    "type hello from the client",
+    "key Return",
+    "shot watcher 01-client-line",
+    "key watcher Return",
+    "type watcher hello from the watcher",
+    "key watcher Return",
+    "shot 02-watcher-line",
+    "console teleport:tp rel 4 4.6",
+    "console watcher teleport:tp rel 4 9",
+    "hold 4 0.8",
+    "until the run ended",
+    "shot watcher 03-bow",
+    "hold mouse1 1.5",
+    "until server: sniper: arrow",
+    "shot 04-client-shot",
+    "shot watcher 05-after",
+]
+log_expect = { latest = [
+    "server guard: active",
+    "skills_unleashed: server: sniper: arrow",
+], client = [
+    "su_rank: the character is class 2, specialization 0 (sniper)",
+], watcher = [
+    "skills_unleashed: sniper: watched arrow of player",
+] }
+log_reject = { latest = ["server guard: dropped", "server guard: refused", "server guard: closed", "ERROR"], client = ["ERROR"], watcher = ["ERROR"] }
+# The server's script waits for the main loop's takeBullets (400 s is a limit); the inputs end on the server's first arrow line.
+script = """
+log server-guard-0720: task 1.3 of add-server-hardening
+trace add @0x4281D0
+trace start
+wait 400 until calls @0x4281D0 >= 1
+trace stop
+trace report
+expect cube::Server::takeBullets calls @0x4281D0 >= 1
+log server-guard-0720: done
+"""

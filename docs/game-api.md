@@ -77,6 +77,7 @@ game API: handles is unavailable on this build: cube::Creature::~Creature: candi
 | `creature_body` | Creature bodies | yes | not yet (its sites are mapped on `Cube.exe` only) | Model pieces on a rig, posed by clips and joint offsets, drawn in place of a creature's own parts: the hide mask at `creature_draw_site`, the pieces at `draw_creature_end_site`, the death burst at `creature_death_burst_site` | `body_define`, `body_name`, `creature_body_attach`, `creature_body_play`, `creature_body_offset`, `creature_body_weight`, `creature_body_read`, `creature_body_point` |
 | `lights` | Lights | yes | no (Server.exe draws nothing) | Point lights of mods in the frame's light vector: the site before the render sorts the vector and hands it to the terrain and the models, the vector's push and the `cube::Light` record | `light_spawn`, `light_set`, `light_remove` |
 | `render_draw` | Render-loop drawing | yes | no (Server.exe draws nothing) | A callback once a frame at the end of the plant pass (`cube::GameController::plantPassEndSite`), where a model drawn through the game's shader takes the frame's lights and fog | `render_draw_register`, `render_draw_unregister`, `render_model_draw` |
+| `model_props` | Model props | yes | no (Server.exe draws nothing) | The calls of `render_draw` at `cube::GameController::plantPassEndSite`, made by the loader itself for every mod's props (no callback slot), and `world_block`'s walk for their block light | `prop_group_set`, `prop_group_remove` |
 | `lighting` | Drawing | yes | no (Server.exe draws nothing) | The detours of `cube::World::lighting` and `cube::GameController::render`, and `World.time` | none (the event `render.lighting`) |
 | `particle_events` | Particles | yes | no | A detour of the game's particle push, above every other hook of it | none (the event `particle.push`) |
 | `daylight` | Drawing | yes | no (Server.exe draws nothing) | A hook in `cube::GameController::render` just after the lighting call, where its daylight and the alpha of its frame colour are written (probe `sky-light-0720`) | none (the member `daylight` of `render.lighting`) |
@@ -1951,6 +1952,64 @@ Ends a light of the mod now.
 - **Errors:** `KY_E_NOT_FOUND` (no light of this mod has that id), and the guard's.
 - **Since:** 1.1.
 
+### `prop_group_set`
+
+Sets a group of model props: the mod's own voxel models (`add_model`), placed in the world and drawn by the loader every frame,
+lit and culled as the terrain round them. A zone's coin piles or a hall's furniture are one group each, replaced in one call. The
+loader draws every mod's props from one place of its own in the plant pass, so they take none of the `KY_DRAW_CALLBACK_MAX` draw
+callbacks.
+
+- **C:** `KyubuResult prop_group_set(KyubuModHandle self, uint64_t key, const KyubuModelProp* props, uint32_t count, const KyubuPropGroup* group)`.
+  `key` is any number the mod picks (a hash of the zone or the hall); keys are per mod, so two mods may use the same one. The props
+  are copied: the array may be freed on return. A `count` of 0 ends the group. Each `KyubuModelProp` (set `size`) has `flags`
+  (`KY_PROP_*`), `pos` (world units, 65,536 to a block: where the pivot goes), `model` (`"<mod id>:<name>"`, or a game model `"cubeworld:<name>"`), `yaw` (radians about
+  z; a quarter turn is k x pi/2), `scale` (blocks a voxel, above 0), `pivot` (voxels, with `KY_PROP_PIVOT`; without it the middle of
+  the model's footprint at its bottom), `xf` (9 floats, row-major, the model's x, y and z axes in blocks, with `KY_PROP_XF`, which
+  replaces `yaw` and `scale`), `opacity` (0 to 1: a zeroed prop is invisible) and `shininess` (0 to 1, the game's metal shimmer).
+  `KY_PROP_BLOCK_LIGHT` lights it as the terrain round it; `KY_PROP_GLOW` draws it in full light (and wins); with neither it is drawn
+  in full light. `group` (may be NULL; set `size`) has `cull` (blocks from the camera past which none is drawn: 0 for 200, at most
+  400) and `bounds` (blocks, the widest prop's reach from its pivot, for the behind-the-camera test: 0 for 3, at most 64).
+- **C++:** `KyubuResult kyubu::Mod::prop_group_set(uint64_t key, std::span<KyubuModelProp> props, const KyubuPropGroup* group = nullptr)`:
+  sets each prop's `size` itself.
+- **Lua:** `kyubu.game.prop_group_set(key, {{model =, pos = {x, y, z}, yaw =, scale =, pivot = {x, y, z}, xf = {9 numbers}, glow =,
+  block_light =, opacity =, shininess =}, ...}, {cull =, bounds =})` returns `true`, or `nil` and the reason. `model`, `pos` and
+  `scale` (or `xf`) are required; `pivot` and `xf` set their flags, `glow` and `block_light` are booleans, `opacity` defaults to 1.
+  `key` is a whole number from 0 to 2^53. A field of the wrong type raises.
+- **Primitive:** `model_props`.
+- **Side:** client only, on the game thread, with a world loaded. Cube.exe only: Server.exe draws nothing. The props are local:
+  drawn by the client that set them and sent to no one.
+- **What the game does:**
+  - Each frame, at the end of the plant pass (where `render_draw`'s callbacks run, before them), the loader looks each group's model
+    ids up in `kyubu:models` (so a world's id map that renumbers them needs nothing), culls each prop by its distance from the camera
+    and, past 4 blocks, by being behind it by more than the group's `bounds`, builds the game's row-vector matrix in the frame's
+    moved space and draws it as `render_model_draw_look` does, with the point lights of the chunk under it.
+  - A prop with `KY_PROP_BLOCK_LIGHT` takes the mean light of the open blocks whose middles lie in its footprint, at the height of its
+    bottom, with the game's least light of an open block (5) as a floor. The loader reads 24 props of each group a frame in turn, so
+    a large group settles over a few frames; until its first read a prop is drawn at that floor.
+  - A model id the registry does not hold is kept and not drawn; the log names it once.
+  - At most `KY_PROP_GROUP_MAX` (4096) props in a group and `KY_PROP_MAX` (16384) alive in all groups of all mods.
+  - A group ends when it is replaced or removed, when its mod faults or is disabled (from the next frame), when its mod's Lua scripts
+    are reloaded, and when the world is left.
+  - Once a session, after the first 300 frames that drew any prop, the log has one line: the props a frame and the milliseconds
+    a frame they took.
+- **Errors:** `KY_E_INVALID_ARG` (`props` NULL with a count above 0, a `size` below the fields up to `shininess`, an unknown flag, a
+  number that is not finite, a `scale` of 0 or below, an `opacity` or `shininess` outside 0 to 1, a NULL or empty `model`, a bad
+  `group`; the log names the prop and the field, "prop 4: scale is 0"), `KY_E_NAMESPACE` (a model of another mod's namespace),
+  `KY_E_REFUSED` (above 4096 in the group, or 16384 in all, with the numbers), `KY_E_PHASE` (no world is loaded), `KY_E_SIDE`
+  (called from the server side); and the guard's ([Result codes](#result-codes)). A refused call leaves the old group.
+- **Since:** 1.10.
+
+### `prop_group_remove`
+
+Ends one of the mod's groups of model props now.
+
+- **C:** `KyubuResult prop_group_remove(KyubuModHandle self, uint64_t key)`.
+- **C++:** `KyubuResult kyubu::Mod::prop_group_remove(uint64_t key)`.
+- **Lua:** `kyubu.game.prop_group_remove(key)` returns `true`, or `nil` and the reason.
+- **Primitive:** `model_props`. **Side:** client only.
+- **Errors:** `KY_E_NOT_FOUND` (this mod has no group `key`), and the guard's.
+- **Since:** 1.10.
+
 ### `world_block`
 
 The block at a point of the calling side's World. A rule that needs the ground or a wall gets the same answer on `Server.exe`
@@ -2633,13 +2692,85 @@ Writes a known formula: type, sub_type, rarity, material, modifier and level. Cr
 
 ### `net_disconnect`
 
-Ends a joined player's connection.
+Ends a joined player's connection. A read of it that is waiting is cancelled, so it ends even when the other end does not
+answer. To shut a player out for good, the host has `ban` ([kick and ban](sides-and-networking.md#kick-and-ban)).
 
 - **C:** `KyubuResult net_disconnect(KyubuModHandle self, uintptr_t connection)`; the socket of `net.connect` or `net.player_update`.
   **Lua:** `kyubu.game.net_disconnect(connection)`.
 - **Side:** server only (`Server.exe`). Any thread. **Primitive:** `player_update`. **Errors:** `KY_E_NOT_FOUND` for anything that
   is not a client's connection, `KY_E_UNAVAILABLE`.
   **Since:** 1.6.
+
+### `server_guard_active`
+
+Whether this program's server guard is active: `Server.exe` checks what clients send before the game acts on it
+(`docs/sides-and-networking.md`).
+
+- **C:** `KyubuResult server_guard_active(KyubuModHandle self, uint32_t* out)`; `*out` is 1 or 0. **C++:** `bool
+  server_guard_active()`. **Lua:** `kyubu.game.server_guard_active()` returns a boolean.
+- 0 when the guard is turned off (`[server] guard = false`), when a part of it could not be installed (the server's console
+  and log say which), and on `Cube.exe`. What the guard refuses and what it does not do:
+  [the server guard](sides-and-networking.md#the-server-guard).
+- **Side:** both. Any thread. **Errors:** `KY_E_INVALID_ARG` for a NULL `out`. **Since:** 1.8.
+
+### `join_password_set`
+
+The password of the server the game connects to next, for a server with `[server] password`
+(`docs/sides-and-networking.md`). Call it before the game connects.
+
+- **C:** `KyubuResult join_password_set(KyubuModHandle self, const char* password)`, UTF-8, `NULL` or `""` for none. **C++:**
+  `join_password_set(password)`. **Lua:** `kyubu.game.join_password_set(password)` returns `true`, or `nil` and why.
+- It is held until a connection made with it ends, or it is set again: set it before each join. It is mixed into the version
+  the client sends, so a server without a password, or with another one, refuses the join, as it refuses a client with other
+  gate mods. The client cannot tell which it was. It is 32 bits over an unencrypted connection, so it keeps strangers out
+  and no more ([server password](sides-and-networking.md#server-password)): do not fill it from a password used elsewhere.
+- **Side:** client. **Errors:** `KY_E_SIDE` on `Server.exe`; `KY_E_UNAVAILABLE` when the version the game sends could not be
+  patched, and nothing is held. **Since:** 1.8.
+
+### `join_gate_value`
+
+This program's join gate value: the 32-bit value of the gate mods that loaded, which is what a client and a server
+compare instead of the game's version number (`docs/sides-and-networking.md`). A server browser shows which servers the
+player can join by comparing it with the value a server announces.
+
+- **C:** `join_gate_value(self, &value)`, `join_gate_mod_count(self)`, `join_gate_mod_get(self, index, &mod)`
+  (`KyubuGateMod { size, id, version }`, `size` set by the caller). **C++:** the same names. **Lua:**
+  `kyubu.game.join_gate()` returns the value and a list of `{ id, version }`.
+- The same ids and versions give the same value on `Cube.exe` and `Server.exe`. 0: no gate mods, or the gate could not be
+  put in place. A password does not change it. Mods load at start, so it changes only with a restart.
+- **Side:** both. Any trust. **Errors:** `KY_E_INVALID_ARG` for a NULL or short `out`; `KY_E_NOT_FOUND` past the last gate
+  mod. **Since:** 1.9.
+
+### `server_password_get`
+
+The password this `Server.exe` asks of a client (`[server] password`), "" for none.
+
+- **C:** `server_password_get(self, buf, cap)`. **C++:** the same.
+- **Side:** server only (`Server.exe`). Full trust and `manage_mods = true`. **Errors:** `KY_E_DENIED`; `KY_E_SIDE` on
+  `Cube.exe`; `KY_E_UNSAFE` when the file names a password that cannot be read (the server then lets nobody in);
+  `KY_E_BUFFER`. **Since:** 1.9.
+
+### `server_info_set`
+
+What the server answers a game that asks on its own port what it is. ServerX hands over its name, description, player
+count and mods, and its Find menu asks every saved server (the `serverx` repository).
+
+- **C:** `server_info_set(self, info)`. **C++:** the same.
+- `info`: any text (ServerX's is JSON), at most 4096 bytes, copied; NULL or "" answers nothing. The last call wins, whichever
+  mod made it.
+- How a game asks, on TCP port 12345: it sends two little-endian `uint32`, `0x4E49594B` (the bytes `KYIN`) and the format,
+  `1`. The loader answers `0x4E49594B`, the text's length `n` and the `n` bytes, then closes the connection. The game never
+  sees the connection, and nor do the bans' and the guard's counts. A join is told apart by its first number, the game's
+  hello; the loader peeks at it and reads nothing the game needs. An address other than this PC's gets one answer a second
+  at most. A connection closed before it sent a byte is closed at once.
+- A `Server.exe` without Kyubu, or with an older loader, closes the connection at the first number: it is not a join.
+  The guard of a loader from 1.8 on counts that as a strike against the asking address (5 in 10 minutes shut it out for a
+  while), so ask a server when the player looks at it, not on a timer.
+- **Side:** server only (`Server.exe`), any thread. Full trust and `manage_mods = true`. **Errors:** `KY_E_DENIED`;
+  `KY_E_SIDE` on `Cube.exe`; `KY_E_TOO_LARGE`. **Since:** 1.10.
+
+The world options of any package and the calls that write server folders are with the other calls of a mod that manages
+mods: [mods.md](mods.md#server-folders).
 
 ## Adding a function
 

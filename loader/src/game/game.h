@@ -68,6 +68,7 @@ void fill_world_step(KyubuApi& a);    // world_step.cpp: creature_hit
 void fill_lights(KyubuApi& a);         // lights.cpp: light_spawn, light_set, light_remove
 void fill_creature_visuals(KyubuApi& a);   // creature_visuals.cpp: tint, marker, frozen pose, copy, part transform
 void fill_render_draw(KyubuApi& a);    // render_draw.cpp: render_draw_register, render_draw_unregister, render_model_draw
+void fill_model_props(KyubuApi& a);    // model_props.cpp: prop_group_set, prop_group_remove
 void fill_ui(KyubuApi& a);             // ui.cpp: ui_node_find, ui_node_get, ui_node_child, render_get
 void fill_animation_api(KyubuApi& a);   // animation_api.cpp: animation_define_from_text, animation_preview, animation_preview_clear
 void fill_ability_api(KyubuApi& a);   // ability_api.cpp: ability_get, ability_cooldown, ability_cooldown_set, ability_start, ability_end, ability_rank_get, ability_rank_set

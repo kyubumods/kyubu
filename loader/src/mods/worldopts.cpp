@@ -151,18 +151,27 @@ bool valid_world_name(const std::string& w) {
     return !w.empty() && w.size() <= 200 && w.find_first_of("\\/:*?\"<>|") == std::string::npos && w != "." && w != "..";
 }
 
-std::string world_db_path(const std::string& world) { return join_path(join_path(L().game_dir, "Save"), "world_" + world + ".db"); }
-
-std::string world_options_dir(const std::string& world) {
-    return join_path(join_path(L().game_dir, "Save"), "world_" + world + ".kyubu-options");
+std::string world_db_path_in(const std::string& game_dir, const std::string& world) {
+    return join_path(join_path(game_dir, "Save"), "world_" + world + ".db");
 }
+
+std::string world_options_dir_in(const std::string& game_dir, const std::string& world) {
+    return join_path(join_path(game_dir, "Save"), "world_" + world + ".kyubu-options");
+}
+
+std::string world_db_path(const std::string& world) { return world_db_path_in(L().game_dir, world); }
+
+std::string world_options_dir(const std::string& world) { return world_options_dir_in(L().game_dir, world); }
 
 void world_options_enter(const std::string& world, bool new_world) {
     std::lock_guard<std::recursive_mutex> g(g_mu);
     g_kind = WorldKind::Local;
     g_world = world;
     const bool chosen = g_chosen.erase(world) > 0;
-    if (new_world && !chosen) set_aside(world);
+    const std::string mark = join_path(world_options_dir(world), kKeepOptionsMark);
+    const bool kept = file_exists(mark);
+    if (new_world && !chosen && !kept) set_aside(world);
+    if (kept) DeleteFileW(widen(mark).c_str());
     for (Mod* m : mods_with_world_options()) load_world_values(m, world);
 }
 

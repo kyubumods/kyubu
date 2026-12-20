@@ -225,7 +225,7 @@ def test_parser_ignores_the_lists_own_documentation():
         'ability_use', 'ability_iconfile', 'ability_skilltree', 'animation_pose', 'ui_write', 'ui_widgets',
         'ui_title', 'ui', 'particles', 'particle_steer', 'sound', 'game_options', 'camera', 'lighting',
         'particle_events', 'daylight', 'haze', 'sun_and_stars', 'cloud_events', 'creature_tint', 'creature_marker', 'creature_pose_freeze', 'creature_copy',
-        'creature_parts', 'world_time', 'lights', 'render_draw', 'creature_flags', 'terrain', 'world_step',
+        'creature_parts', 'world_time', 'lights', 'render_draw', 'model_props', 'creature_flags', 'terrain', 'world_step',
         'hit_defense', 'hit_events', 'hit_received', 'creature_root', 'creature_state', 'net_transport',
         'creature_body', 'player_shots', 'server_hits', 'worldgen', 'worldgen_objects', 'worldgen_loot', 'worldgen_spawns',
         'worldgen_terrain', 'worldgen_site', 'structures', 'structure_titles', 'structure_areas',
@@ -241,7 +241,7 @@ def test_parser_ignores_the_lists_own_documentation():
         'pet_equip', 'item_use', 'ability_bar', 'ability_icons', 'ability_ranks', 'ability_use', 'ability_iconfile',
         'ability_skilltree', 'animation_pose', 'ui_write', 'ui_widgets', 'ui_title', 'ui', 'particles',
         'particle_steer', 'sound', 'game_options', 'camera', 'lighting', 'particle_events', 'daylight', 'haze', 'sun_and_stars', 'cloud_events', 'creature_tint',
-        'creature_marker', 'creature_pose_freeze', 'creature_copy', 'creature_parts', 'lights', 'render_draw',
+        'creature_marker', 'creature_pose_freeze', 'creature_copy', 'creature_parts', 'lights', 'render_draw', 'model_props',
         'hit_received', 'creature_body', 'structure_titles', 'structure_scenery', 'creature_name_tag',
         'character_events', 'xp_payout', 'item_rules', 'recipes', 'worldgen_loot']
     server = [

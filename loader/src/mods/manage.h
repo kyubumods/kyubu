@@ -31,6 +31,19 @@ KyubuResult manage_package_hash(const char* id, uint8_t out[32]);
 uint32_t manage_option_count(const char* id);
 KyubuResult manage_option_get(const char* id, uint32_t index, KyubuOptionInfo* out);
 
+// The world options of any package, as manage_option_count / manage_option_get give the player's; the value is the default.
+uint32_t manage_world_option_count(const char* id);
+KyubuResult manage_world_option_get(const char* id, uint32_t index, KyubuOptionInfo* out);
+
+// The package of `id` in the game's mods\ (a folder or a zip with a mod.toml), installed or loaded alike.
+bool manage_installed_path(const std::string& id, std::string* path);
+// The id of the package at `path`; false when it is not a package or its mod.toml does not parse (id is then empty).
+bool manage_package_id(const std::string& path, std::string* id);
+// The declared options of the package at `path` into `view`, with no file behind them yet (the caller sets path and display).
+// KY_E_NOT_FOUND: not a package, or it declares none. KY_E_INTERNAL: its declaration does not parse.
+struct ModConfig;
+KyubuResult manage_package_options(const std::string& path, ModConfig* view);
+
 // A declaration and a value (as TOML text) as the API gives them.
 struct OptionDecl;
 void fill_option_info(const OptionDecl& d, const std::string& value, KyubuOptionInfo* out);

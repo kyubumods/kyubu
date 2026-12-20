@@ -18,6 +18,7 @@
 #include "hooks.h"
 #include "json.hpp"
 #include "lights.h"
+#include "model_props.h"
 #include "mod_items.h"
 #include "riding.h"
 #include "ui_scene.h"
@@ -1627,6 +1628,138 @@ int k_light_remove(lua_State* L) {
     return 1;
 }
 
+// A model prop's table (at index t, prop number `i` from 1) for prop_group_set: { model =, pos = {x, y, z} (world units), [yaw = 0],
+// scale (needed unless xf), [pivot = {x, y, z}] (voxels), [xf = {9 numbers}], [glow], [block_light], [opacity = 1], [shininess = 0] }.
+// A field of the wrong type raises, naming the prop and the key; the values are the C function's to check.
+void prop_from_table(lua_State* L, int t, int i, KyubuModelProp* p, std::string* model) {
+    if (lua_type(L, t) != LUA_TTABLE) luaL_error(L, "kyubu.game.prop_group_set: prop %d must be a table", i);
+    *p = KyubuModelProp{};
+    p->size = sizeof *p;
+    auto number = [&](const char* key, lua_Number def, bool* given = nullptr) {
+        lua_getfield(L, t, key);
+        if (lua_isnil(L, -1)) {
+            lua_pop(L, 1);
+            if (given) *given = false;
+            return def;
+        }
+        if (lua_type(L, -1) != LUA_TNUMBER) luaL_error(L, "kyubu.game.prop_group_set: prop %d: '%s' must be a number", i, key);
+        const lua_Number v = lua_tonumber(L, -1);
+        lua_pop(L, 1);
+        if (given) *given = true;
+        return v;
+    };
+    auto numbers = [&](const char* key, int n, double* out) {   // false when the key is absent
+        lua_getfield(L, t, key);
+        if (lua_isnil(L, -1)) {
+            lua_pop(L, 1);
+            return false;
+        }
+        if (lua_type(L, -1) != LUA_TTABLE) luaL_error(L, "kyubu.game.prop_group_set: prop %d: '%s' must be a table of %d numbers", i, key, n);
+        const int tt = lua_gettop(L);
+        static const char* const xyz[3] = {"x", "y", "z"};
+        for (int k = 0; k < n; ++k) {
+            lua_rawgeti(L, tt, k + 1);
+            if (lua_isnil(L, -1) && n == 3) {
+                lua_pop(L, 1);
+                lua_getfield(L, tt, xyz[k]);
+            }
+            if (lua_type(L, -1) != LUA_TNUMBER) luaL_error(L, "kyubu.game.prop_group_set: prop %d: '%s' must hold %d numbers", i, key, n);
+            out[k] = lua_tonumber(L, -1);
+            lua_pop(L, 1);
+        }
+        lua_pop(L, 1);
+        return true;
+    };
+    auto flag = [&](const char* key, uint32_t bit) {
+        lua_getfield(L, t, key);
+        if (!lua_isnil(L, -1) && lua_type(L, -1) != LUA_TBOOLEAN)
+            luaL_error(L, "kyubu.game.prop_group_set: prop %d: '%s' must be a boolean", i, key);
+        if (lua_toboolean(L, -1)) p->flags |= bit;
+        lua_pop(L, 1);
+    };
+    lua_getfield(L, t, "model");
+    if (lua_type(L, -1) != LUA_TSTRING) luaL_error(L, "kyubu.game.prop_group_set: prop %d: 'model' must be a string", i);
+    *model = lua_tostring(L, -1);
+    lua_pop(L, 1);
+    double pos[3], v[9];
+    if (!numbers("pos", 3, pos)) luaL_error(L, "kyubu.game.prop_group_set: prop %d: 'pos' is required", i);
+    for (int k = 0; k < 3; ++k) {
+        if (!(std::fabs(pos[k]) < 9.0e18)) luaL_error(L, "kyubu.game.prop_group_set: prop %d: 'pos' is out of range", i);
+        p->pos[k] = (int64_t)std::llround(pos[k]);
+    }
+    p->yaw = (float)number("yaw", 0);
+    p->scale = (float)number("scale", 0);
+    if (numbers("pivot", 3, v)) {
+        p->flags |= KY_PROP_PIVOT;
+        for (int k = 0; k < 3; ++k) p->pivot[k] = (float)v[k];
+    }
+    if (numbers("xf", 9, v)) {
+        p->flags |= KY_PROP_XF;
+        for (int k = 0; k < 9; ++k) p->xf[k] = (float)v[k];
+    }
+    flag("glow", KY_PROP_GLOW);
+    flag("block_light", KY_PROP_BLOCK_LIGHT);
+    p->opacity = (float)number("opacity", 1);
+    p->shininess = (float)number("shininess", 0);
+}
+
+uint64_t prop_key(lua_State* L, int i, const char* fn) {
+    const lua_Number v = luaL_checknumber(L, i);
+    if (!(v >= 0 && v <= 9007199254740992.0 && v == std::floor(v)))
+        luaL_error(L, "kyubu.game.%s: the key must be a whole number from 0 to 2^53", fn);
+    return (uint64_t)v;
+}
+
+// kyubu.game.prop_group_set(key, { prop, ... }, [{ cull =, bounds = }]): true, or nil and the reason. An empty list ends the group.
+int k_prop_group_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const uint64_t key = prop_key(L, 2, "prop_group_set");
+    luaL_checktype(L, 3, LUA_TTABLE);
+    const size_t n = lua_objlen(L, 3);
+    if (n > KY_PROP_GROUP_MAX) {   // the C function refuses it too; this keeps a huge list from being read first
+        lua_pushnil(L);
+        lua_pushfstring(L, "%d props, at most %d in a group", (int)n, (int)KY_PROP_GROUP_MAX);
+        return 2;
+    }
+    std::vector<KyubuModelProp> props(n);
+    std::vector<std::string> models(n);
+    for (size_t i = 0; i < n; ++i) {
+        lua_rawgeti(L, 3, (int)i + 1);
+        prop_from_table(L, lua_gettop(L), (int)i + 1, &props[i], &models[i]);
+        lua_pop(L, 1);
+    }
+    for (size_t i = 0; i < n; ++i) props[i].model = models[i].c_str();
+    KyubuPropGroup group{};
+    const KyubuPropGroup* gp = nullptr;
+    if (!lua_isnoneornil(L, 4)) {
+        luaL_checktype(L, 4, LUA_TTABLE);
+        group.size = sizeof group;
+        auto field = [&](const char* k) {
+            lua_getfield(L, 4, k);
+            if (!lua_isnil(L, -1) && lua_type(L, -1) != LUA_TNUMBER) luaL_error(L, "kyubu.game.prop_group_set: '%s' must be a number", k);
+            const float v = (float)lua_tonumber(L, -1);
+            lua_pop(L, 1);
+            return v;
+        };
+        group.cull = field("cull");
+        group.bounds = field("bounds");
+        gp = &group;
+    }
+    const KyubuResult r = A()->prop_group_set(mod, key, props.data(), (uint32_t)n, gp);
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
+// kyubu.game.prop_group_remove(key): true, or nil and the reason.
+int k_prop_group_remove(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    const KyubuResult r = A()->prop_group_remove(mod, prop_key(L, 2, "prop_group_remove"));
+    if (r != KY_OK) return push_game_error(L, r);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
 // kyubu.game.world_block(x, y, z): the block's type byte (the kind is type % 32) and its red, green and blue, or nil and
 // "unknown" for a place in no loaded zone, or nil and the reason. x, y and z are blocks; each is rounded down.
 int k_world_block(lua_State* L) {
@@ -2145,6 +2278,42 @@ int k_creature_recipe_set(lua_State* L) {
 int k_net_disconnect(lua_State* L) {
     KyubuModHandle mod = check_handle(L, 1);
     return push_done(L, A()->net_disconnect(mod, (uintptr_t)luaL_checknumber(L, 2)));
+}
+// kyubu.game.server_guard_active() -> boolean
+int k_server_guard_active(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    uint32_t on = 0;
+    const KyubuResult r = A()->server_guard_active(mod, &on);
+    if (r != KY_OK) return push_done(L, r);
+    lua_pushboolean(L, on != 0);
+    return 1;
+}
+// kyubu.game.join_gate() -> value, {{id = , version = }, ...}: this program's gate value (0: none) and gate mods
+int k_join_gate(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    uint32_t value = 0;
+    const KyubuResult r = A()->join_gate_value(mod, &value);
+    if (r != KY_OK) return push_done(L, r);
+    lua_pushnumber(L, (double)value);
+    lua_newtable(L);
+    for (uint32_t i = 0;; ++i) {
+        KyubuGateMod g{};
+        g.size = sizeof g;
+        if (A()->join_gate_mod_get(mod, i, &g) != KY_OK) break;
+        lua_newtable(L);
+        lua_pushstring(L, g.id);
+        lua_setfield(L, -2, "id");
+        lua_pushstring(L, g.version);
+        lua_setfield(L, -2, "version");
+        lua_rawseti(L, -2, (int)i + 1);
+    }
+    return 2;
+}
+
+// kyubu.game.join_password_set(password or nil)
+int k_join_password_set(lua_State* L) {
+    KyubuModHandle mod = check_handle(L, 1);
+    return push_done(L, A()->join_password_set(mod, luaL_optstring(L, 2, "")));
 }
 // The name tag rule of a Lua mod: the function gets (text, {id, creature}) and returns the new line, or nothing to leave it.
 int KYUBU_CALL lua_name_tag_rule(const KyubuNameTagQuery* q, const char* text, char* out, uint32_t cap, void* user) {
@@ -4797,12 +4966,12 @@ void push_k_table(lua_State* L) {
         {"creature_body_offset", k_creature_body_offset}, {"creature_body_weight", k_creature_body_weight}, {"creature_body_rate", k_creature_body_rate}, {"creature_body_read", k_creature_body_read}, {"creature_body_point", k_creature_body_point}, {"creature_give_item", k_creature_give_item}, {"item_define", k_item_define}, {"item_on_use", k_item_on_use}, {"world_drop_item", k_world_drop_item}, {"creature_pet_item_get", k_creature_pet_item_get}, {"creature_combat_target", k_creature_combat_target}, {"creature_box_set", k_creature_box_set}, {"creature_pet_item_equip", k_creature_pet_item_equip}, {"pet_ride_rule", k_pet_ride_rule}, {"creature_stamina_get", k_creature_stamina_get}, {"creature_stamina_set", k_creature_stamina_set}, {"creature_list", k_creature_list}, {"creature_threat_list", k_creature_threat_list}, {"creature_threats_on", k_creature_threats_on}, {"creature_threat_set", k_creature_threat_set}, {"creature_threat_erase", k_creature_threat_erase}, {"creature_hp_multiplier_set", k_creature_hp_multiplier_set}, {"creature_name_get", k_creature_name_get}, {"creature_name_set", k_creature_name_set}, {"creature_equipment_get", k_creature_equipment_get}, {"creature_stats_get", k_creature_stats_get}, {"creature_is_enemy", k_creature_is_enemy}, {"creature_xp_add", k_creature_xp_add}, {"creature_name_tag_rule", k_creature_name_tag_rule},
         {"area_plus_levels_set", k_area_plus_levels_set}, {"item_use_rule", k_item_use_rule}, {"item_equip_rule", k_item_equip_rule},
         {"creature_recipe_count", k_creature_recipe_count}, {"creature_recipe_get", k_creature_recipe_get},
-        {"creature_recipe_set", k_creature_recipe_set}, {"net_disconnect", k_net_disconnect},
+        {"creature_recipe_set", k_creature_recipe_set}, {"net_disconnect", k_net_disconnect}, {"server_guard_active", k_server_guard_active}, {"join_gate", k_join_gate}, {"join_password_set", k_join_password_set},
         {"ability_get", k_ability_get}, {"ability_cooldown", k_ability_cooldown}, {"ability_cooldown_set", k_ability_cooldown_set}, {"ability_start", k_ability_start}, {"ability_end", k_ability_end},
         {"ability_rank_get", k_ability_rank_get}, {"ability_rank_set", k_ability_rank_set},
         {"animation_define_from_text", k_animation_define_from_text}, {"animation_preview", k_animation_preview},
         {"animation_preview_clear", k_animation_preview_clear}, {"ability_animation_bind", k_ability_animation_bind}, {"ability_animation_bind_for", k_ability_animation_bind_for},
-        {"ui_node_find", k_ui_node_find}, {"ui_node_get", k_ui_node_get}, {"ui_node_child", k_ui_node_child}, {"render_get", k_render_get}, {"ui_node_game", k_ui_node_game}, {"ui_node_clone", k_ui_node_clone}, {"ui_node_set_parent", k_ui_node_set_parent}, {"ui_node_set_visible", k_ui_node_set_visible}, {"ui_node_set_text", k_ui_node_set_text}, {"ui_node_transform_get", k_ui_node_transform_get}, {"ui_node_transform_set", k_ui_node_transform_set}, {"ui_node_stretch", k_ui_node_stretch}, {"ui_text_style_get", k_ui_text_style_get}, {"ui_text_style_set", k_ui_text_style_set}, {"ui_node_cursor", k_ui_node_cursor}, {"ui_node_on_click", k_ui_node_on_click}, {"ui_widget_create", k_ui_widget_create}, {"ui_text_draw", k_ui_text_draw}, {"ui_text_width", k_ui_text_width}, {"title_item_add", k_title_item_add}, {"title_items_hide", k_title_items_hide}, {"ui_remove", k_ui_remove}, {"particle_spawn", k_particle_spawn}, {"sound_play", k_sound_play}, {"sound_play_game", k_sound_play_game}, {"game_option_get", k_game_option_get}, {"world_time_get", k_world_time_get}, {"world_time_set", k_world_time_set}, {"camera_get", k_camera_get}, {"creature_set_tint", k_creature_set_tint}, {"creature_marker_set", k_creature_marker_set}, {"creature_pose_freeze", k_creature_pose_freeze}, {"creature_copy_set", k_creature_copy_set}, {"creature_copy_remove", k_creature_copy_remove}, {"creature_part_transform", k_creature_part_transform}, {"light_spawn", k_light_spawn}, {"light_set", k_light_set}, {"light_remove", k_light_remove}, {"world_block", k_world_block}, {"worldgen_block_get", k_worldgen_block_get}, {"worldgen_block_set", k_worldgen_block_set}, {"worldgen_blocks_get", k_worldgen_blocks_get}, {"worldgen_blocks_set", k_worldgen_blocks_set}, {"worldgen_fill", k_worldgen_fill}, {"worldgen_stamp", k_worldgen_stamp}, {"worldgen_object_add", k_worldgen_object_add}, {"worldgen_light_add", k_worldgen_light_add}, {"worldgen_spawn_add", k_worldgen_spawn_add}, {"worldgen_ground_height", k_worldgen_ground_height}, {"worldgen_site", k_worldgen_site}, {"structure_find", k_structure_find}, {"structure_layout", k_structure_layout}, {"structure_register", k_structure_register}, {"structure_builder_attempt", k_sb_attempt}, {"structure_builder_random", k_sb_random}, {"structure_builder_piece", k_sb_piece}, {"structure_builder_connector", k_sb_connector}, {"structure_builder_place", k_sb_place}, {"structure_builder_attach", k_sb_attach}, {"structure_builder_cap", k_sb_cap}, {"structure_builder_fits", k_sb_fits}, {"structure_builder_open", k_sb_open}, {"structure_builder_fill", k_sb_fill}, {"structure_builder_prop", k_sb_prop}, {"structure_builder_fail", k_sb_fail}, {"creature_hit", k_creature_hit}, {"creature_state_get", k_creature_state}, {"creature_state_set", k_creature_set_state}, {"shot_take", k_shot_take}, {"projectile_push", k_projectile_push},
+        {"ui_node_find", k_ui_node_find}, {"ui_node_get", k_ui_node_get}, {"ui_node_child", k_ui_node_child}, {"render_get", k_render_get}, {"ui_node_game", k_ui_node_game}, {"ui_node_clone", k_ui_node_clone}, {"ui_node_set_parent", k_ui_node_set_parent}, {"ui_node_set_visible", k_ui_node_set_visible}, {"ui_node_set_text", k_ui_node_set_text}, {"ui_node_transform_get", k_ui_node_transform_get}, {"ui_node_transform_set", k_ui_node_transform_set}, {"ui_node_stretch", k_ui_node_stretch}, {"ui_text_style_get", k_ui_text_style_get}, {"ui_text_style_set", k_ui_text_style_set}, {"ui_node_cursor", k_ui_node_cursor}, {"ui_node_on_click", k_ui_node_on_click}, {"ui_widget_create", k_ui_widget_create}, {"ui_text_draw", k_ui_text_draw}, {"ui_text_width", k_ui_text_width}, {"title_item_add", k_title_item_add}, {"title_items_hide", k_title_items_hide}, {"ui_remove", k_ui_remove}, {"particle_spawn", k_particle_spawn}, {"sound_play", k_sound_play}, {"sound_play_game", k_sound_play_game}, {"game_option_get", k_game_option_get}, {"world_time_get", k_world_time_get}, {"world_time_set", k_world_time_set}, {"camera_get", k_camera_get}, {"creature_set_tint", k_creature_set_tint}, {"creature_marker_set", k_creature_marker_set}, {"creature_pose_freeze", k_creature_pose_freeze}, {"creature_copy_set", k_creature_copy_set}, {"creature_copy_remove", k_creature_copy_remove}, {"creature_part_transform", k_creature_part_transform}, {"light_spawn", k_light_spawn}, {"light_set", k_light_set}, {"light_remove", k_light_remove}, {"prop_group_set", k_prop_group_set}, {"prop_group_remove", k_prop_group_remove}, {"world_block", k_world_block}, {"worldgen_block_get", k_worldgen_block_get}, {"worldgen_block_set", k_worldgen_block_set}, {"worldgen_blocks_get", k_worldgen_blocks_get}, {"worldgen_blocks_set", k_worldgen_blocks_set}, {"worldgen_fill", k_worldgen_fill}, {"worldgen_stamp", k_worldgen_stamp}, {"worldgen_object_add", k_worldgen_object_add}, {"worldgen_light_add", k_worldgen_light_add}, {"worldgen_spawn_add", k_worldgen_spawn_add}, {"worldgen_ground_height", k_worldgen_ground_height}, {"worldgen_site", k_worldgen_site}, {"structure_find", k_structure_find}, {"structure_layout", k_structure_layout}, {"structure_register", k_structure_register}, {"structure_builder_attempt", k_sb_attempt}, {"structure_builder_random", k_sb_random}, {"structure_builder_piece", k_sb_piece}, {"structure_builder_connector", k_sb_connector}, {"structure_builder_place", k_sb_place}, {"structure_builder_attach", k_sb_attach}, {"structure_builder_cap", k_sb_cap}, {"structure_builder_fits", k_sb_fits}, {"structure_builder_open", k_sb_open}, {"structure_builder_fill", k_sb_fill}, {"structure_builder_prop", k_sb_prop}, {"structure_builder_fail", k_sb_fail}, {"creature_hit", k_creature_hit}, {"creature_state_get", k_creature_state}, {"creature_state_set", k_creature_set_state}, {"shot_take", k_shot_take}, {"projectile_push", k_projectile_push},
         {"config_get", k_config_get}, {"config_set", k_config_set}, {nullptr, nullptr}};
     lua_newtable(L);
     luaL_register(L, nullptr, fns);
@@ -5007,6 +5176,7 @@ std::string LuaRuntime::reload(Mod* m) {
     if (!L_().dev_mode) return "reload requires dev mode";
     int n = 0;
     game::lights_drop_mod(m->id);   // the new scripts start their lights again
+    game::model_props_drop_mod(m->id);   // and set their model props again
     game::mod_items_drop_mod(m->id);   // and define their items again
     game::riding_drop_mod(m->id);      // and set their ride rules again
     game::creature_calls_drop_mod(m->id);   // and their name tag rules

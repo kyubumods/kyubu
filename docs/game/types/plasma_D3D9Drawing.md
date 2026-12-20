@@ -17,6 +17,10 @@ the Direct3D 9 drawing of one shape: its vertices and indices on the CPU and in 
 
 | Offset | Name | Type | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|
+| 0x4 | `path_vertices` | [`std::vector`](std_vector.md) | verified |  | std::vector<float[2]> in the shape's own units; update() builds the vertex buffer from it |
+| 0x10 | `path_texture_coordinates` | [`std::vector`](std_vector.md) | verified |  | std::vector<float[2]>, as many as the vertices |
+| 0x1C | `path_colors` | [`std::vector`](std_vector.md) | verified |  | std::vector<float[4]> RGBA, as many as the vertices |
+| 0x34 | `path_indices` | [`std::vector`](std_vector.md) | verified |  | std::vector<int32_t>: the triangles' corners; empty draws nothing |
 | 0x110 | `bounds` | `float[4]` | verified |  | min x, min y, max x, max y of the shape's points, in the node's own units (before the engine's transform) |
 | 0x124 | `engine` | [`plasma::D3D9Engine*`](plasma_D3D9Engine.md) | verified | [title-scene](../probes.md#title-scene) | the engine the drawing draws with; draw and updateBuffers reach the device, the shaders and the matrices through it |
 | 0x128 | `vertex_buffer` | `void*` | candidate |  | IDirect3DVertexBuffer9*, 48 bytes a vertex (position 2 floats, 4 floats, 4 floats, 2 floats). Null until updateBuffers has run; draw does nothing when it is null |

@@ -11,6 +11,7 @@
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|---|---|---|
 | `plasma::Engine::Engine` | — | 0x64BB10 | — | 0x64D0F0 | — | candidate |  | Cube.exe: uses the strings sources and fonts, builds the font engine (0x6378A0) and the root node<br>Cube.exe: uses the strings sources and fonts, builds the font engine (0x638FA0) and the root node |
+| `plasma::Engine::characterEntered` | `void __thiscall plasma::Engine::characterEntered(void* this, int character)` | — | — | 0x652710 | — | candidate |  | window_proc passes WM_CHAR here: the character goes to the engine's focus widget (plasma::D3D9Engine.focus_widget) when it is enabled |
 | `plasma::Engine::drawWindow` | `void __thiscall plasma::Engine::drawWindow(void* this)` | — | — | 0x650980 | — | candidate |  | draws the plasma UI over the 3D scene, inside the scene's BeginScene and EndScene. At its entry the render target holds the world without the UI (mods-dev/world_create_proto copies it there) |
 
 ## RTTI

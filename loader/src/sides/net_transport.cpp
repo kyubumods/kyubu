@@ -11,6 +11,7 @@
 #include "game.h"
 #include "hooks.h"
 #include "join_gate.h"
+#include "server_guard.h"
 #include "loader.h"
 #include "log.h"
 #include "symbols.h"
@@ -152,6 +153,13 @@ std::vector<uint32_t> NetTransport::connections() const {
     return out;
 }
 
+std::vector<std::pair<uint32_t, uintptr_t>> NetTransport::peers() const {
+    std::lock_guard<std::mutex> g(mu_);
+    std::vector<std::pair<uint32_t, uintptr_t>> out;
+    for (auto& [id, p] : peers_) out.emplace_back(id, p.socket);
+    return out;
+}
+
 // ------------------------------------------------------------------ hooks (network threads: copy bytes only)
 
 namespace {
@@ -196,6 +204,7 @@ bool read_packet(uintptr_t s, KyubuSide side, uint32_t from_conn) {
     FrameRead r = read_frame([s](void* b, uint32_t n) { return read_all(s, b, n); }, &name, &payload);
     if (r == FrameRead::malformed) KERROR("channel transport: a malformed Kyubu packet from connection %u: closing it", from_conn);
     if (r != FrameRead::ok) return false;
+    if (side == KY_SIDE_SERVER && !server_guard_on_frame(s, (uint32_t)(8 + 2 + name.size() + payload.size()))) return false;
     NetTransport::get().received(side, from_conn, std::move(name), std::move(payload));
     return true;
 }

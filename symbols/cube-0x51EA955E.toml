@@ -6974,6 +6974,18 @@ evidence = ["xref:cube::GameController::GameController", "manual:one stack argum
 source = "kyubu"
 
 [[symbol]]
+name = "plasma::Node::initializeWidgets"
+address = 0x635700
+signature = "57 8B F9 8B 87 C8 00 00 00 C1 E8 02 F6 D0 A8 01 74 3E 8B 4F"
+convention = "thiscall"
+status = "verified"
+notes = "initializes the widgets of the node and its subtree (an Edit takes its node's text shape here) and sets each node's enclosing widget. A copy made by plasma::Node::clone has not had it: a copied text field takes no typing until it is called"
+prototype = "void __thiscall plasma::Node::initializeWidgets(void* this)"
+subsystem = "ui"
+evidence = ["xref:cube::GameController::updateWorldList", "manual:calls widget +0x40 vtable 7, sets +0x44, recurses on children; ret", "probe:plasma-probe-trio"]
+source = "kyubu"
+
+[[symbol]]
 name = "plasma::clone_node"
 address = 0x636040
 signature = "55 8B EC 53 56 57 8B F9 8B 4F 04 8D 47 0C 50 FF 75 08 FF 77"
@@ -7080,6 +7092,18 @@ evidence = ["manual:calls the Node, Transformation and Display constructors", "c
 source = "kyubu"
 
 [[symbol]]
+name = "plasma::create_text_shape"
+address = 0x6502E0
+signature = "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 51 56 A1 ?? ?? ?? ?? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B F1 68 1C"
+convention = "thiscall"
+status = "verified"
+notes = "the engine's factory for a text shape: its string and a name (wstrings). The font name stays empty: set it, then call the shape's vtable slot 1"
+prototype = "void* __thiscall plasma::create_text_shape(void* engine, const void* text, const void* name)"
+subsystem = "ui"
+evidence = ["manual:allocates 0x21C bytes and calls the TextShape constructor", "xref:plasma::create_node"]
+source = "kyubu"
+
+[[symbol]]
 name = "plasma::Engine::drawWindow"
 address = 0x650980
 signature = "56 8B F1 8B 06 FF 50 4C 8B 4E 44 85 C9 74 11 FF B6 10 01 00"
@@ -7089,6 +7113,18 @@ notes = "draws the plasma UI over the 3D scene, inside the scene's BeginScene an
 prototype = "void __thiscall plasma::Engine::drawWindow(void* this)"
 subsystem = "ui"
 evidence = ["xref:cube::GameController::render", "manual:called on the controller's engine after the world passes, before EndScene"]
+source = "kyubu"
+
+[[symbol]]
+name = "plasma::Engine::characterEntered"
+address = 0x652710
+signature = "55 8B EC 8B 89 CC 00 00 00 85 C9 74 0F 80 B9 5C 01 00 00 00"
+convention = "thiscall"
+status = "candidate"
+notes = "window_proc passes WM_CHAR here: the character goes to the engine's focus widget (plasma::D3D9Engine.focus_widget) when it is enabled"
+prototype = "void __thiscall plasma::Engine::characterEntered(void* this, int character)"
+subsystem = "ui"
+evidence = ["xref:window_proc", "manual:focus widget at +0xCC, enabled byte +0x15C, then its vtable 0x68; ret 4"]
 source = "kyubu"
 
 [[symbol]]
@@ -7139,6 +7175,30 @@ evidence = ["library:stl", "manual:value by pointer, stored at end, end += 4, re
 source = "kyubu"
 
 [[symbol]]
+name = "plasma::StaticMeshShape::StaticMeshShape"
+address = 0x677290
+signature = "55 8B EC 56 FF 75 18 8B F1 FF 75 08 E8 DF 08 01 00 8B 45 0C"
+convention = "thiscall"
+status = "verified"
+notes = "the constructor: 0x78 bytes from the game's allocator. Pass the drawings from the engine's createDrawing (vtable slot 12), or null"
+prototype = "void* __thiscall plasma::StaticMeshShape::StaticMeshShape(void* this, void* engine, void* fill, void* stroke, void* extrusion, const void* name)"
+subsystem = "ui"
+evidence = ["manual:writes the vtable and the three drawings of its arguments", "xref:plasma::create_node"]
+source = "kyubu"
+
+[[symbol]]
+name = "plasma::StaticMeshShape::updateDrawing"
+address = 0x677480
+signature = "55 8B EC 51 53 56 8B F1 B0 01 C7 46 68 00 00 00 00 C7 46 6C"
+convention = "thiscall"
+status = "verified"
+notes = "vtable slot 19: sets the shape's bounds from its drawings; call it after the drawing's update"
+prototype = "void __thiscall plasma::StaticMeshShape::updateDrawing(void* this)"
+subsystem = "ui"
+evidence = ["vtable:plasma::StaticMeshShape:19", "manual:takes the bounds from the drawings"]
+source = "kyubu"
+
+[[symbol]]
 name = "plasma::read_plx"
 address = 0x681C70
 signature = "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 81 EC F4 00 00 00 A1 ?? ?? ?? ?? 33 C5 89 45 F0 53 56 57 50 8D 45 F4 64 A3 00 00 00 00 8B D9"
@@ -7179,6 +7239,18 @@ status = "candidate"
 notes = "called by 0x4C8720 (Direct3DCreate9, 1024x768, c:\\windows\\fonts), under WinMain; the engine pointer ends up at GameController+0x800718"
 subsystem = "ui"
 evidence = ["rtti:plasma::D3D9Engine", "manual:stores the vtable; slot 0 calls 0x688900, the destructor", "correlated:cube-0x51D2CE9C:plasma::D3D9Engine::D3D9Engine"]
+source = "kyubu"
+
+[[symbol]]
+name = "plasma::D3D9Engine::createDrawing"
+address = 0x689660
+signature = "55 8B EC 6A FF 68 ?? ?? ?? ?? 64 A1 00 00 00 00 50 51 56 A1 ?? ?? ?? ?? 33 C5 50 8D 45 F4 64 A3 00 00 00 00 8B F1 68 40 01"
+convention = "thiscall"
+status = "verified"
+notes = "a new empty plasma::D3D9Drawing. Fill its path vectors, then call its vtable slot 1 (update) to make the buffers"
+prototype = "void* __thiscall plasma::D3D9Engine::createDrawing(void* this)"
+subsystem = "ui"
+evidence = ["vtable:plasma::D3D9Engine:12", "manual:allocates 0x140 bytes, builds a D3D9Drawing"]
 source = "kyubu"
 
 [[symbol]]

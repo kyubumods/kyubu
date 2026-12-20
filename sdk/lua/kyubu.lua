@@ -931,6 +931,23 @@ function game.creature_recipe_set(creature, index, item) end
 ---@return boolean|nil ok
 ---@return string|nil why
 function game.net_disconnect(connection) end
+
+---Whether this program's server guard is active: true on a Server.exe that checks what clients send. False when it is
+---turned off ([server] guard = false), when a part could not be installed, and on Cube.exe.
+---@return boolean active
+function game.server_guard_active() end
+
+---The password of the server the game connects to next, nil or "" for none. Call it before the game connects; it is held
+---until a connection made with it ends, or it is set again. Client side.
+---@param password string|nil
+---@return boolean|nil ok
+---@return string|nil why
+function game.join_password_set(password) end
+
+---This program's join gate: its value (0 for none) and the mods it names, as a joiner's must match them.
+---@return number|nil value
+---@return {id: string, version: string}[]|string gate_mods the mods, or why there is no value
+function game.join_gate() end
 ---The time of day of the side's World, milliseconds from midnight.
 ---@return integer? ms
 ---@return string? why the reason
@@ -957,6 +974,20 @@ function game.light_set(id, l) end
 ---@return true? ok
 ---@return string? why the reason (no light of this mod has that id)
 function game.light_remove(id) end
+---Replaces this mod's group `key` of model props with `props` (an empty list ends it): the loader draws them from the next frame
+---on, lit and culled as the terrain round them, until the group is replaced or removed, the mod is reloaded or the world is left.
+---Keys are per mod. At most 4096 props in a group and 16384 in all. A refused call leaves the old group. Client side only.
+---@param key integer any whole number from 0 to 2^53 the mod picks (a zone's or a hall's place)
+---@param props KyubuModelPropSpec[]
+---@param group? {cull?: number, bounds?: number} cull: blocks from the camera (200 by default, at most 400); bounds: the widest prop's reach from its pivot (3 by default)
+---@return true? ok
+---@return string? why the reason ("prop 4: scale is 0")
+function game.prop_group_set(key, props, group) end
+---Ends this mod's group `key` of model props now.
+---@param key integer
+---@return true? ok
+---@return string? why the reason (this mod has no such group)
+function game.prop_group_remove(key) end
 ---The block at x, y, z (blocks; each is rounded down) of this side's World: its type byte (the kind is type % 32: 0 air,
 ---1 solid, 2 water, 3 wet ground, 4 and up ground kinds) and its colour. nil and "unknown" for a place in no loaded zone
 ---(never read it as air). Either side, on the game thread.
@@ -1133,6 +1164,19 @@ function animation.bind_for(ability_id, creature_id, clip_id) end
 ---@field color? {r: number, g: number, b: number}|number[] 0 to 16 each, the strength in it (the game's lamps 0.45 to 1.05); 1, 0.8, 0.6 by default
 ---@field life_ms? integer it ends by itself after this many ms; 0 (the default) lives until light_remove
 ---@field fade_ms? integer the last fade_ms of its life dim it to nothing; at most life_ms
+
+---One model prop for kyubu.game.prop_group_set. `model`, `pos` and `scale` (or `xf`) are required.
+---@class KyubuModelPropSpec
+---@field model string "<mod id>:<name>", one of this mod's models (add_model), or a game model "cubeworld:<name>"
+---@field pos {x: integer, y: integer, z: integer}|integer[] where the pivot goes, world units: 65,536 per block
+---@field yaw? number radians about z (a quarter turn is math.pi / 2); 0 by default
+---@field scale? number blocks a voxel, above 0
+---@field pivot? {x: number, y: number, z: number}|number[] voxels of the model; the middle of its footprint at its bottom by default
+---@field xf? number[] 9 numbers, row-major: the model's x, y and z axes in blocks; replaces yaw and scale
+---@field glow? boolean drawn in full light
+---@field block_light? boolean lit as the terrain round it (the light of the open blocks over its footprint)
+---@field opacity? number 0 to 1; 1 by default
+---@field shininess? number 0 to 1, the game's metal shimmer above 0; 0 by default
 
 ---What kyubu.game.particle_spawn starts. Only `pos` is required.
 ---@class KyubuParticleSpec

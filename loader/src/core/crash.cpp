@@ -6,6 +6,7 @@
 #include "hooks.h"
 #include "json.hpp"
 #include "log.h"
+#include "server_box.h"
 
 namespace kyubu {
 
@@ -104,6 +105,11 @@ LONG WINAPI top_filter(EXCEPTION_POINTERS* ep) {
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+// Under the server launcher the sandbox can only write kyubu\logs.
+std::string pending_marker(const std::string& kyubu_dir) {
+    return join_path(server_boxed() ? join_path(kyubu_dir, "logs") : kyubu_dir, "crash-pending.json");
+}
+
 }  // namespace
 
 std::string crash_write_report(EXCEPTION_POINTERS* ep, const char* reason) {
@@ -145,7 +151,7 @@ std::string crash_write_report(EXCEPTION_POINTERS* ep, const char* reason) {
     // The pending marker goes first: writing the minidump is the step most likely to fail in a broken process.
     std::string pending = "{\n  \"report\": \"" + json_escape(path) + "\",\n  \"mod\": \"" + json_escape(mod) +
                           "\",\n  \"time\": \"" + stamp + "\"\n}\n";
-    write_text(join_path(g_dir, "crash-pending.json"), pending);
+    write_text(pending_marker(g_dir), pending);
 
     std::string dump = join_path(logs, "crash-" + stamp + ".dmp");
     write_minidump(dump, ep);
@@ -181,7 +187,7 @@ void crash_install(const std::string& kyubu_dir, CrashHooks hooks) {
 void crash_set_hooks(CrashHooks hooks) { g_hooks = std::move(hooks); }
 
 std::string crash_handle_pending(const std::string& kyubu_dir, const std::string& policy) {
-    std::string p = join_path(kyubu_dir, "crash-pending.json");
+    std::string p = pending_marker(kyubu_dir);
     auto data = read_file(p);
     if (!data) return {};
     DeleteFileW(widen(p).c_str());

@@ -24,7 +24,7 @@ one per process, built by main after the World; main keeps both only as locals, 
 | Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
 |---|---|---|---|---|---|---|---|---|
 | `cube::Server::Server` | — | — | 0x422BF0 | — | 0x422E80 | candidate |  | stores the vtable; 84 bytes |
-| `cube::Server::takeBullets` | `void __thiscall cube::Server::takeBullets(cube::Server* this, void* projectiles_out)` | — | — | — | 0x4281D0 | candidate | [server-projectile-packet-0720](../probes.md#server-projectile-packet-0720), [server-sniper-0720](../probes.md#server-sniper-0720) | the argument is the step output's projectile list (step_out+0x20), which the broadcast sends to every client. Infinite-Cubes calls it Server::takeBullets. Its neighbours 0x428230 and 0x428170 fill step_in's hits and buffs before the update |
+| `cube::Server::takeBullets` | `void __thiscall cube::Server::takeBullets(cube::Server* this, void* projectiles_out)` | — | — | — | 0x4281D0 | candidate | [server-guard-0720](../probes.md#server-guard-0720), [server-projectile-packet-0720](../probes.md#server-projectile-packet-0720), [server-sniper-0720](../probes.md#server-sniper-0720) | the argument is the step output's projectile list (step_out+0x20), which the broadcast sends to every client. Infinite-Cubes calls it Server::takeBullets. Its neighbours 0x428230 and 0x428170 fill step_in's hits and buffs before the update |
 | `cube::Server::~Server` | — | — | 0x4235B0 | — | 0x423880 | candidate |  | called by vtable slot 0 (the deleting destructor); closes the socket and waits for the threads |
 
 ## RTTI

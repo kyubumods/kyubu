@@ -2944,6 +2944,26 @@ Observations:
 | [`cube::GameController::createParticles`](types/cube_GameController.md) | called from the site with the quiver model, the player's head matrix (world blocks, absolute) and a red colour: red voxel cubes appear and rest on the ground; one burst, no crash |
 | [`creature_death_burst_site`](creatures.md) | reached every frame for a creature with hp <= 0; ESI the creature, EDI the GameController; writing 0 to [ESI+0x1D10] at its first visit skipped the game's own burst (no cubes of the player's parts) |
 
+## den-coin-props-0720
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.10
+- **Date:** 2026-12-20
+
+Steps:
+
+1. single-player Cube.exe enters testworld by mods-dev/auto_enter; draconix with the option coin_draw = "both"
+2. the console runs teleport:tp 8395904 8395648 (by the den of dragon-den-quest-0720) and draconix:den go; the den's coins are listed and set as one prop group
+3. both cost lines are waited on: draconix's "coin draw" and the loader's "model props"; a screenshot of the room
+
+Observations:
+
+- written 2026-12-20; the runs follow
+
+| Confirms | Observed |
+|---|---|
+| [`cube::World::zoneGeneratedSite`](types/cube_World.md) | at least 9 zone generations traced after the world was entered |
+
 ## den-entrance-capture-0720
 
 - **Build:** Cube.exe (`cube-0x51EA955E`)
@@ -6112,6 +6132,46 @@ Observations:
 | [`cube::GameController::renderPlantDrawSite`](types/cube_GameController.md) | reached after each plant's Model::draw; EBP+0x1C and +0x20 held the view and projection pointers |
 | [`cube::GameController::plantPassEndSite`](types/cube_GameController.md) | reached at most once a frame; ESP+0x79C and +0x74C were the plants' view and projection in 332 of 332 frames |
 
+## plasma-probe-trio
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-12
+
+Steps:
+
+1. Built mods-dev/plasma_probe (ninja plasma_probe); replayed natively from the title menu to the world list
+
+Observations:
+
+- 2026-12-12 trio-1 passed: two-layer labels (outlined layer + plain white child) look like the stock Back at 10, 14, 24
+- a single outlined layer at stroke 3 draws black blobs; the stock Back text is two layers (child text, stroke 0)
+- server_name copy after initializeWidgets (0x635700): click + typing gives the field's text hello
+- world_select and shown root buttons under a hidden holder: no HUD, no world list; own switches stay shown
+- moved back to the root: the world list shows as before
+
+| Confirms | Observed |
+|---|---|
+| [`plasma::Node::initializeWidgets`](types/plasma_Node.md) | a copy of server_name took a click and typed letters after it (read back: hello) |
+
+## plasma-probe-typing
+
+- **Build:** Cube.exe (`cube-0x51EA955E`)
+- **Kyubu:** 1.6
+- **Date:** 2026-12-12
+
+Steps:
+
+1. Built mods-dev/plasma_probe (ninja plasma_probe); replayed natively at the title menu
+
+Observations:
+
+- not run yet
+
+| Confirms | Observed |
+|---|---|
+| [`plasma::StaticMeshShape::StaticMeshShape`](types/plasma_StaticMeshShape.md) | the probe's meshes were made from it and drawn |
+
 ## player-stamina-0720
 
 - **Build:** Cube.exe (`cube-0x51EA955E`)
@@ -7200,6 +7260,28 @@ Observations:
 |---|---|
 | [`Net::acceptJoinSite`](network.md) | 0 calls: a client without the gate mod does not get past the version compare |
 | [`Net::acceptWrongVersionReplySite`](network.md) | at least 1 call: the refusal of the vanilla client |
+
+## server-guard-0720
+
+- **Build:** Server.exe (`server-0x51EA94D5`)
+- **Kyubu:** 1.8
+- **Date:** 2026-12-12
+
+Steps:
+
+1. native replay: Server.exe, a client and a watcher, all with emtweaks and skills_unleashed (the gate), mp_fill, su_rank, su_dummy and teleport; the guard on (no [server] guard key)
+2. the client and the watcher each sent one chat line; the client made itself a Sniper, held key 4 and shot one arrow
+
+Observations:
+
+- native run 3, 2026-12-12 (evidence/server-guard-joined-2026-12-12/server-guard-0720-run3), passed: the guard active, both chat lines shown on the other client, the arrow taken and flown, no refusal or drop on the server, no ERROR on any of the three games
+- runs 1 and 2 failed, and found a false refusal: both clients were dropped at their first entity update for an origin (field 40) outside the world. A player's creature has its origin never set, so a client sends whatever its memory held (x about 8.6e18, y and z about 2e16 and 4e16, different in the two clients). The guard no longer checks field 40
+- the same build passed server-fire-mage-0720, combat-events-server-0720 and server-gate-vanilla-client-0720 with no refusal; server-pack-0720 had none either and failed only on its stale draconix version text
+
+| Confirms | Observed |
+|---|---|
+| [`Net::chatRelayPushSite`](network.md) | with the guard's patch in place a chat line from each of two joined clients reached the other, and the server kept running |
+| [`cube::Server::takeBullets`](types/cube_Server.md) | called in the main loop while a joined client's arrow is taken |
 
 ## server-guardian-0720
 

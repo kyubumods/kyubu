@@ -12,9 +12,15 @@ inline constexpr const char* kWorldOptionsChannel = "kyubu:world_options";
 inline constexpr int kWorldOptionAsks = 30;                  // questions to a server before giving up
 inline constexpr uint64_t kWorldOptionAskEveryMs = 1000;
 
+// A file in a world's options folder that says its files are meant for the world about to be made: another program wrote
+// them (serverdirs.h), so they are not an earlier world's. Removed when the world is entered.
+inline constexpr const char* kKeepOptionsMark = "keep-for-new-world";
+
 bool valid_world_name(const std::string& world);             // names a world of this install, not a path
 std::string world_db_path(const std::string& world);         // <game>/Save/world_<name>.db
 std::string world_options_dir(const std::string& world);     // <game>/Save/world_<name>.kyubu-options
+std::string world_db_path_in(const std::string& game_dir, const std::string& world);        // of another folder's world
+std::string world_options_dir_in(const std::string& game_dir, const std::string& world);
 
 // ---- the loaded world (game_hooks.cpp); each change of a value queues config.changed
 // A world this host runs. `new_world`: its database did not exist, so files left by an earlier world of this name are

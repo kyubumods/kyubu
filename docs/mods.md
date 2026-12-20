@@ -161,7 +161,7 @@ before it scans `mods\`. An option change is the exception: it applies at once.
 
 | Native member | Does |
 |---|---|
-| `mods_count`, `mods_get` | Describe each package found in `mods\` at boot, whatever its state: id, name, version, state, trust, the reason it did not load, the dependencies and the dependents. |
+| `mods_count`, `mods_get` | Describe each package found in `mods\` at boot, whatever its state: id, name, version, state, trust, the reason it did not load, the dependencies and the dependents, and (1.9) the sides it runs on and whether it is a gate mod. |
 | `mods_package_hash` | SHA-256 of a package. A zip hashes its whole file. A folder hashes a listing of its files: one line `"<relative path> <size> <sha-256>\n"` for each file, in path order, with `/` in the paths. |
 | `mods_option_count`, `mods_option_get` | The options that a package declares in its `config.toml`, with the value in use. This works for a package that is not loaded. |
 | `mods_option_check`, `mods_option_set` | Check a value, or set it now. For a loaded mod this is the mod's own `config_set` (the mod gets `config.changed` on the next frame). For a package that is not loaded, only the options file is written. |
@@ -176,6 +176,30 @@ can restart the game by hand with the same result.
 
 `kyubu.hpp` wraps every member (`mod.mods_get(i, info)`, `mod.mods_queue(op)`, `mod.game_restart()`). Each wrapper
 returns `KY_E_UNAVAILABLE` when the loader is older than 1.2. Check `has_mod_management()` first.
+
+### Server folders
+
+A server browser mod makes and changes server folders, `<game>\servers\<name>\`, which the set-up script creates
+(`kyubu_install.ps1 -Action server -ServerDir <that folder>`). These calls (API 1.9) keep the file formats in the loader.
+They have the permission of the calls above, and take the folder's name alone, never a path.
+
+| Native member | Does |
+|---|---|
+| `mods_world_option_count`, `mods_world_option_get` | The world options (`scope = "world"`) that an installed package declares, loaded or not; `value` is the default. |
+| `server_folder_mods_set` | Makes the folder's `mods\` hold these installed packages, copied from the game's, and turns each on in the folder's `config.toml`. Packages that were there and are not named go to the folder's `kyubu\backup\server-mods\`. Files that are not packages stay. The caller names required dependencies too. |
+| `server_folder_password_set` | `[server] password` in the folder's `kyubu\config.toml` ("" for none), at most 128 bytes. The comments and other keys stay. |
+| `server_folder_seed_set`, `server_folder_seed_get` | The world's seed (`server.cfg`), and whether that world has been made. |
+| `server_folder_option_set`, `server_folder_option_get` | One option of a package for that server: a world option is stored for the folder's world, any other in the folder's `kyubu\config\<mod>.toml`. |
+
+Results: `KY_E_INVALID_ARG` for a name that is not a folder name or a value that is not allowed; `KY_E_NOT_FOUND` for no
+server folder of that name, a package that is not installed, an unknown option, or a folder with no seed
+(`server_folder_seed_get`); `KY_E_PHASE` for a world option before the folder has a seed; `KY_E_CONFLICT` from
+`server_folder_mods_set` while that server runs or when a package cannot be moved (nothing is changed); `KY_E_UNSAFE`
+when the folder's `config.toml` cannot be changed as it is.
+
+Set the seed before the world options. While the world is not made yet, the loader marks its options folder
+(`keep-for-new-world`), so `Server.exe` keeps the files instead of treating them as an earlier world's
+([config.md](config.md#world-options)). A running server reads mods, password and options at its next start.
 
 ### What the loader does at the next start
 

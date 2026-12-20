@@ -12,6 +12,7 @@
 #include "log.h"
 #include "manage.h"
 #include "runtime.h"
+#include "server_box.h"
 #include "server_console.h"
 #include "ui.h"
 
@@ -104,6 +105,9 @@ void boot_main() {
     l.passthrough = false;
     KINFO("Host build %s verified (image base 0x%08X)", l.host.build_id.c_str(), (unsigned)l.host.base);
 
+    // Under the server launcher: before anything is loaded or written.
+    if (l.host.host == KY_HOST_SERVER && server_box_start()) KINFO("Started by the server launcher");
+
     // A Server.exe that is not in a server folder: say so before anything loads.
     if (!shared_server_check()) TerminateProcess(GetCurrentProcess(), 0);
 
@@ -112,7 +116,9 @@ void boot_main() {
     if (l.safe_mode) {
         KWARN("SAFE MODE (%s): all mods are disabled for this session", l.safe_reason.c_str());
     } else {
-        std::string disable = crash_handle_pending(l.kyubu_dir, l.config.on_mod_crash);
+        // Under the server launcher nobody sees a message box, so "ask" cannot ask.
+        const bool mute = server_boxed() && l.config.on_mod_crash == "ask";
+        std::string disable = crash_handle_pending(l.kyubu_dir, mute ? "ignore" : l.config.on_mod_crash);
         if (!disable.empty()) {
             Config::set_mod_enabled(l.config_path, disable, false);
             l.config.mod_enabled[disable] = false;
@@ -121,7 +127,8 @@ void boot_main() {
     }
     // The queue ModManager wrote last session: applied before the mod scan, and skipped in safe mode, which
     // keeps the file for the next normal start. A boot with no pending file only purges the old backups.
-    const PendingResult pending = apply_pending();
+    // Under the server launcher mods\ is read-only: a queue waits for a start without it.
+    const PendingResult pending = server_boxed() ? PendingResult{} : apply_pending();
     const std::string pending_error = pending_notice(pending);
     if (!pending_error.empty() && l.host.host == KY_HOST_CLIENT) Ui::get().notice(pending_error, 20);
     // Server.exe reads standard input itself (Q quits): take it over before its own reader starts, give it what is not a command.

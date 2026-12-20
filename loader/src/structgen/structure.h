@@ -62,7 +62,7 @@
 //   prop = "torch"
 //
 //   [props.chest]                  # one entry for every prop kind of the pieces' markers
-//   becomes = "object"             # "object", "light", "spawn" or "none" (a prop that only marks a place)
+//   becomes = "object"             # "object", "light", "spawn", "model" or "none" (a prop that only marks a place)
 //   params = { object = "chest" }  # text parameters for the worldgen API; a marker's own params win
 //   [[props.chest.choice]]         # optional: one is picked by weight per prop, its params added
 //   weight = 3
@@ -81,7 +81,7 @@ namespace kyubu::structgen {
 using Params = std::vector<std::pair<std::string, std::string>>;
 
 enum class TerrainRule : uint8_t { Surface, Buried, Fixed };
-enum class PropBecomes : uint8_t { Object, Light, Spawn, None };
+enum class PropBecomes : uint8_t { Object, Light, Spawn, None, Model };
 
 struct Requirement {
     std::string tag;     // exactly one of tag and piece

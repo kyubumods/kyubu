@@ -31,11 +31,11 @@ Function and global names are what `resolve_symbol`, `kyubu.symbol` and the hook
 | [combat](combat.md) | 3 | 94 | 0 |
 | [items](items.md) | 0 | 59 | 0 |
 | [ai](ai.md) | 9 | 20 | 0 |
-| [ui](ui.md) | 82 | 82 | 4 |
+| [ui](ui.md) | 82 | 88 | 4 |
 | [rendering](rendering.md) | 3 | 27 | 5 |
 | [audio](audio.md) | 5 | 10 | 0 |
 | [input](input.md) | 1 | 17 | 0 |
-| [network](network.md) | 2 | 30 | 0 |
+| [network](network.md) | 2 | 31 | 0 |
 | [saves](saves.md) | 0 | 19 | 0 |
 | [travel](travel.md) | 1 | 3 | 0 |
 | [library](library.md) | 91 | 166 | 0 |
@@ -182,7 +182,7 @@ Every type with a page. Types without a subsystem are listed only here.
 | [`plasma::ScrollSlider`](types/plasma_ScrollSlider.md) | class (RTTI) | — | verified |
 | [`plasma::Shape`](types/plasma_Shape.md) | class | — | verified |
 | [`plasma::SmoothMeshShape`](types/plasma_SmoothMeshShape.md) | class | — | verified |
-| [`plasma::StaticMeshShape`](types/plasma_StaticMeshShape.md) | class (RTTI) | — | verified |
+| [`plasma::StaticMeshShape`](types/plasma_StaticMeshShape.md) | class | 0x78 | verified |
 | [`plasma::TextShape`](types/plasma_TextShape.md) | class | — | verified |
 | [`plasma::Texture`](types/plasma_Texture.md) | class (RTTI) | — | verified |
 | [`plasma::Transformation`](types/plasma_Transformation.md) | class | — | verified |
@@ -207,4 +207,4 @@ Every type with a page. Types without a subsystem are listed only here.
 
 ## Probes
 
-[probes.md](probes.md): the 403 recorded probe(s) and what each one confirms.
+[probes.md](probes.md): the 407 recorded probe(s) and what each one confirms.

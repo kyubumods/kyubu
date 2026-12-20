@@ -13,6 +13,7 @@
 #include "handles.h"
 #include "hooks.h"
 #include "lights.h"
+#include "model_props.h"
 #include "loader.h"
 #include "particles.h"
 #include "log.h"
@@ -187,6 +188,7 @@ void on_world_exit() {
     ability_end_all(EndReason::Gone);   // before the handles go: on_end still sees its creature's handle
     ability_rank_world_exit();
     lights_world_exit();
+    model_props_world_exit();
     creature_flags_world_exit();
     creature_body_world_exit();
     creature_visuals_world_exit();

@@ -23,6 +23,7 @@
 #include "guard.h"
 #include "hooks.h"
 #include "log.h"
+#include "model_props.h"
 #include "modmanager.h"
 #include "registry.h"
 #include "symbols.h"
@@ -254,20 +255,8 @@ KyubuResult KYUBU_CALL k_model_draw(KyubuModHandle self, const KyubuDrawFrame* f
 
 bool in_unit(float v) { return std::isfinite(v) && v >= 0.0f && v <= 1.0f; }
 
-KyubuResult KYUBU_CALL k_model_draw_look(KyubuModHandle self, const KyubuDrawFrame* frame, int32_t slot, const float* world, const KyubuModelLook* look) {
-    GameCall g(self, Prim::render_draw, "render_model_draw_look");
-    if (!g) return g.result();
-    if (!g_frame || frame != g_frame) return g.refuse(KY_E_PHASE, "not inside a draw callback with the frame it was given");
-    if (g_after) return g.refuse(KY_E_PHASE, "the game's shader is not set up after the world: models are drawn after the plants");
-    if (slot < 0 || slot >= KY_MODEL_SLOT_MAX) return g.refuse(KY_E_INVALID_ARG, fmt("model_slot is %d, outside 0 to %d", slot, KY_MODEL_SLOT_MAX - 1));
-    if (!world) return g.refuse(KY_E_INVALID_ARG, "world is NULL");
-    for (int i = 0; i < 16; ++i)
-        if (!std::isfinite(world[i])) return g.refuse(KY_E_INVALID_ARG, fmt("world[%d] is not finite", i));
-    if (!look || look->size < sizeof(KyubuModelLook)) return g.refuse(KY_E_INVALID_ARG, "look is NULL or too small");
-    if (look->flags & ~KY_MODEL_LOOK_CHUNK_LIGHTS) return g.refuse(KY_E_INVALID_ARG, "look has an unknown flag");
-    if (!in_unit(look->opacity) || !in_unit(look->block_light) || !in_unit(look->shininess))
-        return g.refuse(KY_E_INVALID_ARG, "look's opacity, block_light and shininess must be 0 to 1");
-
+// render_model_draw_look's draw, its arguments checked: inside the callbacks, with the frame being drawn.
+KyubuResult draw_look(const KyubuDrawFrame* frame, int32_t slot, const float* world, const KyubuModelLook* look, std::string* why) {
     GetFn get = nullptr;
     SetOpacityFn opac = nullptr;
     SetColourFn colour = nullptr;
@@ -284,10 +273,16 @@ KyubuResult KYUBU_CALL k_model_draw_look(KyubuModHandle self, const KyubuDrawFra
         mats = reinterpret_cast<SetMatricesFn>(verified_symbol("cube::CubeShader::setMatrices"));
         draw = reinterpret_cast<DrawFn>(verified_symbol("Model::draw"));
         shader = reinterpret_cast<void*>(rd<uint32_t>(g_gc + kShaderAt));
-        if (!get || !opac || !colour || !mats || !draw || !shader) return g.refuse(KY_E_UNAVAILABLE, "a draw function or the shader is missing");
+        if (!get || !opac || !colour || !mats || !draw || !shader) {
+            *why = "a draw function or the shader is missing";
+            return KY_E_UNAVAILABLE;
+        }
         model = get(reinterpret_cast<void*>(g_gc + kLoaderAt), nullptr, slot);
     }
-    if (!model) return g.refuse(KY_E_NOT_FOUND, fmt("model slot %d holds no model", slot));
+    if (!model) {
+        *why = fmt("model slot %d holds no model", slot);
+        return KY_E_NOT_FOUND;
+    }
 
     // The shader scales the sun and ambient by the vertex alpha times this colour's alpha. A model's vertices have alpha 1, so the block's light goes here.
     const float lit[4] = {frame->tint[0], frame->tint[1], frame->tint[2], frame->tint[3] * look->block_light};
@@ -321,6 +316,25 @@ KyubuResult KYUBU_CALL k_model_draw_look(KyubuModHandle self, const KyubuDrawFra
     return KY_OK;
 }
 
+KyubuResult KYUBU_CALL k_model_draw_look(KyubuModHandle self, const KyubuDrawFrame* frame, int32_t slot, const float* world, const KyubuModelLook* look) {
+    GameCall g(self, Prim::render_draw, "render_model_draw_look");
+    if (!g) return g.result();
+    if (!g_frame || frame != g_frame) return g.refuse(KY_E_PHASE, "not inside a draw callback with the frame it was given");
+    if (g_after) return g.refuse(KY_E_PHASE, "the game's shader is not set up after the world: models are drawn after the plants");
+    if (slot < 0 || slot >= KY_MODEL_SLOT_MAX) return g.refuse(KY_E_INVALID_ARG, fmt("model_slot is %d, outside 0 to %d", slot, KY_MODEL_SLOT_MAX - 1));
+    if (!world) return g.refuse(KY_E_INVALID_ARG, "world is NULL");
+    for (int i = 0; i < 16; ++i)
+        if (!std::isfinite(world[i])) return g.refuse(KY_E_INVALID_ARG, fmt("world[%d] is not finite", i));
+    if (!look || look->size < sizeof(KyubuModelLook)) return g.refuse(KY_E_INVALID_ARG, "look is NULL or too small");
+    if (look->flags & ~KY_MODEL_LOOK_CHUNK_LIGHTS) return g.refuse(KY_E_INVALID_ARG, "look has an unknown flag");
+    if (!in_unit(look->opacity) || !in_unit(look->block_light) || !in_unit(look->shininess))
+        return g.refuse(KY_E_INVALID_ARG, "look's opacity, block_light and shininess must be 0 to 1");
+
+    std::string why;
+    const KyubuResult r = draw_look(frame, slot, world, look, &why);
+    return r == KY_OK ? r : g.refuse(r, why);
+}
+
 void on_end_site(KyubuCpuContext* ctx) {
     run_draw_callbacks(ctx->edi, reinterpret_cast<const float*>(ctx->esp + kViewAt), reinterpret_cast<const float*>(ctx->esp + kProjectionAt),
                        reinterpret_cast<const float*>(ctx->esp + kTintAt), reinterpret_cast<const float*>(ctx->esp + kFrameLightPosAt),
@@ -328,6 +342,23 @@ void on_end_site(KyubuCpuContext* ctx) {
 }
 
 }  // namespace
+
+void* frame_model(int32_t slot) {
+    if (!g_frame || g_after || slot < 0 || slot >= KY_MODEL_SLOT_MAX) return nullptr;
+    if (g_testing) return g_test.model_get(slot);
+    const GetFn get = reinterpret_cast<GetFn>(verified_symbol("ModelLoader::get"));
+    return get && g_gc ? get(reinterpret_cast<void*>(g_gc + kLoaderAt), nullptr, slot) : nullptr;
+}
+
+KyubuResult frame_draw_look(int32_t slot, const float world[16], const KyubuModelLook& look, std::string* why) {
+    std::string unused;
+    if (!why) why = &unused;
+    if (!g_frame || g_after) {
+        *why = "outside the plant pass's draw";
+        return KY_E_PHASE;
+    }
+    return draw_look(g_frame, slot, world, &look, why);
+}
 
 void fill_render_draw(KyubuApi& a) {
     a.render_draw_register = k_register;
@@ -339,10 +370,11 @@ void fill_render_draw(KyubuApi& a) {
 
 void run_draw_callbacks(uintptr_t gc, const float* view, const float* proj, const float* tint, const float* light_positions,
                         const float* light_colours) {
+    const bool props = model_props_any();   // the loader's own draw: every mod's model props, before the callbacks
     std::vector<Callback> run;
     {
         std::lock_guard<std::mutex> lock(g_mu);
-        if (g_callbacks.empty()) return;
+        if (g_callbacks.empty() && !props) return;
         g_callbacks.erase(std::remove_if(g_callbacks.begin(), g_callbacks.end(), [](const Callback& c) { return !mod_loaded(c.mod); }),
                           g_callbacks.end());
         run = g_callbacks;   // a callback may register or unregister: that takes effect next frame
@@ -350,7 +382,7 @@ void run_draw_callbacks(uintptr_t gc, const float* view, const float* proj, cons
     const bool after = std::any_of(run.begin(), run.end(), [](const Callback& c) { return c.stage == KY_DRAW_AFTER_WORLD; });
     run.erase(std::remove_if(run.begin(), run.end(), [](const Callback& c) { return c.stage != KY_DRAW_AFTER_PLANTS; }), run.end());
     g_kept.on = false;
-    if ((run.empty() && !after) || !view || !proj || !tint) return;
+    if ((run.empty() && !after && !props) || !view || !proj || !tint) return;
 
     KyubuDrawFrame f{};
     f.size = sizeof f;
@@ -385,6 +417,7 @@ void run_draw_callbacks(uintptr_t gc, const float* view, const float* proj, cons
     g_look_set = false;
     g_look_shininess = 0.0f;
     g_look_lights = kFrameLights;
+    if (props) draw_model_props(f);
     for (const Callback& c : run) c.fn(&f, c.user);
     if (g_look_set) look_restore(g_testing ? nullptr : reinterpret_cast<void*>(rd<uint32_t>(gc + kShaderAt)));
     g_frame = nullptr;

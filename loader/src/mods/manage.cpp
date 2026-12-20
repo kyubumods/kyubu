@@ -177,7 +177,12 @@ void fill_info(const Mod* m, KyubuModInfo* out) {
     }
     out->dependency_count = 0;
     out->dependent_count = 0;
-    const bool deps_fit = out->size >= sizeof(KyubuModInfo);   // the arrays only when the caller's size covers them
+    // the arrays only when the caller's size covers them; sides and gate (1.9) were appended after them
+    const bool deps_fit = out->size >= offsetof(KyubuModInfo, sides);
+    if (out->size >= sizeof(KyubuModInfo)) {
+        out->sides = m->manifest_ok ? m->manifest.sides : 0;
+        out->gate = m->manifest_ok && m->manifest.gate ? 1u : 0u;
+    }
     if (deps_fit && m->manifest_ok) {
         for (auto& d : m->manifest.dependencies) {
             if (out->dependency_count >= KY_MOD_DEPS_MAX) break;
@@ -389,6 +394,40 @@ KyubuResult manage_option_get(const char* id, uint32_t index, KyubuOptionInfo* o
     if (!d) return KY_E_NOT_FOUND;
     fill_option_info(*d, value_of(view, *d), out);
     return KY_OK;
+}
+
+namespace {
+// The declared options of `id`: a loaded mod's own, else parsed into `view`. Null when there are none.
+ModConfig* declared_options(const char* id, ModConfig& view) {
+    Mod* m = id && *id ? find_package(id) : nullptr;
+    if (!m) return nullptr;
+    if (m->config) return m->config.get();
+    return read_options(m, &view) == DeclStatus::Ok ? &view : nullptr;
+}
+}  // namespace
+
+uint32_t manage_world_option_count(const char* id) {
+    ModConfig view;
+    ModConfig* c = declared_options(id, view);
+    if (!c) return 0;
+    std::lock_guard<std::recursive_mutex> g(c->mu);
+    uint32_t n = 0;
+    for (auto& d : c->decls) n += d.world;
+    return n;
+}
+
+KyubuResult manage_world_option_get(const char* id, uint32_t index, KyubuOptionInfo* out) {
+    if (!id || !*id || !out) return KY_E_INVALID_ARG;
+    ModConfig view;
+    ModConfig* c = declared_options(id, view);
+    if (!c) return KY_E_NOT_FOUND;
+    std::lock_guard<std::recursive_mutex> g(c->mu);
+    for (auto& d : c->decls) {
+        if (!d.world || index-- != 0) continue;
+        fill_option_info(d, format_value(d.def), out);
+        return KY_OK;
+    }
+    return KY_E_NOT_FOUND;
 }
 
 // The declaration of `key` for the option members, and how the package's config.toml turned out: a live
@@ -678,6 +717,29 @@ void fill_op(const QueueOp& op, KyubuModOp* out) {
 }
 
 }  // namespace
+
+bool manage_installed_path(const std::string& id, std::string* path) {
+    DiskPackage d;
+    if (!find_installed(id, &d)) return false;
+    *path = d.path;
+    return true;
+}
+
+bool manage_package_id(const std::string& path, std::string* id) {
+    DiskPackage d;
+    id->clear();
+    if (!read_package(path, &d) || !d.manifest_ok) return false;
+    *id = d.manifest.id;
+    return true;
+}
+
+KyubuResult manage_package_options(const std::string& path, ModConfig* view) {
+    Mod m;
+    if (!open_as_mod(path, m)) return KY_E_NOT_FOUND;
+    const DeclStatus st = read_options(&m, view);
+    if (st == DeclStatus::Ok) return KY_OK;
+    return st == DeclStatus::None ? KY_E_NOT_FOUND : KY_E_INTERNAL;
+}
 
 KyubuResult manage_queue(const KyubuModOp* op) {
     if (!op) return KY_E_INVALID_ARG;

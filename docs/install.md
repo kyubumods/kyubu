@@ -132,6 +132,11 @@ skill_tree = true      # false: a mod ability is at rank 1 from the start, not l
 [crash]
 on_mod_crash = "ask"    # "ask", "disable" or "ignore"
 
+[server]                # read by Server.exe only
+allow_shared = false    # true: start outside a server folder without asking
+guard = true            # check what clients send (sides-and-networking.md)
+# password = "..."      # only a client that gives it can join
+
 [mods.some_mod]
 enabled = false         # mods not listed are enabled
 
@@ -166,13 +171,15 @@ A server has its own mods, settings and worlds, apart from the game you play. Do
 2. Double-click `Server_setup.cmd`. It asks one question, where the server should live (Enter takes `Cube World Server` beside the game folder), and makes the folder: `Server.exe`, the data files the server needs (about 21 MB; not the client's `data2.db`), the Kyubu proxy, an empty `mods\`, `Save\`, and `Start Server.cmd` and `README-SERVER.txt`. Nothing is taken from the game's `mods\`, `kyubu\` or `Save\`.
    - With the folder given: `Server_setup.cmd "D:\My Server"`. Without the `.cmd`: `python kyubu\install\kyubu_install.py server "<game folder>" "<server folder>"` (or `-Action server -GameDir ... -ServerDir ...` with `kyubu_install.ps1`).
 3. Put the server's mods in the server folder's `mods\`. A mod that changes the rules, such as Ascent, must be installed in the game as well, in the same version (it carries a join gate).
-4. Run `Start Server.cmd` in the server folder. Type `stop` (or `q`) to end it.
+4. Run `Start Server.cmd` in the server folder. Type `stop` (or `q`) to end it. The server runs in a sandbox that keeps it away from the rest of your PC: see [the sandboxed server](sides-and-networking.md#the-sandboxed-server). For players on other PCs, forward TCP port 12345 on your router (or add `--router` to the `KyubuServer.exe` line of `Start Server.cmd`), and allow `KyubuServer.exe` if Windows' firewall asks.
 
 Run `Server_setup.cmd` again and give it an existing server folder to update the proxy and symbols after a Kyubu update. Its mods, settings and worlds are not touched.
 
 If `Server.exe` is started from a folder that is not a server folder, Kyubu shows a message that names `Server_setup.cmd` and asks whether to start anyway (the default answer is No). The message is skipped, with a warning in the log, with `--kyubu-shared-server` on the command line, `KYUBU_SHARED_SERVER=1`, `allow_shared = true` under `[server]` in `kyubu\config.toml`, in dev mode, and when there is no desktop to show it on. Answering Yes also stops it for a restart of that server.
 
-The server's window takes commands (`config`, `kyubu`, `mods`, `restart`, `stop`): see [the server console](sides-and-networking.md#the-server-console). In this release the server symbol map has only a few verified symbols, so most server events are unavailable; vanilla clients can join a server that has no gate mod. See [sides-and-networking.md](sides-and-networking.md).
+To protect a server, see [the server guard](sides-and-networking.md#the-server-guard) (on by default), [the password](sides-and-networking.md#server-password) and [kick and ban](sides-and-networking.md#kick-and-ban).
+
+The server's window takes commands (`config`, `kyubu`, `mods`, `players`, `kick`, `ban`, `restart`, `stop`): see [the server console](sides-and-networking.md#the-server-console). In this release the server symbol map has only a few verified symbols, so most server events are unavailable; vanilla clients can join a server that has no gate mod. See [sides-and-networking.md](sides-and-networking.md).
 
 ## Uninstall
 

@@ -6,6 +6,20 @@
 
 namespace kyubu {
 
+namespace {
+
+// Whether a file that does not parse was meant to set a password: a line, not a comment, assigning one.
+bool mentions_password(const std::string& text) {
+    for (const std::string& line : split(text, '\n')) {
+        std::string l = trim(line);
+        if (l.compare(0, 7, "server.") == 0) l = l.substr(7);
+        if (l.compare(0, 8, "password") == 0 && trim(l.substr(8)).compare(0, 1, "=") == 0) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
 Config Config::load(const std::string& path) {
     Config c;
     auto data = read_file(path);
@@ -14,6 +28,7 @@ Config Config::load(const std::string& path) {
     auto res = toml::parse(text, path);
     if (!res) {
         c.errors.push_back(fmt_toml_error(res.error()));
+        if (mentions_password(text)) c.server_password_problem = "kyubu/config.toml does not parse, so the password cannot be read";
         return c;
     }
     toml::table& t = res.table();
@@ -22,6 +37,11 @@ Config Config::load(const std::string& path) {
     c.log_level = t["loader"]["log_level"].value_or(std::string("info"));
     c.console_key = t["loader"]["console_key"].value_or(std::string("grave"));
     c.allow_shared_server = t["server"]["allow_shared"].value_or(false);
+    c.server_guard = t["server"]["guard"].value_or(true);
+    if (auto password = t["server"]["password"]) {
+        if (password.is_string()) c.server_password = password.value_or(std::string());
+        else c.server_password_problem = "[server] password is not text: write it in quotes";
+    }
     c.ability_placeholder = t["abilities"]["placeholder"].value_or(true);
     c.ability_skill_tree = t["abilities"]["skill_tree"].value_or(true);
     c.on_mod_crash = t["crash"]["on_mod_crash"].value_or(std::string("ask"));

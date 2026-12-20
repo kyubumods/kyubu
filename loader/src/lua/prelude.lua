@@ -27,16 +27,21 @@ local function pack(v, out)
   else error("cannot pack a " .. t) end
 end
 
+-- Channel data comes from the other end of the connection: a length is plain digits and fits what is left, so every
+-- step moves forward.
 local function unpack_at(s, i)
   local c = s:sub(i, i)
   if c == "n" then return nil, i + 1
   elseif c == "T" then return true, i + 1
   elseif c == "F" then return false, i + 1
   elseif c == "d" or c == "s" then
-    local colon = s:find(":", i, true)
-    local n = tonumber(s:sub(i + 1, colon - 1))
-    local body = s:sub(colon + 1, colon + n)
-    return c == "d" and tonumber(body) or body, colon + n + 1
+    local digits = s:match("^%d+", i + 1)
+    local colon = digits and i + 1 + #digits
+    local n = colon and s:sub(colon, colon) == ":" and tonumber(digits)
+    if n and n <= #s - colon then
+      local body = s:sub(colon + 1, colon + n)
+      return c == "d" and tonumber(body) or body, colon + n + 1
+    end
   elseif c == "{" then
     local t = {}
     i = i + 1
@@ -205,7 +210,16 @@ local function make_api(handle, mod_id, side, trust)
   -- channels
   api.channel = {
     register = function(name, fn, which_side)
-      return K.channel_register(handle, name, function(conn, data) return fn(conn, api.unpack(data)) end, which_side)
+      local told = false
+      return K.channel_register(handle, name, function(conn, data)
+        -- not an error of the handler: errors count towards switching it off, and the sender chooses the bytes
+        local ok, value = pcall(api.unpack, data)
+        if ok then return fn(conn, value) end
+        if not told then
+          told = true
+          log(2, "channel " .. name .. ": a message did not decode and was dropped (logged once)")
+        end
+      end, which_side)
     end,
     send = function(name, conn, data)
       if type(data) == "table" then data = api.pack(data) end
@@ -399,6 +413,9 @@ local function make_api(handle, mod_id, side, trust)
       creature_recipe_get = function(c, index) return K.creature_recipe_get(handle, c, index) end, -- (c, index from 0) -> item
       creature_recipe_set = function(c, index, item) return K.creature_recipe_set(handle, c, index, item) end, -- (c, index, item) -> true
       net_disconnect = function(connection) return K.net_disconnect(handle, connection) end, -- (connection) -> true; server
+      server_guard_active = function() return K.server_guard_active(handle) end, -- () -> boolean: this Server.exe checks what clients send
+      join_password_set = function(password) return K.join_password_set(handle, password) end, -- (password or nil) -> true; client
+      join_gate = function() return K.join_gate(handle) end, -- () -> value, {{id, version}}: the gate value and gate mods
       creature_part_transform = function(c, part) return K.creature_part_transform(handle, c, part) end, -- (c, part) -> { matrix, pos, model_size, hand_scale, weapon_scale, look_pitch }, or nil and why
       camera_get = function() return K.camera_get(handle) end,                        -- () -> { eye, focus, forward, rotation }, or nil and why
       -- the time of day of the side's World, milliseconds from midnight
@@ -408,6 +425,9 @@ local function make_api(handle, mod_id, side, trust)
       light_spawn = function(t) return K.light_spawn(handle, t) end,                 -- ({pos = {x, y, z}, radius, color = {r, g, b}, life_ms, fade_ms}) -> id, or nil and why
       light_set = function(id, t) return K.light_set(handle, id, t) end,             -- (id, the same table) -> true, or nil and why
       light_remove = function(id) return K.light_remove(handle, id) end,             -- (id) -> true, or nil and why
+      -- model props: the loader draws them (one draw for all mods); client side
+      prop_group_set = function(key, props, group) return K.prop_group_set(handle, key, props, group) end, -- (key, {{model, pos, yaw, scale, pivot, xf, glow, block_light, opacity, shininess}, ...}, {cull, bounds}) -> true, or nil and why
+      prop_group_remove = function(key) return K.prop_group_remove(handle, key) end, -- (key) -> true, or nil and why
       world_block = function(x, y, z) return K.world_block(handle, x, y, z) end,    -- (x, y, z blocks) -> type, r, g, b; nil, "unknown" outside loaded zones
       -- the zone being generated, inside a worldgen.zone handler only (on the zone thread)
       worldgen_block_get = function(x, y, z) return K.worldgen_block_get(handle, x, y, z) end,   -- (x, y, z) -> type, r, g, b; nil, "outside"

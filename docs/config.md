@@ -187,7 +187,10 @@ the player and the server share); without one the options stay at their defaults
 Kyubu 1.6 or newer.
 
 **A new world** starts from the defaults. Files left beside the saves by a deleted world of the same name are renamed
-to `*.toml.old`. On a server this also applies after its `world_<name>.db` has been deleted.
+to `*.toml.old`. On a server this also applies after its `world_<name>.db` has been deleted. A file named
+`keep-for-new-world` in the options folder says the files are meant for the world about to be made: they are kept, and
+the file is removed when the world is entered. The loader writes it for a server folder
+([mods.md](mods.md#server-folders)).
 
 **Screens.** The loader draws nothing for world options. A mod that does (a world-creation screen) uses these
 (native, API 1.6):
@@ -204,6 +207,21 @@ declares the option with `scope = "world"`, a `label` and a short `description` 
 54 characters).
 
 A row for an option shows its `label` (the key when there is none) and, on hover, its `description`.
+
+## Server settings
+
+What a dedicated server's host sets to protect it is not a mod option: it lives in the server folder's
+`kyubu\config.toml`, the loader's own file, and applies at the next start.
+
+```toml
+[server]
+guard = true          # check what clients send and drop harmful connections; false turns it off
+# password = "..."    # in quotes: only a client that gives it can join
+```
+
+`kyubu guard false` in the server's window sets the first; the password is set in the file only. Read
+[the server guard](sides-and-networking.md#the-server-guard), [the password](sides-and-networking.md#server-password)
+(and its limits) and [kick and ban](sides-and-networking.md#kick-and-ban).
 
 ## Not covered yet
 

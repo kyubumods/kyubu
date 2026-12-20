@@ -268,6 +268,7 @@ uint32_t prop_colour(const sg::Structure& s, const std::string& kind) {
         case sg::PropBecomes::Object: return 0xE09040;
         case sg::PropBecomes::Light: return 0xF0E060;
         case sg::PropBecomes::Spawn: return 0xE05050;
+        case sg::PropBecomes::Model: return 0x50C0A0;
         default: return 0x5080E0;
     }
 }

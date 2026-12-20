@@ -3,12 +3,31 @@
 
 [Game reference](../README.md) › [ui](../ui.md) › `plasma::StaticMeshShape`
 
-- **Kind:** class (RTTI)
-- **Status:** verified (source: RTTI)
+- **Kind:** class, 0x78 bytes
+- **Status:** verified (source: kyubu)
+- **Builds:** Cube.exe only
+- **C:** `plasma_StaticMeshShape` in `cubeworld/types.h`
+- **Lua:** `cubeworld.cast("plasma_StaticMeshShape", address)`
+- **Evidence:** `rtti:plasma::StaticMeshShape`, `manual:0x78 bytes allocated for its constructor`
+
+a shape that is a drawing of triangles: the engine draws its fill drawing with the node's fill colour. Vtable slot 19 updateDrawing takes the bounds from the drawings
+
+## Fields
+
+| Offset | Name | Type | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|
+| 0x5C | `fill` | `void*` | verified |  | the fill plasma::Drawing, or null |
+| 0x60 | `stroke` | `void*` | verified |  | the outline drawing, or null |
+| 0x64 | `extrusion` | `void*` | verified |  | the extrusion drawing, or null |
+| 0x68 | `bounds_min` | `float[2]` | verified |  | the least x and y of the drawings |
+| 0x70 | `bounds_max` | `float[2]` | verified |  | the greatest x and y of the drawings |
 
 ## Methods
 
-No methods are mapped at `candidate` or better yet.
+| Method | Prototype | Cube.exe | Server.exe | Cube.exe | Server.exe | Status | Confirmed by | Notes |
+|---|---|---|---|---|---|---|---|---|
+| `plasma::StaticMeshShape::StaticMeshShape` | `void* __thiscall plasma::StaticMeshShape::StaticMeshShape(void* this, void* engine, void* fill, void* stroke, void* extrusion, const void* name)` | — | — | 0x677290 | — | verified | [plasma-probe-typing](../probes.md#plasma-probe-typing) | the constructor: 0x78 bytes from the game's allocator. Pass the drawings from the engine's createDrawing (vtable slot 12), or null |
+| `plasma::StaticMeshShape::updateDrawing` | `void __thiscall plasma::StaticMeshShape::updateDrawing(void* this)` | — | — | 0x677480 | — | verified |  | vtable slot 19: sets the shape's bounds from its drawings; call it after the drawing's update |
 
 ## RTTI
 
@@ -24,4 +43,4 @@ Slots are listed where the function is mapped.
 | Build | Address | Sub-object offset | Slots | Mapped slots |
 |---|---|---|---|---|
 | Cube.exe | 0x71E22C | 0x0 | 20 | — |
-| Cube.exe | 0x71F2DC | 0x0 | 20 | — |
+| Cube.exe | 0x71F2DC | 0x0 | 20 | 19: [`plasma::StaticMeshShape::updateDrawing`](plasma_StaticMeshShape.md) |

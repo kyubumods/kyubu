@@ -19,12 +19,19 @@
 //   power = "0"          the "+N", 0 to 4 (default 0; a claimed dungeon's +N); elite = "true" adds 0x200, dungeon = "true"
 //                        0x1000 (default true in an instance that claimed a game dungeon, else false)
 //   radius = "0"         blocks (0: the game's 200)
-// Position: an object and a spawn stand at the middle of the prop's cells, on their bottom; a light too. The facing turns them:
+// model (prop_group_set's props, drawn by the loader on Cube.exe; Server.exe skips them without a message):
+//   model = "kd:barrel"  a kyubu:models id (needed); one the registry does not hold is logged with the structure and not drawn
+//   scale = "0.0625"     blocks a voxel (default 1/16, the game's furniture); yaw = "0" radians, added to the facing's quarter turns
+//   pivot = "10 5 0"     voxels (default: the middle of the model's footprint at its bottom)
+//   glow = "false"       full light; block_light = "true" (default): lit as the blocks round it; shininess = "0" (0 to 1)
+// Position: an object and a spawn stand at the middle of the prop's cells, on their bottom; a light and a model too. The facing turns them:
 // +x 0, +y 1, -x 2, -y 3 quarter turns (an object's rotation, a light's and a spawn's 90 degrees each); +z and -z are 0.
 #pragma once
 #include "common.h"
 
+#include <deque>
 #include <string>
+#include <vector>
 
 #include "structgen/layout.h"
 #include "structgen/structure.h"
@@ -48,11 +55,20 @@ bool prop_to_object(const structgen::Prop& p, const structgen::PropTable* t, Kyu
 bool prop_to_light(const structgen::Prop& p, const structgen::PropTable* t, KyubuWorldgenLight* out, std::string* why);
 bool prop_to_spawn(const structgen::Prop& p, const structgen::PropTable* t, const PropZone& z, KyubuWorldgenSpawn* out,
                    std::string* why);
+// A model prop: `*out` with its `model` pointing at `*model`.
+bool prop_to_model(const structgen::Prop& p, const structgen::PropTable* t, KyubuModelProp* out, std::string* model, std::string* why);
+
+// The model props of one structure instance in one zone, gathered while its props are added and set as one group after.
+struct ModelPropBatch {
+    std::vector<KyubuModelProp> props;
+    std::deque<std::string> models;   // the props' model ids (a deque: the pointers stay)
+};
 
 // Adds the prop to the zone of this thread's worldgen.zone through the worldgen calls, in the name of `self` (the owning mod).
 // True when something was added; a prop that becomes nothing, a spawn on a joined client, and a refusal (logged with the
 // structure's name) give false.
+// A model prop goes into `models`, with its model checked in kyubu:models; with no `models` (Server.exe) it is skipped.
 bool structure_prop_add(KyubuModHandle self, const structgen::Structure& s, const structgen::Prop& p, const PropZone& z,
-                        const std::string& structure);
+                        const std::string& structure, ModelPropBatch* models = nullptr);
 
 }  // namespace kyubu::game

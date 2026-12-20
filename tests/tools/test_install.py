@@ -59,6 +59,7 @@ def env(tmp_path):
     shutil.copy2(os.path.join(ROOT, 'dist-files', 'config.default.toml'), rel / 'kyubu' / 'config.default.toml')
     for f in ('kyubu_install.py', 'kyubu_install.ps1', 'Server_setup.cmd'):
         shutil.copy2(os.path.join(ROOT, 'scripts', 'install', f), rel / 'install' / f)
+    (rel / 'install' / 'KyubuServer.exe').write_bytes(b'MZ fake launcher')
     cat = Catalog(tmp_path / 'catalog')
     cat.publish('0.1.0', b'MZ v1')
     return game, rel, cat
@@ -340,6 +341,7 @@ def test_server_folder_is_separate_from_the_game(env, kind, tmp_path):
     assert json.loads((dest / 'kyubu' / 'server-folder.json').read_text(encoding='utf-8-sig'))['role'] == 'server'
     assert (dest / 'Start Server.cmd').read_bytes() == ki.START_SERVER_CMD.encode('ascii')
     assert (dest / 'README-SERVER.txt').is_file()
+    assert (dest / 'KyubuServer.exe').read_bytes() == b'MZ fake launcher'
     # nothing of the player's own went across
     assert not os.listdir(dest / 'mods') and not os.listdir(dest / 'Save')
     assert not (dest / 'kyubu' / 'config').exists() and not (dest / 'kyubu' / 'install').exists()
@@ -353,6 +355,15 @@ def test_server_folder_is_separate_from_the_game(env, kind, tmp_path):
     assert r.returncode == 0 and 'updating' in r.stdout, r.stdout + r.stderr
     assert (dest / 'mods' / 'server_mod').is_dir() and (dest / 'Save' / 'world_y.db').read_text() == 'server save'
     assert 'debug' in (dest / 'kyubu' / 'config.toml').read_text()
+
+    # a folder made before the launcher moves to it; a start file the operator changed stays
+    (dest / 'Start Server.cmd').write_bytes(ki.START_SERVER_PLAIN_CMD.encode('ascii'))
+    assert run_server(kind, rel, game, dest, env=cat.env).returncode == 0
+    assert (dest / 'Start Server.cmd').read_bytes() == ki.START_SERVER_CMD.encode('ascii')
+    (dest / 'Start Server.cmd').write_bytes(b'my own\r\nServer.exe\r\n')
+    r = run_server(kind, rel, game, dest, env=cat.env)
+    assert r.returncode == 0 and 'is kept' in r.stdout, r.stdout + r.stderr
+    assert (dest / 'Start Server.cmd').read_bytes() == b'my own\r\nServer.exe\r\n'
 
 
 @needs_game

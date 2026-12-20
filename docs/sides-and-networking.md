@@ -38,12 +38,128 @@ A refused call returns `KY_E_SIDE` (UI calls return 0 / false and draw nothing) 
 | Command | Does |
 |---|---|
 | `config [<mod> [<key> <value>]]` | Mod options and world options, as in the game ([config.md](config.md)). `config ascent difficulty hard` stores the value for the server's world. A world option applies when the world next loads, so the answer ends with "type restart". |
-| `kyubu [<key> [<value>]]` | The loader's own `kyubu\config.toml`: `loader.log_level` (in use at once), `loader.dev_mode`, `crash.on_mod_crash`, `server.allow_shared` (at the next start). Only the line of the key changes; comments stay. Game-only keys are refused on a server. |
+| `kyubu [<key> [<value>]]` | The loader's own `kyubu\config.toml`: `loader.log_level` (in use at once), `loader.dev_mode`, `crash.on_mod_crash`, `server.guard`, `server.allow_shared` (at the next start). Only the line of the key changes; comments stay. Game-only keys are refused on a server. |
+| `players` / `kick <number>` / `ban <number>` / `bans` / `unban <number>` | See [kick and ban](#kick-and-ban). |
 | `mods` / `mods enable <id>` / `mods disable <id>` | Lists mods, or turns one on or off in `config.toml` (at the next start). |
 | `stop` (also `quit`, `exit`, `q`) | Ends the server through the game's own quit, which saves the world. |
 | `restart` | Ends the server the same way and starts it again from the same folder with the same command line, in the same window. A mod change or a world option applies from the new start. `KY_E_UNAVAILABLE` ("the server console is off") when the server has no standard input to take over. |
 
 A server started with its input closed or redirected (a service, a script) keeps running; the commands read whatever the input gives, and `kyubu\inbox` still works in dev mode.
+
+## The sandboxed server
+
+`Start Server.cmd` runs `KyubuServer.exe`, which starts `Server.exe` in a Windows sandbox (an AppContainer). A server
+that was broken into, or a harmful mod on it, is then held to the server folder. No administrator, account or password is
+needed, and no permission changes outside that folder.
+
+| | The sandboxed server |
+|---|---|
+| Can change | `Save\`, `kyubu\config\`, `kyubu\logs\`, `kyubu\data\`, `kyubu\cache-box\`, `kyubu\tmp\`, and the one file `kyubu\bans.toml` |
+| Can only read | everything else in the server folder (program, mods, symbols, `config.toml`, the start file), and Windows' own folders |
+| Cannot | read your other files, see your screen or clipboard, type into your windows, connect anywhere, start programs |
+
+It can still damage what it may change (the world, mod settings) and send what it can read to players who are connected.
+No sandbox holds against every flaw of Windows itself.
+
+**A file it leaves behind is not sandboxed when you open it.** So each time the server ends, and at the next start, the
+launcher goes through the folders above:
+
+- A program, script, shortcut, installer, settings file or disk image gets `.blocked` added to its name, so that opening
+  it runs nothing. The launcher names what it renamed: the server is not expected to make such files.
+- Every file there is marked as one from the internet (Mark-of-the-Web), so that Windows may warn of what the names miss.
+
+Open nothing in those folders while the server runs: nothing is renamed until it ends. A file inside an archive is not
+looked at.
+
+How it fits together:
+
+- The launcher holds the server's port and passes each accepted connection in; the server has no network of its own. It
+  opens the port once the server is listening. `--port <number>` changes it, `--local` listens on this PC only, and
+  `--router` asks the router to open the port (UPnP) while the server runs, and leaves a forwarding it did not make
+  alone (the `serverx` repository). `--state <file>` keeps there what it asked of the router, to take it
+  back after a crash. Windows may ask once to let `KyubuServer.exe` through its firewall.
+- The launcher shows the server's output and passes on what you type. `kyubu <key> <value>` and `mods enable|disable` it
+  applies itself, as the server cannot change `config.toml`; `restart` makes it start the server again.
+- A mod on the server can write only in the folders above and has no network. A mod that needs more does not work here.
+- `ModManager` changes queued for a server folder are applied only by a start without the launcher.
+- After a crash with a mod implicated, `on_mod_crash = "ask"` cannot ask; turn the mod off with `mods disable <id>`.
+- The launcher refuses to start when the folder holds a link to somewhere else (junction, symbolic or hard link).
+- `KyubuServer.exe --remove` takes back the sandbox's profile and permissions.
+
+`Server.exe` started by itself still works, and says at start that it runs with your own rights.
+
+## The server guard
+
+A Kyubu `Server.exe` checks what clients send before the game acts on it, with or without the sandbox and with no mod
+installed. It is on by default. Its limits are set to pass everything a normal game sends, vanilla or Kyubu.
+
+| It refuses | Limit |
+|---|---|
+| A packet with an unknown id, or a size or value out of range | the connection is dropped and the reason logged |
+| A connection that has not finished saying hello | 5 seconds |
+| One connection sending too much | more than 5000 packets, 10 MiB or 10 chat lines in 5 seconds |
+| One address connecting too much | more than 3 connections at once, or 30 new ones a minute |
+| One address that keeps being dropped | 5 drops in 10 minutes: it is refused until they are 10 minutes old |
+
+Kyubu's channel messages count towards the same limits. A connection from the server's own PC (127.x) is not limited per
+address. **Players who share a public address** (one home or one network) count as one address, so a fourth of them
+cannot join while the guard is on.
+
+At start the server's window and log say one of:
+
+- `server guard: active`
+- `server guard: OFF` (turned off in the settings)
+- `server guard: NOT ACTIVE: <why>` (a part could not be installed; the server starts, unprotected)
+
+Mods can ask with [`server_guard_active`](game-api.md#server_guard_active). To turn it off, type `kyubu guard false` in
+the server's window and then `restart`, or set `guard = false` under `[server]` in `kyubu\config.toml`.
+
+**What it does not do:**
+
+- It does not stop cheating. A client that sends values the game accepts is believed, as in vanilla.
+- It checks the packets, not everything the game later does with their values.
+- It does not encrypt the connection, and it cannot hold off a flood from many addresses.
+- It protects only the server. Nothing here checks what a server sends to your game, so join servers you trust.
+
+## Server password
+
+In the server folder's `kyubu\config.toml`, then `restart`:
+
+```toml
+[server]
+password = "your words here"
+```
+
+Only a client that gives the same password joins, with or without gate mods. The player needs Kyubu and a mod that hands
+the password to the game ([`join_password_set`](game-api.md#join_password_set)), such as a server browser. The vanilla
+game cannot join. A wrong password and wrong gate mods are refused alike, and the player is not told which it was.
+
+- An address refused 5 times in 10 minutes is shut out until those refusals are 10 minutes old, even with the right
+  password and with the guard off. The server's own PC is not exempt: behind a tunnel every player looks like 127.x, and
+  then one guesser shuts everyone out for that time.
+- A server told to have a password that it cannot enforce or read (not in quotes, or `config.toml` does not parse) lets
+  **nobody** in and says so.
+- The logs never hold the password.
+
+**It keeps strangers out and no more.** The connection is not encrypted and what a client sends is 32 bits, so anyone who
+can watch the traffic can send it again until you change the password. Do not use a password you use anywhere else.
+
+## Kick and ban
+
+Type these in the server's window. Game chat takes none of them, so players cannot use them.
+
+| Command | Does |
+|---|---|
+| `players` | The joined players, each with a number. |
+| `kick <number>` | Disconnects that player. They may join again. |
+| `ban <number>` | Bans the player's IP address and ends every connection from it. |
+| `bans` | The banned addresses, each with a number. |
+| `unban <number>` | Allows a banned address again. The number is the one `bans` shows. |
+
+Bans are kept in `kyubu\bans.toml` and last across restarts. A kicked or banned game is told no reason: it says
+"Disconnected." in its chat and keeps running in its world. A ban is by address, so it also shuts out others who share it, and a
+player with a new address or a VPN gets around it; a password is the answer to that. If `bans.toml` is there and cannot be
+read, nobody can join until you put it right or remove it. Kick and ban work with the guard off.
 
 ## Channels
 

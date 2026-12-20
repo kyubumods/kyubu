@@ -21,7 +21,7 @@ EXAMPLES = ['gold_sword', 'hello_lua', 'hello_native', 'hook_sample', 'spells_li
 THIRD_PARTY_LICENSES = {
     'minhook': 'minhook/LICENSE.txt', 'luajit': 'luajit/COPYRIGHT', 'imgui': 'imgui/LICENSE.txt',
     'tomlplusplus': 'toml/LICENSE', 'nlohmann-json': 'json/LICENSE.MIT', 'miniz': 'miniz/LICENSE',
-    'monocypher': 'monocypher/LICENCE.md',
+    'monocypher': 'monocypher/LICENCE.md', 'miniupnpc': 'miniupnpc/LICENSE',
 }
 KEYS_H = os.path.join(ROOT, 'mods-gameplay', 'mod_manager', 'src', 'keys.h')   # the test public key's bytes, where ModManager's source is
 GHIDRA_FILES = ('apply.py', 'mappings.json')       # mapping/ghidra/, shipped together in the SDK's ghidra/
@@ -110,6 +110,13 @@ def player_release(build, out, ver, strip):
     copy(os.path.join(ROOT, 'dist-files', 'config.default.toml'), os.path.join(rel, 'kyubu', 'config.default.toml'))
     for f in ('kyubu_install.py', 'kyubu_install.ps1', 'install.cmd', 'uninstall.cmd', 'Server_setup.cmd'):
         copy(os.path.join(ROOT, 'scripts', 'install', f), os.path.join(rel, 'install', f))
+    launcher = os.path.join(build, 'launcher', 'KyubuServer.exe')   # the dedicated server's sandbox
+    if not os.path.isfile(launcher):
+        sys.exit(f'{launcher} not found: build first')
+    if strip and shutil.which(strip):
+        subprocess.run([strip, '-o', os.path.join(rel, 'install', 'KyubuServer.exe'), launcher], check=True)
+    else:
+        copy(launcher, os.path.join(rel, 'install', 'KyubuServer.exe'))
     for m in EXAMPLES:
         src = os.path.join(build, 'mods', m)
         if not os.path.isdir(src):

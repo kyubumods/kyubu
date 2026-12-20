@@ -169,6 +169,14 @@ TEST_CASE("structgen structure: defaults, the id and the chances") {
     }
     REQUIRE(parse_structure("t.structure.toml", std::string(kBase) + "[terrain]\nrule = \"fixed\"\nz = -20\n", &d, &err));
     CHECK(d.terrain == Terrain{TerrainRule::Fixed, 0, -20});
+    // a prop that becomes one of the mods' models
+    REQUIRE_MESSAGE(parse_structure("t.structure.toml",
+                                    std::string(kBase) + "[props.banner]\nbecomes = \"model\"\nparams = { model = \"kd:banner\", scale = \"0.15\" }\n",
+                                    &d, &err), err);
+    REQUIRE(d.props.size() == 1);
+    CHECK(d.props[0].becomes == PropBecomes::Model);
+    CHECK(d.props[0].params == Params{{"model", "kd:banner"}, {"scale", "0.15"}});
+    CHECK(std::string(prop_becomes_name(PropBecomes::Model)) == "model");
 }
 
 TEST_CASE("structgen structure: file errors name the file, the key and the reason") {
@@ -220,7 +228,7 @@ TEST_CASE("structgen structure: file errors name the file, the key and the reaso
         {b + "[[marker]]\ncolor = [1, 2, 3]\nprop = \"a\"\n[[marker]]\ncolor = [1, 2, 3]\nprop = \"b\"\n",
          F + "marker #2: colour 1,2,3 is listed twice"},
         {b + "[props.chest]\nparams = { a = \"b\" }\n", F + "props.chest.becomes is missing"},
-        {b + "[props.chest]\nbecomes = \"loot\"\n", F + "props.chest.becomes must be \"object\", \"light\", \"spawn\" or \"none\", not \"loot\""},
+        {b + "[props.chest]\nbecomes = \"loot\"\n", F + "props.chest.becomes must be \"object\", \"light\", \"spawn\", \"model\" or \"none\", not \"loot\""},
         {b + "[props.chest]\nbecomes = \"object\"\nparams = { n = 3 }\n", F + "props.chest.params.n must be a string"},
         {b + "[props.chest]\nbecomes = \"object\"\nloot = 1\n", F + "props.chest: unknown key 'loot'"},
         {b + "[props.chest]\nbecomes = \"object\"\n[[props.chest.choice]]\nweight = 0\n", F + "props.chest.choice: every weight is 0"},

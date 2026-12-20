@@ -23,6 +23,9 @@ on_mod_crash = "ask"
 # A dedicated server should run from its own folder, made by Server_setup.cmd. Server.exe started from any other folder, such as
 # the game's own, would share the game's mods, settings and worlds, so it asks first. true: start without asking.
 allow_shared = false
+# A password a client needs to join, in quotes. It keeps strangers out and no more: whoever can watch the network traffic can
+# read what lets a client in. Joining needs Kyubu and a way to enter it (a server browser mod).
+# password = ""
 
 # Per-mod switches. Mods not listed here are enabled.
 # [mods.example_mod]

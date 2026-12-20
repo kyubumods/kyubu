@@ -18,6 +18,8 @@ HWND game_window();
 // client's connection (false: not a client socket).
 uintptr_t net_recv_socket();
 bool net_disconnect_client(uintptr_t socket);
+// Server: every open connection, joined or not.
+std::vector<uintptr_t> net_server_clients();
 
 // True on the thread that loaded the loader: the game's main thread, which runs its frame loop and draws.
 bool on_main_thread();

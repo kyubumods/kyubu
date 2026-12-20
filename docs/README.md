@@ -33,6 +33,7 @@ Kyubu is a mod loader for Cube World Alpha v0.1.1. It loads mods made of assets,
 | the `bossbar` repository | The `bossbar` gameplay mod: boss health bars that other mods put up. |
 | the `draconix` repository | The `draconix` gameplay mod: dragon dens, the dragon boss and the dragon pet. |
 | the `lovely_options` repository | The `lovely_options` gameplay mod: faster sleeping, faster crafting and idle regeneration as world options. |
+| the `serverx` repository | The `serverx` gameplay mod (ServerX, experimental): saved servers by IP address, what a server tells, creating a server. |
 | the `worldset` repository | The `worldset` gameplay mod: the Settings window of world creation, for any mod's on/off world option. |
 | the `mod_manager` repository | ModManager: the Mods page, the change queue, the catalog, modpacks and `tools/kcat`; the `label` / `group` / `restart` option fields. |
 | [mod-author-guidelines.md](mod-author-guidelines.md) | Getting your mod into the catalog: how to ask, what the repository holds, what may be shipped, behaviour rules. |

@@ -186,6 +186,28 @@ source = "kyubu"
 notes = "moves the node under parent (null detaches it); update moves options_panel between start_scene and templates with it"
 
 [[function]]
+name = "plasma::Node::initializeWidgets"
+address = 0x635700
+convention = "thiscall"
+prototype = "void __thiscall plasma::Node::initializeWidgets(void* this)"
+subsystem = "ui"
+status = "verified"
+evidence = ["xref:cube::GameController::updateWorldList", "manual:calls widget +0x40 vtable 7, sets +0x44, recurses on children; ret", "probe:plasma-probe-trio"]
+source = "kyubu"
+notes = "initializes the widgets of the node and its subtree (an Edit takes its node's text shape here) and sets each node's enclosing widget. A copy made by plasma::Node::clone has not had it: a copied text field takes no typing until it is called"
+
+[[function]]
+name = "plasma::Engine::characterEntered"
+address = 0x652710
+convention = "thiscall"
+prototype = "void __thiscall plasma::Engine::characterEntered(void* this, int character)"
+subsystem = "ui"
+status = "candidate"
+evidence = ["xref:window_proc", "manual:focus widget at +0xCC, enabled byte +0x15C, then its vtable 0x68; ret 4"]
+source = "kyubu"
+notes = "window_proc passes WM_CHAR here: the character goes to the engine's focus widget (plasma::D3D9Engine.focus_widget) when it is enabled"
+
+[[function]]
 name = "plasma::Node::setText"
 address = 0x636AD0
 convention = "thiscall"
@@ -888,3 +910,47 @@ status = "verified"
 evidence = ["probe:freecam-sites-0720", "xref:cube::GameController::render", "manual:render sets the HUD root visible unless a start screen shows"]
 source = "kyubu"
 notes = "in render, the store of the HUD root's (templates) visibility: EDX the value, EDI the controller. EDX 0 hides the nodes under it, the minimap and the portraits for that frame"
+
+[[function]]
+name = "plasma::create_text_shape"
+address = 0x6502E0
+convention = "thiscall"
+prototype = "void* __thiscall plasma::create_text_shape(void* engine, const void* text, const void* name)"
+subsystem = "ui"
+status = "verified"
+evidence = ["manual:allocates 0x21C bytes and calls the TextShape constructor", "xref:plasma::create_node"]
+source = "kyubu"
+notes = "the engine's factory for a text shape: its string and a name (wstrings). The font name stays empty: set it, then call the shape's vtable slot 1"
+
+[[function]]
+name = "plasma::StaticMeshShape::StaticMeshShape"
+address = 0x677290
+convention = "thiscall"
+prototype = "void* __thiscall plasma::StaticMeshShape::StaticMeshShape(void* this, void* engine, void* fill, void* stroke, void* extrusion, const void* name)"
+subsystem = "ui"
+status = "verified"
+evidence = ["manual:writes the vtable and the three drawings of its arguments", "xref:plasma::create_node"]
+source = "kyubu"
+notes = "the constructor: 0x78 bytes from the game's allocator. Pass the drawings from the engine's createDrawing (vtable slot 12), or null"
+
+[[function]]
+name = "plasma::D3D9Engine::createDrawing"
+address = 0x689660
+convention = "thiscall"
+prototype = "void* __thiscall plasma::D3D9Engine::createDrawing(void* this)"
+subsystem = "ui"
+status = "verified"
+evidence = ["vtable:plasma::D3D9Engine:12", "manual:allocates 0x140 bytes, builds a D3D9Drawing"]
+source = "kyubu"
+notes = "a new empty plasma::D3D9Drawing. Fill its path vectors, then call its vtable slot 1 (update) to make the buffers"
+
+[[function]]
+name = "plasma::StaticMeshShape::updateDrawing"
+address = 0x677480
+convention = "thiscall"
+prototype = "void __thiscall plasma::StaticMeshShape::updateDrawing(void* this)"
+subsystem = "ui"
+status = "verified"
+evidence = ["vtable:plasma::StaticMeshShape:19", "manual:takes the bounds from the drawings"]
+source = "kyubu"
+notes = "vtable slot 19: sets the shape's bounds from its drawings; call it after the drawing's update"

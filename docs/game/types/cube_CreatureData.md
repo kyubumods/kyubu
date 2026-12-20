@@ -69,7 +69,7 @@ cuwo class EntityData; in memory at cube::Creature+0x10 (probe creature-fields).
 | 0x19C | `unknown_or_not_used4` | `int32_t` | candidate |  |  |
 | 0x1A0 | `start_chunk` | [`cube::IntVector3`](cube_IntVector3.md) | verified | [dragon-den-quest-0720](../probes.md#dragon-den-quest-0720) | the zone (x, y) and spawn index the creature came from; -1, -1, 0 for none. On a kill applyHit reads its zone / 8 for the area whose quest it counts toward (0x59640A) and the zone's gate (0x596193) |
 | 0x1AC | `super_weird` | `uint32_t` | candidate |  |  |
-| 0x1B0 | `spawn_pos` | [`cube::LongVector3`](cube_LongVector3.md) | candidate |  |  |
+| 0x1B0 | `spawn_pos` | [`cube::LongVector3`](cube_LongVector3.md) | candidate |  | the creature's origin, its home. The constructor (0x43C100 in Cube.exe) does not write it and nothing sets it for a player's own creature, so a client sends whatever its memory held: do not validate it (probe:server-guard-0720) |
 | 0x1C8 | `not_used19` | `uint8_t` | candidate |  |  |
 | 0x1CC | `not_used20` | [`cube::IntVector3`](cube_IntVector3.md) | candidate |  |  |
 | 0x1D8 | `consumable` | [`cube::ItemData`](cube_ItemData.md) | candidate |  |  |

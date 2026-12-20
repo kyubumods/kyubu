@@ -57,7 +57,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # KYUBU_INSTALL_CATALOG (a URL or a folder) and KYUBU_INSTALL_CATALOG_KEY (hex) replace the two for tests.
 CATALOG_URL = 'https://kyubumods.github.io/catalog/'
 CATALOG_KEY = 'e58fd9207ab9e11b754c87850bdb5f239138a485c7b9805444a7fb821572047e'
-LOADER_API = (1, 7)
+LOADER_API = (1, 10)
 MOD_MANAGER = 'mod_manager'
 
 
@@ -412,7 +412,7 @@ def install_helpers(game, log=print):
         return
     keep = os.path.join(game, 'kyubu', 'install')
     os.makedirs(keep, exist_ok=True)
-    for name in ('kyubu_install.py', 'kyubu_install.ps1'):
+    for name in ('kyubu_install.py', 'kyubu_install.ps1', SERVER_LAUNCHER):
         if os.path.isfile(os.path.join(HERE, name)) and os.path.abspath(HERE) != os.path.abspath(keep):
             shutil.copy2(os.path.join(HERE, name), os.path.join(keep, name))
     setup = os.path.join(HERE, 'Server_setup.cmd')
@@ -488,7 +488,9 @@ def install(game, force=False, log=print, mod_manager=True, large_address=None, 
             'when online to add it.')
 
 
-START_SERVER_CMD = '@echo off\r\ncd /d "%~dp0"\r\nServer.exe\r\npause\r\n'
+SERVER_LAUNCHER = 'KyubuServer.exe'   # runs Server.exe in a sandbox; beside these scripts in a release
+START_SERVER_CMD = '@echo off\r\ncd /d "%~dp0"\r\n.\\KyubuServer.exe\r\npause\r\n'
+START_SERVER_PLAIN_CMD = '@echo off\r\ncd /d "%~dp0"\r\nServer.exe\r\npause\r\n'   # without the launcher
 
 SERVER_README = """Your Kyubu server folder
 ========================
@@ -505,12 +507,28 @@ Commands:          type them in the server window and press Enter. help lists th
                      mods enable <id>             turn a mod on or off (disable <id>); applies after restart
                      restart                      stop the server and start it again
 
+Players:   players lists who is joined; kick <number> disconnects one; ban <number> bans their address;
+           bans lists the bans and unban <number> lifts one.
+Password:  to let in only players who know it, write password = "..." under [server] in kyubu\\config.toml and type
+           restart. They need Kyubu and a mod that enters it. It keeps strangers out and no more.
+Guard:     the server checks what clients send and drops harmful connections (kyubu guard false turns it off).
+           No more than 3 players behind one public address can be connected while it is on.
+
 Mods:      put the mods the server should run in the "mods" folder (zip files or folders), then start the server.
            A mod that changes the rules (such as Ascent) must be installed in your game as well, in the same version.
 Settings:  kyubu\\config.toml is the loader's file; kyubu\\config\\<mod>.toml holds each mod's options.
 World:     the world's seed is the number in server.cfg. The world is kept in Save\\.
 Log:       kyubu\\logs\\latest.log
 
+Sandbox:   "Start Server.cmd" runs the server in a Windows sandbox (KyubuServer.exe). The server, and every mod in it,
+           can change only this folder's world, settings and logs. It cannot read your other files, see your screen or
+           connect out. Starting Server.exe yourself runs it with your own rights: the server says so.
+           When it stops, files it left that opening could run are renamed to end in .blocked, and files are marked as
+           from the internet. Open nothing in Save or kyubu while it runs.
+           KyubuServer.exe holds the port: the first time, Windows may ask to let it through the firewall.
+           To have it ask your router to open the port (UPnP), add --router after KyubuServer.exe in
+           "Start Server.cmd"; otherwise forward TCP port 12345 yourself.
+           KyubuServer.exe --remove takes back the permissions it gave the sandbox on this folder.
 Update Kyubu here: run Server_setup.cmd in your game folder again and give it this folder. Your mods, settings and
 worlds are not touched.
 """
@@ -547,6 +565,29 @@ def source_zlib(game):
     if s['state'] == 'installed':
         return os.path.join(game, 'zlib1_vanilla.dll')
     raise InstallError('zlib1.dll in the game folder is neither the original file nor a Kyubu proxy; restore it first')
+
+
+def write_start_files(dest, updating, log):
+    """The launcher, "Start Server.cmd" and the folder's README. On an update a Start Server.cmd the operator changed
+    stays as it is."""
+    launcher = os.path.join(HERE, SERVER_LAUNCHER)
+    if os.path.isfile(launcher):
+        shutil.copy2(launcher, os.path.join(dest, SERVER_LAUNCHER))
+    sandboxed = os.path.isfile(os.path.join(dest, SERVER_LAUNCHER))
+    start = os.path.join(dest, 'Start Server.cmd')
+    old = None
+    if os.path.isfile(start):
+        with open(start, 'rb') as f:
+            old = f.read().decode('latin-1')
+    if old is None or (old == START_SERVER_PLAIN_CMD and sandboxed):
+        with open(start, 'w', encoding='ascii', newline='') as f:
+            f.write(START_SERVER_CMD if sandboxed else START_SERVER_PLAIN_CMD)
+        if updating:
+            log('"Start Server.cmd" now starts the server in the sandbox')
+    elif sandboxed and SERVER_LAUNCHER not in old:
+        log('"Start Server.cmd" was changed here and is kept: run KyubuServer.exe instead of Server.exe to sandbox the server')
+    with open(os.path.join(dest, 'README-SERVER.txt'), 'w', encoding='ascii', newline='') as f:
+        f.write(SERVER_README.replace('\n', '\r\n'))
 
 
 def install_server(game, dest=None, force=False, log=print):
@@ -586,11 +627,7 @@ def install_server(game, dest=None, force=False, log=print):
     install(dest, force=force, log=log, mod_manager=False, large_address=False, server_folder=True)
     with open(os.path.join(dest, 'kyubu', 'server-folder.json'), 'w', encoding='utf-8') as f:
         json.dump({'role': 'server', 'made_by': 'Server_setup', 'from': game}, f, indent=2)
-    if not updating:
-        with open(os.path.join(dest, 'Start Server.cmd'), 'w', encoding='ascii', newline='') as f:
-            f.write(START_SERVER_CMD)
-        with open(os.path.join(dest, 'README-SERVER.txt'), 'w', encoding='ascii', newline='') as f:
-            f.write(SERVER_README.replace('\n', '\r\n'))
+    write_start_files(dest, updating, log)
     log('')
     log(f'Your server folder is ready: {dest}')
     log('Put the server\'s mods in its "mods" folder, then run "Start Server.cmd". README-SERVER.txt there explains the rest.')

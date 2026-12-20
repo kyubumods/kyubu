@@ -38,10 +38,11 @@
  * Drawing
  *   An effect is drawn on the client that made it, in the 3D world: terrain and creatures hide it and the interface is drawn
  *   over it. Another player does not see it. For one that both see, send a message on a channel and call `spawn` on each side.
- *   Nothing is drawn in menus, loading screens or on the map screen. Flakes and solid ghosts write the depth. Every other
- *   effect only tests it, so see-through effects blend in the order they are drawn: flakes, shockwaves, ghosts, circles,
- *   swirls, pulses, chains, beams. A see-through ghost therefore does not hide a beam behind it. Effects are not saved, and
- *   leaving a world does not end them: a mod cancels its own that have no life.
+ *   Nothing is drawn in menus, loading screens or on the map screen. Flakes, solid ghosts and ghosts at full opacity write
+ *   the depth. Every other effect only tests it, so see-through effects blend in the order they are drawn: flakes,
+ *   shockwaves, ghosts, circles, swirls, pulses, chains, beams. A see-through ghost therefore does not hide a beam behind it.
+ *   Within one model of a ghost, circle, swirl, pulse or chain the nearer faces are drawn over the farther ones. Effects are
+ *   not saved, and leaving a world does not end them: a mod cancels its own that have no life.
  */
 #ifndef EMTWEAKS_H
 #define EMTWEAKS_H

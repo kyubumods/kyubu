@@ -75,3 +75,42 @@ TEST_CASE("sides-and-messaging: client-only functions refuse server-side callers
     });
     CHECK(ran);
 }
+
+TEST_CASE("server-hardening: server_guard_active answers 0 where no guard runs, and refuses a NULL out") {
+    Loader& l = L();
+    const KyubuHost host = l.host.host;
+    l.host.host = KY_HOST_CLIENT;   // Cube.exe has no guard; a test host never installs one either
+    Mod demo;
+    demo.id = "demo";
+    demo.state = ModState::Loaded;
+    demo.manifest.sides = KY_SIDE_BOTH;
+    for (int s = 1; s <= 2; ++s) { demo.ctx[s].mod = &demo; demo.ctx[s].side = (KyubuSide)s; }
+    const KyubuApi* api = api_table();
+    uint32_t on = 7;
+    CHECK(api->server_guard_active(demo.handle(KY_SIDE_CLIENT), &on) == KY_OK);
+    CHECK(on == 0);
+    l.host.host = KY_HOST_SERVER;
+    on = 7;
+    CHECK(api->server_guard_active(demo.handle(KY_SIDE_SERVER), &on) == KY_OK);
+    CHECK(on == 0);   // not installed in this process
+    CHECK(api->server_guard_active(demo.handle(KY_SIDE_SERVER), nullptr) == KY_E_INVALID_ARG);
+    l.host.host = host;
+}
+
+TEST_CASE("server-hardening: join_password_set is the game's, and takes no password as none") {
+    Loader& l = L();
+    const KyubuHost host = l.host.host;
+    Mod demo;
+    demo.id = "demo";
+    demo.state = ModState::Loaded;
+    demo.manifest.sides = KY_SIDE_BOTH;
+    for (int s = 1; s <= 2; ++s) { demo.ctx[s].mod = &demo; demo.ctx[s].side = (KyubuSide)s; }
+    const KyubuApi* api = api_table();
+    l.host.host = KY_HOST_CLIENT;
+    CHECK(api->join_password_set(demo.handle(KY_SIDE_CLIENT), nullptr) == KY_OK);
+    CHECK(api->join_password_set(demo.handle(KY_SIDE_CLIENT), "") == KY_OK);
+    CHECK(api->join_password_set(demo.handle(KY_SIDE_CLIENT), "hunter2") == KY_E_UNAVAILABLE);   // no game to patch here
+    l.host.host = KY_HOST_SERVER;
+    CHECK(api->join_password_set(demo.handle(KY_SIDE_SERVER), "hunter2") == KY_E_SIDE);
+    l.host.host = host;
+}

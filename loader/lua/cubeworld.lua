@@ -60,6 +60,7 @@ typedef struct plasma_Node plasma_Node;
 typedef struct plasma_ScalableFont plasma_ScalableFont;
 typedef struct plasma_Shape plasma_Shape;
 typedef struct plasma_SmoothMeshShape plasma_SmoothMeshShape;
+typedef struct plasma_StaticMeshShape plasma_StaticMeshShape;
 typedef struct plasma_TextShape plasma_TextShape;
 typedef struct plasma_Transformation plasma_Transformation;
 typedef struct plasma_Widget plasma_Widget;
@@ -728,7 +729,13 @@ struct cube_ZoneObject {
 
 /* plasma::D3D9Drawing (from kyubu) */
 struct plasma_D3D9Drawing {
-    uint8_t _unk_0[0x110];
+    uint8_t _unk_0[0x4];
+    std_vector path_vertices;                /* 0x4 */
+    std_vector path_texture_coordinates;     /* 0x10 */
+    std_vector path_colors;                  /* 0x1C */
+    uint8_t _unk_28[0xC];
+    std_vector path_indices;                 /* 0x34 */
+    uint8_t _unk_40[0xD0];
     float bounds[4];                         /* 0x110 */
     uint8_t _unk_120[0x4];
     plasma_D3D9Engine* engine;               /* 0x124 */
@@ -742,7 +749,9 @@ struct plasma_D3D9Engine {
     void* fonts;                             /* 0x34 */
     uint8_t _unk_38[0x7C];
     plasma_Node* root;                       /* 0xB4 */
-    uint8_t _unk_b8[0x1C];
+    uint8_t _unk_b8[0x14];
+    void* focus_widget;                      /* 0xCC CUBEWORLD_CANDIDATE */
+    uint8_t _unk_d0[0x4];
     float cursor_x;                          /* 0xD4 CUBEWORLD_CANDIDATE */
     float cursor_y;                          /* 0xD8 CUBEWORLD_CANDIDATE */
     uint8_t _unk_dc[0x30];
@@ -766,7 +775,11 @@ struct plasma_Display {
     int32_t key;                             /* 0x68 */
     uint8_t _unk_6c[0x28];
     int32_t* visible_values;                 /* 0x94 */
-    uint8_t _unk_98[0x80];
+    uint8_t _unk_98[0x28];
+    int32_t clipping_key;                    /* 0xC0 */
+    uint8_t _unk_c4[0x28];
+    int32_t* clipping_values;                /* 0xEC */
+    uint8_t _unk_f0[0x28];
     uint32_t colour_index;                   /* 0x118 */
     uint8_t _unk_11c[0x28];
     float* colour_table;                     /* 0x144 */
@@ -820,12 +833,36 @@ struct plasma_SmoothMeshShape {
     float bounds_max[2];                     /* 0x880 */
 };
 
+/* plasma::StaticMeshShape (from kyubu) */
+struct plasma_StaticMeshShape {
+    uint8_t _unk_0[0x5C];
+    void* fill;                              /* 0x5C */
+    void* stroke;                            /* 0x60 */
+    void* extrusion;                         /* 0x64 */
+    float bounds_min[2];                     /* 0x68 */
+    float bounds_max[2];                     /* 0x70 */
+};
+
 /* plasma::TextShape (from kyubu) */
 struct plasma_TextShape {
-    uint8_t _unk_0[0x1BC];
+    uint8_t _unk_0[0x7C];
+    int32_t string_key;                      /* 0x7C */
+    uint8_t _unk_80[0x28];
+    void* string_values;                     /* 0xA8 */
+    uint8_t _unk_ac[0x28];
+    int32_t color_key;                       /* 0xD4 */
+    uint8_t _unk_d8[0x28];
+    float* color_values;                     /* 0x100 */
+    uint8_t _unk_104[0x28];
+    int32_t stroke_color_key;                /* 0x12C */
+    uint8_t _unk_130[0x28];
+    float* stroke_color_values;              /* 0x158 */
+    uint8_t _unk_15c[0x60];
     float pixel_size;                        /* 0x1BC */
     float stroke;                            /* 0x1C0 */
-    uint8_t _unk_1c4[0x28];
+    uint8_t _unk_1c4[0x8];
+    std_wstring font_name;                   /* 0x1CC */
+    uint8_t _unk_1e4[0x8];
     int32_t flags;                           /* 0x1EC */
 };
 
@@ -1029,17 +1066,21 @@ typedef void (__fastcall *cw_cube_WorldPreviewWidget_draw_fn)(void* self, void* 
 typedef void (__fastcall *cw_plasma_D3D9Drawing_draw_fn)(plasma_D3D9Drawing* self, void* edx, plasma_Node* node, float* colour);
 typedef void (__fastcall *cw_plasma_D3D9Drawing_updateBuffers_fn)(plasma_D3D9Drawing* self, void* edx);
 typedef plasma_D3D9Drawing* (__fastcall *cw_plasma_D3D9Drawing_dtor_fn)(plasma_D3D9Drawing* self, void* edx, uint8_t flags);
+typedef void* (__fastcall *cw_plasma_D3D9Engine_createDrawing_fn)(void* self, void* edx);
 typedef void (__fastcall *cw_plasma_Engine_drawWindow_fn)(void* self, void* edx);
 typedef void* (__fastcall *cw_plasma_FontEngine_getFont_fn)(void* self, void* edx, const std_wstring* name);
 typedef void (__fastcall *cw_plasma_FontEngine_renderText_fn)(void* self, void* edx, const std_wstring* font, const std_wstring* text, float spacing, float leading, float x, float y, float size, float stroke, const float* fill, const float* outline, const float* extrusion, int32_t flags, float width, bool hinted);
 typedef void* (__fastcall *cw_plasma_Node_clone_fn)(void* self, void* edx, void* parent);
 typedef void* (__fastcall *cw_plasma_Node_findChild_fn)(void* self, void* edx, const void* name);
+typedef void (__fastcall *cw_plasma_Node_initializeWidgets_fn)(void* self, void* edx);
 typedef void (__fastcall *cw_plasma_Node_setChildText_fn)(void* self, void* edx, const void* name, const void* text, int32_t deep);
 typedef void (__fastcall *cw_plasma_Node_setParent_fn)(void* self, void* edx, void* parent);
 typedef void (__fastcall *cw_plasma_Node_setShape_fn)(void* self, void* edx, void* shape);
 typedef void (__fastcall *cw_plasma_Node_setText_fn)(void* self, void* edx, const void* text);
 typedef void (__fastcall *cw_plasma_ScalableFont_drawText_fn)(void* self, void* edx, const std_wstring* text, float x, float y, float size, float outline, float spacing, float line_gap, float wrap_width, const float* fill, const float* outline_colour, const float* vector_colour, int32_t flags, bool snap);
 typedef void (__fastcall *cw_plasma_ScalableFont_measureText_fn)(void* self, void* edx, const std_wstring* text, float* out_min, float* out_max, uint32_t align_flags, int32_t start, bool whole_line);
+typedef void* (__fastcall *cw_plasma_StaticMeshShape_ctor_fn)(void* self, void* edx, void* engine, void* fill, void* stroke, void* extrusion, const void* name);
+typedef void (__fastcall *cw_plasma_StaticMeshShape_updateDrawing_fn)(void* self, void* edx);
 typedef void* (__fastcall *cw_plasma_Widget_ctor_fn)(void* self, void* edx, void* engine, void* node, const void* name);
 typedef void (__fastcall *cw_plasma_Widget_getCursor_fn)(void* self, void* edx, float* out_xy);
 typedef void (__fastcall *cw_plasma_Widget_getPosition_fn)(void* self, void* edx, float* out_xy);
@@ -1050,6 +1091,7 @@ typedef float (__fastcall *cw_plasma_Widget_getWidth_fn)(void* self, void* edx);
 typedef void (__fastcall *cw_plasma_Widget_setPosition_fn)(void* self, void* edx, float x, float y, int32_t update);
 typedef void (__fastcall *cw_plasma_Widget_setSize_fn)(void* self, void* edx, float width, float height, int32_t update);
 typedef void* (__fastcall *cw_plasma_create_node_fn)(void* engine, void* edx, void* transformation, void* shape, void* display, void* parent, const void* name);
+typedef void* (__fastcall *cw_plasma_create_text_shape_fn)(void* engine, void* edx, const void* text, const void* name);
 typedef std_wstring* (__fastcall *cw_wstring_assign_cstr_fn)(std_wstring* self, void* edx, const wchar_t* text);
 typedef void (__fastcall *cw_cube_Chunk_reset_fn)(void* self, void* edx);
 typedef void (__fastcall *cw_cube_Field_setBlock_fn)(cube_Field* self, void* edx, int32_t index, const cube_Block* block);
@@ -1515,6 +1557,10 @@ M.types = {
         {name = "linked_index", offset = 0x178, type = "int32_t", status = "candidate"},
     }},
     ["plasma::D3D9Drawing"] = {cname = "plasma_D3D9Drawing", status = "verified", fields = {
+        {name = "path_vertices", offset = 0x4, type = "std::vector", status = "verified"},
+        {name = "path_texture_coordinates", offset = 0x10, type = "std::vector", status = "verified"},
+        {name = "path_colors", offset = 0x1C, type = "std::vector", status = "verified"},
+        {name = "path_indices", offset = 0x34, type = "std::vector", status = "verified"},
         {name = "bounds", offset = 0x110, type = "float[4]", status = "verified"},
         {name = "engine", offset = 0x124, type = "plasma::D3D9Engine*", status = "verified"},
         {name = "vertex_buffer", offset = 0x128, type = "void*", status = "candidate"},
@@ -1523,6 +1569,7 @@ M.types = {
     ["plasma::D3D9Engine"] = {cname = "plasma_D3D9Engine", size = 0x2D0, status = "verified", fields = {
         {name = "fonts", offset = 0x34, type = "void*", status = "verified"},
         {name = "root", offset = 0xB4, type = "plasma::Node*", status = "verified"},
+        {name = "focus_widget", offset = 0xCC, type = "void*", status = "candidate"},
         {name = "cursor_x", offset = 0xD4, type = "float", status = "candidate"},
         {name = "cursor_y", offset = 0xD8, type = "float", status = "candidate"},
         {name = "width", offset = 0x10C, type = "int32_t", status = "verified"},
@@ -1536,6 +1583,8 @@ M.types = {
     ["plasma::Display"] = {cname = "plasma_Display", status = "verified", fields = {
         {name = "key", offset = 0x68, type = "int32_t", status = "verified"},
         {name = "visible_values", offset = 0x94, type = "int32_t*", status = "verified"},
+        {name = "clipping_key", offset = 0xC0, type = "int32_t", status = "verified"},
+        {name = "clipping_values", offset = 0xEC, type = "int32_t*", status = "verified"},
         {name = "colour_index", offset = 0x118, type = "uint32_t", status = "verified"},
         {name = "colour_table", offset = 0x144, type = "float*", status = "verified"},
         {name = "flags", offset = 0x200, type = "uint32_t", status = "candidate"},
@@ -1559,9 +1608,23 @@ M.types = {
         {name = "bounds_min", offset = 0x878, type = "float[2]", status = "verified"},
         {name = "bounds_max", offset = 0x880, type = "float[2]", status = "verified"},
     }},
+    ["plasma::StaticMeshShape"] = {cname = "plasma_StaticMeshShape", size = 0x78, status = "verified", fields = {
+        {name = "fill", offset = 0x5C, type = "void*", status = "verified"},
+        {name = "stroke", offset = 0x60, type = "void*", status = "verified"},
+        {name = "extrusion", offset = 0x64, type = "void*", status = "verified"},
+        {name = "bounds_min", offset = 0x68, type = "float[2]", status = "verified"},
+        {name = "bounds_max", offset = 0x70, type = "float[2]", status = "verified"},
+    }},
     ["plasma::TextShape"] = {cname = "plasma_TextShape", status = "verified", fields = {
+        {name = "string_key", offset = 0x7C, type = "int32_t", status = "verified"},
+        {name = "string_values", offset = 0xA8, type = "void*", status = "verified"},
+        {name = "color_key", offset = 0xD4, type = "int32_t", status = "verified"},
+        {name = "color_values", offset = 0x100, type = "float*", status = "verified"},
+        {name = "stroke_color_key", offset = 0x12C, type = "int32_t", status = "verified"},
+        {name = "stroke_color_values", offset = 0x158, type = "float*", status = "verified"},
         {name = "pixel_size", offset = 0x1BC, type = "float", status = "verified"},
         {name = "stroke", offset = 0x1C0, type = "float", status = "verified"},
+        {name = "font_name", offset = 0x1CC, type = "std::wstring", status = "verified"},
         {name = "flags", offset = 0x1EC, type = "int32_t", status = "verified"},
     }},
     ["plasma::Transformation"] = {cname = "plasma_Transformation", status = "verified", fields = {
@@ -1788,17 +1851,21 @@ M.functions = {
     ["plasma::D3D9Drawing::draw"] = "cw_plasma_D3D9Drawing_draw_fn",
     ["plasma::D3D9Drawing::updateBuffers"] = "cw_plasma_D3D9Drawing_updateBuffers_fn",
     ["plasma::D3D9Drawing::~D3D9Drawing"] = "cw_plasma_D3D9Drawing_dtor_fn",
+    ["plasma::D3D9Engine::createDrawing"] = "cw_plasma_D3D9Engine_createDrawing_fn",
     ["plasma::Engine::drawWindow"] = "cw_plasma_Engine_drawWindow_fn",
     ["plasma::FontEngine::getFont"] = "cw_plasma_FontEngine_getFont_fn",
     ["plasma::FontEngine::renderText"] = "cw_plasma_FontEngine_renderText_fn",
     ["plasma::Node::clone"] = "cw_plasma_Node_clone_fn",
     ["plasma::Node::findChild"] = "cw_plasma_Node_findChild_fn",
+    ["plasma::Node::initializeWidgets"] = "cw_plasma_Node_initializeWidgets_fn",
     ["plasma::Node::setChildText"] = "cw_plasma_Node_setChildText_fn",
     ["plasma::Node::setParent"] = "cw_plasma_Node_setParent_fn",
     ["plasma::Node::setShape"] = "cw_plasma_Node_setShape_fn",
     ["plasma::Node::setText"] = "cw_plasma_Node_setText_fn",
     ["plasma::ScalableFont::drawText"] = "cw_plasma_ScalableFont_drawText_fn",
     ["plasma::ScalableFont::measureText"] = "cw_plasma_ScalableFont_measureText_fn",
+    ["plasma::StaticMeshShape::StaticMeshShape"] = "cw_plasma_StaticMeshShape_ctor_fn",
+    ["plasma::StaticMeshShape::updateDrawing"] = "cw_plasma_StaticMeshShape_updateDrawing_fn",
     ["plasma::Widget::Widget"] = "cw_plasma_Widget_ctor_fn",
     ["plasma::Widget::getCursor"] = "cw_plasma_Widget_getCursor_fn",
     ["plasma::Widget::getPosition"] = "cw_plasma_Widget_getPosition_fn",
@@ -1809,6 +1876,7 @@ M.functions = {
     ["plasma::Widget::setPosition"] = "cw_plasma_Widget_setPosition_fn",
     ["plasma::Widget::setSize"] = "cw_plasma_Widget_setSize_fn",
     ["plasma::create_node"] = "cw_plasma_create_node_fn",
+    ["plasma::create_text_shape"] = "cw_plasma_create_text_shape_fn",
     ["wstring_assign_cstr"] = "cw_wstring_assign_cstr_fn",
     ["cube::Chunk::reset"] = "cw_cube_Chunk_reset_fn",
     ["cube::Field::setBlock"] = "cw_cube_Field_setBlock_fn",

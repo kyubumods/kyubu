@@ -14,6 +14,7 @@
 #include "hooks.h"
 #include "host.h"
 #include "imgui.h"
+#include "join_gate.h"
 #include "manage.h"
 #include "loader.h"
 #include "log.h"
@@ -22,6 +23,9 @@
 #include "modmanager.h"
 #include "overlay.h"
 #include "registry.h"
+#include "server_box.h"
+#include "server_info.h"
+#include "serverdirs.h"
 #include "symbols.h"
 #include "ui.h"
 
@@ -583,6 +587,134 @@ static KyubuResult KYUBU_CALL k_game_restart(KyubuModHandle self) {
     return restart_game();
 }
 
+// ----------------------------------------------------------------- join gate and server folders (1.9)
+static KyubuResult KYUBU_CALL k_join_gate_value(KyubuModHandle self, uint32_t* out) {
+    REQUIRE_MOD(self, side);
+    if (!out) return KY_E_INVALID_ARG;
+    *out = game::join_gate_value();
+    return KY_OK;
+}
+
+static uint32_t KYUBU_CALL k_join_gate_mod_count(KyubuModHandle self) {
+    REQUIRE_MOD(self, side);
+    return (uint32_t)game::join_gate_mods().size();
+}
+
+static KyubuResult KYUBU_CALL k_join_gate_mod_get(KyubuModHandle self, uint32_t index, KyubuGateMod* out) {
+    REQUIRE_MOD(self, side);
+    if (!out || out->size < sizeof(KyubuGateMod)) return KY_E_INVALID_ARG;
+    const std::vector<game::GateMod> mods = game::join_gate_mods();
+    if (index >= mods.size()) return KY_E_NOT_FOUND;
+    std::memset(out->id, 0, sizeof out->id);
+    std::memset(out->version, 0, sizeof out->version);
+    std::memcpy(out->id, mods[index].id.data(), std::min(mods[index].id.size(), sizeof out->id - 1));
+    std::memcpy(out->version, mods[index].version.data(), std::min(mods[index].version.size(), sizeof out->version - 1));
+    return KY_OK;
+}
+
+static KyubuResult KYUBU_CALL k_server_password_get(KyubuModHandle self, char* buf, uint32_t cap) {
+    REQUIRE_MOD(self, side);
+    if (const KyubuResult p = manage_permission(mod, side, "server_password_get"); p != KY_OK) return p;
+    if (L().host.host != KY_HOST_SERVER) return KY_E_SIDE;
+    if (!buf) return KY_E_INVALID_ARG;
+    if (!L().config.server_password_problem.empty()) return KY_E_UNSAFE;
+    return copy_out(L().config.server_password, buf, cap);
+}
+
+static KyubuResult KYUBU_CALL k_server_info_set(KyubuModHandle self, const char* info) {
+    REQUIRE_MOD(self, side);
+    if (const KyubuResult p = manage_permission(mod, side, "server_info_set"); p != KY_OK) return p;
+    if (L().host.host != KY_HOST_SERVER) return KY_E_SIDE;
+    const std::string_view i = info ? info : "";
+    if (i.size() > kInfoBytes) return KY_E_TOO_LARGE;
+    server_info_set(i);
+    return KY_OK;
+}
+
+static uint32_t KYUBU_CALL k_mods_world_option_count(KyubuModHandle self, const char* id) {
+    REQUIRE_MOD(self, side);
+    if (manage_permission(mod, side, "mods_world_option_count") != KY_OK) return 0;
+    return manage_world_option_count(id);
+}
+
+static KyubuResult KYUBU_CALL k_mods_world_option_get(KyubuModHandle self, const char* id, uint32_t index, KyubuOptionInfo* out) {
+    REQUIRE_MOD(self, side);
+    if (const KyubuResult p = manage_permission(mod, side, "mods_world_option_get"); p != KY_OK) return p;
+    return manage_world_option_get(id, index, out);
+}
+
+// A server_folder_* call's outcome: what went wrong goes to the log, but for a value that is simply not there.
+static KyubuResult folder_said(Mod* mod, KyubuSide side, const char* fn, KyubuResult r, const std::string& why) {
+    if (r != KY_OK && !why.empty()) Log::get().write(KY_LOG_WARN, mod->id, side, std::string(fn) + ": " + why);
+    return r;
+}
+
+static KyubuResult KYUBU_CALL k_server_folder_mods_set(KyubuModHandle self, const char* folder, const char* const* ids,
+                                                       uint32_t count) {
+    REQUIRE_MOD(self, side);
+    if (const KyubuResult p = manage_permission(mod, side, "server_folder_mods_set"); p != KY_OK) return p;
+    if (!folder || (count && !ids) || count > 256) return KY_E_INVALID_ARG;
+    std::vector<std::string> list;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!ids[i]) return KY_E_INVALID_ARG;
+        list.push_back(ids[i]);
+    }
+    std::string why;
+    const KyubuResult r = server_folder_mods_set(folder, list, &why);
+    return folder_said(mod, side, "server_folder_mods_set", r, why);
+}
+
+static KyubuResult KYUBU_CALL k_server_folder_password_set(KyubuModHandle self, const char* folder, const char* password) {
+    REQUIRE_MOD(self, side);
+    if (const KyubuResult p = manage_permission(mod, side, "server_folder_password_set"); p != KY_OK) return p;
+    if (!folder) return KY_E_INVALID_ARG;
+    std::string why;
+    const KyubuResult r = server_folder_password_set(folder, password ? password : "", &why);
+    return folder_said(mod, side, "server_folder_password_set", r, why);
+}
+
+static KyubuResult KYUBU_CALL k_server_folder_seed_set(KyubuModHandle self, const char* folder, int32_t seed) {
+    REQUIRE_MOD(self, side);
+    if (const KyubuResult p = manage_permission(mod, side, "server_folder_seed_set"); p != KY_OK) return p;
+    if (!folder) return KY_E_INVALID_ARG;
+    std::string why;
+    const KyubuResult r = server_folder_seed_set(folder, seed, &why);
+    return folder_said(mod, side, "server_folder_seed_set", r, why);
+}
+
+static KyubuResult KYUBU_CALL k_server_folder_seed_get(KyubuModHandle self, const char* folder, int32_t* seed,
+                                                       uint32_t* has_world) {
+    REQUIRE_MOD(self, side);
+    if (const KyubuResult p = manage_permission(mod, side, "server_folder_seed_get"); p != KY_OK) return p;
+    if (!folder || !seed || !has_world) return KY_E_INVALID_ARG;
+    std::string why;
+    bool made = false;
+    const KyubuResult r = server_folder_seed_get(folder, seed, &made, &why);
+    if (r == KY_OK) *has_world = made ? 1u : 0u;
+    return r;   // no seed yet is an ordinary answer: nothing is logged
+}
+
+static KyubuResult KYUBU_CALL k_server_folder_option_set(KyubuModHandle self, const char* folder, const char* id, const char* key,
+                                                         const char* value) {
+    REQUIRE_MOD(self, side);
+    if (const KyubuResult p = manage_permission(mod, side, "server_folder_option_set"); p != KY_OK) return p;
+    if (!folder || !id || !key || !value) return KY_E_INVALID_ARG;
+    std::string why;
+    const KyubuResult r = server_folder_option_set(folder, id, key, value, &why);
+    return folder_said(mod, side, "server_folder_option_set", r, why);
+}
+
+static KyubuResult KYUBU_CALL k_server_folder_option_get(KyubuModHandle self, const char* folder, const char* id, const char* key,
+                                                         char* buf, uint32_t cap) {
+    REQUIRE_MOD(self, side);
+    if (const KyubuResult p = manage_permission(mod, side, "server_folder_option_get"); p != KY_OK) return p;
+    if (!folder || !id || !key || !buf) return KY_E_INVALID_ARG;
+    std::string why, value;
+    const KyubuResult r = server_folder_option_get(folder, id, key, &value, &why);
+    if (r != KY_OK) return folder_said(mod, side, "server_folder_option_get", r, why);
+    return copy_out(value, buf, cap);
+}
+
 KyubuApi make_table() {
     KyubuApi a{};
     a.size = sizeof(KyubuApi);
@@ -622,6 +754,13 @@ KyubuApi make_table() {
     a.game_restart = k_game_restart;
     a.world_option_count = k_world_option_count; a.world_option_get = k_world_option_get;
     a.world_option_read = k_world_option_read; a.world_option_store = k_world_option_store;
+    a.join_gate_value = k_join_gate_value; a.join_gate_mod_count = k_join_gate_mod_count;
+    a.join_gate_mod_get = k_join_gate_mod_get; a.server_password_get = k_server_password_get;
+    a.mods_world_option_count = k_mods_world_option_count; a.mods_world_option_get = k_mods_world_option_get;
+    a.server_folder_mods_set = k_server_folder_mods_set; a.server_folder_password_set = k_server_folder_password_set;
+    a.server_folder_seed_set = k_server_folder_seed_set; a.server_folder_seed_get = k_server_folder_seed_get;
+    a.server_folder_option_set = k_server_folder_option_set; a.server_folder_option_get = k_server_folder_option_get;
+    a.server_info_set = k_server_info_set;
     return a;
 }
 
@@ -702,7 +841,7 @@ constexpr ApiSideRule kSideRules[] = {
     {"light_spawn", KY_SIDE_CLIENT}, {"light_set", KY_SIDE_CLIENT}, {"light_remove", KY_SIDE_CLIENT},
     // the render-loop draw hook: Cube.exe frame, so the client's
     {"render_draw_register", KY_SIDE_CLIENT}, {"render_draw_unregister", KY_SIDE_CLIENT}, {"render_model_draw", KY_SIDE_CLIENT},
-    {"render_model_draw_look", KY_SIDE_CLIENT}, {"creature_body_fill", KY_SIDE_CLIENT}, {"item_define", KY_SIDE_CLIENT}, {"item_on_use", KY_SIDE_CLIENT},
+    {"render_model_draw_look", KY_SIDE_CLIENT}, {"prop_group_set", KY_SIDE_CLIENT}, {"prop_group_remove", KY_SIDE_CLIENT}, {"creature_body_fill", KY_SIDE_CLIENT}, {"item_define", KY_SIDE_CLIENT}, {"item_on_use", KY_SIDE_CLIENT},
     {"creature_pet_item_get", KY_SIDE_BOTH},   // a read of the side's own copy of any creature
     {"creature_pet_item_equip", KY_SIDE_CLIENT},   // the local player's own slot and bags; the insert is mapped for Cube.exe only
     {"creature_combat_target", KY_SIDE_SERVER},   // the combat AI runs on the server side
@@ -736,6 +875,16 @@ constexpr ApiSideRule kSideRules[] = {
     {"area_plus_levels_set", KY_SIDE_BOTH}, {"item_use_rule", KY_SIDE_CLIENT}, {"item_equip_rule", KY_SIDE_CLIENT},
     {"creature_recipe_count", KY_SIDE_CLIENT}, {"creature_recipe_get", KY_SIDE_CLIENT}, {"creature_recipe_set", KY_SIDE_CLIENT},
     {"net_disconnect", KY_SIDE_SERVER},
+    {"server_guard_active", KY_SIDE_BOTH},   // 1.8: Cube.exe answers 0
+    {"join_password_set", KY_SIDE_CLIENT},   // 1.8
+    // 1.9: the gate of this program, and the loader's files of this install's server folders
+    {"join_gate_value", KY_SIDE_BOTH}, {"join_gate_mod_count", KY_SIDE_BOTH}, {"join_gate_mod_get", KY_SIDE_BOTH},
+    {"server_password_get", KY_SIDE_SERVER},
+    {"mods_world_option_count", KY_SIDE_BOTH}, {"mods_world_option_get", KY_SIDE_BOTH},
+    {"server_folder_mods_set", KY_SIDE_BOTH}, {"server_folder_password_set", KY_SIDE_BOTH},
+    {"server_folder_seed_set", KY_SIDE_BOTH}, {"server_folder_seed_get", KY_SIDE_BOTH},
+    {"server_folder_option_set", KY_SIDE_BOTH}, {"server_folder_option_get", KY_SIDE_BOTH},
+    {"server_info_set", KY_SIDE_SERVER},   // 1.10
     {"camera_get", KY_SIDE_CLIENT}, {"world_time_get", KY_SIDE_BOTH}, {"world_time_set", KY_SIDE_BOTH},
 };
 }  // namespace

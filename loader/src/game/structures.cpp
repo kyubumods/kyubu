@@ -19,6 +19,7 @@
 #include "hooks.h"
 #include "loader.h"
 #include "log.h"
+#include "model_props.h"
 #include "modmanager.h"
 #include "structgen/stamp.h"
 #include "structgen/terrain.h"
@@ -31,6 +32,25 @@ namespace kyubu::game {
 namespace sg = structgen;
 
 namespace {
+
+// Whether a structure's file has a prop table that becomes a model.
+bool has_model_props(const sg::Structure& s) {
+    for (const sg::PropTable& t : s.def.props)
+        if (t.becomes == sg::PropBecomes::Model) return true;
+    return false;
+}
+
+// The model-prop group of one structure instance in one zone: FNV-1a of the structure's id, its anchor and the zone.
+uint64_t structure_group_key(const std::string& id, int32_t ax, int32_t ay, int32_t zx, int32_t zy) {
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&](const void* d, size_t n) {
+        for (size_t i = 0; i < n; ++i) h = (h ^ static_cast<const uint8_t*>(d)[i]) * 1099511628211ull;
+    };
+    mix(id.data(), id.size());
+    const int32_t v[4] = {ax, ay, zx, zy};
+    mix(v, sizeof v);
+    return h;
+}
 
 using Clock = std::chrono::steady_clock;
 double ms_since(Clock::time_point t0) { return std::chrono::duration<double, std::milli>(Clock::now() - t0).count(); }
@@ -890,8 +910,14 @@ void structures_build_zone() {
             &props, &runs);
         const KyubuModHandle self = m->handle(zn->side);
         uint32_t added = 0;
+        // the model props of this instance in this zone are one group, replaced when the zone is made again. Cube.exe draws them,
+        // whichever side's event built the zone (single player builds on the server side of the one World); Server.exe skips them.
+        const bool drawn = L().host.host != KY_HOST_SERVER && has_model_props(e->s);
+        ModelPropBatch models;
         for (uint32_t p : props)
-            if (structure_prop_add(self, e->s, l->props[p], pz, e->id)) ++added;
+            if (structure_prop_add(self, e->s, l->props[p], pz, e->id, drawn ? &models : nullptr)) ++added;
+        if (drawn)
+            model_props_set_structure(m, structure_group_key(e->id, ax, ay, zn->zone_x, zn->zone_y), models.props);
         stamp_ms += ms_since(t1);
         ++built;
         KyubuStructureBuiltData d = {};

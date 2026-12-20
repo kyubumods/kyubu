@@ -1,0 +1,44 @@
+# Dev record for mods-dev/plasma_probe (add-serverx, 2026-12-12): meshes, texts, a clip and the game's own field copied onto the title
+# screen; a click on the copied field and typed letters, to see whether the engine's text field takes them.
+id = "plasma-probe-typing"
+build = "cube-0x51EA955E"
+kyubu = "1.6"
+date = "2026-12-12"
+steps = [
+    "Built mods-dev/plasma_probe (ninja plasma_probe); replayed natively at the title menu",
+]
+observations = [
+    "not run yet",
+]
+
+[[confirms]]
+entry = "plasma::StaticMeshShape::StaticMeshShape"
+observed = "the probe's meshes were made from it and drawn"
+
+[replay]
+host = "Cube.exe"
+setup = "menu"
+seconds = 120
+mods = ["mods-dev/plasma_probe"]
+input = [
+    "until plasma_probe: loaded",
+    "wait 6",
+    "console plasma_probe:make",
+    "wait 2",
+    "shot 01-made",
+    "console plasma_probe:dump",
+    "wait 1",
+    "click 420 415",
+    "wait 1",
+    "type hello",
+    "wait 2",
+    "shot 02-typed",
+    "console plasma_probe:read",
+    "wait 1",
+    "shot 03-read",
+]
+script = """
+log plasma-probe-typing: script up
+wait 40
+expect - hooks == 0
+"""

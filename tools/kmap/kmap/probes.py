@@ -29,7 +29,7 @@ closed 2 s after the script has finished (under Wine, once the input is done too
   - Two clients (Windows only): with client = "join" and watcher = true, a third game, the watcher, a plain Kyubu-loaded
     Cube.exe, joins the same server as "Watcher" after the client has joined. The input still drives the client; the
     steps `shot watcher <name>`, `until watcher <text>` and `console watcher <command>` act on the watcher instead, and
-    so do `key|hold|type|click|move|wheel watcher ...`. With fast_join, `quit watcher` closes the watcher's game and
+    so do `key|hold|type|click|move|wheel watcher ...`. `console server <command>` types into the Server.exe host's console. With fast_join, `quit watcher` closes the watcher's game and
     `join watcher` starts it again (watcher_join = "late": it first joins at that step).
     Its log is kept as watcher.log. `log_expect = { client = [...], watcher = [...], server = [...] }` lists text
     that must appear in a second game's log: each is a row of the report, and a missing one fails the replay.
@@ -92,7 +92,7 @@ def script_expectations(script):
 EXTERNAL_MODS = ('mods-gameplay/emtweaks', 'mods-gameplay/ascent', 'mods-gameplay/mod_manager',
                  'mods-gameplay/skills_unleashed', 'mods-gameplay/title_plus', 'mods-gameplay/armorer',
                  'mods-gameplay/bossbar', 'mods-gameplay/draconix', 'mods-gameplay/lovely_options', 'mods-gameplay/worldset',
-                 'mods-gameplay/freecam')
+                 'mods-gameplay/freecam', 'mods-gameplay/serverx')
 
 
 def mods_problems(pid, mods, repo=None):
@@ -315,7 +315,7 @@ def replay_problems(pid, p, repo=None):
     inputs = r.get('input', [])
     if not isinstance(inputs, list) or not all(isinstance(i, str) and INPUT.match(i) for i in inputs):
         out.append(f'probe {pid}: [replay] input must be a list of "wait <s>", "key <key>", "hold <key> <s>", '
-                   '"console <command>", "type <text>", "click <x> <y>", "move <x> <y>", "wheel up|down <n>", "until <log text>", "shot <name>", "shot watcher <name>", "until watcher <text>", "console watcher <command>", the watcher\'s "key|hold|type|click|move|wheel watcher ...", "join watcher", "quit watcher", "until client <text>", "modfile <mod> <from> <to>", "inbox <mod> <from> <name>.txt" or "dropmod <mod> <dir> <name>"')
+                   '"console <command>", "type <text>", "click <x> <y>", "move <x> <y>", "wheel up|down <n>", "until <log text>", "shot <name>", "shot watcher <name>", "until watcher <text>", "console watcher <command>", "console server <command>", the watcher\'s "key|hold|type|click|move|wheel watcher ...", "join watcher", "quit watcher", "until client <text>", "modfile <mod> <from> <to>", "inbox <mod> <from> <name>.txt" or "dropmod <mod> <dir> <name>"')
     if 'mods' in r:
         out.extend(mods_problems(pid, r['mods'], repo))
     if 'mods_on' in r:
@@ -993,8 +993,14 @@ def drive_input(sb, input_sb, replay, log, started, proc, sent, watcher=None, se
         elif verb == 'type':
             gamepilot.type_text(rest, 300)   # text into whatever has the keyboard (an open console); `key Return` sends it
         elif verb == 'console':
-            console_step(input_sb, rest, f'{len(sent):03d}-input')
-            sent.append(rest)
+            # `console server <command>`: into the Server.exe host's console, where the rest go to the joined client's
+            to_server = rest.startswith('server ')
+            if to_server and input_sb == sb:
+                say(f'input: "{step}" needs client = "join"; the remaining input steps are skipped')
+                break
+            line = rest[len('server '):] if to_server else rest
+            console_step(sb if to_server else input_sb, line, f'{len(sent):03d}-{"server" if to_server else "input"}')
+            sent.append(line)
         elif verb == 'click':
             x, y = rest.split()
             gamepilot.click((int(x), int(y)))
